@@ -22,7 +22,9 @@ test_that("t para una muestra coincide con t.test, wilcox.test y effectsize", {
   expect_equal(c(es$value[2], es$low[2], es$high[2]), c(refg$Hedges_g, refg$CI_low, refg$CI_high), tolerance = 1e-5)
   rb <- effectsize::rank_biserial(x, mu = 20)
   expect_equal(c(es$value[3], es$low[3], es$high[3]), c(rb$r_rank_biserial, rb$CI_low, rb$CI_high), tolerance = 1e-6)
-  expect_match(Filter(function(it) it$type == "table", r$items)[[3]]$report$text[1], "\\*t\\*\\(119\\)")
+  last <- utils::tail(r$items, 1)[[1]]
+  expect_equal(last$type, "report")
+  expect_match(last$text[1], "\\*t\\*\\(119\\)")
 })
 
 test_that("t para muestras independientes: Student, Welch, Mann-Whitney, Levene y tamanos del efecto", {
@@ -46,9 +48,13 @@ test_that("t para muestras independientes: Student, Welch, Mann-Whitney, Levene 
   expect_equal(c(es$value[2], es$low[2], es$high[2]), c(d2$Cohens_d, d2$CI_low, d2$CI_high), tolerance = 1e-5)
   expect_equal(c(es$value[3], es$low[3], es$high[3]), c(rb$r_rank_biserial, rb$CI_low, rb$CI_high), tolerance = 1e-6)
   # Levene (centrado en la media) = ANOVA de las desviaciones absolutas.
-  lv <- tab_of(r, "Homogeneidad de varianzas (Levene)")
+  # Supuestos por defecto, en una tabla: Shapiro-Wilk por grupo y Levene.
+  sup <- tab_of(r, "Comprobaci\u00f3n de supuestos")
+  expect_equal(sup$p[1:2], c(shapiro.test(x)$p.value, shapiro.test(y)$p.value))
   z <- c(abs(x - mean(x)), abs(y - mean(y))); g <- factor(rep(1:2, c(length(x), length(y))))
-  expect_equal(lv$p, anova(lm(z ~ g))[1, "Pr(>F)"])
+  expect_equal(sup$p[3], anova(lm(z ~ g))[1, "Pr(>F)"])
+  # Con pruebas no param\u00e9tricas, los descriptivos incluyen la mediana.
+  expect_equal(tab_of(r, "Descriptivos por grupo")$median, c(median(x), median(y)))
 })
 
 test_that("independientes: hay que elegir dos grupos si la variable tiene mas", {

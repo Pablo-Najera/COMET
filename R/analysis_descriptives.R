@@ -128,6 +128,7 @@ analysis_descriptives <- function() {
           opt_checkbox("plot_hist_normal", L("Con curva normal", "With normal curve"), FALSE),
           opt_checkbox("plot_hist_density", L("Con curva de densidad", "With density curve"), FALSE),
           opt_checkbox("plot_box", L("Diagrama de caja", "Box plot"), FALSE),
+          opt_checkbox("plot_y0", L("Iniciar el eje Y en 0 (diagrama de caja)", "Start the Y axis at 0 (box plot)"), FALSE),
           opt_checkbox("plot_qq", L("Gr\u00e1fico Q-Q", "Q-Q plot"), FALSE)
         ),
         opt_group(L("Variables categ\u00f3ricas", "Categorical variables"),
@@ -623,6 +624,7 @@ descriptives_plots <- function(d, vars, measure, split, options, lang) {
           ggplot2::labs(x = if (is.null(group)) NULL else paste(split, collapse = " \u00b7 "), y = v) + theme_apa()
         if (is.null(group)) p <- p + ggplot2::theme(axis.text.x = ggplot2::element_blank(),
                                                     axis.ticks.x = ggplot2::element_blank())
+        if (isTRUE(options$plot_y0)) p <- p + ggplot2::expand_limits(y = 0)
         items[[length(items) + 1]] <- result_plot(p, title = paste0(T("Diagrama de caja de ", "Box plot of "), v),
                                                   width = if (is.null(group)) 4 else 6)
       }

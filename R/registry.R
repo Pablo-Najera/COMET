@@ -177,11 +177,15 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
     a$run(analysis_data(ds), opts, ctx),
     error = function(e) results(error_message(conditionMessage(e)))
   )
-  # El informe APA es opcional en todos los análisis.
-  if (!isTRUE(opts$apa_report)) {
-    out$items <- Filter(function(it) it$type != "report", out$items)
-    out$items <- lapply(out$items, function(it) { if (it$type == "table") it$report <- NULL; it })
-  }
+  # El informe APA es opcional en todos los análisis y, si se pide, se reúne
+  # al final de todos los resultados.
+  texts <- unlist(lapply(out$items, function(it) {
+    if (it$type == "report") localize(it$text, lang)
+    else if (it$type == "table" && !is.null(it$report)) localize(it$report$text, lang)
+  }))
+  out$items <- Filter(function(it) it$type != "report", out$items)
+  out$items <- lapply(out$items, function(it) { if (it$type == "table") it$report <- NULL; it })
+  if (isTRUE(opts$apa_report) && length(texts)) out$items <- c(out$items, list(apa_report(texts)))
   out$analysis <- a$id
   out$options <- opts
   out

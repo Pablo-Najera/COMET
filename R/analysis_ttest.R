@@ -78,9 +78,9 @@ ttest_options <- function(design) {
                   opt_checkbox("sign", L("Prueba de los signos", "Sign test"), FALSE)))
   checks <- list(opt_checkbox("shapiro", if (design == "paired")
     L("Normalidad de las diferencias (Shapiro-Wilk)", "Normality of differences (Shapiro-Wilk)") else
-    L("Normalidad (Shapiro-Wilk)", "Normality (Shapiro-Wilk)"), FALSE))
+    L("Normalidad (Shapiro-Wilk)", "Normality (Shapiro-Wilk)"), TRUE))
   if (design == "ind") checks <- c(checks, list(
-    opt_checkbox("levene", L("Homogeneidad de varianzas (Levene)", "Equality of variances (Levene)"), FALSE),
+    opt_checkbox("levene", L("Homogeneidad de varianzas (Levene)", "Equality of variances (Levene)"), TRUE),
     opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test centre"),
                list(mean = L("Media", "Mean"), median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)")))))
   effect <- list(
@@ -97,7 +97,8 @@ ttest_options <- function(design) {
   plots <- list(
     opt_checkbox("plot_means", L("Medias con IC", "Means with CI"), FALSE),
     opt_checkbox("plot_qq", if (design == "paired") L("Gr\u00e1fico Q-Q de las diferencias", "Q-Q plot of differences") else
-      L("Gr\u00e1fico Q-Q", "Q-Q plot"), FALSE))
+      L("Gr\u00e1fico Q-Q", "Q-Q plot"), FALSE),
+    opt_checkbox("plot_y0", L("Iniciar el eje Y en 0", "Start the Y axis at 0"), FALSE))
   if (design == "paired") plots <- c(plots, list(
     opt_checkbox("plot_lines", L("L\u00edneas individuales en el gr\u00e1fico de medias", "Individual lines in the means plot"), FALSE)))
 
@@ -395,24 +396,35 @@ run_ttest <- function(data, options, ctx, design) {
     "In the sign test, the statistic is the number of positive differences (exact binomial test)."))
 
   # Descriptivos
-  if (isTRUE(options$descriptives)) items[[length(items) + 1]] <- ttest_descriptives(comps, design, level, ci_title, T)
+  if (isTRUE(options$descriptives)) items[[length(items) + 1]] <- ttest_descriptives(
+    comps, design, level, ci_title, T, median = any(tests %in% c("mann_whitney", "wilcoxon", "sign")))
 
-  # Supuestos
-  if (isTRUE(options$shapiro)) items[[length(items) + 1]] <- ttest_normality(comps, design, T)
-  if (design == "ind" && isTRUE(options$levene)) {
-    lv <- do.call(rbind, lapply(comps, function(cp) {
-      l <- levene_test(c(cp$x, cp$y), rep(1:2, c(length(cp$x), length(cp$y))), options$levene_center)
-      data.frame(variable = cp$label, F = l$F, df1 = l$df1, df2 = l$df2, p = l$p)
-    }))
-    items[[length(items) + 1]] <- result_table(lv,
-      list(res_col("variable", T("Variable", "Variable"), "text"), res_col("F", "*F*"),
-           res_col("df1", T("*gl*~1~", "*df*~1~"), "integer"), res_col("df2", T("*gl*~2~", "*df*~2~"), "integer"),
-           res_col("p", "*p*", "p")),
-      title = T("Homogeneidad de varianzas (Levene)", "Equality of variances (Levene)"),
-      notes = if (options$levene_center == "median")
-        T("Centrada en la mediana (Brown-Forsythe).", "Centred on the median (Brown-Forsythe).") else
-        T("Centrada en la media.", "Centred on the mean."))
+  # Supuestos (todos en una tabla)
+  arows <- list()
+  if (isTRUE(options$shapiro)) {
+    chk <- T("Normalidad (*W* de Shapiro-Wilk)", "Normality (Shapiro-Wilk *W*)")
+    if (design == "paired") chk <- T("Normalidad de las diferencias (*W* de Shapiro-Wilk)",
+                                     "Normality of differences (Shapiro-Wilk *W*)")
+    for (cp in comps) {
+      samples <- switch(design, one = list(cp$x), ind = list(cp$x, cp$y), paired = list(cp$x - cp$y))
+      grp <- if (design == "ind") cp$groups else NA_character_
+      for (k in seq_along(samples)) {
+        w <- shapiro_safe(samples[[k]])
+        arows[[length(arows) + 1]] <- assumption_row(chk, cp$label, w[["W"]], w[["p"]], group = grp[k])
+      }
+    }
   }
+  if (design == "ind" && isTRUE(options$levene)) {
+    chk <- if (options$levene_center == "median")
+      T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centred)") else
+      T("Homogeneidad de varianzas (*F* de Levene)", "Equality of variances (Levene's *F*)")
+    for (cp in comps) {
+      l <- levene_test(c(cp$x, cp$y), rep(1:2, c(length(cp$x), length(cp$y))), options$levene_center)
+      arows[[length(arows) + 1]] <- assumption_row(chk, cp$label, l$F, l$p,
+        df = paste0(format_number(l$df1, 0, lang), "; ", format_number(l$df2, 0, lang)))
+    }
+  }
+  if (length(arows)) items[[length(items) + 1]] <- assumption_table(arows, lang)
 
   # Tabla de pruebas
   if (length(rows)) {
@@ -514,11 +526,12 @@ ttest_es_notes <- function(design, tests, options, alt, T) {
   notes
 }
 
-ttest_descriptives <- function(comps, design, level, ci_title, T) {
+ttest_descriptives <- function(comps, design, level, ci_title, T, median = FALSE) {
   one <- function(label, group, x) {
     n <- length(x); m <- mean(x); sd <- stats::sd(x); se <- sd / sqrt(n)
     q <- stats::qt((1 + level) / 2, n - 1)
-    data.frame(variable = label, group = group, n = n, mean = m, sd = sd, se = se, low = m - q * se, high = m + q * se)
+    data.frame(variable = label, group = group, n = n, mean = m, median = stats::median(x), sd = sd, se = se,
+               low = m - q * se, high = m + q * se)
   }
   tab <- do.call(rbind, lapply(comps, function(cp) switch(design,
     one = one(cp$label, NA, cp$x),
@@ -527,31 +540,13 @@ ttest_descriptives <- function(comps, design, level, ci_title, T) {
                    one(T("Diferencia", "Difference"), NA, cp$x - cp$y)))))
   cols <- list(res_col("variable", T("Variable", "Variable"), "text"))
   if (design == "ind") cols <- c(cols, list(res_col("group", T("Grupo", "Group"), "text")))
-  cols <- c(cols, list(res_col("n", "*n*", "integer"), res_col("mean", "*M*"), res_col("sd", T("*DT*", "*SD*")),
+  cols <- c(cols, list(res_col("n", "*n*", "integer"), res_col("mean", "*M*")),
+            if (median) list(res_col("median", "*Mdn*")), list(res_col("sd", T("*DT*", "*SD*")),
                        res_col("se", T("*ET*", "*SE*")), res_col("low", ci_title("low")), res_col("high", ci_title("high"))))
   notes <- if (design == "paired") T("Diferencia = primera medida \u2212 segunda, con los casos completos de cada pareja.",
                                      "Difference = first measure \u2212 second, using complete cases of each pair.")
   result_table(tab, cols, title = if (design == "ind") T("Descriptivos por grupo", "Group descriptives") else
     T("Descriptivos", "Descriptives"), notes = notes)
-}
-
-ttest_normality <- function(comps, design, T) {
-  sw <- function(label, group, x) {
-    out <- if (length(x) >= 3 && length(x) <= 5000 && stats::var(x) > 0) stats::shapiro.test(x) else NULL
-    data.frame(variable = label, group = group, W = if (is.null(out)) NA else unname(out$statistic),
-               p = if (is.null(out)) NA else out$p.value)
-  }
-  tab <- do.call(rbind, lapply(comps, function(cp) switch(design,
-    one = sw(cp$label, NA, cp$x),
-    ind = rbind(sw(cp$label, cp$groups[1], cp$x), sw("", cp$groups[2], cp$y)),
-    paired = sw(cp$label, NA, cp$x - cp$y))))
-  cols <- list(res_col("variable", if (design == "paired") T("Pareja", "Pair") else T("Variable", "Variable"), "text"))
-  if (design == "ind") cols <- c(cols, list(res_col("group", T("Grupo", "Group"), "text")))
-  cols <- c(cols, list(res_col("W", "*W*", "number_nolead"), res_col("p", "*p*", "p")))
-  result_table(tab, cols, title = T("Normalidad (Shapiro-Wilk)", "Normality (Shapiro-Wilk)"),
-               notes = c(if (design == "paired") T("Sobre las diferencias entre las medidas.", "On the differences between measures."),
-                         T("Un valor *p* peque\u00f1o indica desviaci\u00f3n de la normalidad.",
-                           "A small *p* value indicates departure from normality.")))
 }
 
 ttest_plots <- function(comps, design, options, level, mu, T) {
@@ -585,6 +580,7 @@ ttest_plots <- function(comps, design, options, level, mu, T) {
         ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .8) +
         ggplot2::labs(x = if (design == "ind") options$group else NULL,
                       y = if (design == "paired") T("Media", "Mean") else cp$label) + theme_apa()
+      if (isTRUE(options$plot_y0)) p <- p + ggplot2::expand_limits(y = 0)
       note_txt <- bar_note
       if (design == "one") note_txt <- paste(note_txt, T(sprintf("La l\u00ednea discontinua marca el valor de prueba (%s).",
                                                                   format_number(mu, 2, lang)),

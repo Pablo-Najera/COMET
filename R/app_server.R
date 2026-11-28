@@ -338,6 +338,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     inst <- st$inst[[input$select_instance]]
     if (!is.null(inst)) active[[inst$area]] <- inst$id
   })
+  # Pulsar la cabecera del an\u00e1lisis desplegado lo pliega.
+  shiny::observeEvent(input$toggle_instance, {
+    inst <- st$inst[[input$toggle_instance$id]]
+    if (is.null(inst)) return()
+    active[[inst$area]] <- if (identical(active[[inst$area]], inst$id)) NULL else inst$id
+  })
   shiny::observeEvent(input$remove_instance, remove_analysis(input$remove_instance))
   shiny::observeEvent(input$duplicate_instance, {
     src <- st$inst[[input$duplicate_instance$id]]
@@ -621,27 +627,48 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Salidas: opciones y resultados de cada área -------------------------------------------
   for (area in areas) local({
     ar <- area
+    # Panel de opciones: todos los an\u00e1lisis apilados (como en JASP), con el
+    # activo desplegado; sirve de \u00edndice de lo que se ha hecho.
     output[[paste0("options_", ar)]] <- shiny::renderUI({
       id <- active[[ar]]
+      current <- ids[[ar]]
       lang <- settings()$lang
       meta_rev()
       panel_rev[[ar]]
       ds <- shiny::isolate(dataset())
-      if (is.null(id) || is.null(st$inst[[id]])) {
-        return(htmltools::tags$p(class = "cm-muted cm-pane-empty",
-                                 tr(if (ar == "visual") "analysis.no_active_visual" else "analysis.no_active", lang)))
+      head <- htmltools::tags$div(class = "cm-pane-head", htmltools::tags$i(class = "bi bi-sliders"),
+                                  tr("analysis.options", lang))
+      if (!length(current)) {
+        return(htmltools::tagList(head, htmltools::tags$p(class = "cm-muted cm-pane-empty",
+          tr(if (ar == "visual") "analysis.no_active_visual" else "analysis.no_active", lang))))
       }
-      inst <- st$inst[[id]]
-      a <- get_analysis(inst$analysis)
-      htmltools::tagList(
-        htmltools::tags$div(class = "cm-pane-head", htmltools::tags$i(class = "bi bi-sliders"),
-                            tr("analysis.options", lang)),
-        htmltools::tags$div(
-          class = "cm-options-body",
-          htmltools::tags$h2(class = "cm-options-title", localize(a$title, lang)),
-          lapply(a$options, build_option_ui, instance = id, values = inst$options, dataset = ds, lang = lang)
+      stack <- lapply(current, function(iid) {
+        inst <- st$inst[[iid]]
+        if (is.null(inst)) return(NULL)
+        a <- get_analysis(inst$analysis)
+        open <- identical(iid, id)
+        htmltools::tags$section(
+          class = paste("cm-stack-item", if (open) "is-open"), `data-id` = iid,
+          htmltools::tags$div(
+            class = "cm-stack-head", `data-id` = iid, role = "button", tabindex = "0",
+            `aria-expanded` = if (open) "true" else "false",
+            htmltools::tags$i(class = paste0("bi bi-chevron-", if (open) "down" else "right")),
+            htmltools::tags$span(class = "cm-stack-title", localize(a$title, lang)),
+            htmltools::tags$span(
+              class = "cm-stack-actions",
+              htmltools::tags$button(type = "button", class = "cm-stack-dup", `data-id` = iid,
+                                     title = tr("results.duplicate", lang), htmltools::tags$i(class = "bi bi-copy")),
+              htmltools::tags$button(type = "button", class = "cm-remove", `data-id` = iid,
+                                     title = tr("analysis.remove", lang), htmltools::tags$i(class = "bi bi-x-lg"))
+            )
+          ),
+          if (open) htmltools::tags$div(
+            class = "cm-options-body",
+            lapply(a$options, build_option_ui, instance = iid, values = inst$options, dataset = ds, lang = lang)
+          )
         )
-      )
+      })
+      htmltools::tagList(head, htmltools::tags$div(class = "cm-stack", stack))
     })
     output[[paste0("results_", ar)]] <- shiny::renderUI({
       lang <- settings()$lang

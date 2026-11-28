@@ -24,10 +24,10 @@ test_that("descriptivos coinciden con R base y con las f\u00f3rmulas de SPSS", {
   expect_equal(val(tab, "kurt"), n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * sum(z^4) - 3 * (n - 1)^2 / ((n - 2) * (n - 3)))
   expect_equal(val(tab, "skew_se"), sqrt(6 * n * (n - 1) / ((n - 2) * (n + 1) * (n + 3))))
   # El informe APA se genera.
-  expect_match(r$items[[1]]$report$text[1], "\\*M\\* = ")
+  expect_match(utils::tail(r$items, 1)[[1]]$text[1], "\\*M\\* = ")
   # Sin marcar la opci\u00f3n, no hay informe.
   r0 <- run_analysis("descriptives", ds, list(vars = "ansiedad_post"))
-  expect_null(r0$items[[1]]$report)
+  expect_false(any(vapply(r0$items, function(it) it$type == "report", TRUE)))
 })
 
 test_that("variables categ\u00f3ricas: solo estad\u00edsticos adecuados; ordinales con categor\u00edas", {

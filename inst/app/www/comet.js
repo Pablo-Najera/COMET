@@ -404,3 +404,30 @@
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeMenu(); });
   document.addEventListener('scroll', closeMenu, true);
 })();
+
+/* Índice de análisis apilados en el panel de opciones (como JASP) ---------- */
+(function () {
+  'use strict';
+  function send(name, value) {
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(name, value, { priority: 'event' });
+  }
+  function activate(head) {
+    var id = head.getAttribute('data-id');
+    send('toggle_instance', { id: id, nonce: Math.random() });
+    var r = document.querySelector('.cm-result[data-id="' + id + '"]');
+    if (r && !head.closest('.cm-stack-item').classList.contains('is-open')) {
+      r.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }
+  document.addEventListener('click', function (ev) {
+    var dup = ev.target.closest('.cm-stack-dup');
+    if (dup) { ev.stopPropagation(); send('duplicate_instance', { id: dup.getAttribute('data-id'), nonce: Math.random() }); return; }
+    if (ev.target.closest('.cm-stack-actions')) return;
+    var head = ev.target.closest('.cm-stack-head');
+    if (head) activate(head);
+  });
+  document.addEventListener('keydown', function (ev) {
+    var head = ev.target.closest && ev.target.closest('.cm-stack-head');
+    if (head && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); activate(head); }
+  });
+})();
