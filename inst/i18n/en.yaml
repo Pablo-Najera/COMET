@@ -79,6 +79,15 @@ variable:
   move_up: "Move up"
   move_down: "Move down"
   remove: "Remove"
+sections:
+  variables: "Variables"
+  initial: "Initial specifications"
+  hypothesis: "Hypothesis"
+  assumptions: "Assumptions"
+  effect: "Effect sizes"
+  advanced: "Advanced options"
+  plots: "Plots"
+  save: "Save"
 measures:
   continuous: "Continuous"
   ordinal: "Ordinal"
@@ -95,6 +104,9 @@ analysis:
   copy: "Copy"
   copied: "Copied"
 results:
+  report: "APA report"
+  note: "Note."
+  saved: "Variables saved to the data: {vars}."
   empty: "Results will appear here."
   empty_visual: "Charts will appear here."
   missing_required: "To see the results, complete: {options}."

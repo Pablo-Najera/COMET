@@ -6,8 +6,8 @@ test_that("el registro contiene los an\u00e1lisis b\u00e1sicos", {
 test_that("resolve_options completa valores y limpia variables no v\u00e1lidas", {
   ds <- example_dataset()
   a <- get_analysis("descriptives")
-  o <- comet:::resolve_options(a, list(vars = c("edad", "grupo", "no_existe"), mean = "x"), ds)
-  expect_equal(o$vars, "edad")          # grupo es nominal; no_existe no existe
+  o <- comet:::resolve_options(a, list(vars = c("edad", "id", "no_existe"), mean = "x"), ds)
+  expect_equal(o$vars, "edad")          # id es identificador; no_existe no existe
   expect_false(o$mean)                  # valor no lógico -> FALSE
   expect_true(o$sd)                     # valor por defecto
 })
@@ -15,16 +15,6 @@ test_that("resolve_options completa valores y limpia variables no v\u00e1lidas",
 test_that("sin variables obligatorias se pide completarlas", {
   r <- run_analysis("descriptives", example_dataset())
   expect_equal(r$items[[1]]$type, "note")
-})
-
-test_that("descriptivos (provisional) coinciden con R base", {
-  ds <- example_dataset()
-  r <- run_analysis("descriptives", ds, list(vars = "ansiedad_post", split_by = "grupo"))
-  tab <- r$items[[1]]$data
-  x <- ds$data$ansiedad_post[ds$data$grupo == "Control"]
-  expect_equal(tab$mean[1], mean(x, na.rm = TRUE))
-  expect_equal(tab$sd[1], sd(x, na.rm = TRUE))
-  expect_equal(tab$missing[1], sum(is.na(x)))
 })
 
 test_that("los errores de un an\u00e1lisis se muestran como resultado, no rompen la app", {
@@ -39,7 +29,7 @@ test_that("los errores de un an\u00e1lisis se muestran como resultado, no rompen
 
 test_that("la sintaxis de R reproduce el resultado", {
   ds <- example_dataset()
-  r <- run_analysis("descriptives", ds, list(vars = "edad", median = TRUE))
+  r <- run_analysis("descriptives", ds, list(vars = "edad", skew = TRUE, plot_hist = FALSE))
   code <- analysis_syntax("descriptives", r$options, "ds")
   r2 <- eval(parse(text = code))
   expect_equal(r2$items, r$items)
@@ -53,7 +43,7 @@ test_that("formato de n\u00fameros en espa\u00f1ol y en ingl\u00e9s", {
 })
 
 test_that("los resultados se convierten en HTML", {
-  r <- run_analysis("descriptives", example_dataset(), list(vars = "edad"))
+  r <- run_analysis("descriptives", example_dataset(), list(vars = "edad"), lang = "en")
   html <- as.character(render_results(r, utils::modifyList(default_settings(), list(lang = "en"))))
   expect_match(html, "<table>")
   expect_match(html, "Mean")

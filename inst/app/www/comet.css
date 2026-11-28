@@ -258,7 +258,9 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .res-heading { font-size: .95rem; font-weight: 650; margin: 16px 0 6px; }
 .res-note { color: var(--cm-text); font-size: .86rem; margin: 6px 0; }
 .res-error { background: #fef3f2; border-left: 3px solid var(--cm-error); color: #912018; padding: 9px 12px; font-size: .86rem; margin: 8px 0; }
-.res-table { margin: 10px 0 14px; overflow-x: auto; }
+.res-table { margin: 10px 0 14px; width: fit-content; max-width: 100%; }
+.res-table-scroll { overflow-x: auto; }
+.res-table-note { font-size: .78rem; color: var(--cm-text); margin-top: 5px; line-height: 1.4; }
 .res-table figcaption { font-style: italic; font-size: .88rem; margin-bottom: 6px; color: var(--cm-ink); }
 .res-table table { border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; color: var(--cm-ink); }
 .res-table thead tr { border-top: 1.5px solid var(--cm-ink); border-bottom: 1px solid var(--cm-ink); }
@@ -302,3 +304,29 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
   .cm-search { width: 220px; }
   .cm-assistant { grid-template-columns: 1fr; }
 }
+
+/* Opciones: bloque de variables, subgrupos y texto ------------------------------- */
+.cm-opt-variables-block { padding-bottom: 6px; }
+.cm-opt-group { border: 0; margin: 2px 0 10px; padding: 0; min-width: 0; }
+.cm-opt-group legend { font-size: .72rem; font-weight: 700; color: var(--cm-muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 3px; float: none; width: auto; padding: 0; }
+.cm-opt-group-body { display: grid; grid-template-columns: repeat(var(--cm-cols, 2), minmax(0, 1fr)); column-gap: 10px; }
+.cm-opt-group-body > .cm-opt:not(.cm-opt-check) { grid-column: 1 / -1; }
+.cm-opt-text .form-control, .cm-opt-number .form-control, .cm-opt .form-select { font-size: .84rem; }
+.cm-opt .form-group, .cm-opt .shiny-input-container { margin-bottom: 8px; width: 100% !important; }
+.cm-opt .shiny-options-group .form-check, .cm-opt .radio { margin-bottom: 0; }
+.cm-opt .shiny-options-group label { font-weight: 400; font-size: .84rem; }
+
+/* Resultados: informe APA y figuras ------------------------------------------------ */
+.res-report { margin: 2px 0 16px; border-left: 3px solid var(--cm-accent); background: #fffcf3; border-radius: 0 4px 4px 0; }
+.res-report-head {
+  display: flex; justify-content: space-between; align-items: center; padding: 4px 10px 0;
+  font-size: .68rem; color: var(--cm-muted); text-transform: uppercase; letter-spacing: .05em;
+}
+.res-report-head .bi { margin-right: 5px; }
+.res-report-body { padding: 2px 12px 8px; font-family: "Times New Roman", Times, serif; font-size: .95rem; color: var(--cm-ink); }
+.res-report-body p { margin: 4px 0; }
+.res-figure { margin: 12px 0 16px; }
+.res-figure figcaption { font-style: italic; font-size: .88rem; margin-bottom: 6px; }
+.res-figure img { width: 100%; height: auto; display: block; }
+.res-figure-note { font-size: .78rem; color: var(--cm-text); margin-top: 4px; }
+.res-table + .res-report { margin-top: -6px; }

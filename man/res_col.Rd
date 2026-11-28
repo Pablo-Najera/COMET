@@ -11,9 +11,19 @@ res_col(name, title = name, format = "number")
 
 \item{title}{Encabezado que se muestra.}
 
-\item{format}{"text", "integer", "number" (con los decimales elegidos),
-"p" (valor p, estilo APA) o "number_nolead" (sin cero inicial, para
-valores acotados por 1 como r).}
+\item{format}{Formato de los valores:
+  - "text": texto tal cual.
+  - "integer": números sin decimales.
+  - "number": números con los decimales elegidos por el usuario.
+  - "number_nolead": como "number", sin cero inicial (valores acotados por
+    1, como *r* o *p*).
+  - "p": valor *p* al estilo APA ("< ,001").
+  - "percent": porcentaje con un decimal.
+  - "n_pct": frecuencia y porcentaje, "12 (10,0 %)"; cada celda es un
+    vector `c(n, porcentaje)` en una columna de tipo lista.
+
+  En una columna de tipo lista cada celda puede ser un número (que se
+  formatea) o un texto (que se muestra tal cual).}
 }
 \description{
 Columna de una tabla de resultados

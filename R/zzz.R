@@ -4,3 +4,9 @@ builtin_analyses <- function() catalog()
 .onLoad <- function(libname, pkgname) {
   for (a in builtin_analyses()) register_analysis(a)
 }
+
+#' @importFrom ggplot2 .data
+NULL
+
+# Variables calculadas por ggplot2 (after_stat).
+utils::globalVariables(c("density"))

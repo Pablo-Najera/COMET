@@ -10,10 +10,12 @@
   function nonce() { return Math.random(); }
 
   window.CometUI = {
-    renderVariable: function (d, esc, measures) {
+    // Selectize necesita las clases "option" e "item" para la navegación con
+    // el teclado y la selección con Intro.
+    renderVariable: function (d, esc, measures, kind) {
       var m = measures[d.value];
       var icon = m ? '<span class="cm-measure cm-measure-' + m + '"></span>' : '';
-      return '<div>' + icon + esc(d.label) + '</div>';
+      return '<div class="' + (kind || 'option') + '">' + icon + esc(d.label) + '</div>';
     }
   };
 
@@ -134,12 +136,28 @@
     }
     if ((el = t.closest('.cm-copy'))) {
       ev.stopPropagation();
-      var code = el.closest('.cm-syntax').querySelector('code').innerText;
       var label = el.textContent;
-      navigator.clipboard.writeText(code).then(function () {
+      var done = function () {
         el.textContent = el.getAttribute('data-done');
         setTimeout(function () { el.textContent = label; }, 1500);
-      });
+      };
+      var report = el.closest('.res-report');
+      if (report) {
+        // El informe APA se copia con formato (cursivas) para pegarlo en Word.
+        var body = report.querySelector('.res-report-body');
+        var html = body.innerHTML, text = body.innerText;
+        if (window.ClipboardItem && navigator.clipboard.write) {
+          navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([text], { type: 'text/plain' })
+          })]).then(done, function () { navigator.clipboard.writeText(text).then(done); });
+        } else {
+          navigator.clipboard.writeText(text).then(done);
+        }
+        return;
+      }
+      var code = el.closest('.cm-syntax').querySelector('code').innerText;
+      navigator.clipboard.writeText(code).then(done);
       return;
     }
     if ((el = t.closest('.cm-new-analysis'))) {

@@ -76,6 +76,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       run_analysis(inst$analysis, ds, inst$options, lang = s$lang, settings = s)
     }
     st$res[[id]](res)
+    if (length(res$save) && !is.null(ds)) {
+      saved <- apply_saves(ds, res$save)
+      if (length(saved$changed)) {
+        commit(saved$ds, structural = TRUE)
+        shiny::showNotification(tr("results.saved", s$lang, vars = paste(saved$changed, collapse = ", ")),
+                                type = "message", duration = 4)
+      }
+    }
   }
   rerun_all <- function() for (id in names(st$inst)) compute(id)
 
@@ -375,10 +383,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     }
   })
 
-  shiny::observeEvent(settings()$lang, ignoreInit = TRUE, {
-    rerun_all()
-    push_grid()
-  })
+  # Los informes APA llevan los números ya formateados: al cambiar el idioma o
+  # los decimales, se recalcula todo.
+  shiny::observeEvent(settings(), ignoreInit = TRUE, rerun_all())
+  shiny::observeEvent(settings()$lang, ignoreInit = TRUE, push_grid())
 
   # Asistente "¿Qué gráfico uso?" ------------------------------------------------------
   show_assistant <- function() {
@@ -653,6 +661,31 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 }
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
+
+# Guarda en los datos las variables que devuelve un análisis. Solo modifica
+# las que han cambiado, para no provocar recálculos en cadena.
+apply_saves <- function(ds, saves) {
+  changed <- character(0)
+  for (name in names(saves)) {
+    sv <- saves[[name]]
+    values <- sv$values
+    if (length(values) != nrow(ds$data)) next
+    measure <- if (is.null(sv$measure)) "continuous" else sv$measure
+    label <- if (is.null(sv$label)) "" else as.character(sv$label)
+    if (name %in% names(ds$vars)) {
+      same <- isTRUE(all.equal(ds$data[[name]], values, check.attributes = FALSE)) &&
+        identical(ds$vars[[name]]$label, label)
+      if (same) next
+    } else {
+      ds <- add_variable(ds, name, measure = measure)
+    }
+    ds$data[[name]] <- if (is.numeric(values)) as.numeric(values) else as.character(values)
+    ds$vars[[name]]$type <- if (is.numeric(values)) "numeric" else "text"
+    ds$vars[[name]]$label <- label
+    changed <- c(changed, name)
+  }
+  list(ds = ds, changed = changed)
+}
 
 # Editor de la variable seleccionada.
 variable_editor <- function(ds, var, lang) {

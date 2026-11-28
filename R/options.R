@@ -59,14 +59,63 @@ opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA) {
   new_option("number", id, label, default = default, min = min, max = max, step = step)
 }
 
-#' Grupo de opciones plegable
-#'
-#' @param open Si el grupo aparece desplegado al abrir el análisis.
-#' @param label Título del grupo.
-#' @param ... Opciones del grupo.
+#' Campo de texto
+#' @inheritParams opt_variables
+#' @param default Valor por defecto.
+#' @param placeholder Texto de ayuda dentro del campo.
 #' @export
-opt_section <- function(label, ..., open = FALSE) {
-  structure(list(type = "section", label = label, options = list(...), open = open),
+opt_text <- function(id, label, default = "", placeholder = NULL) {
+  new_option("text", id, label, default = as.character(default), placeholder = placeholder)
+}
+
+#' Secciones de opciones
+#'
+#' Todos los análisis organizan sus opciones en secciones plegables, en este
+#' orden, cuando procedan:
+#'
+#' 1. `variables`: variables del análisis (siempre visible).
+#' 2. `initial`: especificaciones iniciales (p. ej., valores perdidos).
+#' 3. `hypothesis`: hipótesis o especificación del modelo.
+#' 4. `assumptions`: comprobación de supuestos y alternativas.
+#' 5. `effect`: tamaños del efecto.
+#' 6. `advanced`: opciones avanzadas.
+#' 7. `plots`: gráficos.
+#' 8. `save`: guardar resultados en los datos.
+#'
+#' Un análisis puede añadir secciones propias (`kind = "custom"`, con su
+#' `label`), que se sitúan donde corresponda por su contenido.
+#'
+#' @param kind Tipo de sección (ver arriba) o "custom".
+#' @param ... Opciones de la sección.
+#' @param label Título; por defecto, el de la sección estándar.
+#' @param open Si aparece desplegada al abrir el análisis.
+#' @export
+opt_section <- function(kind, ..., label = NULL, open = FALSE) {
+  stopifnot(kind %in% c(section_kinds(), "custom"))
+  if (is.null(label)) {
+    if (kind == "custom") stop("Las secciones propias necesitan un t\u00edtulo", call. = FALSE)
+    label <- paste0("sections.", kind)
+  }
+  structure(list(type = "section", kind = kind, label = label, options = list(...),
+                 open = open || kind == "variables"),
+            class = "comet_option")
+}
+
+#' Tipos de secciones estándar, en su orden
+#' @export
+section_kinds <- function() {
+  c("variables", "initial", "hypothesis", "assumptions", "effect", "advanced", "plots", "save")
+}
+
+#' Subgrupo de opciones con título dentro de una sección
+#'
+#' Útil para agrupar casillas relacionadas (p. ej., "Tendencia central").
+#' @param label Título del subgrupo.
+#' @param ... Opciones.
+#' @param columns Número de columnas en que se reparten las opciones.
+#' @export
+opt_group <- function(label, ..., columns = 2) {
+  structure(list(type = "group", label = label, options = list(...), columns = columns),
             class = "comet_option")
 }
 
@@ -74,7 +123,7 @@ opt_section <- function(label, ..., open = FALSE) {
 flatten_options <- function(options) {
   out <- list()
   for (o in options) {
-    if (identical(o$type, "section")) out <- c(out, flatten_options(o$options))
+    if (o$type %in% c("section", "group")) out <- c(out, flatten_options(o$options))
     else out[[length(out) + 1]] <- o
   }
   out
@@ -107,7 +156,9 @@ resolve_options <- function(analysis, values, dataset = NULL) {
       if (length(v) != 1 || is.na(v)) v <- o$default
       v <- min(max(v, o$min), o$max)
     } else if (o$type == "choice") {
-      if (!v %in% names(o$choices)) v <- o$default
+      if (length(v) != 1 || !v %in% names(o$choices)) v <- o$default
+    } else if (o$type == "text") {
+      v <- if (length(v)) as.character(v[[1]]) else o$default
     }
     out[[o$id]] <- v
   }

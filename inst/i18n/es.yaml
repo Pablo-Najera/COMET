@@ -79,6 +79,15 @@ variable:
   move_up: "Subir"
   move_down: "Bajar"
   remove: "Quitar"
+sections:
+  variables: "Variables"
+  initial: "Especificaciones iniciales"
+  hypothesis: "Hipótesis"
+  assumptions: "Supuestos"
+  effect: "Tamaños del efecto"
+  advanced: "Opciones avanzadas"
+  plots: "Gráficos"
+  save: "Guardar"
 measures:
   continuous: "Continua"
   ordinal: "Ordinal"
@@ -95,6 +104,9 @@ analysis:
   copy: "Copiar"
   copied: "Copiado"
 results:
+  report: "Informe APA"
+  note: "Nota."
+  saved: "Variables guardadas en los datos: {vars}."
   empty: "Los resultados aparecerán aquí."
   empty_visual: "Los gráficos aparecerán aquí."
   missing_required: "Para ver los resultados, completa: {options}."

@@ -90,15 +90,23 @@ app_ui <- function(lang = "es") {
 option_input_id <- function(instance, option) paste0("opt_", instance, "_", option)
 
 build_option_ui <- function(o, instance, values, dataset, lang) {
+  children <- function(opts) lapply(opts, build_option_ui, instance = instance, values = values,
+                                    dataset = dataset, lang = lang)
   if (identical(o$type, "section")) {
+    if (identical(o$kind, "variables")) {
+      return(htmltools::tags$div(class = "cm-opt-variables-block", children(o$options)))
+    }
     return(htmltools::tags$details(
-      class = "cm-opt-section", open = if (isTRUE(o$open)) NA else NULL,
+      class = paste0("cm-opt-section cm-opt-section-", o$kind), open = if (isTRUE(o$open)) NA else NULL,
       htmltools::tags$summary(localize(o$label, lang)),
-      htmltools::tags$div(
-        class = "cm-opt-section-body",
-        lapply(o$options, build_option_ui, instance = instance, values = values,
-               dataset = dataset, lang = lang)
-      )
+      htmltools::tags$div(class = "cm-opt-section-body", children(o$options))
+    ))
+  }
+  if (identical(o$type, "group")) {
+    return(htmltools::tags$fieldset(
+      class = "cm-opt-group",
+      htmltools::tags$legend(localize(o$label, lang)),
+      htmltools::tags$div(class = "cm-opt-group-body", style = paste0("--cm-cols:", o$columns), children(o$options))
     ))
   }
   id <- option_input_id(instance, o$id)
@@ -119,7 +127,7 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
             placeholder = tr(if (o$multiple) "analysis.select_placeholder" else "analysis.select_one_placeholder", lang),
             plugins = if (o$multiple) list("remove_button") else NULL,
             render = I(sprintf(
-              "{option: function(d, esc) { return CometUI.renderVariable(d, esc, %s); }, item: function(d, esc) { return CometUI.renderVariable(d, esc, %s); }}",
+              "{option: function(d, esc) { return CometUI.renderVariable(d, esc, %s, 'option'); }, item: function(d, esc) { return CometUI.renderVariable(d, esc, %s, 'item'); }}",
               jsonlite_lite(as.list(measure_of)), jsonlite_lite(as.list(measure_of))
             ))
           )
@@ -137,6 +145,10 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
       shiny::radioButtons(id, label, selected = value,
                           choiceNames = unname(lapply(o$choices, localize, lang = lang)),
                           choiceValues = names(o$choices))
+    ),
+    text = htmltools::tags$div(
+      class = "cm-opt cm-opt-text",
+      shiny::textInput(id, label, value = value, placeholder = o$placeholder)
     ),
     number = htmltools::tags$div(
       class = "cm-opt cm-opt-number",
