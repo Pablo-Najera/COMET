@@ -33,8 +33,18 @@ test_that("la aplicaci\u00f3n se construye y responde a los flujos b\u00e1sicos"
       expect_equal(utils::tail(names(dataset()$data), 1), "V14")
       expect_equal(dataset()$vars$V14$measure, "nominal")
 
+      # Duplicar un análisis (menú del botón derecho): mismas opciones, justo detrás.
+      session$setInputs(new_analysis = list(id = "descriptives", nonce = 3))
+      st$inst[["a1"]]$options$vars <- "item1"
+      session$setInputs(duplicate_instance = list(id = "a1", nonce = 1))
+      expect_length(ids$analysis, 3)
+      dup <- ids$analysis[2]
+      expect_false(dup %in% c("a1", ids$analysis[3]))
+      expect_equal(st$inst[[dup]]$options$vars, "item1")
+      expect_equal(active$analysis, dup)
+
       session$setInputs(remove_instance = "a1")
-      expect_length(ids$analysis, 0)
+      expect_length(ids$analysis, 2)
     }
   )
 })

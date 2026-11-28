@@ -4,7 +4,7 @@
 \alias{opt_number}
 \title{Valor numérico}
 \usage{
-opt_number(id, label, default, min = -Inf, max = Inf, step = NA)
+opt_number(id, label, default, min = -Inf, max = Inf, step = NA, help = NULL)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}

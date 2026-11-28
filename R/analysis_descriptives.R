@@ -47,9 +47,10 @@ analysis_descriptives <- function() {
         opt_choice("missing", L("Valores perdidos", "Missing values"),
                    list(pairwise = L("Excluir casos variable a variable", "Exclude cases variable by variable"),
                         listwise = L("Excluir casos con alg\u00fan valor perdido", "Exclude cases with any missing value"))),
-        opt_checkbox("total", L("A\u00f1adir el total (sin separar)", "Add the total (not split)"), FALSE)
+        opt_checkbox("total", L("A\u00f1adir el total (sin separar)", "Add the total (not split)"), FALSE),
+        opt_report()
       ),
-      opt_section("custom", label = L("Estad\u00edsticos", "Statistics"), open = TRUE,
+      opt_section("custom", label = L("Estad\u00edsticos", "Statistics"),
         opt_group(L("Tama\u00f1o", "Sample size"),
           opt_checkbox("n", L("N v\u00e1lido", "Valid N"), TRUE),
           opt_checkbox("missing_n", L("Perdidos", "Missing"), TRUE)
@@ -91,7 +92,10 @@ analysis_descriptives <- function() {
         )
       ),
       opt_section("custom", label = L("Tablas de frecuencias", "Frequency tables"),
-        opt_checkbox("freq", L("Tablas de frecuencias", "Frequency tables"), FALSE),
+        opt_checkbox("freq", L("Tablas de frecuencias de las variables ordinales y continuas",
+                               "Frequency tables for ordinal and continuous variables"), FALSE,
+                     help = L("Las variables nominales siempre muestran su tabla de frecuencias.",
+                              "Nominal variables always show their frequency table.")),
         opt_checkbox("freq_combine", L("Combinar las variables con las mismas categor\u00edas en una tabla",
                                        "Combine variables with the same categories in one table"), FALSE),
         opt_checkbox("freq_missing", L("Mostrar los valores perdidos", "Show missing values"), TRUE)
@@ -107,7 +111,7 @@ analysis_descriptives <- function() {
         opt_choice("quantile_type", L("C\u00e1lculo de los cuantiles", "Quantile method"),
                    list(type6 = L("Promedio ponderado (tipo 6; SPSS)", "Weighted average (type 6; SPSS)"),
                         type7 = L("Interpolaci\u00f3n lineal (tipo 7; R y Excel)", "Linear interpolation (type 7; R and Excel)"))),
-        opt_group(L("Casos extremos", "Extreme values"), columns = 1,
+        opt_group(L("Casos extremos", "Extreme values"),
           opt_checkbox("extremes", L("Mostrar los casos extremos", "Show extreme values"), FALSE),
           opt_number("extremes_n", L("N\u00famero de casos por extremo", "Number of cases at each end"), 5, min = 1, max = 50, step = 1),
           opt_choice("outlier_rule", L("Criterio de at\u00edpico", "Outlier criterion"),
@@ -119,14 +123,14 @@ analysis_descriptives <- function() {
         )
       ),
       opt_section("plots",
-        opt_group(L("Variables continuas", "Continuous variables"), columns = 1,
+        opt_group(L("Variables continuas", "Continuous variables"),
           opt_checkbox("plot_hist", L("Histograma", "Histogram"), FALSE),
           opt_checkbox("plot_hist_normal", L("Con curva normal", "With normal curve"), FALSE),
           opt_checkbox("plot_hist_density", L("Con curva de densidad", "With density curve"), FALSE),
           opt_checkbox("plot_box", L("Diagrama de caja", "Box plot"), FALSE),
           opt_checkbox("plot_qq", L("Gr\u00e1fico Q-Q", "Q-Q plot"), FALSE)
         ),
-        opt_group(L("Variables categ\u00f3ricas", "Categorical variables"), columns = 1,
+        opt_group(L("Variables categ\u00f3ricas", "Categorical variables"),
           opt_checkbox("plot_bar", L("Diagrama de barras", "Bar chart"), FALSE)
         )
       ),
@@ -327,15 +331,18 @@ run_descriptives <- function(data, options, ctx) {
     out
   }
 
+  # Las variables nominales no entran en la tabla de estadísticos: se
+  # describen con su tabla de frecuencias, que se muestra siempre.
+  stat_vars <- vars[measure != "nominal"]
   combos <- list()
-  for (v in vars) for (g in groups) {
+  for (v in stat_vars) for (g in groups) {
     combos[[length(combos) + 1]] <- list(var = v, group = g$label, stats = compute_stats(d[[v]][g$rows], measure[[v]]))
   }
   cell <- function(st, id) { val <- st[[id]]; if (is.null(val)) NA else val }
 
   # Tabla principal.
   items <- list()
-  if (length(stat_defs)) {
+  if (length(stat_defs) && length(combos)) {
     if (options$layout == "rows") {
       tab <- data.frame(variable = vapply(combos, function(cb) cb$var, ""), stringsAsFactors = FALSE)
       cols <- list(res_col("variable", T("Variable", "Variable"), "text"))
@@ -360,9 +367,9 @@ run_descriptives <- function(data, options, ctx) {
       }
     }
     tnotes <- notes
-    if (any(measure != "continuous")) tnotes <- c(tnotes, T(
-      "En las variables categ\u00f3ricas solo se calculan los estad\u00edsticos adecuados a su nivel de medida; en las ordinales, los cuantiles son categor\u00edas.",
-      "For categorical variables only the statistics suited to their measurement level are computed; for ordinal variables, quantiles are categories."))
+    if (any(measure[stat_vars] == "ordinal")) tnotes <- c(tnotes, T(
+      "En las variables ordinales solo se calculan los estad\u00edsticos adecuados a su nivel de medida; los cuantiles son categor\u00edas.",
+      "For ordinal variables only the statistics suited to their measurement level are computed; quantiles are categories."))
     if (multiple_modes && options$mode) tnotes <- c(tnotes, T("Existen varias modas; se muestra la menor.",
                                                               "Multiple modes exist; the smallest is shown."))
     if (options$skew || options$kurt) tnotes <- c(tnotes, T(
@@ -380,7 +387,8 @@ run_descriptives <- function(data, options, ctx) {
       notes = tnotes, report = apa_report(descriptives_report(combos, options, s)))
   }
 
-  if (options$freq) items <- c(items, frequency_tables(d, vars, measure, groups, split, options, s))
+  freq_vars <- if (options$freq) vars else vars[measure == "nominal"]
+  if (length(freq_vars)) items <- c(items, frequency_tables(d, freq_vars, measure, groups, split, options, s))
 
   if (options$extremes) {
     cont <- vars[measure == "continuous"]
@@ -496,22 +504,25 @@ frequency_tables <- function(d, vars, measure, groups, split, options, s) {
         fq <- freq_of(d[[v]][g$rows])
         valid <- sum(fq$counts)
         tab <- data.frame(value = fq$levels, n = fq$counts, stringsAsFactors = FALSE)
+        tab$n_cum <- if (cumulative) cumsum(tab$n) else NA
         tab$pct <- if (fq$n) tab$n / fq$n * 100 else NA
         tab$pct_valid <- if (valid) tab$n / valid * 100 else NA
         tab$pct_cum <- if (cumulative) cumsum(tab$pct_valid) else NA
         if (options$freq_missing && fq$missing) {
-          tab <- rbind(tab, data.frame(value = T("Perdidos", "Missing"), n = fq$missing,
+          tab <- rbind(tab, data.frame(value = T("Perdidos", "Missing"), n = fq$missing, n_cum = NA,
                                        pct = fq$missing / fq$n * 100, pct_valid = NA, pct_cum = NA))
         }
-        tab <- rbind(tab, data.frame(value = "Total", n = fq$n, pct = if (fq$n) 100 else NA,
+        tab <- rbind(tab, data.frame(value = "Total", n = fq$n, n_cum = NA, pct = if (fq$n) 100 else NA,
                                      pct_valid = if (valid) 100 else NA, pct_cum = NA))
         rows[[length(rows) + 1]] <- group_cols(tab, g$label)
       }
       tab <- do.call(rbind, rows)
-      cols <- c(gcols, list(res_col("value", T("Valor", "Value"), "text"),
-                            res_col("n", "*n*", "integer"), res_col("pct", "%", "percent"),
-                            res_col("pct_valid", T("% v\u00e1lido", "Valid %"), "percent")))
-      if (cumulative) cols <- c(cols, list(res_col("pct_cum", T("% acumulado", "Cumulative %"), "percent")))
+      # Orden: valor, n, n acumulada, %, % acumulado y % válido (al final).
+      cols <- c(gcols, list(res_col("value", T("Valor", "Value"), "text"), res_col("n", "*n*", "integer")),
+                if (cumulative) list(res_col("n_cum", T("*n* acumulada", "Cumulative *n*"), "integer")),
+                list(res_col("pct", "%", "percent")),
+                if (cumulative) list(res_col("pct_cum", T("% acumulado", "Cumulative %"), "percent")),
+                list(res_col("pct_valid", T("% v\u00e1lido", "Valid %"), "percent")))
       items[[length(items) + 1]] <- result_table(tab, cols, title = paste0(T("Frecuencias de ", "Frequencies of "), v))
     }
   }

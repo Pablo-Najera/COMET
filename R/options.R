@@ -22,19 +22,41 @@ new_option <- function(type, id, label, ...) {
 #' @param label Etiqueta (por idioma o clave de traducción).
 #' @export
 opt_variables <- function(id, label, measures = c("continuous", "ordinal", "nominal"),
-                          multiple = TRUE, required = TRUE) {
+                          multiple = TRUE, required = TRUE, help = NULL) {
   stopifnot(all(measures %in% measure_types()))
   new_option("variables", id, label, measures = measures,
              multiple = multiple, required = required,
-             default = character(0))
+             default = character(0), help = help)
+}
+
+#' Selector de categorías de otra variable
+#'
+#' Muestra las categorías de la variable elegida en otra opción (p. ej.,
+#' elegir los dos grupos que se comparan).
+#' @inheritParams opt_variables
+#' @param of Identificador de la opción de variables de la que se toman las
+#'   categorías.
+#' @param max Número máximo de categorías que se pueden elegir.
+#' @export
+opt_levels <- function(id, label, of, max = 2, help = NULL) {
+  new_option("levels", id, label, of = of, max = max, default = character(0), help = help)
+}
+
+#' Opción común: mostrar el informe APA
+#'
+#' Se incluye en las especificaciones iniciales de todos los análisis. Si no
+#' se marca, [run_analysis()] quita los informes APA de los resultados.
+#' @export
+opt_report <- function() {
+  opt_checkbox("apa_report", list(es = "Mostrar el informe APA", en = "Show the APA report"), FALSE)
 }
 
 #' Casilla de verificación
 #' @inheritParams opt_variables
 #' @param default Valor por defecto.
 #' @export
-opt_checkbox <- function(id, label, default = FALSE) {
-  new_option("checkbox", id, label, default = isTRUE(default))
+opt_checkbox <- function(id, label, default = FALSE, help = NULL) {
+  new_option("checkbox", id, label, default = isTRUE(default), help = help)
 }
 
 #' Elección entre varias alternativas
@@ -44,9 +66,9 @@ opt_checkbox <- function(id, label, default = FALSE) {
 #' @inheritParams opt_variables
 #' @param default Valor por defecto (uno de los nombres de `choices`).
 #' @export
-opt_choice <- function(id, label, choices, default = names(choices)[1]) {
+opt_choice <- function(id, label, choices, default = names(choices)[1], help = NULL) {
   stopifnot(!is.null(names(choices)), default %in% names(choices))
-  new_option("choice", id, label, choices = choices, default = default)
+  new_option("choice", id, label, choices = choices, default = default, help = help)
 }
 
 #' Valor numérico
@@ -55,8 +77,8 @@ opt_choice <- function(id, label, choices, default = names(choices)[1]) {
 #' @param min,max Límites admitidos.
 #' @param step Incremento de las flechas del control.
 #' @export
-opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA) {
-  new_option("number", id, label, default = default, min = min, max = max, step = step)
+opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA, help = NULL) {
+  new_option("number", id, label, default = default, min = min, max = max, step = step, help = help)
 }
 
 #' Campo de texto
@@ -64,8 +86,8 @@ opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA) {
 #' @param default Valor por defecto.
 #' @param placeholder Texto de ayuda dentro del campo.
 #' @export
-opt_text <- function(id, label, default = "", placeholder = NULL) {
-  new_option("text", id, label, default = as.character(default), placeholder = placeholder)
+opt_text <- function(id, label, default = "", placeholder = NULL, help = NULL) {
+  new_option("text", id, label, default = as.character(default), placeholder = placeholder, help = help)
 }
 
 #' Secciones de opciones
@@ -159,6 +181,15 @@ resolve_options <- function(analysis, values, dataset = NULL) {
       if (length(v) != 1 || !v %in% names(o$choices)) v <- o$default
     } else if (o$type == "text") {
       v <- if (length(v)) as.character(v[[1]]) else o$default
+    } else if (o$type == "levels") {
+      v <- as.character(v)
+      v <- v[nzchar(v)]
+      of <- out[[o$of]]
+      if (!is.null(dataset)) {
+        lv <- if (length(of) == 1 && of %in% names(dataset$vars)) variable_levels(dataset, of) else character(0)
+        v <- intersect(v, lv)
+      }
+      v <- utils::head(v, o$max)
     }
     out[[o$id]] <- v
   }

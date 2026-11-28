@@ -216,9 +216,16 @@ render_report <- function(it, lang) {
   )
 }
 
+copy_button <- function(lang) {
+  htmltools::tags$button(type = "button", class = "cm-copy-obj", title = tr("results.copy_object", lang),
+                         `data-done` = tr("analysis.copied", lang),
+                         htmltools::tags$i(class = "bi bi-clipboard"), htmltools::tags$span(tr("analysis.copy", lang)))
+}
+
 render_plot <- function(it, lang) {
   htmltools::tags$figure(
-    class = "res-figure",
+    class = "res-figure res-copyable",
+    copy_button(lang),
     if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
     htmltools::tags$img(src = it$src, alt = localize(if (is.null(it$title)) "" else it$title, lang),
                         style = paste0("max-width:", it$width * 96, "px")),
@@ -248,7 +255,8 @@ render_table <- function(it, settings) {
   }
   htmltools::tagList(
     htmltools::tags$figure(
-      class = "res-table",
+      class = "res-table res-copyable",
+      copy_button(lang),
       if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
       htmltools::tags$div(class = "res-table-scroll",
                           htmltools::tags$table(htmltools::tags$thead(header), htmltools::tags$tbody(body))),

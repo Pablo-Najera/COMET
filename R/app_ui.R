@@ -112,6 +112,8 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
   id <- option_input_id(instance, o$id)
   label <- localize(o$label, lang)
   value <- values[[o$id]]
+  help <- if (!is.null(o$help)) htmltools::tags$div(class = "cm-opt-help", localize(o$help, lang))
+  wrap <- function(class, input) htmltools::tags$div(class = paste("cm-opt", class), input, help)
   switch(o$type,
     variables = {
       vars <- if (is.null(dataset)) character(0) else variables_by_measure(dataset, o$measures)
@@ -120,7 +122,7 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
       choices <- stats::setNames(vars, vars)
       if (!o$multiple) choices <- c(stats::setNames("", ""), choices)
       htmltools::tags$div(
-        class = "cm-opt cm-opt-variables",
+        class = "cm-opt cm-opt-full cm-opt-variables",
         shiny::selectizeInput(
           id, label, choices = choices, selected = value, multiple = o$multiple,
           options = list(
@@ -136,29 +138,41 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
           class = "cm-opt-measures",
           lapply(o$measures, function(m) htmltools::tags$span(class = paste0("cm-measure cm-measure-", m),
                                                               title = tr(paste0("measures.", m), lang)))
-        )
+        ),
+        help
       )
     },
-    checkbox = htmltools::tags$div(class = "cm-opt cm-opt-check", shiny::checkboxInput(id, label, value = isTRUE(value))),
-    choice = htmltools::tags$div(
-      class = "cm-opt",
-      shiny::radioButtons(id, label, selected = value,
-                          choiceNames = unname(lapply(o$choices, localize, lang = lang)),
-                          choiceValues = names(o$choices))
+    levels = {
+      of <- values[[o$of]]
+      lv <- if (!is.null(dataset) && length(of) == 1 && of %in% names(dataset$vars)) variable_levels(dataset, of) else character(0)
+      wrap("cm-opt-full cm-opt-levels", shiny::selectizeInput(
+        id, label, choices = lv, selected = value, multiple = TRUE,
+        options = list(maxItems = o$max, plugins = list("remove_button"),
+                       placeholder = tr("analysis.select_levels_placeholder", lang))
+      ))
+    },
+    checkbox = wrap("cm-opt-half cm-opt-check", shiny::checkboxInput(id, label, value = isTRUE(value))),
+    choice = wrap(
+      "cm-opt-full cm-opt-choice",
+      if (length(o$choices) > 3) {
+        shiny::selectInput(id, label, selected = value,
+                           choices = stats::setNames(names(o$choices), vapply(o$choices, localize, "", lang = lang)))
+      } else {
+        shiny::radioButtons(id, label, selected = value,
+                            choiceNames = unname(lapply(o$choices, localize, lang = lang)),
+                            choiceValues = names(o$choices))
+      }
     ),
-    text = htmltools::tags$div(
-      class = "cm-opt cm-opt-text",
-      shiny::textInput(id, label, value = value, placeholder = o$placeholder)
-    ),
-    number = htmltools::tags$div(
-      class = "cm-opt cm-opt-number",
-      shiny::numericInput(id, label, value = value,
-                          min = if (is.finite(o$min)) o$min else NA,
-                          max = if (is.finite(o$max)) o$max else NA,
-                          step = o$step)
-    )
+    text = wrap("cm-opt-full cm-opt-text", shiny::textInput(id, label, value = value, placeholder = o$placeholder)),
+    number = wrap("cm-opt-half cm-opt-number", shiny::numericInput(
+      id, label, value = value,
+      min = if (is.finite(o$min)) o$min else NA,
+      max = if (is.finite(o$max)) o$max else NA,
+      step = o$step
+    ))
   )
 }
+
 
 # JSON mínimo para pasar un objeto {nombre: medida} al navegador (evita una
 # dependencia solo para esto).

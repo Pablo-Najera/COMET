@@ -9,7 +9,8 @@ opt_variables(
   label,
   measures = c("continuous", "ordinal", "nominal"),
   multiple = TRUE,
-  required = TRUE
+  required = TRUE,
+  help = NULL
 )
 }
 \arguments{

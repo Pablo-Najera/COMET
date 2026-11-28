@@ -363,3 +363,12 @@ set_cell <- function(ds, row, variable, value) {
   ds$data[[variable]][row] <- if (nzchar(value)) value else NA_character_
   ds
 }
+
+#' Categorías de una variable, tal como las ven los análisis
+#' @inheritParams set_measure
+#' @export
+variable_levels <- function(ds, variable) {
+  check_var(ds, variable)
+  x <- variable_for_analysis(ds$data[[variable]], ds$vars[[variable]])
+  if (is.factor(x)) levels(x) else as.character(sort(unique(x[!is.na(x)])))
+}

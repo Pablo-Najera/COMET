@@ -4,7 +4,7 @@
 \alias{opt_choice}
 \title{Elección entre varias alternativas}
 \usage{
-opt_choice(id, label, choices, default = names(choices)[1])
+opt_choice(id, label, choices, default = names(choices)[1], help = NULL)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}

@@ -4,7 +4,7 @@ test_that("descriptivos coinciden con R base y con las f\u00f3rmulas de SPSS", {
   ds <- example_dataset()
   r <- run_analysis("descriptives", ds, list(
     vars = "ansiedad_post", split_by = "grupo", variance = TRUE, se = TRUE, skew = TRUE, kurt = TRUE,
-    shape_se = TRUE, quartiles = TRUE, ci = TRUE, shapiro = TRUE, lilliefors = TRUE))
+    shape_se = TRUE, quartiles = TRUE, ci = TRUE, shapiro = TRUE, lilliefors = TRUE, apa_report = TRUE))
   tab <- r$items[[1]]$data
   x <- ds$data$ansiedad_post[ds$data$grupo == "Control"]
   x <- x[!is.na(x)]
@@ -25,6 +25,9 @@ test_that("descriptivos coinciden con R base y con las f\u00f3rmulas de SPSS", {
   expect_equal(val(tab, "skew_se"), sqrt(6 * n * (n - 1) / ((n - 2) * (n + 1) * (n + 3))))
   # El informe APA se genera.
   expect_match(r$items[[1]]$report$text[1], "\\*M\\* = ")
+  # Sin marcar la opci\u00f3n, no hay informe.
+  r0 <- run_analysis("descriptives", ds, list(vars = "ansiedad_post"))
+  expect_null(r0$items[[1]]$report)
 })
 
 test_that("variables categ\u00f3ricas: solo estad\u00edsticos adecuados; ordinales con categor\u00edas", {
@@ -33,8 +36,17 @@ test_that("variables categ\u00f3ricas: solo estad\u00edsticos adecuados; ordinal
   tab <- r$items[[1]]$data
   expect_true(is.na(val(tab, "mean", 1)))
   expect_equal(val(tab, "median", 1), "Media")
-  expect_equal(val(tab, "mode", 2), "Mujer")
-  expect_true(is.na(val(tab, "median", 2)))
+  # Las nominales no entran en la tabla de estad\u00edsticos: su tabla de
+  # frecuencias sale autom\u00e1ticamente; la de la ordinal, solo si se pide.
+  expect_equal(nrow(tab), 1)
+  freq <- Filter(function(it) it$type == "table" && !is.null(it$data$value), r$items)
+  expect_length(freq, 1)
+  expect_true("Mujer" %in% freq[[1]]$data$value)
+  r2 <- run_analysis("descriptives", ds, list(vars = "satisfaccion", freq = TRUE))
+  fi <- Filter(function(it) it$type == "table" && !is.null(it$data$value), r2$items)[[1]]
+  ft <- fi$data
+  expect_equal(vapply(fi$columns, `[[`, "", "name"), c("value", "n", "n_cum", "pct", "pct_cum", "pct_valid"))
+  expect_equal(ft$n_cum[ft$value == "Alta"], sum(!is.na(analysis_data(ds)$satisfaccion)))
 })
 
 test_that("varias variables de separaci\u00f3n y total", {

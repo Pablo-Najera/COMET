@@ -274,3 +274,133 @@
     $(document).on('shown.bs.tab', function () { if (window.CometGrid) window.CometGrid.redraw(); });
   });
 })();
+
+/* Copiar tablas y figuras, y menú contextual de los análisis ---------------- */
+(function () {
+  'use strict';
+
+  function send(name, value) {
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(name, value, { priority: 'event' });
+  }
+
+  // HTML con estilos en línea (formato APA) que Word y otros editores
+  // respetan al pegar.
+  var FONT = "font-family:'Times New Roman',Times,serif;font-size:12pt;color:#000;";
+  function tableHtml(fig) {
+    var caption = fig.querySelector('figcaption');
+    var table = fig.querySelector('table');
+    var note = fig.querySelector('.res-table-note');
+    var rows = table.querySelectorAll('tr');
+    var nHead = table.querySelectorAll('thead tr').length;
+    var html = '';
+    if (caption) html += '<p style="' + FONT + 'font-style:italic;margin:0 0 6pt 0;">' + caption.innerHTML + '</p>';
+    html += '<table style="border-collapse:collapse;' + FONT + '">';
+    rows.forEach(function (tr, i) {
+      var last = i === rows.length - 1;
+      html += '<tr>';
+      tr.querySelectorAll('th,td').forEach(function (c) {
+        var right = c.classList.contains('num');
+        var st = FONT + 'padding:2pt 8pt;text-align:' + (right ? 'right' : 'left') + ';';
+        if (i === 0) st += 'border-top:1.5pt solid #000;';
+        if (i === nHead - 1) st += 'border-bottom:1pt solid #000;';
+        if (last) st += 'border-bottom:1.5pt solid #000;';
+        var tag = i < nHead ? 'th' : 'td';
+        if (tag === 'th') st += 'font-weight:normal;';
+        html += '<' + tag + ' style="' + st + '">' + c.innerHTML + '</' + tag + '>';
+      });
+      html += '</tr>';
+    });
+    html += '</table>';
+    if (note) html += '<p style="' + FONT + 'font-size:10pt;margin:6pt 0 0 0;">' + note.innerHTML + '</p>';
+    return html;
+  }
+  function tableText(fig) {
+    var out = [];
+    var caption = fig.querySelector('figcaption');
+    if (caption) out.push(caption.innerText);
+    fig.querySelectorAll('table tr').forEach(function (tr) {
+      out.push([].map.call(tr.querySelectorAll('th,td'), function (c) { return c.innerText.trim(); }).join('\t'));
+    });
+    var note = fig.querySelector('.res-table-note');
+    if (note) out.push(note.innerText);
+    return out.join('\n');
+  }
+
+  function writeHtml(html, text) {
+    if (window.ClipboardItem && navigator.clipboard.write) {
+      return navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' })
+      })]);
+    }
+    return navigator.clipboard.writeText(text);
+  }
+
+  function copyFigure(fig) {
+    var img = fig.querySelector('img');
+    return fetch(img.src).then(function (r) { return r.blob(); }).then(function (blob) {
+      return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    });
+  }
+
+  function flash(btn) {
+    var span = btn.querySelector('span');
+    var label = span.textContent;
+    span.textContent = btn.getAttribute('data-done');
+    btn.classList.add('is-done');
+    setTimeout(function () { span.textContent = label; btn.classList.remove('is-done'); }, 1500);
+  }
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.cm-copy-obj');
+    if (!btn) return;
+    ev.stopPropagation();
+    var fig = btn.closest('.res-copyable');
+    var job = fig.classList.contains('res-figure') ? copyFigure(fig) : writeHtml(tableHtml(fig), tableText(fig));
+    job.then(function () { flash(btn); });
+  }, true);
+
+  // Menú contextual de cada análisis: duplicar, copiar todo, eliminar.
+  var menu = null;
+  function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+  document.addEventListener('contextmenu', function (ev) {
+    var result = ev.target.closest('.cm-result');
+    if (!result) return;
+    ev.preventDefault();
+    closeMenu();
+    var doc = result.closest('.cm-document');
+    var id = result.getAttribute('data-id');
+    menu = document.createElement('div');
+    menu.className = 'cm-context-menu';
+    menu.innerHTML =
+      '<button type="button" data-act="duplicate"><i class="bi bi-copy"></i>' + doc.getAttribute('data-t-duplicate') + '</button>' +
+      '<button type="button" data-act="copyall"><i class="bi bi-clipboard"></i>' + doc.getAttribute('data-t-copyall') + '</button>' +
+      '<hr><button type="button" data-act="remove"><i class="bi bi-trash"></i>' + doc.getAttribute('data-t-remove') + '</button>';
+    menu.style.left = Math.min(ev.clientX, window.innerWidth - 260) + 'px';
+    menu.style.top = Math.min(ev.clientY, window.innerHeight - 140) + 'px';
+    document.body.appendChild(menu);
+    menu.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'duplicate') send('duplicate_instance', { id: id, nonce: Math.random() });
+      if (act === 'remove') send('remove_instance', id);
+      if (act === 'copyall') {
+        var parts = [], texts = [];
+        result.querySelectorAll('.res-copyable').forEach(function (f) {
+          if (f.classList.contains('res-table')) { parts.push(tableHtml(f)); texts.push(tableText(f)); }
+          else {
+            var img = f.querySelector('img'), cap = f.querySelector('figcaption');
+            parts.push((cap ? '<p style="' + FONT + 'font-style:italic;">' + cap.innerHTML + '</p>' : '') +
+                       '<img src="' + img.src + '" style="max-width:16cm;">');
+          }
+        });
+        writeHtml(parts.join('<p></p>'), texts.join('\n\n'));
+      }
+      closeMenu();
+    });
+  });
+  document.addEventListener('click', function (ev) { if (menu && !ev.target.closest('.cm-context-menu')) closeMenu(); });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeMenu(); });
+  document.addEventListener('scroll', closeMenu, true);
+})();

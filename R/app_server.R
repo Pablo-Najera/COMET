@@ -19,6 +19,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   selected_var <- shiny::reactiveVal(NULL)
   ids <- shiny::reactiveValues(analysis = character(0), visual = character(0))
   active <- shiny::reactiveValues(analysis = NULL, visual = NULL)
+  # Cambia cuando hay que volver a dibujar el panel de opciones (p. ej., al
+  # elegir una variable cuyas categorías se muestran en otra opción).
+  panel_rev <- shiny::reactiveValues(analysis = 0, visual = 0)
   st <- new.env(parent = emptyenv())
   st$inst <- list(); st$res <- list(); st$observers <- list(analysis = list(), visual = list())
   st$counter <- 0L; st$pending <- NULL
@@ -87,12 +90,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   }
   rerun_all <- function() for (id in names(st$inst)) compute(id)
 
-  add_analysis <- function(analysis_id) {
+  add_analysis <- function(analysis_id, options = NULL, after = NULL) {
     a <- get_analysis(analysis_id)
     area <- a$area
     st$counter <- st$counter + 1L
     id <- paste0("a", st$counter)
-    st$inst[[id]] <- list(id = id, analysis = analysis_id, area = area, options = default_options(a))
+    st$inst[[id]] <- list(id = id, analysis = analysis_id, area = area,
+                          options = if (is.null(options)) default_options(a) else options)
     st$res[[id]] <- shiny::reactiveVal(NULL)
     local({
       iid <- id
@@ -118,7 +122,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       })
     })
     compute(id)
-    ids[[area]] <- c(ids[[area]], id)
+    current <- ids[[area]]
+    pos <- if (!is.null(after) && after %in% current) match(after, current) else length(current)
+    ids[[area]] <- append(current, id, after = pos)
     active[[area]] <- id
     shiny::updateTabsetPanel(session, "view", view_of(area))
   }
@@ -333,6 +339,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (!is.null(inst)) active[[inst$area]] <- inst$id
   })
   shiny::observeEvent(input$remove_instance, remove_analysis(input$remove_instance))
+  shiny::observeEvent(input$duplicate_instance, {
+    src <- st$inst[[input$duplicate_instance$id]]
+    if (!is.null(src)) add_analysis(src$analysis, options = src$options, after = src$id)
+  })
   shiny::observeEvent(input$view_switch, shiny::updateTabsetPanel(session, "view", input$view_switch))
 
   shiny::observe({
@@ -365,6 +375,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             if (!identical(updated, current)) {
               st$inst[[id]]$options <- updated
               compute(id)
+              dependents <- Filter(function(x) identical(x$of, oid), flatten_options(a$options))
+              if (length(dependents)) panel_rev[[ar]] <- shiny::isolate(panel_rev[[ar]]) + 1
             }
           }
         )
@@ -613,6 +625,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       id <- active[[ar]]
       lang <- settings()$lang
       meta_rev()
+      panel_rev[[ar]]
       ds <- shiny::isolate(dataset())
       if (is.null(id) || is.null(st$inst[[id]])) {
         return(htmltools::tags$p(class = "cm-muted cm-pane-empty",
@@ -640,7 +653,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           tr(if (ar == "visual") "results.empty_visual" else "results.empty", lang)
         ))
       }
-      htmltools::tags$div(class = "cm-document", lapply(current, function(id) {
+      htmltools::tags$div(class = "cm-document",
+                          `data-t-duplicate` = tr("results.duplicate", lang),
+                          `data-t-remove` = tr("results.remove_analysis", lang),
+                          `data-t-copyall` = tr("results.copy_all", lang),
+                          lapply(current, function(id) {
         a <- get_analysis(st$inst[[id]]$analysis)
         htmltools::tags$article(
           class = "cm-result", `data-id` = id, `data-area` = ar,

@@ -4,7 +4,7 @@
 \alias{opt_checkbox}
 \title{Casilla de verificación}
 \usage{
-opt_checkbox(id, label, default = FALSE)
+opt_checkbox(id, label, default = FALSE, help = NULL)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}

@@ -4,7 +4,7 @@
 \alias{opt_text}
 \title{Campo de texto}
 \usage{
-opt_text(id, label, default = "", placeholder = NULL)
+opt_text(id, label, default = "", placeholder = NULL, help = NULL)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
