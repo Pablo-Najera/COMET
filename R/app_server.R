@@ -1,43 +1,90 @@
 # Servidor de la aplicación ----------------------------------------------------
 #
 # Estado:
-#   dataset()   conjunto de datos activo (comet_dataset) o NULL
-#   settings()  idioma, decimales y otras preferencias
-#   ids()       identificadores de los análisis abiertos, en orden
-#   active()    análisis cuyas opciones se muestran
-#   st$inst     definición y opciones de cada análisis abierto
-#   st$res      resultado de cada análisis (un reactiveVal por análisis)
+#   dataset()       conjunto de datos activo (comet_dataset) o NULL
+#   meta_rev()      contador que cambia cuando cambia la estructura de los
+#                   datos (variables, nombres, medidas, etiquetas), pero no
+#                   al editar celdas
+#   selected_var()  variable que se muestra en el editor de variables
+#   settings()      idioma, decimales y otras preferencias
+#   ids, active     análisis abiertos y activo en cada área
+#                   ("analysis" y "visual")
+#   st$inst, st$res definición/opciones y resultado de cada análisis
 
 app_server <- function(input, output, session, initial = NULL, lang = "es") {
+  areas <- c("analysis", "visual")
   settings <- shiny::reactiveVal(utils::modifyList(default_settings(), list(lang = lang, show_syntax = FALSE)))
   dataset <- shiny::reactiveVal(initial)
-  ids <- shiny::reactiveVal(character(0))
-  active <- shiny::reactiveVal(NULL)
+  meta_rev <- shiny::reactiveVal(0)
+  selected_var <- shiny::reactiveVal(NULL)
+  ids <- shiny::reactiveValues(analysis = character(0), visual = character(0))
+  active <- shiny::reactiveValues(analysis = NULL, visual = NULL)
   st <- new.env(parent = emptyenv())
-  st$inst <- list(); st$res <- list(); st$observers <- list(); st$counter <- 0L
-  st$pending <- NULL
+  st$inst <- list(); st$res <- list(); st$observers <- list(analysis = list(), visual = list())
+  st$counter <- 0L; st$pending <- NULL
 
   L <- function(key, ...) tr(key, settings()$lang, ...)
+  view_of <- function(area) if (area == "analysis") "analyses" else "visual"
 
-  # Ejecución de análisis ----------------------------------------------------
+  # Hoja de datos ---------------------------------------------------------------
+  grid_payload <- function(ds, lang) {
+    vars <- ds$vars
+    fields <- sprintf("f%d", seq_along(vars))
+    list(
+      n = nrow(ds$data),
+      columns = unname(Map(function(v, f) list(
+        field = f, name = v$name, label = v$label, measure = v$measure, type = v$type,
+        labels = if (nrow(v$values)) as.list(stats::setNames(v$values$label, v$values$value)) else NULL,
+        missing = I(as.character(v$missing))
+      ), vars, fields)),
+      data = stats::setNames(lapply(ds$data, function(x) I(x)), fields),
+      texts = lapply(stats::setNames(nm = c("insert_variable", "delete_variable", "insert_case", "delete_case",
+                                            "edit_variable", "new_column")),
+                     function(k) tr(paste0("data.", k), lang))
+    )
+  }
+  push_grid <- function(ds = shiny::isolate(dataset())) {
+    if (is.null(ds)) session$sendCustomMessage("grid-clear", list())
+    else session$sendCustomMessage("grid-load", grid_payload(ds, shiny::isolate(settings()$lang)))
+  }
+  # Guarda los cambios en los datos. Con structural = TRUE se avisa a los
+  # paneles que dependen de las variables y se vuelve a enviar la hoja.
+  commit <- function(ds, structural = FALSE) {
+    dataset(ds)
+    if (structural) {
+      meta_rev(shiny::isolate(meta_rev()) + 1)
+      push_grid(ds)
+      clean_options(ds)
+    }
+  }
+  clean_options <- function(ds) {
+    for (id in names(st$inst)) {
+      a <- get_analysis(st$inst[[id]]$analysis)
+      st$inst[[id]]$options <- resolve_options(a, st$inst[[id]]$options, ds)
+    }
+  }
+
+  # Ejecución de análisis ---------------------------------------------------------
   compute <- function(id) {
     inst <- st$inst[[id]]
     s <- shiny::isolate(settings())
     ds <- shiny::isolate(dataset())
-    res <- if (is.null(ds)) {
+    a <- get_analysis(inst$analysis)
+    res <- if (is.null(ds) && a$status == "available") {
       results(note(tr("results.no_data", s$lang)))
     } else {
       run_analysis(inst$analysis, ds, inst$options, lang = s$lang, settings = s)
     }
     st$res[[id]](res)
   }
-  rerun_all <- function() for (id in shiny::isolate(ids())) compute(id)
+  rerun_all <- function() for (id in names(st$inst)) compute(id)
 
   add_analysis <- function(analysis_id) {
+    a <- get_analysis(analysis_id)
+    area <- a$area
     st$counter <- st$counter + 1L
     id <- paste0("a", st$counter)
-    a <- get_analysis(analysis_id)
-    st$inst[[id]] <- list(id = id, analysis = analysis_id, options = default_options(a))
+    st$inst[[id]] <- list(id = id, analysis = analysis_id, area = area, options = default_options(a))
     st$res[[id]] <- shiny::reactiveVal(NULL)
     local({
       iid <- id
@@ -51,7 +98,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                           analysis_syntax(st$inst[[iid]]$analysis, r$options)), collapse = "\n")
           htmltools::tags$div(
             class = "cm-syntax",
-            htmltools::tags$div(class = "cm-syntax-head", tr("analysis.syntax", s$lang),
+            htmltools::tags$div(class = "cm-syntax-head",
+                                htmltools::tags$span(htmltools::tags$i(class = "bi bi-code-slash"), tr("analysis.syntax", s$lang)),
                                 htmltools::tags$button(class = "cm-copy", type = "button",
                                                        `data-done` = tr("analysis.copied", s$lang),
                                                        tr("analysis.copy", s$lang))),
@@ -62,27 +110,32 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       })
     })
     compute(id)
-    ids(c(ids(), id))
-    active(id)
-    shiny::updateTabsetPanel(session, "view", "analyses")
+    ids[[area]] <- c(ids[[area]], id)
+    active[[area]] <- id
+    shiny::updateTabsetPanel(session, "view", view_of(area))
   }
 
   remove_analysis <- function(id) {
-    if (!id %in% ids()) return()
+    inst <- st$inst[[id]]
+    if (is.null(inst)) return()
+    area <- inst$area
     st$inst[[id]] <- NULL; st$res[[id]] <- NULL
-    ids(setdiff(ids(), id))
-    if (identical(active(), id)) active(if (length(ids())) utils::tail(ids(), 1) else NULL)
+    ids[[area]] <- setdiff(ids[[area]], id)
+    if (identical(active[[area]], id)) active[[area]] <- if (length(ids[[area]])) utils::tail(ids[[area]], 1) else NULL
   }
 
-  # Datos ---------------------------------------------------------------------
+  # Datos: abrir ------------------------------------------------------------------
   load_dataset <- function(ds) {
-    for (id in ids()) remove_analysis(id)
-    dataset(ds)
-    shiny::showNotification(L("data.loaded", name = ds$name, n = nrow(ds$data), nvars = ncol(ds$data)),
-                            type = "message", duration = 4)
+    for (id in names(st$inst)) remove_analysis(id)
+    selected_var(NULL)
+    commit(ds, structural = TRUE)
+    if (ncol(ds$data)) {
+      shiny::showNotification(L("data.loaded", name = ds$name, n = nrow(ds$data), nvars = ncol(ds$data)),
+                              type = "message", duration = 4)
+    }
   }
   request_dataset <- function(ds) {
-    if (length(ids())) {
+    if (length(st$inst)) {
       st$pending <- ds
       shiny::showModal(shiny::modalDialog(
         title = L("data.replace_title"), L("data.replace_text"),
@@ -98,7 +151,6 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (!is.null(st$pending)) load_dataset(st$pending)
     st$pending <- NULL
   })
-
   shiny::observeEvent(input$file, {
     f <- input$file
     ds <- tryCatch(
@@ -112,72 +164,260 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     )
     if (!is.null(ds)) request_dataset(ds)
   })
-  shiny::observeEvent(input$load_example, request_dataset(example_dataset()))
 
-  shiny::observeEvent(input$set_measure, {
-    ds <- dataset(); req_var <- input$set_measure$var; m <- input$set_measure$measure
-    shiny::req(ds, req_var %in% names(ds$data), m %in% measure_types())
-    new <- tryCatch(set_measure(ds, req_var, m), comet_not_numeric = function(e) NULL)
-    if (is.null(new)) {
-      shiny::showNotification(L("data.measure_error", var = req_var), type = "error")
-      dataset(NULL); dataset(ds)  # vuelve a dibujar el selector con el valor anterior
-      return()
-    }
-    dataset(new)
-    # Las opciones pueden contener variables que ya no son del tipo admitido.
-    for (id in ids()) {
-      a <- get_analysis(st$inst[[id]]$analysis)
-      st$inst[[id]]$options <- resolve_options(a, st$inst[[id]]$options, new)
-    }
-    rerun_all()
+  shiny::observeEvent(input$ribbon_action, {
+    action <- input$ribbon_action$action
+    ds <- dataset()
+    switch(action,
+      example = request_dataset(example_dataset()),
+      blank = request_dataset(comet_dataset(data.frame(), name = L("data.untitled"))),
+      new_variable = if (!is.null(ds)) {
+        ds <- add_variable(ds)
+        commit(ds, structural = TRUE)
+        select_and_focus(utils::tail(names(ds$vars), 1))
+      },
+      new_case = if (!is.null(ds)) commit(add_rows(ds, 1), structural = TRUE),
+      assistant = show_assistant()
+    )
   })
 
-  # Análisis: alta, selección y opciones --------------------------------------
-  shiny::observeEvent(input$new_analysis, add_analysis(input$new_analysis))
+  select_and_focus <- function(var) {
+    selected_var(var)
+    session$onFlushed(function() session$sendCustomMessage("focus-var-name", list()), once = TRUE)
+  }
+
+  # Datos: edición en la hoja -------------------------------------------------------
+  shiny::observeEvent(input$grid_edits, {
+    ds <- dataset()
+    shiny::req(ds)
+    edits <- input$grid_edits$edits
+    n_before <- nrow(ds$data)
+    types_before <- vapply(ds$vars, `[[`, "", "type")
+    cells <- list()
+    for (e in edits) {
+      row <- as.integer(e$row); var <- e$var
+      if (is.na(row) || row < 1 || !var %in% names(ds$vars)) next
+      new <- tryCatch(set_cell(ds, row, var, e$value), comet_not_numeric = function(err) {
+        shiny::showNotification(L("data.cell_error", var = var, value = e$value), type = "error")
+        NULL
+      })
+      if (!is.null(new)) ds <- new
+      field <- paste0("f", match(var, names(ds$vars)))
+      value <- if (row <= nrow(ds$data)) ds$data[[var]][row] else NA
+      cells[[length(cells) + 1]] <- list(row = row, field = field, value = if (is.na(value)) NULL else value)
+    }
+    types_after <- vapply(ds$vars, `[[`, "", "type")
+    if (!identical(types_before, types_after)) {
+      commit(ds, structural = TRUE)
+    } else {
+      commit(ds)
+      session$sendCustomMessage("grid-update", list(cells = cells, n = nrow(ds$data)))
+      if (nrow(ds$data) != n_before) meta_rev(meta_rev() + 1)
+    }
+  })
+
+  shiny::observeEvent(input$grid_action, {
+    ds <- dataset()
+    shiny::req(ds)
+    a <- input$grid_action
+    switch(a$action,
+      insert_variable = {
+        pos <- match(a$var, names(ds$vars))
+        ds <- add_variable(ds, after = pos - 1)
+        commit(ds, structural = TRUE)
+        select_and_focus(names(ds$vars)[pos])
+      },
+      delete_variable = {
+        commit(remove_variables(ds, a$var), structural = TRUE)
+        if (identical(selected_var(), a$var)) selected_var(NULL)
+      },
+      insert_case = commit(insert_rows(ds, as.integer(a$row)), structural = TRUE),
+      delete_case = commit(remove_rows(ds, as.integer(a$row)), structural = TRUE),
+      new_variable_with_value = {
+        value <- a$value
+        measure <- if (!is.na(parse_numbers(value))) "continuous" else "nominal"
+        ds <- add_variable(ds, measure = measure)
+        name <- utils::tail(names(ds$vars), 1)
+        ds <- set_cell(ds, as.integer(a$row), name, value)
+        commit(ds, structural = TRUE)
+        selected_var(name)
+      }
+    )
+  })
+
+  shiny::observeEvent(input$grid_selected, {
+    ds <- dataset()
+    if (!is.null(ds) && input$grid_selected %in% names(ds$vars)) selected_var(input$grid_selected)
+  })
+
+  # Datos: editor de variables ------------------------------------------------------
+  shiny::observeEvent(input$var_edit, {
+    ds <- dataset()
+    e <- input$var_edit
+    shiny::req(ds, e$var %in% names(ds$vars))
+    fail <- function(key) {
+      shiny::showNotification(L(key, var = e$var), type = "error")
+      meta_rev(meta_rev() + 1)  # vuelve a dibujar el editor con los valores guardados
+      NULL
+    }
+    new <- tryCatch(
+      switch(e$field,
+        name = rename_variable(ds, e$var, e$value),
+        label = set_variable_info(ds, e$var, label = e$value),
+        measure = set_measure(ds, e$var, e$value),
+        values = {
+          rows <- e$value
+          values <- data.frame(
+            value = vapply(rows, function(r) as.character(r$value %||% ""), ""),
+            label = vapply(rows, function(r) as.character(r$label %||% ""), ""),
+            stringsAsFactors = FALSE
+          )
+          set_variable_info(ds, e$var, values = values)
+        },
+        missing = set_variable_info(ds, e$var, missing = strsplit(e$value, "[;[:space:]]+")[[1]]),
+        fill_values = {
+          v <- ds$vars[[e$var]]
+          x <- ds$data[[e$var]]
+          present <- unique(as.character(x[!is.na(x) & !(as.character(x) %in% v$missing)]))
+          present <- present[nzchar(trimws(present))]
+          present <- if (v$type == "numeric") present[order(as.numeric(present))] else sort(present)
+          extra <- setdiff(present, v$values$value)
+          set_variable_info(ds, e$var, values = rbind(v$values, data.frame(value = extra, label = extra)))
+        },
+        NULL
+      ),
+      comet_bad_name = function(err) fail("variable.name_error"),
+      comet_not_numeric = function(err) fail(if (e$field == "measure") "data.measure_error" else "variable.numeric_error")
+    )
+    if (is.null(new)) return()
+    if (e$field == "name") {
+      new_name <- names(new$vars)[match(e$var, names(ds$vars))]
+      for (id in names(st$inst)) {
+        st$inst[[id]]$options <- lapply(st$inst[[id]]$options, function(o) {
+          if (is.character(o)) o[o == e$var] <- new_name
+          o
+        })
+      }
+      selected_var(new_name)
+    }
+    commit(new, structural = TRUE)
+  })
+
+  # Los análisis se recalculan cuando cambian los datos (con una pequeña espera
+  # para no recalcular con cada pulsación al editar).
+  data_changed <- shiny::debounce(shiny::reactive({ dataset(); meta_rev() }), 400)
+  shiny::observeEvent(data_changed(), ignoreInit = TRUE, rerun_all())
+
+  # Análisis: alta, selección y opciones ----------------------------------------------
+  shiny::observeEvent(input$new_analysis, {
+    id <- input$new_analysis$id
+    a <- tryCatch(get_analysis(id), error = function(e) NULL)
+    shiny::req(a)
+    shiny::removeModal()
+    if (a$status != "available") {
+      shiny::showNotification(L("results.planned"), type = "message", duration = 3)
+      return()
+    }
+    add_analysis(id)
+  })
   shiny::observeEvent(input$select_instance, {
-    if (input$select_instance %in% ids()) active(input$select_instance)
+    inst <- st$inst[[input$select_instance]]
+    if (!is.null(inst)) active[[inst$area]] <- inst$id
   })
   shiny::observeEvent(input$remove_instance, remove_analysis(input$remove_instance))
   shiny::observeEvent(input$view_switch, shiny::updateTabsetPanel(session, "view", input$view_switch))
 
   shiny::observe({
-    session$sendCustomMessage("comet-active", list(id = active(), view = input$view))
+    session$sendCustomMessage("comet-active", list(analysis = active$analysis, visual = active$visual))
   })
 
-  # Un observador por opción del análisis activo. Se crean al cambiar de
-  # análisis activo y se destruyen al cambiar otra vez.
-  shiny::observeEvent(list(active(), dataset(), settings()$lang), ignoreNULL = FALSE, {
-    for (o in st$observers) o$destroy()
-    st$observers <- list()
-    id <- active()
-    if (is.null(id) || is.null(st$inst[[id]])) return()
-    a <- get_analysis(st$inst[[id]]$analysis)
-    for (option in flatten_options(a$options)) local({
-      opt <- option
-      oid <- opt$id
-      iid <- option_input_id(id, oid)
-      st$observers[[length(st$observers) + 1]] <- shiny::observeEvent(
-        input[[iid]], ignoreInit = TRUE, ignoreNULL = FALSE, {
-          if (is.null(st$inst[[id]])) return()
-          value <- input[[iid]]
-          if (opt$type == "variables" && is.null(value)) value <- character(0)
-          if (opt$type == "variables") value <- value[nzchar(value)]
-          current <- st$inst[[id]]$options
-          updated <- current
-          updated[[oid]] <- value
-          updated <- resolve_options(a, updated, dataset())
-          if (!identical(updated, current)) {
-            st$inst[[id]]$options <- updated
-            compute(id)
+  # Un observador por opción del análisis activo de cada área. Se rehacen al
+  # cambiar de análisis activo o de idioma, o la estructura de los datos.
+  for (area in areas) local({
+    ar <- area
+    shiny::observeEvent(list(active[[ar]], meta_rev(), settings()$lang), ignoreNULL = FALSE, {
+      for (o in st$observers[[ar]]) o$destroy()
+      st$observers[[ar]] <- list()
+      id <- active[[ar]]
+      if (is.null(id) || is.null(st$inst[[id]])) return()
+      a <- get_analysis(st$inst[[id]]$analysis)
+      for (option in flatten_options(a$options)) local({
+        opt <- option
+        oid <- opt$id
+        iid <- option_input_id(id, oid)
+        st$observers[[ar]][[length(st$observers[[ar]]) + 1]] <- shiny::observeEvent(
+          input[[iid]], ignoreInit = TRUE, ignoreNULL = FALSE, {
+            if (is.null(st$inst[[id]])) return()
+            value <- input[[iid]]
+            if (opt$type == "variables") value <- as.character(value)[nzchar(as.character(value))]
+            current <- st$inst[[id]]$options
+            updated <- current
+            updated[[oid]] <- value
+            updated <- resolve_options(a, updated, shiny::isolate(dataset()))
+            if (!identical(updated, current)) {
+              st$inst[[id]]$options <- updated
+              compute(id)
+            }
           }
-        }
-      )
+        )
+      })
     })
   })
 
-  shiny::observeEvent(settings()$lang, ignoreInit = TRUE, rerun_all())
+  # Buscador: se envía el índice al navegador al empezar y al cambiar de idioma.
+  shiny::observe({
+    lang <- settings()$lang
+    for (ar in areas) {
+      session$sendCustomMessage("search-index", list(
+        area = ar, items = search_index(lang, ar),
+        texts = list(empty = tr("toolbar.search_empty", lang), soon = tr("menu.soon", lang))
+      ))
+    }
+  })
 
-  # Ajustes -------------------------------------------------------------------
+  shiny::observeEvent(settings()$lang, ignoreInit = TRUE, {
+    rerun_all()
+    push_grid()
+  })
+
+  # Asistente "¿Qué gráfico uso?" ------------------------------------------------------
+  show_assistant <- function() {
+    cases <- names(assistant_map())
+    shiny::showModal(shiny::modalDialog(
+      title = htmltools::tagList(htmltools::tags$i(class = "bi bi-signpost-split"), " ", L("assistant.title")),
+      size = "l", easyClose = TRUE,
+      htmltools::tags$p(class = "cm-muted", L("assistant.intro")),
+      htmltools::tags$div(
+        class = "cm-assistant",
+        shiny::radioButtons("assistant_case", NULL, choiceNames = lapply(cases, function(k) L(paste0("assistant.", k))),
+                            choiceValues = cases, selected = cases[1]),
+        shiny::uiOutput("assistant_suggestions")
+      ),
+      footer = shiny::modalButton(L("common.close"))
+    ))
+  }
+  output$assistant_suggestions <- shiny::renderUI({
+    shiny::req(input$assistant_case)
+    lang <- settings()$lang
+    charts <- assistant_map()[[input$assistant_case]]
+    htmltools::tagList(
+      htmltools::tags$h4(tr("assistant.suggested", lang)),
+      htmltools::tags$div(class = "cm-suggestions", lapply(charts, function(cid) {
+        a <- get_analysis(cid)
+        ok <- a$status == "available"
+        htmltools::tags$button(
+          type = "button", class = paste("cm-suggestion", if (ok) "cm-new-analysis" else "is-disabled"),
+          `data-analysis` = cid,
+          htmltools::tags$i(class = paste0("bi bi-", menu_icon(a$menu))),
+          htmltools::tags$span(localize(a$title, lang)),
+          htmltools::tags$small(tr(paste0("menu.", a$menu), lang)),
+          if (!ok) htmltools::tags$span(class = "cm-badge", tr("menu.soon", lang))
+        )
+      }))
+    )
+  })
+
+  # Ajustes ---------------------------------------------------------------------------
   shiny::observeEvent(input$open_settings, {
     s <- settings()
     shiny::showModal(shiny::modalDialog(
@@ -198,7 +438,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     clamp <- function(x, lo, hi, def) { x <- suppressWarnings(as.integer(x)); if (is.na(x)) def else min(max(x, lo), hi) }
     s <- settings()
     settings(utils::modifyList(s, list(
-      lang = if (input$set_lang %in% comet_languages()) input$set_lang else s$lang,
+      lang = if (isTRUE(input$set_lang %in% comet_languages())) input$set_lang else s$lang,
       decimals = clamp(input$set_decimals, 0, 6, s$decimals),
       p_decimals = clamp(input$set_p_decimals, 2, 6, s$p_decimals),
       show_syntax = isTRUE(input$set_syntax)
@@ -206,164 +446,291 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     shiny::removeModal()
   })
 
-  # Salidas -------------------------------------------------------------------
-  output$subtitle <- shiny::renderUI(L("app.subtitle"))
-
+  # Salidas: cabecera y cintas -----------------------------------------------------------
   output$header_tabs <- shiny::renderUI({
     view <- if (is.null(input$view)) "data" else input$view
-    lapply(c("data", "analyses"), function(v) {
+    tabs <- c(data = "table", analyses = "calculator", visual = "bar-chart-line")
+    lapply(names(tabs), function(v) {
       htmltools::tags$button(
-        type = "button", class = paste("cm-tab", if (view == v) "is-active"),
-        `data-view` = v, L(paste0("tabs.", v))
+        type = "button", class = paste("cm-tab", if (view == v) "is-active"), `data-view` = v,
+        htmltools::tags$i(class = paste0("bi bi-", tabs[[v]])), L(paste0("tabs.", v))
       )
     })
   })
 
   output$header_actions <- shiny::renderUI({
-    shiny::actionButton("open_settings", L("toolbar.settings"), icon = NULL, class = "cm-btn cm-btn-ghost")
-  })
-
-  output$data_toolbar <- shiny::renderUI({
-    soon <- function(key) htmltools::tags$button(type = "button", class = "cm-btn", disabled = NA,
-                                                 title = L("toolbar.soon"), L(key))
-    htmltools::tagList(
-      htmltools::tags$div(
-        class = "cm-file",
-        shiny::fileInput("file", NULL, accept = paste0(".", supported_extensions()),
-                         buttonLabel = L("toolbar.open"), placeholder = L("toolbar.open_placeholder"))
-      ),
-      shiny::actionButton("load_example", L("toolbar.example"), class = "cm-btn"),
-      htmltools::tags$span(class = "cm-sep"),
-      soon("toolbar.compute"), soon("toolbar.recode"), soon("toolbar.filter")
+    htmltools::tags$button(
+      id = "open_settings", type = "button", class = "btn action-button cm-iconbtn",
+      title = L("toolbar.settings"), `aria-label` = L("toolbar.settings"),
+      htmltools::tags$i(class = "bi bi-gear")
     )
   })
 
-  output$analysis_toolbar <- shiny::renderUI({
-    lang <- settings()$lang
-    all <- list_analyses()
-    groups <- unique(c(menu_groups(), vapply(all, `[[`, "", "menu")))
-    lapply(groups, function(g) {
-      members <- Filter(function(a) a$menu == g, all)
-      title <- if (g %in% menu_groups()) tr(paste0("menu.", g), lang)
-        else localize(members[[1]]$menu_title %||% g, lang)
-      htmltools::tags$div(
-        class = "dropdown cm-menu",
-        htmltools::tags$button(
-          type = "button", class = "cm-btn dropdown-toggle", `data-bs-toggle` = "dropdown",
-          `aria-expanded` = "false", title
+  rbtn <- function(icon, label, action = NULL, class = "", disabled = FALSE, title = NULL, ...) {
+    htmltools::tags$button(
+      type = "button", class = paste("cm-rbtn", if (!is.null(action)) "cm-ribbon-action", class),
+      `data-action` = action, disabled = if (disabled) NA else NULL, title = title, ...,
+      htmltools::tags$i(class = paste0("bi bi-", icon)), htmltools::tags$span(label)
+    )
+  }
+  rgroup <- function(...) htmltools::tags$div(class = "cm-rgroup", ...)
+
+  output$ribbon_data <- shiny::renderUI({
+    has_data <- !is.null(dataset())
+    soon <- L("toolbar.soon")
+    htmltools::tagList(
+      rgroup(
+        htmltools::tags$label(
+          class = "cm-rbtn", title = L("toolbar.open"),
+          htmltools::tags$i(class = "bi bi-folder2-open"), htmltools::tags$span(L("toolbar.open")),
+          htmltools::tags$input(id = "file", type = "file", class = "cm-file-input",
+                                accept = paste0(".", supported_extensions(), collapse = ","))
         ),
-        htmltools::tags$ul(
-          class = "dropdown-menu",
-          if (length(members)) lapply(members, function(a) htmltools::tags$li(
-            htmltools::tags$button(type = "button", class = "dropdown-item cm-new-analysis",
-                                   `data-analysis` = a$id, localize(a$title, lang))
-          )) else htmltools::tags$li(htmltools::tags$span(class = "dropdown-item disabled", tr("menu.empty", lang)))
+        rbtn("journal-text", L("toolbar.example"), "example"),
+        rbtn("file-earmark-plus", L("app.new_sheet"), "blank")
+      ),
+      rgroup(
+        rbtn("layout-split", L("toolbar.new_variable"), "new_variable", disabled = !has_data),
+        rbtn("distribute-vertical", L("toolbar.new_case"), "new_case", disabled = !has_data)
+      ),
+      rgroup(
+        htmltools::tags$button(type = "button", class = "cm-rbtn cm-toggle-labels", `aria-pressed` = "false",
+                               htmltools::tags$i(class = "bi bi-tags"), htmltools::tags$span(L("toolbar.value_labels")))
+      ),
+      rgroup(
+        rbtn("calculator", L("toolbar.compute"), disabled = TRUE, title = soon),
+        rbtn("arrow-left-right", L("toolbar.recode"), disabled = TRUE, title = soon),
+        rbtn("funnel", L("toolbar.filter"), disabled = TRUE, title = soon)
+      )
+    )
+  })
+
+  ribbon_for <- function(area) {
+    lang <- settings()$lang
+    all <- list_analyses(area)
+    groups <- unique(c(names(menu_groups())[menu_groups() == area], vapply(all, `[[`, "", "menu")))
+    groups <- groups[groups %in% vapply(all, `[[`, "", "menu")]
+    menus <- lapply(groups, function(g) {
+      members <- Filter(function(a) a$menu == g, all)
+      title <- if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang)
+        else localize(members[[1]]$menu_title %||% g, lang)
+      icon <- htmltools::tags$i(class = paste0("bi bi-", menu_icon(g)))
+      if (length(members) == 1) {
+        a <- members[[1]]
+        return(htmltools::tags$button(
+          type = "button", class = paste("cm-rbtn", if (a$status == "available") "cm-new-analysis" else "is-planned"),
+          `data-analysis` = a$id, icon, htmltools::tags$span(title)
+        ))
+      }
+      htmltools::tags$div(
+        class = "dropdown",
+        htmltools::tags$button(type = "button", class = "cm-rbtn", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+                               icon, htmltools::tags$span(title, htmltools::tags$i(class = "bi bi-chevron-down cm-caret"))),
+        htmltools::tags$ul(class = "dropdown-menu", lapply(members, function(a) {
+          ok <- a$status == "available"
+          htmltools::tags$li(htmltools::tags$button(
+            type = "button", class = paste("dropdown-item", if (ok) "cm-new-analysis" else "is-planned"),
+            `data-analysis` = a$id, disabled = if (ok) NULL else NA,
+            localize(a$title, lang),
+            if (!ok) htmltools::tags$span(class = "cm-badge", tr("menu.soon", lang))
+          ))
+        }))
+      )
+    })
+    htmltools::tagList(
+      rgroup(menus),
+      if (area == "visual") rgroup(rbtn("signpost-split", tr("toolbar.assistant", lang), "assistant")),
+      htmltools::tags$div(
+        class = "cm-search",
+        htmltools::tags$i(class = "bi bi-search"),
+        htmltools::tags$input(type = "search", class = "cm-search-input", `data-area` = area,
+                              placeholder = tr(if (area == "visual") "toolbar.search_visual" else "toolbar.search", lang),
+                              autocomplete = "off", `aria-label` = tr("toolbar.search", lang)),
+        htmltools::tags$div(class = "cm-search-results", hidden = NA)
+      )
+    )
+  }
+  output$ribbon_analysis <- shiny::renderUI(ribbon_for("analysis"))
+  output$ribbon_visual <- shiny::renderUI(ribbon_for("visual"))
+
+  # Salidas: vista de datos ---------------------------------------------------------------
+  output$welcome <- shiny::renderUI({
+    if (!is.null(dataset())) return(NULL)
+    htmltools::tags$div(
+      class = "cm-welcome",
+      htmltools::tags$img(src = "comet-www/favicon.png", alt = ""),
+      htmltools::tags$h2(L("app.welcome_title")),
+      htmltools::tags$p(L("app.welcome_text")),
+      htmltools::tags$div(
+        class = "cm-welcome-actions",
+        htmltools::tags$button(type = "button", class = "btn btn-primary cm-ribbon-action", `data-action` = "open",
+                               htmltools::tags$i(class = "bi bi-folder2-open"), " ", L("toolbar.open")),
+        htmltools::tags$button(type = "button", class = "btn btn-outline-secondary cm-ribbon-action", `data-action` = "example",
+                               htmltools::tags$i(class = "bi bi-journal-text"), " ", L("toolbar.example")),
+        htmltools::tags$button(type = "button", class = "btn btn-outline-secondary cm-ribbon-action", `data-action` = "blank",
+                               htmltools::tags$i(class = "bi bi-file-earmark-plus"), " ", L("app.new_sheet"))
+      )
+    )
+  })
+
+  shiny::outputOptions(output, "welcome", suspendWhenHidden = FALSE)
+
+  output$status_data <- shiny::renderUI({
+    ds <- dataset()
+    if (is.null(ds)) return(htmltools::tags$span(L("data.no_data")))
+    htmltools::tagList(
+      htmltools::tags$span(htmltools::tags$i(class = "bi bi-database"), ds$name),
+      htmltools::tags$span(L("data.cases", n = nrow(ds$data))),
+      htmltools::tags$span(L("data.variables_count", n = ncol(ds$data)))
+    )
+  })
+
+  output$variable_panel <- shiny::renderUI({
+    meta_rev()
+    ds <- dataset()
+    lang <- settings()$lang
+    var <- selected_var()
+    head <- htmltools::tags$div(class = "cm-pane-head", htmltools::tags$i(class = "bi bi-sliders"),
+                                tr("variable.title", lang))
+    if (is.null(ds) || is.null(var) || !var %in% names(ds$vars)) {
+      return(htmltools::tagList(head, htmltools::tags$p(class = "cm-muted cm-pane-empty", tr("variable.none", lang))))
+    }
+    htmltools::tagList(head, variable_editor(ds, var, lang))
+  })
+
+  # Salidas: opciones y resultados de cada área -------------------------------------------
+  for (area in areas) local({
+    ar <- area
+    output[[paste0("options_", ar)]] <- shiny::renderUI({
+      id <- active[[ar]]
+      lang <- settings()$lang
+      meta_rev()
+      ds <- shiny::isolate(dataset())
+      if (is.null(id) || is.null(st$inst[[id]])) {
+        return(htmltools::tags$p(class = "cm-muted cm-pane-empty",
+                                 tr(if (ar == "visual") "analysis.no_active_visual" else "analysis.no_active", lang)))
+      }
+      inst <- st$inst[[id]]
+      a <- get_analysis(inst$analysis)
+      htmltools::tagList(
+        htmltools::tags$div(class = "cm-pane-head", htmltools::tags$i(class = "bi bi-sliders"),
+                            tr("analysis.options", lang)),
+        htmltools::tags$div(
+          class = "cm-options-body",
+          htmltools::tags$h2(class = "cm-options-title", localize(a$title, lang)),
+          lapply(a$options, build_option_ui, instance = id, values = inst$options, dataset = ds, lang = lang)
         )
       )
     })
-  })
-
-  output$data_grid <- shiny::renderUI({
-    ds <- dataset()
-    if (is.null(ds)) {
-      return(htmltools::tags$div(
-        class = "cm-welcome",
-        htmltools::tags$img(src = "comet-www/favicon.png", alt = ""),
-        htmltools::tags$h2(L("app.welcome_title")),
-        htmltools::tags$p(L("app.welcome_text"))
-      ))
-    }
-    htmltools::tagList(
-      htmltools::tags$div(class = "cm-data-title", htmltools::tags$strong(ds$name),
-                          htmltools::tags$span(L("data.cases", n = nrow(ds$data)))),
-      DT::DTOutput("data_table")
-    )
-  })
-
-  output$data_table <- DT::renderDT({
-    ds <- dataset()
-    shiny::req(ds)
-    lang <- settings()$lang
-    DT::datatable(
-      ds$data, rownames = TRUE, selection = "none", class = "compact cell-border",
-      options = list(
-        pageLength = 50, lengthChange = FALSE, scrollX = TRUE, searching = FALSE, ordering = FALSE,
-        language = if (lang == "es") list(
-          info = "Casos _START_ a _END_ de _TOTAL_",
-          paginate = list(previous = "Anterior", `next` = "Siguiente")
-        ) else list()
-      )
-    )
-  }, server = TRUE)
-
-  output$variables_panel <- shiny::renderUI({
-    ds <- dataset()
-    lang <- settings()$lang
-    if (is.null(ds)) return(htmltools::tags$p(class = "cm-muted", tr("data.no_data", lang)))
-    htmltools::tagList(
-      htmltools::tags$h2(tr("data.variables_title", lang)),
-      htmltools::tags$table(
-        class = "cm-var-table",
-        htmltools::tags$thead(htmltools::tags$tr(
-          htmltools::tags$th(tr("data.variable", lang)), htmltools::tags$th(tr("data.measure", lang))
-        )),
-        htmltools::tags$tbody(lapply(seq_len(nrow(ds$variables)), function(i) {
-          v <- ds$variables[i, ]
-          htmltools::tags$tr(
-            htmltools::tags$td(
-              htmltools::tags$span(class = paste0("cm-measure cm-measure-", v$measure)),
-              htmltools::tags$span(class = "cm-var-name", title = v$label, v$name)
-            ),
-            htmltools::tags$td(htmltools::tags$select(
-              class = "form-select form-select-sm cm-measure-select", `data-var` = v$name,
-              lapply(measure_types(), function(m) htmltools::tags$option(
-                value = m, selected = if (m == v$measure) NA else NULL, tr(paste0("measures.", m), lang)
-              ))
-            ))
-          )
-        }))
-      )
-    )
-  })
-
-  output$options_panel <- shiny::renderUI({
-    id <- active()
-    lang <- settings()$lang
-    ds <- dataset()
-    if (is.null(id) || is.null(st$inst[[id]])) {
-      return(htmltools::tags$p(class = "cm-muted cm-options-empty", tr("analysis.no_active", lang)))
-    }
-    inst <- st$inst[[id]]
-    a <- get_analysis(inst$analysis)
-    htmltools::tagList(
-      htmltools::tags$div(class = "cm-options-title", htmltools::tags$span(tr("analysis.options", lang)),
-                          htmltools::tags$h2(localize(a$title, lang))),
-      lapply(a$options, build_option_ui, instance = id, values = inst$options, dataset = ds, lang = lang)
-    )
-  })
-
-  output$results_panel <- shiny::renderUI({
-    lang <- settings()$lang
-    current <- ids()
-    if (!length(current)) return(htmltools::tags$div(class = "cm-results-empty", tr("results.empty", lang)))
-    lapply(current, function(id) {
-      a <- get_analysis(st$inst[[id]]$analysis)
-      htmltools::tags$article(
-        class = paste("cm-result", if (identical(shiny::isolate(active()), id)) "is-active"),
-        `data-id` = id,
-        htmltools::tags$header(
-          htmltools::tags$h2(localize(a$title, lang)),
-          htmltools::tags$button(type = "button", class = "cm-remove", `data-id` = id,
-                                 title = tr("analysis.remove", lang), `aria-label` = tr("analysis.remove", lang),
-                                 htmltools::HTML("&times;"))
-        ),
-        shiny::uiOutput(paste0("res_", id))
-      )
+    output[[paste0("results_", ar)]] <- shiny::renderUI({
+      lang <- settings()$lang
+      current <- ids[[ar]]
+      if (!length(current)) {
+        return(htmltools::tags$div(
+          class = "cm-results-empty",
+          htmltools::tags$i(class = paste0("bi bi-", if (ar == "visual") "bar-chart-line" else "file-earmark-bar-graph")),
+          tr(if (ar == "visual") "results.empty_visual" else "results.empty", lang)
+        ))
+      }
+      htmltools::tags$div(class = "cm-document", lapply(current, function(id) {
+        a <- get_analysis(st$inst[[id]]$analysis)
+        htmltools::tags$article(
+          class = "cm-result", `data-id` = id, `data-area` = ar,
+          htmltools::tags$header(
+            htmltools::tags$h2(localize(a$title, lang)),
+            htmltools::tags$button(type = "button", class = "cm-remove", `data-id` = id,
+                                   title = tr("analysis.remove", lang), `aria-label` = tr("analysis.remove", lang),
+                                   htmltools::tags$i(class = "bi bi-x-lg"))
+          ),
+          shiny::uiOutput(paste0("res_", id))
+        )
+      }))
     })
   })
+
+  # Estado inicial.
+  if (!is.null(initial)) session$onFlushed(function() push_grid(initial), once = TRUE)
 }
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
+
+# Editor de la variable seleccionada.
+variable_editor <- function(ds, var, lang) {
+  v <- ds$vars[[var]]
+  x <- ds$data[[var]]
+  is_missing <- is.na(x) | (as.character(x) %in% v$missing) | (is.character(x) & !nzchar(trimws(ifelse(is.na(x), "", x))))
+  field <- function(label, input, help = NULL) {
+    htmltools::tags$div(class = "cm-field", htmltools::tags$label(label), input,
+                        if (!is.null(help)) htmltools::tags$div(class = "cm-help", help))
+  }
+  value_row <- function(value = "", label = "") {
+    htmltools::tags$tr(
+      htmltools::tags$td(htmltools::tags$input(type = "text", class = "form-control form-control-sm", value = value)),
+      htmltools::tags$td(htmltools::tags$input(type = "text", class = "form-control form-control-sm", value = label)),
+      htmltools::tags$td(
+        class = "cm-values-actions",
+        htmltools::tags$button(type = "button", class = "cm-mini", `data-values-action` = "up",
+                               title = tr("variable.move_up", lang), htmltools::tags$i(class = "bi bi-arrow-up")),
+        htmltools::tags$button(type = "button", class = "cm-mini", `data-values-action` = "down",
+                               title = tr("variable.move_down", lang), htmltools::tags$i(class = "bi bi-arrow-down")),
+        htmltools::tags$button(type = "button", class = "cm-mini", `data-values-action` = "remove",
+                               title = tr("variable.remove", lang), htmltools::tags$i(class = "bi bi-x-lg"))
+      )
+    )
+  }
+  htmltools::tags$div(
+    class = "cm-var-editor", `data-var` = var,
+    field(tr("variable.name", lang),
+          htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "name", value = v$name)),
+    field(tr("variable.label", lang),
+          htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "label", value = v$label)),
+    field(tr("variable.measure", lang), htmltools::tags$div(
+      class = "cm-segmented", role = "radiogroup",
+      lapply(measure_types(), function(m) {
+        id <- paste0("measure-", m)
+        htmltools::tagList(
+          htmltools::tags$input(type = "radio", name = "cm-measure", id = id, value = m, `data-field` = "measure",
+                                checked = if (m == v$measure) NA else NULL),
+          htmltools::tags$label(`for` = id, htmltools::tags$span(class = paste0("cm-measure cm-measure-", m)),
+                                tr(paste0("measures.", m), lang))
+        )
+      })
+    )),
+    field(tr("variable.values", lang), htmltools::tags$div(
+      class = "cm-values",
+      htmltools::tags$table(
+        htmltools::tags$thead(htmltools::tags$tr(
+          htmltools::tags$th(tr("variable.value", lang)), htmltools::tags$th(tr("variable.value_label", lang)),
+          htmltools::tags$th()
+        )),
+        htmltools::tags$tbody(lapply(seq_len(nrow(v$values)), function(i) value_row(v$values$value[i], v$values$label[i])))
+      ),
+      htmltools::tags$template(value_row()),
+      htmltools::tags$div(
+        class = "cm-values-buttons",
+        htmltools::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary", `data-values-action` = "add",
+                               htmltools::tags$i(class = "bi bi-plus-lg"), " ", tr("variable.add_value", lang)),
+        htmltools::tags$button(type = "button", class = "btn btn-sm btn-link", `data-var-action` = "fill_values",
+                               tr("variable.fill_values", lang))
+      )
+    ), help = tr("variable.values_help", lang)),
+    field(tr("variable.missing", lang),
+          htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "missing",
+                                value = paste(v$missing, collapse = " ")),
+          help = tr("variable.missing_help", lang)),
+    htmltools::tags$div(
+      class = "cm-var-summary",
+      htmltools::tags$h3(tr("variable.summary", lang)),
+      htmltools::tags$dl(
+        htmltools::tags$dt(tr("variable.valid", lang)), htmltools::tags$dd(sum(!is_missing)),
+        htmltools::tags$dt(tr("variable.missing_count", lang)), htmltools::tags$dd(sum(is_missing)),
+        htmltools::tags$dt(tr("variable.distinct", lang)), htmltools::tags$dd(length(unique(x[!is_missing]))),
+        htmltools::tags$dt(tr("variable.stored", lang)),
+        htmltools::tags$dd(tr(paste0("variable.stored_", v$type), lang))
+      )
+    )
+  )
+}
 
 # Código de R para cargar los datos, para la sintaxis que se muestra.
 dataset_code <- function(ds) {

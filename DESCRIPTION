@@ -16,7 +16,6 @@ Depends:
 Imports:
     shiny (>= 1.7.0),
     bslib (>= 0.5.0),
-    DT,
     haven,
     readxl,
     yaml,

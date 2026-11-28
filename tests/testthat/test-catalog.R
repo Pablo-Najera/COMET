@@ -1,0 +1,39 @@
+test_that("el cat\u00e1logo sigue la estructura de men\u00fas acordada", {
+  a <- list_analyses("analysis")
+  menus <- vapply(a, `[[`, "", "menu")
+  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics"))
+  expect_equal(sum(menus == "ttests"), 3)
+  expect_equal(sum(menus == "anova"), 3)
+  expect_equal(sum(menus == "regression"), 3)
+  expect_equal(sum(menus == "frequencies"), 3)
+  expect_equal(sum(menus == "psychometrics"), 2)
+  v <- list_analyses("visual")
+  expect_setequal(unique(vapply(v, `[[`, "", "menu")),
+                  c("distribution", "relation", "comparison", "composition", "evolution"))
+})
+
+test_that("todos los an\u00e1lisis tienen t\u00edtulo y palabras clave en los dos idiomas", {
+  for (a in list_analyses()) {
+    expect_true(all(c("es", "en") %in% names(a$title)), info = a$id)
+    expect_true(length(a$keywords$es) > 0 && length(a$keywords$en) > 0, info = a$id)
+  }
+})
+
+test_that("el asistente solo propone gr\u00e1ficos que existen", {
+  ids <- vapply(list_analyses("visual"), `[[`, "", "id")
+  expect_true(all(unlist(assistant_map()) %in% ids))
+})
+
+test_that("el \u00edndice de b\u00fasqueda encuentra t\u00e9rminos de las palabras clave", {
+  idx <- comet:::search_index("es", "analysis")
+  hit <- Filter(function(x) grepl("riesgo relativo", x$terms), idx)
+  expect_equal(hit[[1]]$id, "chisq_ind")
+  expect_equal(hit[[1]]$group, "Frecuencias")
+  desc <- Filter(function(x) x$id == "descriptives", idx)[[1]]
+  expect_true(desc$single && desc$available)
+})
+
+test_that("un an\u00e1lisis previsto devuelve una nota en lugar de fallar", {
+  r <- run_analysis("anova", example_dataset())
+  expect_equal(r$items[[1]]$type, "note")
+})

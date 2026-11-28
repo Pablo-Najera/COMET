@@ -4,6 +4,28 @@
 # poder cambiar de idioma sin recargar la página.
 
 app_ui <- function(lang = "es") {
+  splitter <- function(target, key, side, min = 220, max = 900) {
+    htmltools::tags$div(class = "cm-splitter", `data-target` = target, `data-key` = key,
+                        `data-side` = side, `data-min` = min, `data-max` = max,
+                        role = "separator", `aria-orientation` = "vertical")
+  }
+  work_area <- function(area) {
+    shiny::tabPanelBody(
+      if (area == "analysis") "analyses" else "visual",
+      htmltools::tags$div(
+        class = "cm-view",
+        shiny::uiOutput(paste0("ribbon_", area), class = "cm-ribbon"),
+        htmltools::tags$div(
+          class = "cm-workspace",
+          htmltools::tags$aside(id = paste0("pane-options-", area), class = "cm-pane cm-options",
+                                shiny::uiOutput(paste0("options_", area))),
+          splitter(paste0("#pane-options-", area), paste0("options-", area), "before", 260, 760),
+          htmltools::tags$section(class = "cm-pane cm-results", shiny::uiOutput(paste0("results_", area)))
+        )
+      )
+    )
+  }
+
   bslib::page_fillable(
     title = "COMET",
     padding = 0,
@@ -11,24 +33,27 @@ app_ui <- function(lang = "es") {
     theme = bslib::bs_theme(
       version = 5,
       primary = "#ffb81c",
-      "body-color" = "#181a1d",
-      "font-size-base" = "0.9375rem",
-      base_font = bslib::font_collection("system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif")
+      "body-color" = "#1f2328",
+      "border-color" = "#d8dbe0",
+      "font-size-base" = "0.875rem",
+      base_font = bslib::font_collection("system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"),
+      code_font = bslib::font_collection("ui-monospace", "SFMono-Regular", "Consolas", "monospace")
     ),
     htmltools::tags$head(
       htmltools::tags$link(rel = "icon", type = "image/png", href = "comet-www/favicon.png"),
+      htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
+      htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/tabulator/tabulator.min.css"),
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/comet.css"),
-      htmltools::tags$script(src = "comet-www/comet.js")
+      htmltools::tags$script(src = "comet-www/vendor/tabulator/tabulator.min.js"),
+      htmltools::tags$script(src = "comet-www/comet.js"),
+      htmltools::tags$script(src = "comet-www/comet-grid.js")
     ),
     htmltools::tags$div(
       class = "cm-app",
       htmltools::tags$header(
-        class = "cm-header",
-        htmltools::tags$div(
-          class = "cm-brand",
-          htmltools::tags$img(src = "comet-www/comet-logo.png", alt = "COMET"),
-          shiny::uiOutput("subtitle", inline = TRUE, class = "cm-subtitle")
-        ),
+        class = "cm-appbar",
+        htmltools::tags$div(class = "cm-brand",
+                            htmltools::tags$img(src = "comet-www/comet-logo.png", alt = "COMET")),
         shiny::uiOutput("header_tabs", class = "cm-tabs"),
         shiny::uiOutput("header_actions", class = "cm-actions")
       ),
@@ -38,26 +63,23 @@ app_ui <- function(lang = "es") {
           "data",
           htmltools::tags$div(
             class = "cm-view",
-            shiny::uiOutput("data_toolbar", class = "cm-toolbar"),
+            shiny::uiOutput("ribbon_data", class = "cm-ribbon"),
             htmltools::tags$div(
-              class = "cm-data-layout",
-              htmltools::tags$section(class = "cm-data-grid", shiny::uiOutput("data_grid")),
-              htmltools::tags$aside(class = "cm-variables", shiny::uiOutput("variables_panel"))
-            )
+              class = "cm-workspace",
+              htmltools::tags$section(
+                class = "cm-pane cm-grid-pane",
+                htmltools::tags$div(id = "cm-grid"),
+                shiny::uiOutput("welcome", class = "cm-welcome-layer")
+              ),
+              splitter("#pane-variable", "variable", "after", 260, 640),
+              htmltools::tags$aside(id = "pane-variable", class = "cm-pane cm-var-pane",
+                                    shiny::uiOutput("variable_panel"))
+            ),
+            shiny::uiOutput("status_data", class = "cm-statusbar")
           )
         ),
-        shiny::tabPanelBody(
-          "analyses",
-          htmltools::tags$div(
-            class = "cm-view",
-            shiny::uiOutput("analysis_toolbar", class = "cm-toolbar"),
-            htmltools::tags$div(
-              class = "cm-analysis-layout",
-              htmltools::tags$aside(class = "cm-options", shiny::uiOutput("options_panel")),
-              htmltools::tags$section(class = "cm-results", shiny::uiOutput("results_panel"))
-            )
-          )
-        )
+        work_area("analysis"),
+        work_area("visual")
       )
     )
   )
@@ -86,7 +108,7 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
     variables = {
       vars <- if (is.null(dataset)) character(0) else variables_by_measure(dataset, o$measures)
       measure_of <- if (is.null(dataset)) character(0)
-        else stats::setNames(dataset$variables$measure, dataset$variables$name)
+        else vapply(dataset$vars, `[[`, "", "measure")
       choices <- stats::setNames(vars, vars)
       if (!o$multiple) choices <- c(stats::setNames("", ""), choices)
       htmltools::tags$div(

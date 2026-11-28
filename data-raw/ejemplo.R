@@ -4,7 +4,7 @@
 set.seed(2026)
 n <- 120
 grupo <- rep(c("Control", "Tratamiento"), each = n / 2)
-sexo <- sample(c("Mujer", "Hombre"), n, replace = TRUE, prob = c(.6, .4))
+sexo <- sample(1:2, n, replace = TRUE, prob = c(.6, .4))   # 1 = Mujer, 2 = Hombre
 edad <- round(pmin(pmax(rnorm(n, 21, 2.5), 18), 30))
 
 # Escala de 6 ítems (1-5) que mide un mismo rasgo latente.
@@ -27,7 +27,7 @@ datos <- data.frame(
 )
 # Algunos valores perdidos, como en datos reales.
 datos$ansiedad_post[c(7, 58, 93)] <- NA
-datos$item4[c(15, 101)] <- NA
+datos$item4[c(15, 101)] <- 9   # 9 = no contesta (perdido definido por el usuario)
 
 dir.create("inst/extdata", showWarnings = FALSE, recursive = TRUE)
 write.csv(datos, "inst/extdata/ejemplo.csv", row.names = FALSE, na = "", fileEncoding = "UTF-8")

@@ -2,15 +2,15 @@
 % Please edit documentation in R/dataset.R
 \name{variables_by_measure}
 \alias{variables_by_measure}
-\title{Variables de un tipo de medida}
+\title{Variables de uno o varios niveles de medida}
 \usage{
 variables_by_measure(ds, measures = measure_types())
 }
 \arguments{
 \item{ds}{Conjunto de datos de COMET.}
 
-\item{measures}{Tipos de medida que se buscan.}
+\item{measures}{Niveles de medida que se buscan.}
 }
 \description{
-Variables de un tipo de medida
+Variables de uno o varios niveles de medida
 }

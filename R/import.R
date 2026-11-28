@@ -57,24 +57,35 @@ read_excel_file <- function(path, name) {
 }
 
 read_spss_file <- function(path, name) {
-  data <- haven::read_sav(path, user_na = FALSE)
-  labels <- vapply(data, function(x) {
+  # user_na = TRUE conserva los códigos de perdidos definidos en SPSS para
+  # poder declararlos como tales.
+  data <- haven::read_sav(path, user_na = TRUE)
+  info <- lapply(data, function(x) {
+    labs <- attr(x, "labels", exact = TRUE)
     lab <- attr(x, "label", exact = TRUE)
-    if (is.null(lab)) "" else as.character(lab)
-  }, character(1))
-  measures <- c()
-  for (v in names(data)) {
-    x <- data[[v]]
-    if (inherits(x, "haven_labelled")) {
-      # Variables con etiquetas de valor: se tratan como categóricas,
-      # usando las etiquetas como niveles.
-      data[[v]] <- haven::as_factor(x, levels = "default")
-      measures[v] <- "nominal"
-    } else {
-      data[[v]] <- haven::zap_labels(haven::zap_formats(x))
+    raw <- unclass(haven::zap_formats(x))
+    attributes(raw) <- NULL
+    miss <- attr(x, "na_values", exact = TRUE)
+    rng <- attr(x, "na_range", exact = TRUE)
+    if (!is.null(rng) && is.numeric(raw)) {
+      inside <- unique(raw[!is.na(raw) & raw >= rng[1] & raw <= rng[2]])
+      miss <- c(miss, inside)
     }
+    list(raw = raw, label = if (is.null(lab)) "" else as.character(lab),
+         values = if (length(labs)) data.frame(value = as.character(unname(labs)), label = names(labs),
+                                               stringsAsFactors = FALSE),
+         missing = if (length(miss)) as.character(miss) else character(0))
+  })
+  raw <- as.data.frame(lapply(info, `[[`, "raw"), stringsAsFactors = FALSE, optional = TRUE)
+  names(raw) <- names(data)
+  ds <- comet_dataset(raw, name)
+  for (v in names(info)) {
+    i <- info[[v]]
+    ds <- set_variable_info(ds, v, label = i$label, values = i$values, missing = i$missing)
+    # Variables con etiquetas de valor: se tratan como nominales.
+    if (!is.null(i$values) && nrow(i$values)) ds <- set_measure(ds, v, "nominal")
   }
-  comet_dataset(as.data.frame(data), name, measures = measures, labels = labels)
+  ds
 }
 
 #' Conjunto de datos de ejemplo
@@ -83,5 +94,28 @@ read_spss_file <- function(path, name) {
 #' tratamiento y uno de control, y una escala de seis ítems.
 #' @export
 example_dataset <- function() {
-  read_data(system.file("extdata", "ejemplo.csv", package = "comet"), name = "ejemplo")
+  ds <- read_data(system.file("extdata", "ejemplo.csv", package = "comet"), name = "ejemplo")
+  labels <- c(
+    id = "Identificador del participante",
+    grupo = "Condici\u00f3n experimental",
+    sexo = "Sexo",
+    edad = "Edad (a\u00f1os)",
+    ansiedad_pre = "Ansiedad antes de la intervenci\u00f3n",
+    ansiedad_post = "Ansiedad despu\u00e9s de la intervenci\u00f3n",
+    satisfaccion = "Satisfacci\u00f3n con la intervenci\u00f3n",
+    item1 = "Me preocupo por cosas sin importancia",
+    item2 = "Me cuesta relajarme",
+    item3 = "Me siento nervioso/a",
+    item4 = "Me cuesta dormir por las preocupaciones",
+    item5 = "Me siento tenso/a",
+    item6 = "Me inquieto con facilidad"
+  )
+  for (v in names(labels)) ds <- set_variable_info(ds, v, label = labels[[v]])
+  ds <- set_variable_info(ds, "sexo", values = data.frame(value = c("1", "2"), label = c("Mujer", "Hombre")))
+  ds <- set_measure(ds, "sexo", "nominal")
+  ds <- set_variable_info(ds, "satisfaccion",
+                          values = data.frame(value = c("Baja", "Media", "Alta"), label = c("Baja", "Media", "Alta")))
+  ds <- set_measure(ds, "satisfaccion", "ordinal")
+  ds <- set_variable_info(ds, "item4", missing = "9")
+  ds
 }

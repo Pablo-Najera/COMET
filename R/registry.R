@@ -21,27 +21,44 @@
 #'
 #' @param id Identificador único (letras, números y guion bajo).
 #' @param title Título (por idioma o clave de traducción).
-#' @param menu Grupo del menú en el que aparece. Los grupos básicos son
-#'   "explore", "ttests", "anova", "regression", "frequencies", "factor" y
-#'   "reliability". Un módulo puede crear grupos nuevos.
+#' @param menu Grupo del menú en el que aparece (ver [menu_groups()]). Un
+#'   módulo puede crear grupos nuevos.
 #' @param options Lista de opciones creadas con `opt_*()`.
 #' @param run Función `function(data, options, ctx)` que devuelve un objeto
-#'   creado con [results()]. `data` es el data.frame, `options` las opciones
-#'   completas y `ctx` una lista con `dataset`, `lang` y `settings`.
+#'   creado con [results()]. `data` es el data.frame preparado con
+#'   [analysis_data()], `options` las opciones completas y `ctx` una lista con
+#'   `dataset`, `lang` y `settings`.
+#' @param keywords Términos para el buscador: lista por idioma de vectores de
+#'   texto, p. ej. `list(es = c("riesgo relativo"), en = c("relative risk"))`.
+#' @param area "analysis" (pestaña Análisis) o "visual" (pestaña
+#'   Visualización).
 #' @param menu_title Título del grupo del menú si es un grupo nuevo.
 #' @param order Orden dentro del grupo.
 #' @param module Nombre del módulo al que pertenece.
+#' @param status "available" o "planned" (aparece en el menú y en el buscador
+#'   como "Próximamente").
 #' @export
-comet_analysis <- function(id, title, menu, options, run,
-                           menu_title = NULL, order = 100, module = "base") {
-  stopifnot(grepl("^[A-Za-z][A-Za-z0-9_]*$", id), is.function(run))
+comet_analysis <- function(id, title, menu, options = list(), run = NULL,
+                           keywords = NULL, area = "analysis",
+                           menu_title = NULL, order = 100, module = "base",
+                           status = "available") {
+  stopifnot(grepl("^[A-Za-z][A-Za-z0-9_]*$", id), area %in% c("analysis", "visual"),
+            status %in% c("available", "planned"))
+  if (status == "available") stopifnot(is.function(run))
   ids <- vapply(flatten_options(options), `[[`, "", "id")
   if (anyDuplicated(ids)) stop("Opciones repetidas en el an\u00e1lisis ", id, call. = FALSE)
   structure(
     list(id = id, title = title, menu = menu, menu_title = menu_title,
-         options = options, run = run, order = order, module = module),
+         options = options, run = run, keywords = keywords, area = area,
+         order = order, module = module, status = status),
     class = "comet_analysis"
   )
+}
+
+# Análisis previsto que aún no está programado: aparece en los menús y en el
+# buscador como "Próximamente".
+planned <- function(id, title, menu, keywords = NULL, order = 100, area = "analysis") {
+  comet_analysis(id, title, menu, keywords = keywords, area = area, order = order, status = "planned")
 }
 
 #' Da de alta un análisis en el registro
@@ -64,20 +81,39 @@ get_analysis <- function(id) {
 }
 
 #' Análisis registrados
+#' @param area "analysis", "visual" o `NULL` (todos).
+#' @param available_only Si se devuelven solo los análisis disponibles.
 #' @return Lista de análisis, ordenados por grupo y orden.
 #' @export
-list_analyses <- function() {
+list_analyses <- function(area = NULL, available_only = FALSE) {
   all <- mget(ls(.registry), envir = .registry)
+  if (!is.null(area)) all <- Filter(function(a) a$area == area, all)
+  if (available_only) all <- Filter(function(a) a$status == "available", all)
   if (!length(all)) return(list())
-  groups <- match(vapply(all, `[[`, "", "menu"), menu_groups())
+  groups <- match(vapply(all, `[[`, "", "menu"), names(menu_groups()))
   groups[is.na(groups)] <- length(menu_groups()) + 1
   all[order(groups, vapply(all, `[[`, 0, "order"))]
 }
 
-#' Grupos básicos del menú de análisis, en orden
+#' Grupos del menú, en orden
+#'
+#' @return Vector con nombres: el nombre es el identificador del grupo y el
+#'   valor, el área a la que pertenece ("analysis" o "visual").
 #' @export
 menu_groups <- function() {
-  c("explore", "ttests", "anova", "regression", "frequencies", "factor", "reliability")
+  c(descriptives = "analysis", ttests = "analysis", anova = "analysis",
+    regression = "analysis", frequencies = "analysis", psychometrics = "analysis",
+    distribution = "visual", relation = "visual", comparison = "visual",
+    composition = "visual", evolution = "visual")
+}
+
+# Icono (Bootstrap Icons) de cada grupo del menú.
+menu_icon <- function(group) {
+  icons <- c(descriptives = "table", ttests = "distribute-horizontal", anova = "bar-chart-steps",
+             regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3",
+             distribution = "bar-chart", relation = "dot", comparison = "bar-chart-line",
+             composition = "pie-chart", evolution = "activity")
+  if (group %in% names(icons)) icons[[group]] else "puzzle"
 }
 
 #' Carga los módulos externos instalados
@@ -126,6 +162,9 @@ load_external_modules <- function(lib.loc = NULL) {
 run_analysis <- function(analysis, data, options = list(), lang = "es",
                          settings = default_settings()) {
   a <- get_analysis(analysis)
+  if (a$status != "available") {
+    return(results(note(tr("results.planned", lang))))
+  }
   ds <- if (inherits(data, "comet_dataset")) data else comet_dataset(data)
   settings$lang <- lang
   opts <- resolve_options(a, options, ds)
@@ -135,7 +174,7 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   }
   ctx <- list(dataset = ds, lang = lang, settings = settings)
   out <- tryCatch(
-    a$run(ds$data, opts, ctx),
+    a$run(analysis_data(ds), opts, ctx),
     error = function(e) results(error_message(conditionMessage(e)))
   )
   out$analysis <- a$id

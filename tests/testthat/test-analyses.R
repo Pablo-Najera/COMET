@@ -1,9 +1,9 @@
-test_that("el registro contiene los análisis básicos", {
+test_that("el registro contiene los an\u00e1lisis b\u00e1sicos", {
   ids <- vapply(list_analyses(), `[[`, "", "id")
   expect_true("descriptives" %in% ids)
 })
 
-test_that("resolve_options completa valores y limpia variables no válidas", {
+test_that("resolve_options completa valores y limpia variables no v\u00e1lidas", {
   ds <- example_dataset()
   a <- get_analysis("descriptives")
   o <- comet:::resolve_options(a, list(vars = c("edad", "grupo", "no_existe"), mean = "x"), ds)
@@ -27,9 +27,9 @@ test_that("descriptivos (provisional) coinciden con R base", {
   expect_equal(tab$missing[1], sum(is.na(x)))
 })
 
-test_that("los errores de un análisis se muestran como resultado, no rompen la app", {
+test_that("los errores de un an\u00e1lisis se muestran como resultado, no rompen la app", {
   register_analysis(comet_analysis(
-    "test_error", list(es = "Prueba", en = "Test"), "explore",
+    "test_error", list(es = "Prueba", en = "Test"), "descriptives",
     options = list(), run = function(data, options, ctx) stop("fallo"), module = "test"
   ))
   r <- run_analysis("test_error", example_dataset())
@@ -45,11 +45,11 @@ test_that("la sintaxis de R reproduce el resultado", {
   expect_equal(r2$items, r$items)
 })
 
-test_that("formato de números en español y en inglés", {
+test_that("formato de n\u00fameros en espa\u00f1ol y en ingl\u00e9s", {
   expect_equal(format_number(1234.567, 2, "es"), "1234,57")
-  expect_equal(format_number(-0.5, 2, "en"), "−0.50")
+  expect_equal(format_number(-0.5, 2, "en"), "\u22120.50")
   expect_equal(format_p(c(0.0001, 0.042), 3, "en"), c("< .001", ".042"))
-  expect_equal(format_number(NA, 2), "—")
+  expect_equal(format_number(NA, 2), "\u2014")
 })
 
 test_that("los resultados se convierten en HTML", {

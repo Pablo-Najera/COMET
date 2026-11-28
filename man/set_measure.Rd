@@ -2,7 +2,7 @@
 % Please edit documentation in R/dataset.R
 \name{set_measure}
 \alias{set_measure}
-\title{Cambia el tipo de medida de una variable}
+\title{Cambia el nivel de medida de una variable}
 \usage{
 set_measure(ds, variable, measure)
 }
@@ -11,13 +11,15 @@ set_measure(ds, variable, measure)
 
 \item{variable}{Nombre de la variable.}
 
-\item{measure}{Nuevo tipo de medida.}
+\item{measure}{Nuevo nivel de medida.}
 }
 \value{
-El conjunto de datos modificado. Si la variable no puede
-  convertirse (p. ej., texto a continua), se produce un error con la
-  clase "comet_not_numeric".
+El conjunto de datos modificado. Si la variable contiene valores
+  que no son números y se pide "continuous", error de clase
+  "comet_not_numeric".
 }
 \description{
-Cambia el tipo de medida de una variable
+Los datos no se modifican. Para que una variable sea continua, sus valores
+tienen que ser números; si están guardados como texto pero todos son
+números, se convierten.
 }

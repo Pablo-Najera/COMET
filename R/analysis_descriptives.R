@@ -18,8 +18,14 @@ analysis_descriptives <- function() {
   comet_analysis(
     id = "descriptives",
     title = list(es = "Descriptivos", en = "Descriptives"),
-    menu = "explore",
+    menu = "descriptives",
     order = 1,
+    keywords = kw(
+      c("media", "mediana", "moda", "desviacion tipica", "varianza", "rango", "minimo", "maximo",
+        "asimetria", "curtosis", "percentiles", "cuartiles", "error tipico", "estadisticos descriptivos"),
+      c("mean", "median", "mode", "standard deviation", "variance", "range", "minimum", "maximum",
+        "skewness", "kurtosis", "percentiles", "quartiles", "standard error", "descriptive statistics")
+    ),
     options = list(
       opt_variables("vars", list(es = "Variables", en = "Variables"),
                     measures = "continuous"),
