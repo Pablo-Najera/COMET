@@ -102,6 +102,7 @@ example_dataset <- function() {
     edad = "Edad (a\u00f1os)",
     ansiedad_pre = "Ansiedad antes de la intervenci\u00f3n",
     ansiedad_post = "Ansiedad despu\u00e9s de la intervenci\u00f3n",
+    ansiedad_seguimiento = "Ansiedad en el seguimiento",
     satisfaccion = "Satisfacci\u00f3n con la intervenci\u00f3n",
     item1 = "Me preocupo por cosas sin importancia",
     item2 = "Me cuesta relajarme",

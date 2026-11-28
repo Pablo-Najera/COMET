@@ -30,17 +30,22 @@ test_that("la aplicaci\u00f3n se construye y responde a los flujos b\u00e1sicos"
       session$setInputs(grid_action = list(action = "delete_case", row = 1, nonce = 1))
       expect_equal(nrow(dataset()$data), 119)
       session$setInputs(grid_action = list(action = "new_variable_with_value", row = 2, value = "hola", nonce = 2))
-      expect_equal(utils::tail(names(dataset()$data), 1), "V14")
-      expect_equal(dataset()$vars$V14$measure, "nominal")
+      expect_equal(utils::tail(names(dataset()$data), 1), "V15")
+      expect_equal(dataset()$vars$V15$measure, "nominal")
 
       # Duplicar un análisis (menú del botón derecho): mismas opciones, justo detrás.
       session$setInputs(new_analysis = list(id = "descriptives", nonce = 3))
       st$inst[["a1"]]$options$vars <- "item1"
+      session$setInputs(rename_instance = list(id = "a1", title = "  Ansiedad\npor grupo ", nonce = 1))
+      expect_equal(st$inst[["a1"]]$title, "Ansiedad por grupo")
       session$setInputs(duplicate_instance = list(id = "a1", nonce = 1))
       expect_length(ids$analysis, 3)
       dup <- ids$analysis[2]
       expect_false(dup %in% c("a1", ids$analysis[3]))
       expect_equal(st$inst[[dup]]$options$vars, "item1")
+      expect_equal(st$inst[[dup]]$title, "Ansiedad por grupo")
+      session$setInputs(rename_instance = list(id = dup, title = "", nonce = 2))
+      expect_null(st$inst[[dup]]$title)
       expect_equal(active$analysis, dup)
 
       session$setInputs(remove_instance = "a1")

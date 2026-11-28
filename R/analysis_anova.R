@@ -55,8 +55,7 @@ analysis_anova <- function() {
         opt_variables("covariates", L("Covariables", "Covariates"), measures = "continuous", required = FALSE)
       ),
       opt_section("initial",
-        opt_checkbox("descriptives", L("Descriptivos y medias marginales estimadas", "Descriptives and estimated marginal means"), TRUE),
-        opt_checkbox("marginal", L("Medias marginales de cada factor", "Marginal means of each factor"), TRUE),
+        opt_checkbox("descriptives", L("Medias marginales estimadas y descriptivos", "Estimated marginal means and descriptives"), TRUE),
         opt_choice("ss_type", L("Sumas de cuadrados", "Sums of squares"),
                    list(`3` = L("Tipo III", "Type III"), `2` = L("Tipo II", "Type II"), `1` = L("Tipo I", "Type I"))),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
@@ -117,8 +116,10 @@ analysis_anova <- function() {
         ),
         opt_group(L("Efectos simples", "Simple effects"),
           pick("se_factors", L("Factores de la interacci\u00f3n", "Interaction factors"), max = 3,
-               help = L("Dos factores (o tres: los dos primeros, en cada nivel del tercero).",
-                        "Two factors (or three: the first two, at each level of the third).")),
+               help = L(paste("Dos o tres factores. Cada uno se eval\u00faa en cada nivel (o combinaci\u00f3n de niveles) de los dem\u00e1s;",
+                              "con tres, la comparaci\u00f3n entre efectos simples usa los dos primeros en cada nivel del tercero."),
+                        paste("Two or three factors. Each is evaluated at each level (or combination of levels) of the others;",
+                              "with three, the comparison between simple effects uses the first two at each level of the third."))),
           opt_checkbox("se_evaluate", L("Evaluar los efectos simples", "Evaluate simple effects"), TRUE),
           opt_checkbox("se_compare", L("Comparar los efectos simples entre s\u00ed (diferencias de diferencias)",
                                        "Compare simple effects with each other (differences of differences)"), TRUE),
@@ -246,9 +247,7 @@ run_anova <- function(data, options, ctx) {
   }
 
   # Descriptivos por celda -------------------------------------------------------
-  if (isTRUE(options$descriptives)) items[[length(items) + 1]] <- anova_descriptives(d, frame, between, within, m, rm_vars, dv,
-                                                                                         level, ci_title, T)
-  if (isTRUE(options$marginal) && length(factors) > 1) items[[length(items) + 1]] <- anova_marginal(m, factors, covariates, level, ci_title, T)
+  if (isTRUE(options$descriptives)) items[[length(items) + 1]] <- anova_means(d, frame, between, within, m, level, ci_title, T)
 
   # Supuestos ---------------------------------------------------------------------
   arows <- list()
@@ -290,6 +289,38 @@ run_anova <- function(data, options, ctx) {
     items[[length(items) + 1]] <- assumption_table(arows, lang, notes = an)
   }
 
+  # Tamaños del efecto (en las propias tablas de efectos) ----------------------
+  es_sel <- c(omega2p = isTRUE(options$es_omegap), eta2p = isTRUE(options$es_etap), eta2g = isTRUE(options$es_etag),
+              omega2 = isTRUE(options$es_omega), eta2 = isTRUE(options$es_eta))
+  es_sel <- names(es_sel)[es_sel]
+  es_tab <- anova_effect_sizes(strata, n, observed = covariates)
+  es_name <- c(eta2 = "\u03b7\u00b2", eta2p = "\u03b7\u00b2~p~", eta2g = "\u03b7\u00b2~G~", omega2 = "\u03c9\u00b2", omega2p = "\u03c9\u00b2~p~")
+  es_interval <- function(e, i) {
+    if (!isTRUE(options$es_ci)) return(c(NA, NA))
+    es_ci(es_tab[[e]][i], es_tab$df[i], es_tab$df_e[i], level, F_obs = if (startsWith(e, "omega")) es_tab$F[i])
+  }
+  # Celda "valor [IC]" de un efecto, o NA si la fila no lleva tamaño del efecto.
+  es_cell <- function(e, effect) {
+    i <- match(effect, es_tab$effect)
+    if (is.na(i)) return(NA)
+    ci <- es_interval(e, i)
+    format_est_ci(es_tab[[e]][i], ci[1], ci[2], s$decimals, lang, leading_zero = FALSE)
+  }
+  add_es <- function(tab, show) {
+    for (e in es_sel) tab[[e]] <- lapply(seq_len(nrow(tab)), function(r) if (show[r]) es_cell(e, tab$effect[r]) else NA)
+    tab
+  }
+  es_cols <- lapply(es_sel, function(e) res_col(e, es_name[[e]], "number"))
+  es_notes <- if (length(es_sel)) c(
+    if (isTRUE(options$es_ci)) T(sprintf("Tama\u00f1os del efecto con su IC %s %% entre corchetes, por la distribuci\u00f3n *F* no centrada (sin correcci\u00f3n de esfericidad).", lvl_txt),
+                                sprintf("Effect sizes with their %s%% CI in brackets, from the noncentral *F* distribution (without sphericity correction).", lvl_txt)),
+    if (isTRUE(options$es_ci) && any(grepl("omega", es_sel))) T(
+      "Si \u03c9\u00b2 se trunca en 0, el l\u00edmite superior del IC se calcula con la *F* observada.",
+      "If \u03c9\u00b2 is truncated at 0, the upper CI limit is computed from the observed *F*."),
+    if ("eta2g" %in% es_sel) T(
+      paste0("\u03b7\u00b2~G~ considera manipulados los factores", if (length(covariates)) " y medidas las covariables" else "", "."),
+      paste0("\u03b7\u00b2~G~ treats factors as manipulated", if (length(covariates)) " and covariates as measured" else "", ".")))
+
   # Tablas ANOVA ------------------------------------------------------------------
   corr <- c(none = isTRUE(options$sph_none), gg = isTRUE(options$sph_gg), hf = isTRUE(options$sph_hf))
   corr <- names(corr)[corr]
@@ -310,7 +341,7 @@ run_anova <- function(data, options, ctx) {
           eps <- switch(cr, none = 1, gg = stt$sph$gg, hf = stt$sph$hf)
           wrows[[length(wrows) + 1]] <- data.frame(effect = r$effect, corr = if (stt$q > 1) corr_name[[cr]] else "\u2014",
             ss = r$ss, df = fmt_df(r$df * eps), ms = r$ss / (r$df * eps), F = r$F,
-            p = stats::pf(r$F, r$df * eps, stt$df_e * eps, lower.tail = FALSE), stringsAsFactors = FALSE)
+            p = stats::pf(r$F, r$df * eps, stt$df_e * eps, lower.tail = FALSE), first = cr == cors[1], stringsAsFactors = FALSE)
         }
         rep_c <- if (stt$q > 1 && "gg" %in% cors) "gg" else cors[1]
         eps <- switch(rep_c, none = 1, gg = stt$sph$gg, hf = stt$sph$hf)
@@ -321,70 +352,45 @@ run_anova <- function(data, options, ctx) {
         eps <- switch(cr, none = 1, gg = stt$sph$gg, hf = stt$sph$hf)
         wrows[[length(wrows) + 1]] <- data.frame(effect = paste0(T("Residuos (", "Residuals ("), stt$name, ")"),
           corr = if (stt$q > 1) corr_name[[cr]] else "\u2014", ss = stt$ss_e, df = fmt_df(stt$df_e * eps),
-          ms = stt$ss_e / (stt$df_e * eps), F = NA, p = NA, stringsAsFactors = FALSE)
+          ms = stt$ss_e / (stt$df_e * eps), F = NA, p = NA, first = FALSE, stringsAsFactors = FALSE)
       }
     }
-    wt <- do.call(rbind, wrows)
+    wt <- add_es(do.call(rbind, wrows), do.call(rbind, wrows)$first)
     # Repeticiones del nombre del efecto en las filas de corrección.
     wt$effect[c(FALSE, wt$effect[-1] == wt$effect[-nrow(wt)])] <- ""
     cols <- list(res_col("effect", T("Efecto", "Effect"), "text"))
     if (any(wt$corr != "\u2014")) cols <- c(cols, list(res_col("corr", T("Correcci\u00f3n", "Correction"), "text")))
     cols <- c(cols, list(res_col("ss", T("*SC*", "*SS*")), res_col("df", T("*gl*", "*df*"), "text"),
-                         res_col("ms", T("*MC*", "*MS*")), res_col("F", "*F*"), res_col("p", "*p*", "p")))
+                         res_col("ms", T("*MC*", "*MS*")), res_col("F", "*F*"), res_col("p", "*p*", "p")), es_cols)
     sph_note <- if (any(c("gg", "hf") %in% corr) && any(vapply(strata[-1], `[[`, 0, "q") > 1)) T("Correcci\u00f3n de Huynh-Feldt con la f\u00f3rmula de Lecoutre (como R y car); \u00e9psilon m\u00e1ximo, 1.",
                                                    "Huynh-Feldt correction with Lecoutre's formula (as in R and car); maximum epsilon, 1.")
+    attr(wt, "values") <- es_tab
     items[[length(items) + 1]] <- result_table(wt, cols, title = T("Efectos intra-sujetos", "Within-subjects effects"),
-                                               notes = c(ss_note, cov_note, sph_note))
+                                               notes = c(ss_note, cov_note, sph_note, es_notes))
   }
   bt <- strata[[1]]$rows
   if (nrow(bt) || !is_rm) {
     tab <- rbind(data.frame(effect = bt$effect, ss = bt$ss, df = bt$df, ms = bt$ms, F = bt$F, p = bt$p),
                  data.frame(effect = T("Residuos", "Residuals"), ss = strata[[1]]$ss_e, df = strata[[1]]$df_e,
                             ms = strata[[1]]$ms_e, F = NA, p = NA))
+    tab <- add_es(tab, c(rep(TRUE, nrow(bt)), FALSE))
     for (i in seq_len(nrow(bt))) report[[bt$effect[i]]] <- anova_sentence(bt$effect[i], bt$F[i], bt$df[i], strata[[1]]$df_e, bt$p[i], s)
-    cols <- list(res_col("effect", T("Efecto", "Effect"), "text"), res_col("ss", T("*SC*", "*SS*")),
-                 res_col("df", T("*gl*", "*df*"), "integer"), res_col("ms", T("*MC*", "*MS*")),
-                 res_col("F", "*F*"), res_col("p", "*p*", "p"))
+    cols <- c(list(res_col("effect", T("Efecto", "Effect"), "text"), res_col("ss", T("*SC*", "*SS*")),
+                   res_col("df", T("*gl*", "*df*"), "integer"), res_col("ms", T("*MC*", "*MS*")),
+                   res_col("F", "*F*"), res_col("p", "*p*", "p")), es_cols)
     title <- if (is_rm) T("Efectos entre-sujetos", "Between-subjects effects") else if (length(covariates)) "ANCOVA" else "ANOVA"
-    items[[length(items) + 1]] <- result_table(tab, cols, title = title, notes = c(ss_note, if (!is_rm) cov_note))
+    attr(tab, "values") <- es_tab
+    items[[length(items) + 1]] <- result_table(tab, cols, title = title,
+                                               notes = c(ss_note, if (!is_rm) cov_note, es_notes))
   }
-
-  # Tamaños del efecto -----------------------------------------------------------
-  es_sel <- c(omega2p = isTRUE(options$es_omegap), eta2p = isTRUE(options$es_etap), eta2g = isTRUE(options$es_etag),
-              omega2 = isTRUE(options$es_omega), eta2 = isTRUE(options$es_eta))
-  es_sel <- names(es_sel)[es_sel]
-  es_tab <- anova_effect_sizes(strata, n, observed = covariates)
-  es_name <- c(eta2 = "\u03b7\u00b2", eta2p = "\u03b7\u00b2~p~", eta2g = "\u03b7\u00b2~G~", omega2 = "\u03c9\u00b2", omega2p = "\u03c9\u00b2~p~")
+  # Informe: el primer tamaño del efecto elegido.
   if (length(es_sel)) {
-    et <- data.frame(effect = es_tab$effect, stringsAsFactors = FALSE)
-    for (e in es_sel) {
-      et[[e]] <- lapply(seq_len(nrow(es_tab)), function(i) {
-        v <- es_tab[[e]][i]
-        ci <- if (isTRUE(options$es_ci)) es_ci(v, es_tab$df[i], es_tab$df_e[i], level,
-                                               F_obs = if (startsWith(e, "omega")) es_tab$F[i]) else c(NA, NA)
-        format_est_ci(v, ci[1], ci[2], s$decimals, lang, leading_zero = FALSE)
-      })
-    }
-    cols <- c(list(res_col("effect", T("Efecto", "Effect"), "text")),
-              lapply(es_sel, function(e) res_col(e, es_name[[e]], "number")))
-    notes <- c(if (isTRUE(options$es_ci)) T(sprintf("Entre corchetes, IC %s %% por la distribuci\u00f3n *F* no centrada (sin correcci\u00f3n de esfericidad).", lvl_txt),
-                                           sprintf("In brackets, %s%% CI from the noncentral *F* distribution (without sphericity correction).", lvl_txt)),
-               if (isTRUE(options$es_ci) && any(grepl("omega", es_sel))) T(
-                 "Si \u03c9\u00b2 se trunca en 0, el l\u00edmite superior del IC se calcula con la *F* observada.",
-                 "If \u03c9\u00b2 is truncated at 0, the upper CI limit is computed from the observed *F*."),
-               if ("eta2g" %in% es_sel) T(
-      paste0("\u03b7\u00b2~G~ considera manipulados los factores", if (length(covariates)) " y medidas las covariables" else "", "."),
-      paste0("\u03b7\u00b2~G~ treats factors as manipulated", if (length(covariates)) " and covariates as measured" else "", ".")))
-    attr(et, "values") <- es_tab
-    items[[length(items) + 1]] <- result_table(et, cols, title = T("Tama\u00f1os del efecto", "Effect sizes"), notes = notes)
-    # Añade el tamaño del efecto principal (el primero elegido) al informe.
     first <- es_sel[1]
     report <- vapply(names(report), function(eff) {
       i <- match(eff, es_tab$effect)
       v <- es_tab[[first]][i]
       if (is.na(v)) return(report[[eff]])
-      ci <- if (isTRUE(options$es_ci)) es_ci(v, es_tab$df[i], es_tab$df_e[i], level,
-                                             F_obs = if (startsWith(first, "omega")) es_tab$F[i]) else NULL
+      ci <- if (isTRUE(options$es_ci)) es_interval(first, i) else NULL
       paste0(sub("\\.$", "", report[[eff]]), ", ", es_name[[first]], " = ", format_number(v, s$decimals, lang, leading_zero = FALSE),
              if (!is.null(ci)) paste0(T(paste0(", IC ", lvl_txt, " % "), paste0(", ", lvl_txt, "% CI ")),
                                       format_ci(ci[1], ci[2], s$decimals, lang, leading_zero = FALSE)), ".")
@@ -465,60 +471,56 @@ order_combos <- function(combos, m) {
   out
 }
 
-# Descriptivos por celda con medias marginales estimadas (ET e IC del modelo).
-anova_descriptives <- function(d, frame, between, within, m, rm_vars, dv, level, ci_title, T) {
+# Medias marginales estimadas de cada factor y de sus interacciones (hasta las
+# celdas), en una tabla. En las celdas, además, n y DT observadas.
+anova_means <- function(d, frame, between, within, m, level, ci_title, T) {
   wnames <- vapply(within, `[[`, "", "name")
   factors <- c(between, wnames)
-  g <- emm_grid(m, factors)
-  e <- emm_estimates(m, g)
-  oc <- order_combos(g$combos, m)
-  o <- if (is.null(attr(oc, "order"))) seq_len(max(1, nrow(g$combos))) else attr(oc, "order")
-  se <- sqrt(diag(e$V))
-  q <- stats::qt((1 + level) / 2, e$df)
-  rows <- lapply(o, function(i) {
-    idx <- rep(TRUE, nrow(d))
-    for (b in between) idx <- idx & as.character(frame[[b]]) == g$combos[[b]][i]
-    col <- 1
-    if (length(within)) {
-      cl <- rep(TRUE, nrow(m$cells))
-      for (f in wnames) cl <- cl & m$cells[[f]] == g$combos[[f]][i]
-      col <- which(cl)
-    }
-    x <- m$Y[idx, col]
-    data.frame(n = length(x), mean = mean(x), sd = stats::sd(x), emm = e$est[i], se = se[i],
-               low = e$est[i] - q * se[i], high = e$est[i] + q * se[i])
-  })
-  tab <- do.call(rbind, rows)
-  if (length(factors)) tab <- cbind(g$combos[o, , drop = FALSE], tab)
+  terms <- if (length(factors)) all_subsets(length(factors)) else list(integer(0))
   cov <- length(m$covariates) > 0
-  cols <- c(lapply(factors, function(f) res_col(f, f, "text")),
-            list(res_col("n", "*n*", "integer"), res_col("mean", "*M*"), res_col("sd", T("*DT*", "*SD*"))),
-            if (cov) list(res_col("emm", T("*M* ajustada", "Adjusted *M*"))),
-            list(res_col("se", T("*ET*", "*SE*")), res_col("ci", ci_title("ci"), "ci")))
-  result_table(tab, cols, title = T("Descriptivos y medias marginales estimadas", "Descriptives and estimated marginal means"),
-    notes = c(T("*n*, *M* y *DT* observadas; *ET* e IC de las medias marginales estimadas por el modelo.",
-                "Observed *n*, *M* and *SD*; *SE* and CI of the model-based estimated marginal means."),
-              if (cov) T("*M* ajustada: media marginal estimada con las covariables en su media.",
-                         "Adjusted *M*: estimated marginal mean with covariates at their mean.")))
-}
-
-# Medias marginales estimadas de cada factor (pesos iguales).
-anova_marginal <- function(m, factors, covariates, level, ci_title, T) {
-  rows <- lapply(factors, function(f) {
-    g <- emm_grid(m, f)
+  q <- stats::qt((1 + level) / 2, m$df_e)
+  blocks <- lapply(terms, function(tm) {
+    fs <- factors[tm]
+    g <- emm_grid(m, fs)
     e <- emm_estimates(m, g)
+    oc <- order_combos(g$combos, m)
+    o <- if (is.null(attr(oc, "order"))) seq_len(max(1, nrow(g$combos))) else attr(oc, "order")
     se <- sqrt(diag(e$V))
-    q <- stats::qt((1 + level) / 2, e$df)
-    data.frame(factor = c(f, rep("", length(e$est) - 1)), level = g$combos[[f]], mean = e$est, se = se,
-               low = e$est - q * se, high = e$est + q * se, stringsAsFactors = FALSE)
+    cells <- length(fs) == length(factors)
+    tab <- data.frame(term = c(paste(fs, collapse = " \u00d7 "), rep("", length(o) - 1)), stringsAsFactors = FALSE)
+    for (f in factors) tab[[f]] <- if (f %in% fs) g$combos[[f]][o] else ""
+    obs <- lapply(o, function(i) {
+      idx <- rep(TRUE, nrow(d))
+      for (b in intersect(fs, between)) idx <- idx & as.character(frame[[b]]) == g$combos[[b]][i]
+      if (!cells) return(c(n = sum(idx), mean = NA, sd = NA))
+      col <- 1
+      if (length(within)) {
+        cl <- rep(TRUE, nrow(m$cells))
+        for (f in wnames) cl <- cl & m$cells[[f]] == g$combos[[f]][i]
+        col <- which(cl)
+      }
+      x <- m$Y[idx, col]
+      c(n = length(x), mean = mean(x), sd = stats::sd(x))
+    })
+    obs <- do.call(rbind, obs)
+    cbind(tab, data.frame(n = obs[, "n"], obs_mean = obs[, "mean"], sd = obs[, "sd"], emm = e$est[o], se = se[o],
+                          low = e$est[o] - q * se[o], high = e$est[o] + q * se[o]))
   })
-  result_table(do.call(rbind, rows),
-    list(res_col("factor", T("Factor", "Factor"), "text"), res_col("level", T("Nivel", "Level"), "text"),
-         res_col("mean", "*M*"), res_col("se", T("*ET*", "*SE*")), res_col("ci", ci_title("ci"), "ci")),
-    title = T("Medias marginales estimadas de cada factor", "Estimated marginal means of each factor"),
-    notes = c(T("Promediadas sobre los niveles de los dem\u00e1s factores con pesos iguales.",
-                "Averaged over the levels of the other factors with equal weights."),
-              if (length(covariates)) T("Covariables en su media.", "Covariates at their mean.")))
+  tab <- do.call(rbind, blocks)
+  for (f in factors) tab[[f]][tab[[f]] == ""] <- NA
+  cols <- c(if (length(factors) > 1) list(res_col("term", T("Efecto", "Effect"), "text")),
+            lapply(factors, function(f) res_col(f, f, "text")),
+            list(res_col("n", "*n*", "integer"), res_col("emm", "*M*")),
+            if (cov) list(res_col("obs_mean", T("*M* observada", "Observed *M*"))),
+            list(res_col("sd", T("*DT*", "*SD*")), res_col("se", T("*ET*", "*SE*")), res_col("ci", ci_title("ci"), "ci")))
+  notes <- c(T("*M*: media marginal estimada, con su *ET* e IC del modelo; se promedia sobre los niveles de los dem\u00e1s factores con pesos iguales. *DT* observada en cada celda.",
+               "*M*: estimated marginal mean, with its model-based *SE* and CI; averaged over the levels of the other factors with equal weights. Observed *SD* in each cell."),
+             if (cov) T("*M* con las covariables en su media; *M* observada, sin ajustar.",
+                        "*M* with covariates at their mean; observed *M*, unadjusted."),
+             if (!cov) T("Sin covariables, la *M* de cada celda coincide con la media observada.",
+                         "Without covariates, each cell's *M* equals the observed mean."))
+  result_table(tab, cols, title = T("Medias marginales estimadas y descriptivos", "Estimated marginal means and descriptives"),
+               notes = notes)
 }
 
 anova_alternatives <- function(options, d, frame, between, covariates, within, Y, T, lang) {
@@ -665,7 +667,7 @@ anova_simple_effects <- function(options, m, level, ci_title, T, lang) {
   }
   if (isTRUE(options$se_evaluate)) {
     ft <- list(); pt <- list()
-    for (f in sf[1:2]) {
+    for (f in sf) {
       others <- setdiff(sf, f)
       key <- do.call(paste, c(combos[others], sep = "\u0001"))
       for (k in unique(key)) {
@@ -691,7 +693,7 @@ anova_simple_effects <- function(options, m, level, ci_title, T, lang) {
       list(res_col("effect", T("Efecto de", "Effect of"), "text"), res_col("at", T("En", "At"), "text"),
            res_col("F", "*F*"), res_col("df1", T("*gl*~1~", "*df*~1~"), "integer"),
            res_col("df2", T("*gl*~2~", "*df*~2~"), "integer"), res_col("p", "*p*", "p")),
-      title = T("Efectos simples", "Simple effects"),
+      title = T("Efectos simples (omnibus)", "Simple effects (omnibus)"),
       notes = T("Prueba conjunta de las diferencias entre los niveles de cada factor en cada nivel del otro, sobre las medias marginales estimadas.",
                 "Joint test of the differences between the levels of each factor at each level of the other, on estimated marginal means."))
     tab <- blank_rep(do.call(rbind, pt), c("effect", "at"))
@@ -700,7 +702,7 @@ anova_simple_effects <- function(options, m, level, ci_title, T, lang) {
            res_col("comparison", T("Comparaci\u00f3n", "Comparison"), "text"), res_col("est", T("Diferencia", "Difference")),
            res_col("se", T("*ET*", "*SE*")), res_col("ci", ci_title("ci"), "ci"),
            res_col("t", "*t*"), res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p"), res_col("d", "*d*")),
-      title = T("Comparaciones por parejas de los efectos simples", "Pairwise comparisons of simple effects"),
+      title = T("Efectos simples (por parejas)", "Simple effects (pairwise)"),
       notes = T(sprintf("*p* e IC corregidos por %s dentro de cada efecto simple. *d* = diferencia / DT residual.", adj_name(adj)),
                 sprintf("*p* and CIs corrected by %s within each simple effect. *d* = difference / residual SD.", adj_name(adj))))
   }
@@ -736,7 +738,7 @@ anova_simple_effects <- function(options, m, level, ci_title, T, lang) {
                    res_col("se", T("*ET*", "*SE*")), res_col("ci", ci_title("ci"), "ci"),
                    res_col("t", "*t*"), res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")))
     out[[length(out) + 1]] <- result_table(tab, cols,
-      title = T("Comparaci\u00f3n de efectos simples", "Comparison of simple effects"),
+      title = T("Comparaci\u00f3n entre efectos simples", "Comparison between simple effects"),
       notes = T(sprintf("Diferencia de diferencias: (%s~1~ \u2212 %s~2~ en %s~1~) \u2212 (%s~1~ \u2212 %s~2~ en %s~2~), con los niveles de cada fila. *p* e IC: %s.",
                         A, A, B, A, A, B, adj_name(cadj)),
                 sprintf("Difference of differences: (%s~1~ \u2212 %s~2~ at %s~1~) \u2212 (%s~1~ \u2212 %s~2~ at %s~2~), with the levels in each row. *p* and CIs: %s.",

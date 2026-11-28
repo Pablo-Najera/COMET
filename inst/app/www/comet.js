@@ -431,3 +431,55 @@
     if (head && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); activate(head); }
   });
 })();
+
+/* Cuadros de texto que se aplican al pulsar Intro o al salir ----------------- */
+(function () {
+  'use strict';
+  function commit(el) {
+    if (el.dataset.sent === el.value) return;
+    el.dataset.sent = el.value;
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(el.getAttribute('data-input'), el.value, { priority: 'event' });
+  }
+  document.addEventListener('change', function (ev) {
+    if (ev.target.classList && ev.target.classList.contains('cm-deferred-text')) commit(ev.target);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && ev.target.classList && ev.target.classList.contains('cm-deferred-text')) {
+      ev.preventDefault(); commit(ev.target);
+    }
+  });
+  // Valor inicial ya aplicado (no se reenvía).
+  var mark = function () {
+    document.querySelectorAll('.cm-deferred-text:not([data-sent])').forEach(function (el) { el.dataset.sent = el.value; });
+  };
+  new MutationObserver(mark).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+/* Nombres de los análisis editables en el visor de resultados ---------------- */
+(function () {
+  'use strict';
+  document.addEventListener('focusin', function (ev) {
+    var h = ev.target.closest && ev.target.closest('.cm-result-title');
+    if (h) h.dataset.before = h.textContent;
+  });
+  document.addEventListener('keydown', function (ev) {
+    var h = ev.target.closest && ev.target.closest('.cm-result-title');
+    if (!h) return;
+    if (ev.key === 'Enter') { ev.preventDefault(); h.blur(); }
+    if (ev.key === 'Escape') { h.textContent = h.dataset.before; h.blur(); }
+  });
+  document.addEventListener('focusout', function (ev) {
+    var h = ev.target.closest && ev.target.closest('.cm-result-title');
+    if (!h || h.textContent === h.dataset.before) return;
+    var t = h.textContent.trim();
+    if (!t) h.textContent = h.getAttribute('data-original');
+    Shiny.setInputValue('rename_instance', { id: h.getAttribute('data-id'), title: t, nonce: Math.random() }, { priority: 'event' });
+  });
+  // Pegar solo texto.
+  document.addEventListener('paste', function (ev) {
+    var h = ev.target.closest && ev.target.closest('.cm-result-title');
+    if (!h) return;
+    ev.preventDefault();
+    document.execCommand('insertText', false, (ev.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' '));
+  });
+})();

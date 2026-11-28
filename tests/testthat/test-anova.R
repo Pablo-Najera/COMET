@@ -35,7 +35,7 @@ test_that("ANOVA: tama\u00f1os del efecto e IC coinciden con effectsize", {
   d <- d[stats::complete.cases(d[c("ansiedad_post", "grupo", "sexo")]), ]
   r <- run_analysis("anova", ds, list(dv = "ansiedad_post", between = c("grupo", "sexo"), ss_type = "1", es_eta = TRUE,
                                       es_omega = TRUE, es_omegap = TRUE, es_ci = FALSE))
-  et <- attr(tab_of(r, "Tama\u00f1os del efecto"), "values")
+  et <- attr(tab_of(r, "ANOVA"), "values")
   fit <- aov(ansiedad_post ~ grupo * sexo, d)
   pick <- function(m) et[[c("\u03b7\u00b2" = "eta2", "\u03b7\u00b2~p~" = "eta2p", "\u03c9\u00b2" = "omega2", "\u03c9\u00b2~p~" = "omega2p")[[m]]]]
   expect_equal(pick("\u03b7\u00b2"), effectsize::eta_squared(fit, partial = FALSE, ci = NULL)$Eta2, tolerance = 1e-8)
@@ -85,7 +85,7 @@ test_that("medidas repetidas (mixto, dos factores intra): F, esfericidad y tama\
   tr <- which(wt$effect == "tarea")
   expect_equal(wt$p[tr + 1], sp[["G-G Pr"]][1])
   # Tamaños del efecto (aovlist) frente a effectsize.
-  et <- attr(tab_of(r, "Tama\u00f1os del efecto"), "values")
+  et <- attr(tab_of(r, "Efectos intra-sujetos"), "values")
   key <- c("\u03b7\u00b2" = "eta2", "\u03b7\u00b2~p~" = "eta2p", "\u03b7\u00b2~G~" = "eta2g", "\u03c9\u00b2" = "omega2", "\u03c9\u00b2~p~" = "omega2p")
   get <- function(eff, meas) et[[key[[meas]]]][et$effect == eff]
   e_p <- effectsize::eta_squared(fit, ci = NULL)
@@ -106,11 +106,17 @@ test_that("efectos simples: evaluaci\u00f3n y comparaci\u00f3n (como emmeans int
   r <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
                                       se_factors = c("g", "tiempo"), se_adjust = "none"))
   wt <- tab_of(r, "Efectos intra-sujetos")
-  ic <- tab_of(r, "Comparaci\u00f3n de efectos simples")
+  ic <- tab_of(r, "Comparaci\u00f3n entre efectos simples")
   expect_equal(ic$t^2, wt$F[wt$effect == "g \u00d7 tiempo"])
-  se <- tab_of(r, "Efectos simples")
-  pw <- tab_of(r, "Comparaciones por parejas de los efectos simples")
+  se <- tab_of(r, "Efectos simples (omnibus)")
+  pw <- tab_of(r, "Efectos simples (por parejas)")
   expect_equal(se$F, pw$t^2)
+  # Con tres factores, los tres aparecen como "Efecto de".
+  r3 <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
+                                       se_factors = c("g", "tiempo", "tarea")))
+  om <- tab_of(r3, "Efectos simples (omnibus)")
+  expect_equal(setdiff(unique(om$effect), ""), c("g", "tiempo", "tarea"))
+  expect_equal(nrow(om), 6 + 6 + 4)
   # AB-CA equilibrado: la diferencia de diferencias es la de las medias de celda,
   # con ET = sqrt(MCE * 4 / n).
   set.seed(5)
@@ -118,7 +124,7 @@ test_that("efectos simples: evaluaci\u00f3n y comparaci\u00f3n (como emmeans int
   d$y <- rnorm(60, 10 + (d$a == "a2") * (d$b == "b3") * 3)
   ds2 <- set_measure(set_measure(comet_dataset(d, "x"), "a", "nominal"), "b", "nominal")
   r2 <- run_analysis("anova", ds2, list(dv = "y", between = c("a", "b"), se_factors = c("a", "b")))
-  ic2 <- tab_of(r2, "Comparaci\u00f3n de efectos simples")
+  ic2 <- tab_of(r2, "Comparaci\u00f3n entre efectos simples")
   cm <- tapply(d$y, list(d$a, d$b), mean)
   mse <- deviance(lm(y ~ a * b, d)) / 54
   expect_equal(ic2$est, c((cm[1, 1] - cm[2, 1]) - (cm[1, 2] - cm[2, 2]), (cm[1, 1] - cm[2, 1]) - (cm[1, 3] - cm[2, 3]),
@@ -136,8 +142,8 @@ test_that("post hoc: Tukey (Tukey-Kramer) como TukeyHSD; intra como t pareada", 
   tk <- TukeyHSD(aov(edad ~ satisfaccion, d))$satisfaccion
   expect_equal(abs(ph$est), abs(unname(tk[, "diff"])))
   expect_equal(ph$p_tukey, unname(tk[, "p adj"]), tolerance = 1e-6)
-  desc <- tab_of(r, "Descriptivos y medias marginales estimadas")
-  expect_equal(desc$mean, as.vector(tapply(d$edad, d$satisfaccion, mean)))
+  desc <- tab_of(r, "Medias marginales estimadas y descriptivos")
+  expect_equal(desc$emm, as.vector(tapply(d$edad, d$satisfaccion, mean)))
   mse <- deviance(lm(edad ~ satisfaccion, d)) / (nrow(d) - 3)
   expect_equal(desc$se, as.vector(sqrt(mse / table(d$satisfaccion))))
   # Un factor intra sin factores entre: la comparación es la t pareada.

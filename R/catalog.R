@@ -28,11 +28,7 @@ catalog <- function() {
                c("multivariate", "several dependent variables", "pillai", "wilks' lambda", "hotelling", "roy", "box's m"))),
 
     # Regresión
-    planned("correlation", ttl("Correlaci\u00f3n", "Correlation"), "regression", order = 1,
-            kw(c("pearson", "spearman", "rho", "tau de kendall", "matriz de correlaciones", "correlacion parcial",
-                 "policorica", "tetracorica", "asociacion entre variables", "relacion lineal"),
-               c("pearson", "spearman", "rho", "kendall's tau", "correlation matrix", "partial correlation",
-                 "polychoric", "tetrachoric", "association between variables", "linear relationship"))),
+    analysis_correlation(),
     planned("linreg", ttl("Regresi\u00f3n lineal", "Linear regression"), "regression", order = 2,
             kw(c("regresion multiple", "prediccion", "coeficientes", "r cuadrado", "beta estandarizado", "multicolinealidad", "vif",
                  "residuos", "jerarquica", "bloques", "interaccion", "errores robustos", "hc3"),

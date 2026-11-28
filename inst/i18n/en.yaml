@@ -106,6 +106,7 @@ analysis:
   copy: "Copy"
   copied: "Copied"
 results:
+  rename: "Click to rename the analysis"
   copy_object: "Copy to paste into another document"
   duplicate: "Duplicate"
   remove_analysis: "Remove"

@@ -172,7 +172,16 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
                             choiceValues = names(o$choices))
       }
     ),
-    text = wrap("cm-opt-full cm-opt-text", shiny::textInput(id, label, value = value, placeholder = o$placeholder)),
+    # El texto se aplica al pulsar Intro o al salir del cuadro (no en cada
+    # tecla), para no recalcular ni redibujar el panel mientras se escribe.
+    text = wrap("cm-opt-full cm-opt-text", htmltools::tags$div(
+      class = "form-group shiny-input-container",
+      htmltools::tags$label(class = "control-label", `for` = id, label),
+      htmltools::tags$input(id = paste0(id, "__box"), type = "text", class = "form-control cm-deferred-text",
+                            `data-input` = id, value = if (is.null(value)) "" else value,
+                            placeholder = if (is.null(o$placeholder)) NULL else localize(o$placeholder, lang),
+                            autocomplete = "off", spellcheck = "false")
+    )),
     number = wrap("cm-opt-half cm-opt-number", shiny::numericInput(
       id, label, value = value,
       min = if (is.finite(o$min)) o$min else NA,

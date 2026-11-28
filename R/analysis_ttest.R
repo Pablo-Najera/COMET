@@ -444,6 +444,25 @@ run_ttest <- function(data, options, ctx, design) {
       v <- tab$stat[i]
       if (tab$tid[i] %in% c("mann_whitney", "wilcoxon", "sign") && v %% 1 == 0) format_number(v, 0, lang) else fnum(v)
     })
+    # Tamaños del efecto en la propia tabla: una columna por medida, valor [IC].
+    if (length(es_rows)) {
+      et <- do.call(rbind, lapply(es_rows, as.data.frame))
+      measures <- unique(et$measure)
+      for (k in seq_along(measures)) {
+        tab[[paste0("m", k)]] <- lapply(seq_len(nrow(tab)), function(r) {
+          hit <- et[et$variable == tab$variable[r] & et$test == tab$test[r] & et$measure == measures[k], ]
+          if (!nrow(hit)) return(NA)
+          format_est_ci(hit$value, if (isTRUE(options$es_ci)) hit$low else NA, if (isTRUE(options$es_ci)) hit$high else NA,
+                        s$decimals, lang, leading_zero = measures[k] != "*r*~rb~")
+        })
+      }
+      cols <- c(cols, lapply(seq_along(measures), function(k) res_col(paste0("m", k), measures[k], "number")))
+      test_notes <- c(test_notes,
+                      if (isTRUE(options$es_ci)) T(sprintf("Tama\u00f1os del efecto con su IC %s %% entre corchetes.", lvl_txt),
+                                                   sprintf("Effect sizes with their %s%% CI in brackets.", lvl_txt)),
+                      ttest_es_notes(design, tests, options, alt, T))
+      attr(tab, "values") <- et
+    }
     items[[length(items) + 1]] <- result_table(tab, cols, title = switch(design,
         one = T("Prueba t para una muestra", "One-sample t-test"),
         ind = T("Prueba t para muestras independientes", "Independent samples t-test"),
@@ -451,29 +470,6 @@ run_ttest <- function(data, options, ctx, design) {
       notes = test_notes, report = if (length(report)) apa_report(report))
   } else {
     items[[length(items) + 1]] <- note(T("Selecciona alguna prueba en Supuestos.", "Select a test under Assumptions."))
-  }
-
-  # Tamaños del efecto: una columna por medida; valor e IC entre corchetes.
-  if (length(es_rows)) {
-    et <- do.call(rbind, lapply(es_rows, as.data.frame))
-    measures <- unique(et$measure)
-    keys <- unique(et[c("variable", "test")])
-    wide <- keys
-    for (k in seq_along(measures)) {
-      wide[[paste0("m", k)]] <- lapply(seq_len(nrow(keys)), function(r) {
-        hit <- et[et$variable == keys$variable[r] & et$test == keys$test[r] & et$measure == measures[k], ]
-        if (!nrow(hit)) return(NA)
-        format_est_ci(hit$value, if (isTRUE(options$es_ci)) hit$low else NA, if (isTRUE(options$es_ci)) hit$high else NA,
-                      s$decimals, lang, leading_zero = measures[k] != "*r*~rb~")
-      })
-    }
-    wide$variable[c(FALSE, wide$variable[-1] == wide$variable[-nrow(wide)])] <- ""
-    cols <- c(list(res_col("variable", T("Variable", "Variable"), "text"), res_col("test", T("Prueba", "Test"), "text")),
-              lapply(seq_along(measures), function(k) res_col(paste0("m", k), measures[k], "number")))
-    notes <- c(if (isTRUE(options$es_ci)) T(sprintf("Entre corchetes, IC %s %%.", lvl_txt), sprintf("In brackets, %s%% CI.", lvl_txt)),
-               ttest_es_notes(design, tests, options, alt, T))
-    attr(wide, "values") <- et
-    items[[length(items) + 1]] <- result_table(wide, cols, title = T("Tama\u00f1os del efecto", "Effect sizes"), notes = notes)
   }
 
   # Correlación entre las medidas

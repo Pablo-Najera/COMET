@@ -19,6 +19,7 @@ Imports:
     ggplot2,
     haven,
     nortest,
+    psych,
     readxl,
     yaml,
     htmltools,

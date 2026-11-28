@@ -22,6 +22,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Cambia cuando hay que volver a dibujar el panel de opciones (p. ej., al
   # elegir una variable cuyas categorías se muestran en otra opción).
   panel_rev <- shiny::reactiveValues(analysis = 0, visual = 0)
+  titles_rev <- shiny::reactiveVal(0)
   st <- new.env(parent = emptyenv())
   st$inst <- list(); st$res <- list(); st$observers <- list(analysis = list(), visual = list())
   st$counter <- 0L; st$pending <- NULL
@@ -90,13 +91,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   }
   rerun_all <- function() for (id in names(st$inst)) compute(id)
 
-  add_analysis <- function(analysis_id, options = NULL, after = NULL) {
+  add_analysis <- function(analysis_id, options = NULL, after = NULL, title = NULL) {
     a <- get_analysis(analysis_id)
     area <- a$area
     st$counter <- st$counter + 1L
     id <- paste0("a", st$counter)
     st$inst[[id]] <- list(id = id, analysis = analysis_id, area = area,
-                          options = if (is.null(options)) default_options(a) else options)
+                          options = if (is.null(options)) default_options(a) else options, title = title)
     st$res[[id]] <- shiny::reactiveVal(NULL)
     local({
       iid <- id
@@ -347,7 +348,15 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   shiny::observeEvent(input$remove_instance, remove_analysis(input$remove_instance))
   shiny::observeEvent(input$duplicate_instance, {
     src <- st$inst[[input$duplicate_instance$id]]
-    if (!is.null(src)) add_analysis(src$analysis, options = src$options, after = src$id)
+    if (!is.null(src)) add_analysis(src$analysis, options = src$options, after = src$id, title = src$title)
+  })
+  # Nombre del análisis editado en el visor de resultados (vacío: el original).
+  shiny::observeEvent(input$rename_instance, {
+    id <- input$rename_instance$id
+    if (is.null(st$inst[[id]])) return()
+    title <- trimws(gsub("[\r\n]+", " ", as.character(input$rename_instance$title)))
+    st$inst[[id]]$title <- if (nzchar(title)) title else NULL
+    titles_rev(titles_rev() + 1)
   })
   shiny::observeEvent(input$view_switch, shiny::updateTabsetPanel(session, "view", input$view_switch))
 
@@ -381,8 +390,18 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             if (!identical(updated, current)) {
               st$inst[[id]]$options <- updated
               compute(id)
+              # Los selectores que dependen de esta opción se actualizan en su
+              # sitio (sin redibujar el panel, que cerraría el desplegable).
               dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
-              if (length(dependents)) panel_rev[[ar]] <- shiny::isolate(panel_rev[[ar]]) + 1
+              for (dep in dependents) {
+                ch <- if (dep$type == "pick") dep$choices(updated) else {
+                  of <- updated[[dep$of]]
+                  ds <- shiny::isolate(dataset())
+                  if (length(of) == 1 && of %in% names(ds$vars)) variable_levels(ds, of) else character(0)
+                }
+                shiny::updateSelectizeInput(session, option_input_id(id, dep$id), choices = ch,
+                                            selected = updated[[dep$id]])
+              }
             }
           }
         )
@@ -636,6 +655,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       meta_rev()
       panel_rev[[ar]]
       ds <- shiny::isolate(dataset())
+      titles_rev()
       head <- htmltools::tags$div(class = "cm-pane-head", htmltools::tags$i(class = "bi bi-sliders"),
                                   tr("analysis.options", lang))
       if (!length(current)) {
@@ -653,7 +673,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             class = "cm-stack-head", `data-id` = iid, role = "button", tabindex = "0",
             `aria-expanded` = if (open) "true" else "false",
             htmltools::tags$i(class = paste0("bi bi-chevron-", if (open) "down" else "right")),
-            htmltools::tags$span(class = "cm-stack-title", localize(a$title, lang)),
+            htmltools::tags$span(class = "cm-stack-title", instance_title(inst, a, lang)),
             htmltools::tags$span(
               class = "cm-stack-actions",
               htmltools::tags$button(type = "button", class = "cm-stack-dup", `data-id` = iid,
@@ -673,6 +693,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     output[[paste0("results_", ar)]] <- shiny::renderUI({
       lang <- settings()$lang
       current <- ids[[ar]]
+      titles_rev()
       if (!length(current)) {
         return(htmltools::tags$div(
           class = "cm-results-empty",
@@ -689,7 +710,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         htmltools::tags$article(
           class = "cm-result", `data-id` = id, `data-area` = ar,
           htmltools::tags$header(
-            htmltools::tags$h2(localize(a$title, lang)),
+            htmltools::tags$h2(class = "cm-result-title", contenteditable = "true", spellcheck = "false",
+                               title = tr("results.rename", lang), `data-id` = id,
+                               `data-original` = localize(a$title, lang),
+                               instance_title(st$inst[[id]], a, lang)),
             htmltools::tags$button(type = "button", class = "cm-remove", `data-id` = id,
                                    title = tr("analysis.remove", lang), `aria-label` = tr("analysis.remove", lang),
                                    htmltools::tags$i(class = "bi bi-x-lg"))
@@ -705,6 +729,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 }
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
+
+# Nombre de un análisis: el que le haya puesto el usuario o el del catálogo.
+instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title else localize(a$title, lang)
 
 # Guarda en los datos las variables que devuelve un análisis. Solo modifica
 # las que han cambiado, para no provocar recálculos en cadena.

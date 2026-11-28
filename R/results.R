@@ -299,3 +299,12 @@ print.comet_results <- function(x, ...) {
   }
   invisible(x)
 }
+
+# Etiquetas de ejes numéricos con coma decimal en español.
+axis_labels <- function(lang = "es") {
+  function(x) {
+    out <- format(x, trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+    out <- sub("^-", "\u2212", out)
+    if (lang == "es") chartr(".", ",", out) else out
+  }
+}
