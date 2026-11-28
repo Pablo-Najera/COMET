@@ -108,12 +108,13 @@ ttest_options <- function(design) {
       opt_choice("missing", L("Valores perdidos", "Missing values"), missing_labels),
       opt_checkbox("descriptives", if (design == "ind") L("Descriptivos por grupo", "Descriptives by group") else
         L("Descriptivos", "Descriptives"), TRUE),
+      opt_checkbox("mean_diff", L("Diferencia de medias e IC", "Mean difference and CI"), TRUE),
+      opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
       opt_report()),
     do.call(opt_section, c(list("hypothesis",
       opt_choice("alternative", L("Hip\u00f3tesis alternativa", "Alternative hypothesis"), alt_labels)),
       if (design == "one") list(opt_number("mu", L("Valor de prueba", "Test value"), 0)),
-      list(opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
-           opt_checkbox("mean_diff", L("Diferencia de medias e IC", "Mean difference and CI"), TRUE)))),
+      NULL)),
     opt_section("assumptions",
       do.call(opt_group, c(list(L("Comprobaci\u00f3n", "Checks")), checks)),
       do.call(opt_group, c(list(L("Pruebas", "Tests")),
@@ -233,8 +234,7 @@ run_ttest <- function(data, options, ctx, design) {
   alt <- options$alternative
   level <- options$ci_level / 100
   lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
-  ci_title <- function(side) T(sprintf("IC %s %% (%s)", lvl_txt, if (side == "low") "inf." else "sup."),
-                               sprintf("%s%% CI (%s)", lvl_txt, if (side == "low") "lower" else "upper"))
+  ci_title <- function(side) T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt))
   mu <- if (design == "one") options$mu else 0
   pre_notes <- character(0)
 
@@ -429,12 +429,13 @@ run_ttest <- function(data, options, ctx, design) {
   # Tabla de pruebas
   if (length(rows)) {
     tab <- do.call(rbind, lapply(rows, as.data.frame))
+    tab$md_ci <- Map(c, tab$md_low, tab$md_high)
     stat_title <- T("Estad\u00edstico", "Statistic")
     cols <- list(res_col("variable", T("Variable", "Variable"), "text"), res_col("test", T("Prueba", "Test"), "text"),
                  res_col("stat", stat_title), res_col("df", T("*gl*", "*df*")), res_col("p", "*p*", "p"))
     if (isTRUE(options$mean_diff) && any(tests %in% c("student", "welch"))) cols <- c(cols, list(
       res_col("md", T("Diferencia", "Difference")), res_col("se", T("*ET*", "*SE*")),
-      res_col("md_low", ci_title("low")), res_col("md_high", ci_title("high"))))
+      res_col("md_ci", ci_title(), "ci")))
     if (all(tests %in% c("mann_whitney", "wilcoxon", "sign"))) cols <- cols[-4]
     # gl enteros salvo en Welch; estad\u00edsticos de rangos sin decimales si son enteros.
     tab$df <- lapply(seq_len(nrow(tab)), function(i) if (is.na(tab$df[i])) NA else
@@ -452,14 +453,27 @@ run_ttest <- function(data, options, ctx, design) {
     items[[length(items) + 1]] <- note(T("Selecciona alguna prueba en Supuestos.", "Select a test under Assumptions."))
   }
 
-  # Tamaños del efecto
+  # Tamaños del efecto: una columna por medida; valor e IC entre corchetes.
   if (length(es_rows)) {
     et <- do.call(rbind, lapply(es_rows, as.data.frame))
-    cols <- list(res_col("variable", T("Variable", "Variable"), "text"), res_col("test", T("Prueba", "Test"), "text"),
-                 res_col("measure", T("Medida", "Measure"), "text"), res_col("value", T("Valor", "Value")))
-    if (isTRUE(options$es_ci)) cols <- c(cols, list(res_col("low", ci_title("low")), res_col("high", ci_title("high"))))
-    items[[length(items) + 1]] <- result_table(et, cols, title = T("Tama\u00f1os del efecto", "Effect sizes"),
-                                               notes = ttest_es_notes(design, tests, options, alt, T))
+    measures <- unique(et$measure)
+    keys <- unique(et[c("variable", "test")])
+    wide <- keys
+    for (k in seq_along(measures)) {
+      wide[[paste0("m", k)]] <- lapply(seq_len(nrow(keys)), function(r) {
+        hit <- et[et$variable == keys$variable[r] & et$test == keys$test[r] & et$measure == measures[k], ]
+        if (!nrow(hit)) return(NA)
+        format_est_ci(hit$value, if (isTRUE(options$es_ci)) hit$low else NA, if (isTRUE(options$es_ci)) hit$high else NA,
+                      s$decimals, lang, leading_zero = measures[k] != "*r*~rb~")
+      })
+    }
+    wide$variable[c(FALSE, wide$variable[-1] == wide$variable[-nrow(wide)])] <- ""
+    cols <- c(list(res_col("variable", T("Variable", "Variable"), "text"), res_col("test", T("Prueba", "Test"), "text")),
+              lapply(seq_along(measures), function(k) res_col(paste0("m", k), measures[k], "number")))
+    notes <- c(if (isTRUE(options$es_ci)) T(sprintf("Entre corchetes, IC %s %%.", lvl_txt), sprintf("In brackets, %s%% CI.", lvl_txt)),
+               ttest_es_notes(design, tests, options, alt, T))
+    attr(wide, "values") <- et
+    items[[length(items) + 1]] <- result_table(wide, cols, title = T("Tama\u00f1os del efecto", "Effect sizes"), notes = notes)
   }
 
   # Correlación entre las medidas
@@ -484,7 +498,7 @@ ttest_sentence <- function(t, r, es, options, s) {
   T <- function(es_, en) if (lang == "es") es_ else en
   f <- function(x) format_number(x, s$decimals, lang)
   lvl <- format_number(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1, lang)
-  ci_txt <- function(lo, hi) paste0(T(paste0("IC ", lvl, " % ["), paste0(lvl, "% CI [")), f(lo), ", ", f(hi), "]")
+  ci_txt <- function(lo, hi) paste0(T(paste0("IC ", lvl, " % "), paste0(lvl, "% CI ")), format_ci(lo, hi, s$decimals, lang))
   stat <- switch(t,
     student = paste0("*t*(", format_number(r$df, 0, lang), ") = ", f(r$stat)),
     welch = paste0("*t*(", f(r$df), ") = ", f(r$stat)),
@@ -542,7 +556,7 @@ ttest_descriptives <- function(comps, design, level, ci_title, T, median = FALSE
   if (design == "ind") cols <- c(cols, list(res_col("group", T("Grupo", "Group"), "text")))
   cols <- c(cols, list(res_col("n", "*n*", "integer"), res_col("mean", "*M*")),
             if (median) list(res_col("median", "*Mdn*")), list(res_col("sd", T("*DT*", "*SD*")),
-                       res_col("se", T("*ET*", "*SE*")), res_col("low", ci_title("low")), res_col("high", ci_title("high"))))
+                       res_col("se", T("*ET*", "*SE*")), res_col("ci", ci_title(), "ci")))
   notes <- if (design == "paired") T("Diferencia = primera medida \u2212 segunda, con los casos completos de cada pareja.",
                                      "Difference = first measure \u2212 second, using complete cases of each pair.")
   result_table(tab, cols, title = if (design == "ind") T("Descriptivos por grupo", "Group descriptives") else

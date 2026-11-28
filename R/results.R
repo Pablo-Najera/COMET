@@ -61,12 +61,15 @@ apa_report <- function(text) {
 #'   - "percent": porcentaje con un decimal.
 #'   - "n_pct": frecuencia y porcentaje, "12 (10,0 %)"; cada celda es un
 #'     vector `c(n, porcentaje)` en una columna de tipo lista.
+#'   - "ci": intervalo de confianza "[a; b]" en una sola columna; cada celda
+#'     es `c(inferior, superior)`. Si `data` no tiene esa columna pero tiene
+#'     `low` y `high`, [result_table()] la construye a partir de ellas.
 #'
 #'   En una columna de tipo lista cada celda puede ser un número (que se
 #'   formatea) o un texto (que se muestra tal cual).
 #' @export
 res_col <- function(name, title = name, format = "number") {
-  stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead", "percent", "n_pct"))
+  stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead", "percent", "n_pct", "ci"))
   list(name = name, title = title, format = format)
 }
 
@@ -83,6 +86,8 @@ res_col <- function(name, title = name, format = "number") {
 #' @export
 result_table <- function(data, columns, title = NULL, notes = NULL, report = NULL) {
   stopifnot(is.data.frame(data))
+  for (cl in columns) if (cl$format == "ci" && !cl$name %in% names(data) && all(c("low", "high") %in% names(data)))
+    data[[cl$name]] <- Map(c, data$low, data$high)
   missing <- setdiff(vapply(columns, `[[`, "", "name"), names(data))
   if (length(missing)) stop("Columnas inexistentes: ", paste(missing, collapse = ", "))
   structure(list(type = "table", data = data, columns = columns, title = title,
@@ -157,7 +162,8 @@ format_cell <- function(v, format, settings) {
     number_nolead = format_number(v[1], settings$decimals, lang, leading_zero = FALSE),
     p = format_p(v[1], settings$p_decimals, lang),
     percent = paste0(format_number(v[1], 1, lang), "\u00a0%"),
-    n_pct = paste0(format_number(v[1], 0, lang), " (", format_number(v[2], 1, lang), "\u00a0%)")
+    n_pct = paste0(format_number(v[1], 0, lang), " (", format_number(v[2], 1, lang), "\u00a0%)"),
+    ci = if (all(is.na(v))) "\u2014" else format_ci(v[1], v[2], settings$decimals, lang)
   )
 }
 

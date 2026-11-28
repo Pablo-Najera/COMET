@@ -153,7 +153,7 @@ anova_tables <- function(m, type) {
       q <- ncol(C)
       s <- term_sscp(m, m$Y %*% C, type)
       wl <- paste(wnames[w], collapse = " \u00d7 ")
-      rows <- data.frame(effect = c(wl, paste(wl, term_names, sep = " \u00d7 ")),
+      rows <- data.frame(effect = c(wl, if (length(term_names)) paste(term_names, wl, sep = " \u00d7 ")),
                          ss = vapply(s$H, function(h) sum(diag(h)), 0), df = s$df * q, stringsAsFactors = FALSE)
       strata[[length(strata) + 1]] <- list(name = wl, rows = rows, ss_e = sum(diag(s$E)), df_e = m$df_e * q, q = q,
                                            sph = sphericity(s$E, m$df_e), within = w)
@@ -197,14 +197,19 @@ anova_effect_sizes <- function(strata, n, observed = character(0)) {
       omega2 <- pmax(0, (r$ss - r$df * s$ms_e) / (ss_total + s$ms_e))
       omega2p <- pmax(0, (r$ss - r$df * s$ms_e) / (r$ss + (n - r$df) * s$ms_e))
     }
-    data.frame(effect = r$effect, df = r$df, df_e = rep(s$df_e, nrow(r)), eta2 = eta2, eta2p = eta2p, eta2g = eta2g,
+    data.frame(effect = r$effect, F = r$F, df = r$df, df_e = rep(s$df_e, nrow(r)), eta2 = eta2, eta2p = eta2p, eta2g = eta2g,
                omega2 = omega2, omega2p = omega2p, stringsAsFactors = FALSE)
   })
   do.call(rbind, out)
 }
 
 # IC de un tamaño del efecto por la F no centrada (como effectsize::F_to_eta2).
-es_ci <- function(es, df, df_e, level) {
+es_ci <- function(es, df, df_e, level, F_obs = NULL) {
+  # Estimación truncada en 0 (\u03c9\u00b2 con F < 1): el l\u00edmite superior se calcula con la F
+  # observada (si no, el intervalo ser\u00eda [0, 0]).
+  if (es <= 0 && !is.null(F_obs) && is.finite(F_obs)) {
+    return(c(0, es_ci(F_obs * df / (F_obs * df + df_e), df, df_e, level)[2]))
+  }
   es <- max(0, es)
   f <- (es / df) / ((1 - es) / df_e)
   if (!is.finite(f)) return(c(NA_real_, NA_real_))

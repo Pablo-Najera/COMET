@@ -21,6 +21,9 @@ res_col(name, title = name, format = "number")
   - "percent": porcentaje con un decimal.
   - "n_pct": frecuencia y porcentaje, "12 (10,0 %)"; cada celda es un
     vector `c(n, porcentaje)` en una columna de tipo lista.
+  - "ci": intervalo de confianza "[a; b]" en una sola columna; cada celda
+    es `c(inferior, superior)`. Si `data` no tiene esa columna pero tiene
+    `low` y `high`, [result_table()] la construye a partir de ellas.
 
   En una columna de tipo lista cada celda puede ser un número (que se
   formatea) o un texto (que se muestra tal cual).}

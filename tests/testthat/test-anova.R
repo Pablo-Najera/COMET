@@ -35,9 +35,9 @@ test_that("ANOVA: tama\u00f1os del efecto e IC coinciden con effectsize", {
   d <- d[stats::complete.cases(d[c("ansiedad_post", "grupo", "sexo")]), ]
   r <- run_analysis("anova", ds, list(dv = "ansiedad_post", between = c("grupo", "sexo"), ss_type = "1", es_eta = TRUE,
                                       es_omega = TRUE, es_omegap = TRUE, es_ci = FALSE))
-  et <- tab_of(r, "Tama\u00f1os del efecto")
+  et <- attr(tab_of(r, "Tama\u00f1os del efecto"), "values")
   fit <- aov(ansiedad_post ~ grupo * sexo, d)
-  pick <- function(m) et$value[et$measure == m]
+  pick <- function(m) et[[c("\u03b7\u00b2" = "eta2", "\u03b7\u00b2~p~" = "eta2p", "\u03c9\u00b2" = "omega2", "\u03c9\u00b2~p~" = "omega2p")[[m]]]]
   expect_equal(pick("\u03b7\u00b2"), effectsize::eta_squared(fit, partial = FALSE, ci = NULL)$Eta2, tolerance = 1e-8)
   expect_equal(pick("\u03b7\u00b2~p~"), effectsize::eta_squared(fit, ci = NULL)$Eta2_partial, tolerance = 1e-8)
   expect_equal(pick("\u03c9\u00b2"), effectsize::omega_squared(fit, partial = FALSE, ci = NULL)$Omega2, tolerance = 1e-8)
@@ -85,9 +85,9 @@ test_that("medidas repetidas (mixto, dos factores intra): F, esfericidad y tama\
   tr <- which(wt$effect == "tarea")
   expect_equal(wt$p[tr + 1], sp[["G-G Pr"]][1])
   # Tamaños del efecto (aovlist) frente a effectsize.
-  et <- tab_of(r, "Tama\u00f1os del efecto")
-  et$effect <- cummax(seq_along(et$effect) * (et$effect != "")) |> (\(i) et$effect[i])()
-  get <- function(eff, meas) et$value[et$effect == eff & et$measure == meas]
+  et <- attr(tab_of(r, "Tama\u00f1os del efecto"), "values")
+  key <- c("\u03b7\u00b2" = "eta2", "\u03b7\u00b2~p~" = "eta2p", "\u03b7\u00b2~G~" = "eta2g", "\u03c9\u00b2" = "omega2", "\u03c9\u00b2~p~" = "omega2p")
+  get <- function(eff, meas) et[[key[[meas]]]][et$effect == eff]
   e_p <- effectsize::eta_squared(fit, ci = NULL)
   e_g <- effectsize::eta_squared(fit, generalized = TRUE, ci = NULL)
   o_p <- effectsize::omega_squared(fit, ci = NULL)
@@ -101,16 +101,29 @@ test_that("medidas repetidas (mixto, dos factores intra): F, esfericidad y tama\
   expect_equal(get("g", "\u03b7\u00b2~G~"), e_g$Eta2_generalized[e_g$Parameter == "g"], tolerance = 1e-8)
 })
 
-test_that("contrastes de interacci\u00f3n y efectos simples cuadran con la F de la interacci\u00f3n", {
+test_that("efectos simples: evaluaci\u00f3n y comparaci\u00f3n (como emmeans interaction pairwise)", {
   ds <- sim_rm()
   r <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
-                                      se_factor = "g", se_moderators = "tiempo", se_adjust = "none"))
+                                      se_factors = c("g", "tiempo"), se_adjust = "none"))
   wt <- tab_of(r, "Efectos intra-sujetos")
-  ic <- tab_of(r, "Contrastes de interacci\u00f3n")
-  expect_equal(ic$t^2, wt$F[wt$effect == "tiempo \u00d7 g"])
-  se <- tab_of(r, "Efectos simples de g")
-  pw <- tab_of(r, "Comparaciones de g en cada nivel")
+  ic <- tab_of(r, "Comparaci\u00f3n de efectos simples")
+  expect_equal(ic$t^2, wt$F[wt$effect == "g \u00d7 tiempo"])
+  se <- tab_of(r, "Efectos simples")
+  pw <- tab_of(r, "Comparaciones por parejas de los efectos simples")
   expect_equal(se$F, pw$t^2)
+  # AB-CA equilibrado: la diferencia de diferencias es la de las medias de celda,
+  # con ET = sqrt(MCE * 4 / n).
+  set.seed(5)
+  d <- data.frame(a = rep(c("a1", "a2"), each = 30), b = rep(rep(c("b1", "b2", "b3"), each = 10), 2))
+  d$y <- rnorm(60, 10 + (d$a == "a2") * (d$b == "b3") * 3)
+  ds2 <- set_measure(set_measure(comet_dataset(d, "x"), "a", "nominal"), "b", "nominal")
+  r2 <- run_analysis("anova", ds2, list(dv = "y", between = c("a", "b"), se_factors = c("a", "b")))
+  ic2 <- tab_of(r2, "Comparaci\u00f3n de efectos simples")
+  cm <- tapply(d$y, list(d$a, d$b), mean)
+  mse <- deviance(lm(y ~ a * b, d)) / 54
+  expect_equal(ic2$est, c((cm[1, 1] - cm[2, 1]) - (cm[1, 2] - cm[2, 2]), (cm[1, 1] - cm[2, 1]) - (cm[1, 3] - cm[2, 3]),
+                          (cm[1, 2] - cm[2, 2]) - (cm[1, 3] - cm[2, 3])))
+  expect_equal(ic2$se, rep(sqrt(mse * 4 / 10), 3))
 })
 
 test_that("post hoc: Tukey (Tukey-Kramer) como TukeyHSD; intra como t pareada", {
@@ -118,16 +131,20 @@ test_that("post hoc: Tukey (Tukey-Kramer) como TukeyHSD; intra como t pareada", 
   d <- analysis_data(ds)
   d <- d[!is.na(d$edad) & !is.na(d$satisfaccion), ]
   r <- run_analysis("anova", ds, list(dv = "edad", between = "satisfaccion", posthoc_terms = "satisfaccion",
-                                      ph_bonferroni = TRUE, emm_terms = "satisfaccion"))
+                                      ph_bonferroni = TRUE))
   ph <- tab_of(r, "Comparaciones post hoc")
   tk <- TukeyHSD(aov(edad ~ satisfaccion, d))$satisfaccion
   expect_equal(abs(ph$est), abs(unname(tk[, "diff"])))
   expect_equal(ph$p_tukey, unname(tk[, "p adj"]), tolerance = 1e-6)
-  emm <- tab_of(r, "Medias marginales estimadas")
-  expect_equal(emm$mean, as.vector(tapply(d$edad, d$satisfaccion, mean)))
+  desc <- tab_of(r, "Descriptivos y medias marginales estimadas")
+  expect_equal(desc$mean, as.vector(tapply(d$edad, d$satisfaccion, mean)))
+  mse <- deviance(lm(edad ~ satisfaccion, d)) / (nrow(d) - 3)
+  expect_equal(desc$se, as.vector(sqrt(mse / table(d$satisfaccion))))
   # Un factor intra sin factores entre: la comparación es la t pareada.
   ds2 <- sim_rm()
   r2 <- run_analysis("anova", ds2, list(rm_vars = c("pre_x", "pre_y", "pre_z"), posthoc_terms = "Medida", ph_none = TRUE))
+  # A-MR sin factores entre-sujetos: sin "\u00d7" sobrante.
+  expect_equal(tab_of(r2, "Efectos intra-sujetos")$effect[1], "Medida")
   ph2 <- tab_of(r2, "Comparaciones post hoc")
   tt <- t.test(ds2$data$pre_x, ds2$data$pre_z, paired = TRUE)
   expect_equal(ph2$t[2], unname(tt$statistic))

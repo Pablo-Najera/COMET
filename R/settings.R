@@ -47,3 +47,19 @@ format_p <- function(p, digits = 3, lang = "es") {
   out[small] <- paste0("< ", format_number(limit, digits, lang, leading_zero = FALSE))
   out
 }
+
+# Intervalo de confianza "[a; b]" (con coma decimal, punto y coma como
+# separador) o "[a, b]" en inglés.
+format_ci <- function(lo, hi, digits, lang = "es", leading_zero = TRUE) {
+  sep <- if (lang == "es") "; " else ", "
+  paste0("[", format_number(lo, digits, lang, leading_zero), sep, format_number(hi, digits, lang, leading_zero), "]")
+}
+
+# Valor con su IC entre corchetes; sin IC si no se dan los límites.
+format_est_ci <- function(v, lo = NA, hi = NA, digits, lang = "es", leading_zero = TRUE) {
+  out <- format_number(v, digits, lang, leading_zero)
+  has <- !is.na(lo) & !is.na(hi)
+  out[has] <- paste(out[has], format_ci(lo[has], hi[has], digits, lang, leading_zero))
+  out[is.na(v)] <- "\u2014"
+  out
+}
