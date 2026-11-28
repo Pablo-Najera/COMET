@@ -105,14 +105,14 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
   if (identical(o$type, "group")) {
     return(htmltools::tags$fieldset(
       class = "cm-opt-group",
-      htmltools::tags$legend(localize(o$label, lang)),
+      htmltools::tags$legend(markup(localize(o$label, lang))),
       htmltools::tags$div(class = "cm-opt-group-body", style = paste0("--cm-cols:", o$columns), children(o$options))
     ))
   }
   id <- option_input_id(instance, o$id)
-  label <- localize(o$label, lang)
+  label <- markup(localize(o$label, lang))
   value <- values[[o$id]]
-  help <- if (!is.null(o$help)) htmltools::tags$div(class = "cm-opt-help", localize(o$help, lang))
+  help <- if (!is.null(o$help)) htmltools::tags$div(class = "cm-opt-help", markup(localize(o$help, lang)))
   wrap <- function(class, input) htmltools::tags$div(class = paste("cm-opt", class), input, help)
   switch(o$type,
     variables = {
@@ -156,10 +156,10 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
       "cm-opt-full cm-opt-choice",
       if (length(o$choices) > 3) {
         shiny::selectInput(id, label, selected = value,
-                           choices = stats::setNames(names(o$choices), vapply(o$choices, localize, "", lang = lang)))
+                           choices = stats::setNames(names(o$choices), gsub("[*~]", "", vapply(o$choices, localize, "", lang = lang))))
       } else {
         shiny::radioButtons(id, label, selected = value,
-                            choiceNames = unname(lapply(o$choices, localize, lang = lang)),
+                            choiceNames = unname(lapply(o$choices, function(ch) markup(localize(ch, lang)))),
                             choiceValues = names(o$choices))
       }
     ),

@@ -16,6 +16,8 @@ opt_number(id, label, default, min = -Inf, max = Inf, step = NA, help = NULL)
 \item{min, max}{Límites admitidos.}
 
 \item{step}{Incremento de las flechas del control.}
+
+\item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
 }
 \description{
 Valor numérico

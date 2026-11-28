@@ -15,6 +15,8 @@ opt_levels(id, label, of, max = 2, help = NULL)
 categorías.}
 
 \item{max}{Número máximo de categorías que se pueden elegir.}
+
+\item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
 }
 \description{
 Muestra las categorías de la variable elegida en otra opción (p. ej.,

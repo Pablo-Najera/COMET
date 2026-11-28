@@ -20,6 +20,7 @@ new_option <- function(type, id, label, ...) {
 #' @param required Si el análisis necesita al menos una variable aquí.
 #' @param id Identificador de la opción (letras, números y guion bajo).
 #' @param label Etiqueta (por idioma o clave de traducción).
+#' @param help Texto de ayuda opcional, que se muestra bajo la opción.
 #' @export
 opt_variables <- function(id, label, measures = c("continuous", "ordinal", "nominal"),
                           multiple = TRUE, required = TRUE, help = NULL) {

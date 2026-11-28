@@ -14,6 +14,8 @@ opt_text(id, label, default = "", placeholder = NULL, help = NULL)
 \item{default}{Valor por defecto.}
 
 \item{placeholder}{Texto de ayuda dentro del campo.}
+
+\item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
 }
 \description{
 Campo de texto

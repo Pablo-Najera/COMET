@@ -16,15 +16,9 @@ catalog <- function() {
     analysis_descriptives(),
 
     # Pruebas t
-    planned("ttest_one", ttl("Prueba t para una muestra", "One-sample t-test"), "ttests", order = 1,
-            kw(c("comparar media con un valor", "valor de referencia", "wilcoxon una muestra", "d de cohen", "t de student"),
-               c("compare mean to a value", "test value", "one-sample wilcoxon", "cohen's d", "student's t"))),
-    planned("ttest_ind", ttl("Prueba t para muestras independientes", "Independent samples t-test"), "ttests", order = 2,
-            kw(c("dos grupos", "comparar grupos", "welch", "levene", "mann-whitney", "u de mann-whitney", "d de cohen", "g de hedges", "t de student"),
-               c("two groups", "compare groups", "welch", "levene", "mann-whitney", "mann-whitney u", "cohen's d", "hedges' g", "student's t"))),
-    planned("ttest_paired", ttl("Prueba t para muestras relacionadas", "Paired samples t-test"), "ttests", order = 3,
-            kw(c("medidas repetidas", "pre-post", "antes y despues", "dos momentos", "wilcoxon", "muestras dependientes", "pareadas"),
-               c("repeated measures", "pre-post", "before and after", "two time points", "wilcoxon", "dependent samples", "matched pairs"))),
+    analysis_ttest_one(),
+    analysis_ttest_ind(),
+    analysis_ttest_paired(),
 
     # ANOVA (un único análisis para diseños entre grupos, de medidas repetidas,
     # mixtos y con covariables)

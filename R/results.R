@@ -178,7 +178,8 @@ format_column <- function(x, format, settings) {
 # Convierte *cursiva* en HTML (tras escapar el texto).
 markup <- function(text) {
   html <- htmltools::htmlEscape(text)
-  htmltools::HTML(gsub("\\*([^*]+)\\*", "<em>\\1</em>", html))
+  html <- gsub("\\*([^*]+)\\*", "<em>\\1</em>", html)
+  htmltools::HTML(gsub("~([^~]+)~", "<sub>\\1</sub>", html))
 }
 
 # HTML ----------------------------------------------------------------------------
@@ -245,7 +246,8 @@ render_table <- function(it, settings) {
   formatted <- lapply(cols, function(cl) format_column(it$data[[cl$name]], cl$format, settings))
   body <- lapply(seq_len(nrow(it$data)), function(i) {
     htmltools::tags$tr(lapply(seq_along(cols), function(j) {
-      htmltools::tags$td(class = align(cols[[j]]), formatted[[j]][i])
+      v <- formatted[[j]][i]
+      htmltools::tags$td(class = align(cols[[j]]), if (cols[[j]]$format == "text") markup(v) else v)
     }))
   })
   notes <- if (length(it$notes)) {

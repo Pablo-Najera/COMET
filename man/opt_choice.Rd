@@ -15,6 +15,8 @@ opt_choice(id, label, choices, default = names(choices)[1], help = NULL)
 contenido, la etiqueta (por idioma o clave de traducción).}
 
 \item{default}{Valor por defecto (uno de los nombres de `choices`).}
+
+\item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
 }
 \description{
 Elección entre varias alternativas

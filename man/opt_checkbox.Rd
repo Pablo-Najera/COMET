@@ -12,6 +12,8 @@ opt_checkbox(id, label, default = FALSE, help = NULL)
 \item{label}{Etiqueta (por idioma o clave de traducción).}
 
 \item{default}{Valor por defecto.}
+
+\item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
 }
 \description{
 Casilla de verificación
