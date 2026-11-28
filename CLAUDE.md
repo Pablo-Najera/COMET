@@ -11,3 +11,6 @@
   `R CMD check` sin avisos. Ejecutar R con `LANG=C.UTF-8`.
 - En el código R, caracteres no ASCII en cadenas con escapes `\uXXXX`.
 - Trabajar en ramas y abrir pull requests; Pablo decide cuándo se fusionan.
+- Al terminar cada entrega, dar siempre a Pablo el enlace de descarga del ZIP
+  de la rama en la que se trabaja, p. ej.:
+  https://github.com/Pablo-Najera/Comet/archive/refs/heads/esqueleto.zip
