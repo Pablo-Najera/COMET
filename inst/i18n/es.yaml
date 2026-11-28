@@ -99,6 +99,7 @@ analysis:
   no_active_visual: "Elige un gráfico en la cinta superior, con el buscador o con el asistente «¿Qué gráfico uso?»."
   select_placeholder: "Elige variables…"
   select_levels_placeholder: "Elige las categorías…"
+  select_pick_placeholder: "Elige entre los factores del análisis…"
   select_one_placeholder: "Elige una variable…"
   remove: "Eliminar"
   syntax: "Sintaxis de R"

@@ -99,6 +99,7 @@ analysis:
   no_active_visual: "Choose a chart from the ribbon, the search box or the “Which chart should I use?” assistant."
   select_placeholder: "Choose variables…"
   select_levels_placeholder: "Choose categories…"
+  select_pick_placeholder: "Choose among the analysis factors…"
   select_one_placeholder: "Choose a variable…"
   remove: "Remove"
   syntax: "R syntax"

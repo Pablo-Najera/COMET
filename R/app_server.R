@@ -381,7 +381,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             if (!identical(updated, current)) {
               st$inst[[id]]$options <- updated
               compute(id)
-              dependents <- Filter(function(x) identical(x$of, oid), flatten_options(a$options))
+              dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
               if (length(dependents)) panel_rev[[ar]] <- shiny::isolate(panel_rev[[ar]]) + 1
             }
           }

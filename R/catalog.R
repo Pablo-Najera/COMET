@@ -22,17 +22,7 @@ catalog <- function() {
 
     # ANOVA (un único análisis para diseños entre grupos, de medidas repetidas,
     # mixtos y con covariables)
-    planned("anova", ttl("ANOVA", "ANOVA"), "anova", order = 1,
-            kw(c("analisis de varianza", "un factor", "factorial", "varios grupos", "medidas repetidas", "intrasujeto",
-                 "intersujeto", "mixto", "ancova", "covariable", "medias ajustadas", "esfericidad", "mauchly",
-                 "greenhouse-geisser", "huynh-feldt", "post hoc", "tukey", "bonferroni", "holm", "games-howell",
-                 "eta cuadrado", "omega cuadrado", "kruskal-wallis", "friedman", "welch", "interaccion", "efectos simples",
-                 "contrastes", "comparaciones multiples", "medias marginales"),
-               c("analysis of variance", "one-way", "factorial", "several groups", "repeated measures", "within-subjects",
-                 "between-subjects", "mixed", "ancova", "covariate", "adjusted means", "sphericity", "mauchly",
-                 "greenhouse-geisser", "huynh-feldt", "post hoc", "tukey", "bonferroni", "holm", "games-howell",
-                 "eta squared", "omega squared", "kruskal-wallis", "friedman", "welch", "interaction", "simple effects",
-                 "contrasts", "multiple comparisons", "estimated marginal means"))),
+    analysis_anova(),
     planned("manova", ttl("MANOVA", "MANOVA"), "anova", order = 2,
             kw(c("multivariado", "varias variables dependientes", "pillai", "lambda de wilks", "hotelling", "roy", "m de box"),
                c("multivariate", "several dependent variables", "pillai", "wilks' lambda", "hotelling", "roy", "box's m"))),

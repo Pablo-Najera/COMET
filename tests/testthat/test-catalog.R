@@ -34,6 +34,6 @@ test_that("el \u00edndice de b\u00fasqueda encuentra t\u00e9rminos de las palabr
 })
 
 test_that("un an\u00e1lisis previsto devuelve una nota en lugar de fallar", {
-  r <- run_analysis("anova", example_dataset())
+  r <- run_analysis("manova", example_dataset())
   expect_equal(r$items[[1]]$type, "note")
 })

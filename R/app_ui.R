@@ -151,6 +151,15 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
                        placeholder = tr("analysis.select_levels_placeholder", lang))
       ))
     },
+    pick = {
+      ch <- o$choices(values)
+      wrap(paste("cm-opt-full cm-opt-pick", if (!length(ch)) "is-empty"), shiny::selectizeInput(
+        id, label, choices = ch, selected = value, multiple = TRUE,
+        options = list(maxItems = if (is.finite(o$max)) o$max else NULL, plugins = list("remove_button"),
+                       placeholder = if (is.null(o$placeholder)) tr("analysis.select_pick_placeholder", lang)
+                                     else localize(o$placeholder, lang))
+      ))
+    },
     checkbox = wrap("cm-opt-half cm-opt-check", shiny::checkboxInput(id, label, value = isTRUE(value))),
     choice = wrap(
       "cm-opt-full cm-opt-choice",

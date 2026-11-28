@@ -43,6 +43,23 @@ opt_levels <- function(id, label, of, max = 2, help = NULL) {
   new_option("levels", id, label, of = of, max = max, default = character(0), help = help)
 }
 
+#' Selector de elementos que dependen de otras opciones
+#'
+#' Ofrece como opciones lo que devuelve `choices(values)`, calculado a partir
+#' de los valores actuales de otras opciones (p. ej., los factores elegidos en
+#' un ANOVA, para el eje de un gráfico o las comparaciones post hoc).
+#' @inheritParams opt_variables
+#' @param of Identificadores de las opciones de las que depende.
+#' @param choices Función de los valores de las opciones que devuelve un
+#'   vector de texto con los elementos que se pueden elegir.
+#' @param max Número máximo de elementos que se pueden elegir.
+#' @param placeholder Texto cuando no hay nada elegido.
+#' @export
+opt_pick <- function(id, label, of, choices, max = Inf, placeholder = NULL, help = NULL) {
+  new_option("pick", id, label, of = of, choices = choices, max = max, default = character(0),
+             placeholder = placeholder, help = help)
+}
+
 #' Opción común: mostrar el informe APA
 #'
 #' Se incluye en las especificaciones iniciales de todos los análisis. Si no
@@ -191,6 +208,9 @@ resolve_options <- function(analysis, values, dataset = NULL) {
         v <- intersect(v, lv)
       }
       v <- utils::head(v, o$max)
+    } else if (o$type == "pick") {
+      v <- as.character(v)
+      v <- utils::head(intersect(v[nzchar(v)], o$choices(out)), o$max)
     }
     out[[o$id]] <- v
   }
