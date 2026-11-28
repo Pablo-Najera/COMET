@@ -1,0 +1,7 @@
+^data-raw$
+^dev-docs$
+^\.github$
+^.*\.Rproj$
+^\.Rproj\.user$
+^LICENSE$
+^CLAUDE\.md$

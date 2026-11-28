@@ -1,0 +1,30 @@
+Package: comet
+Type: Package
+Title: Statistical Analysis for Psychology Students Built on R
+Version: 0.0.0.9000
+Authors@R: c(
+    person("Pablo", "Nájera", email = "pnajera@comillas.edu", role = c("aut", "cre")))
+Description: A graphical interface for statistical and psychometric analysis,
+    designed for teaching in Psychology degrees. Built on R and Shiny, with
+    an extensible system of analysis modules, bilingual interface
+    (Spanish/English) and tidy, ordered output.
+License: GPL (>= 3)
+Encoding: UTF-8
+Language: es
+Depends:
+    R (>= 4.2.0)
+Imports:
+    shiny (>= 1.7.0),
+    bslib (>= 0.5.0),
+    DT,
+    haven,
+    readxl,
+    yaml,
+    htmltools,
+    stats,
+    utils,
+    tools
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+RoxygenNote: 7.3.1

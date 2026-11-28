@@ -1,0 +1,108 @@
+# Cómo se añade un análisis
+
+Todos los análisis de COMET (los básicos y los de módulos externos) se definen
+de la misma manera: una **declaración de opciones** y una **función de
+cálculo**. La interfaz se construye sola a partir de la declaración.
+
+## 1. Estructura de un análisis
+
+```r
+analysis_ejemplo <- function() {
+  comet_analysis(
+    id = "ejemplo",                                   # identificador único
+    title = list(es = "Ejemplo", en = "Example"),
+    menu = "explore",                                 # grupo del menú
+    order = 10,                                       # orden dentro del grupo
+    options = list(
+      opt_variables("vars", list(es = "Variables", en = "Variables"),
+                    measures = "continuous"),
+      opt_variables("group", list(es = "Grupo", en = "Group"),
+                    measures = c("nominal", "ordinal"), multiple = FALSE, required = FALSE),
+      opt_section(list(es = "Estadísticos", en = "Statistics"), open = TRUE,
+        opt_checkbox("mean", list(es = "Media", en = "Mean"), default = TRUE),
+        opt_choice("ci", list(es = "Intervalo", en = "Interval"),
+                   choices = list(none = list(es = "Ninguno", en = "None"),
+                                  ci95 = list(es = "95 %", en = "95%"))),
+        opt_number("trim", list(es = "Recorte", en = "Trim"), default = 0, min = 0, max = .5, step = .05)
+      )
+    ),
+    run = function(data, options, ctx) {
+      # data:    data.frame (las nominales/ordinales ya son factores)
+      # options: lista con todas las opciones, ya validadas y completas
+      # ctx:     list(dataset, lang, settings)
+      tab <- data.frame(variable = options$vars,
+                        mean = sapply(options$vars, function(v) mean(data[[v]], na.rm = TRUE)))
+      results(
+        result_table(
+          tab,
+          columns = list(
+            res_col("variable", list(es = "Variable", en = "Variable"), "text"),
+            res_col("mean", list(es = "Media", en = "Mean"), "number")
+          ),
+          title = list(es = "Resultados", en = "Results"),
+          notes = list(list(es = "Nota de ejemplo.", en = "Example note."))
+        )
+      )
+    }
+  )
+}
+```
+
+Tipos de opción: `opt_variables()`, `opt_checkbox()`, `opt_choice()`,
+`opt_number()` y `opt_section()` (grupo plegable).
+
+Elementos de resultados: `heading()`, `note()`, `error_message()` y
+`result_table()` con columnas `res_col()` de formato `"text"`, `"integer"`,
+`"number"`, `"number_nolead"` (sin cero inicial, p. ej. r) o `"p"` (valor p en
+estilo APA). Los números se guardan sin formatear; el formato (decimales,
+coma decimal) se aplica al mostrarlos.
+
+## 2. Análisis del módulo base
+
+1. Crear `R/analysis_<id>.R` con la función anterior.
+2. Añadirla a `builtin_analyses()` en `R/zzz.R`.
+3. Añadir pruebas en `tests/testthat/` que comparen los resultados con valores
+   de referencia (R, Jamovi, SPSS).
+
+## 3. Módulos externos
+
+Un módulo es un paquete de R independiente que contiene:
+
+- `inst/comet/module.yaml`:
+
+  ```yaml
+  name: irt
+  title: {es: "Teoría de respuesta al ítem", en: "Item response theory"}
+  version: 0.1.0
+  register: comet_analyses
+  ```
+
+- Una función exportada (`comet_analyses` en el ejemplo) que devuelve una lista
+  de objetos `comet::comet_analysis()`. Si un análisis usa un grupo de menú
+  nuevo, se indica su título con `menu_title`.
+
+COMET busca estos paquetes al arrancar y añade sus análisis a los menús.
+
+## 4. Reproducibilidad
+
+Cualquier análisis puede ejecutarse desde la consola con la misma función que
+usa la interfaz:
+
+```r
+datos <- comet::example_dataset()
+comet::run_analysis("descriptives", datos, list(vars = c("edad", "ansiedad_pre")))
+```
+
+La interfaz muestra este código si se activa *Opciones → Mostrar la sintaxis
+de R*.
+
+## 5. Convenciones
+
+- Los textos que ve el usuario siempre en los dos idiomas: lista
+  `list(es = ..., en = ...)` o clave de `inst/i18n/*.yaml`.
+- En el código R, los caracteres no ASCII dentro de cadenas se escriben con
+  escapes (`"Mínimo"`); en los comentarios pueden usarse tildes. Así el
+  paquete funciona en cualquier configuración regional y pasa `R CMD check`.
+- Los marcadores de las traducciones (`{n}`, `{name}`...) no pueden llamarse
+  `k`, `ke`, `l`, `la`... porque R los confundiría con los argumentos `key` y
+  `lang` de `tr()`.
