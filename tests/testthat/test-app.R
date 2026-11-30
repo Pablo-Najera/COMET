@@ -48,6 +48,10 @@ test_that("la aplicaci\u00f3n se construye y responde a los flujos b\u00e1sicos"
       expect_null(st$inst[[dup]]$title)
       expect_equal(active$analysis, dup)
 
+      # Reordenar arrastrando en el índice.
+      rev_ids <- rev(ids$analysis)
+      session$setInputs(reorder_instances = list(ids = as.list(rev_ids), nonce = 1))
+      expect_equal(ids$analysis, rev_ids)
       session$setInputs(remove_instance = "a1")
       expect_length(ids$analysis, 2)
     }

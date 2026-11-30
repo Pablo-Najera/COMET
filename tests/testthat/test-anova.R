@@ -56,7 +56,7 @@ test_that("ANOVA: tama\u00f1os del efecto e IC coinciden con effectsize", {
 test_that("medidas repetidas (mixto, dos factores intra): F, esfericidad y tama\u00f1os del efecto", {
   ds <- sim_rm()
   d <- ds$data
-  r <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
+  r <- run_analysis("anova", ds, list(dv = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
                                       sph_hf = TRUE, es_eta = TRUE, es_etag = TRUE, es_omega = TRUE, es_omegap = TRUE,
                                       es_ci = FALSE, ss_type = "1"))
   long <- data.frame(id = factor(rep(d$id, 6)), g = factor(rep(d$g, 6)),
@@ -103,7 +103,7 @@ test_that("medidas repetidas (mixto, dos factores intra): F, esfericidad y tama\
 
 test_that("efectos simples: evaluaci\u00f3n y comparaci\u00f3n (como emmeans interaction pairwise)", {
   ds <- sim_rm()
-  r <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
+  r <- run_analysis("anova", ds, list(dv = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
                                       se_factors = c("g", "tiempo"), se_adjust = "none"))
   wt <- tab_of(r, "Efectos intra-sujetos")
   ic <- tab_of(r, "Comparaci\u00f3n entre efectos simples")
@@ -112,7 +112,7 @@ test_that("efectos simples: evaluaci\u00f3n y comparaci\u00f3n (como emmeans int
   pw <- tab_of(r, "Efectos simples (por parejas)")
   expect_equal(se$F, pw$t^2)
   # Con tres factores, los tres aparecen como "Efecto de".
-  r3 <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
+  r3 <- run_analysis("anova", ds, list(dv = rm_cols, within = "tiempo(pre, post); tarea(x, y, z)", between = "g",
                                        se_factors = c("g", "tiempo", "tarea")))
   om <- tab_of(r3, "Efectos simples (omnibus)")
   expect_equal(setdiff(unique(om$effect), ""), c("g", "tiempo", "tarea"))
@@ -148,7 +148,7 @@ test_that("post hoc: Tukey (Tukey-Kramer) como TukeyHSD; intra como t pareada", 
   expect_equal(desc$se, as.vector(sqrt(mse / table(d$satisfaccion))))
   # Un factor intra sin factores entre: la comparación es la t pareada.
   ds2 <- sim_rm()
-  r2 <- run_analysis("anova", ds2, list(rm_vars = c("pre_x", "pre_y", "pre_z"), posthoc_terms = "Medida", ph_none = TRUE))
+  r2 <- run_analysis("anova", ds2, list(dv = c("pre_x", "pre_y", "pre_z"), posthoc_terms = "Medida", ph_none = TRUE))
   # A-MR sin factores entre-sujetos: sin "\u00d7" sobrante.
   expect_equal(tab_of(r2, "Efectos intra-sujetos")$effect[1], "Medida")
   ph2 <- tab_of(r2, "Comparaciones post hoc")
@@ -168,7 +168,7 @@ test_that("pruebas alternativas: Welch, Kruskal-Wallis y Friedman", {
   expect_equal(alt$p[3], kruskal.test(edad ~ satisfaccion, d)$p.value)
   expect_equal(alt$es[3], effectsize::rank_epsilon_squared(d$edad, d$satisfaccion, ci = NULL)$rank_epsilon_squared)
   ds2 <- sim_rm()
-  r2 <- run_analysis("anova", ds2, list(rm_vars = c("pre_x", "pre_y", "pre_z"), friedman = TRUE))
+  r2 <- run_analysis("anova", ds2, list(dv = c("pre_x", "pre_y", "pre_z"), friedman = TRUE))
   alt2 <- tab_of(r2, "Pruebas alternativas")
   Y <- as.matrix(ds2$data[c("pre_x", "pre_y", "pre_z")])
   expect_equal(alt2$p, friedman.test(Y)$p.value)
@@ -177,11 +177,15 @@ test_that("pruebas alternativas: Welch, Kruskal-Wallis y Friedman", {
 
 test_that("errores de dise\u00f1o y gr\u00e1ficos", {
   ds <- sim_rm()
-  bad <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo(pre, post)"))
+  bad <- run_analysis("anova", ds, list(dv = rm_cols, within = "tiempo(pre, post)"))
   expect_equal(bad$items[[1]]$type, "error")
-  bad2 <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo pre post"))
+  bad2 <- run_analysis("anova", ds, list(dv = rm_cols, within = "tiempo pre post"))
   expect_equal(bad2$items[[1]]$type, "error")
-  r <- run_analysis("anova", ds, list(rm_vars = rm_cols, within = "tiempo 2; tarea 3", between = "g", plot_means = TRUE,
+  # Una sola VD con factor intra: error claro.
+  bad3 <- run_analysis("anova", ds, list(dv = "pre_x", within = "tiempo(pre, post)"))
+  expect_equal(bad3$items[[1]]$type, "error")
+  expect_equal(bad2$items[[1]]$type, "error")
+  r <- run_analysis("anova", ds, list(dv = rm_cols, within = "tiempo 2; tarea 3", between = "g", plot_means = TRUE,
                                       plot_x = "tiempo", plot_lines = "g", plot_panels = "tarea", plot_qq = TRUE,
                                       apa_report = TRUE), lang = "en")
   expect_equal(sum(vapply(r$items, function(it) it$type == "plot", TRUE)), 2)

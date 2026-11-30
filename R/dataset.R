@@ -21,10 +21,50 @@
 measure_types <- function() c("continuous", "ordinal", "nominal", "id")
 
 new_variable <- function(name, type = "numeric", measure = "continuous", label = "",
-                         values = NULL, missing = character(0)) {
+                         values = NULL, missing = character(0), display = "") {
   if (is.null(values)) values <- data.frame(value = character(0), label = character(0))
   list(name = name, label = label, measure = measure, type = type,
-       values = values, missing = as.character(missing))
+       values = values, missing = as.character(missing), display = display)
+}
+
+#' Nombre de una variable para los resultados
+#'
+#' Cada variable tiene un nombre (el que se usa en las opciones de los
+#' análisis), un nombre para los resultados (el que aparece en tablas,
+#' figuras e informes; por defecto, el nombre) y una descripción.
+#' @inheritParams set_measure
+#' @param variables Nombres de las variables.
+#' @return Vector con el nombre para los resultados de cada variable.
+#' @export
+display_name <- function(ds, variables) {
+  vapply(variables, function(v) {
+    d <- ds$vars[[v]]$display
+    if (is.null(d) || !nzchar(trimws(d))) v else trimws(d)
+  }, "", USE.NAMES = FALSE)
+}
+
+#' Cambia el nombre para los resultados de una variable
+#'
+#' @inheritParams set_measure
+#' @param display Nombre para los resultados; vacío vuelve al nombre.
+#' @export
+set_display_name <- function(ds, variable, display) {
+  check_var(ds, variable)
+  display <- trimws(as.character(display))
+  ds$vars[[variable]]$display <- if (identical(display, variable)) "" else display
+  ds
+}
+
+# Copia del conjunto de datos con las variables renombradas con su nombre para
+# los resultados (sin repetir nombres). Devuelve también la correspondencia.
+display_view <- function(ds) {
+  orig <- names(ds$vars)
+  disp <- make.unique(display_name(ds, orig), sep = " ")
+  if (identical(disp, orig)) return(list(ds = ds, map = stats::setNames(orig, orig)))
+  names(ds$data) <- disp
+  names(ds$vars) <- disp
+  for (i in seq_along(disp)) ds$vars[[i]]$name <- disp[i]
+  list(ds = ds, map = stats::setNames(disp, orig))
 }
 
 #' Crea un conjunto de datos de COMET

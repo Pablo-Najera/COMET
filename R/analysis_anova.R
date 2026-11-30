@@ -4,8 +4,8 @@
 # con covariables (ANCOVA). Los cálculos están en anova_engine.R.
 
 anova_factor_names <- function(values, lang = "es") {
-  wn <- if (length(values$rm_vars) >= 2) {
-    tryCatch(vapply(parse_within(values$within, values$rm_vars, if (lang == "es") "Medida" else "Measure"),
+  wn <- if (length(values$dv) >= 2) {
+    tryCatch(vapply(parse_within(values$within, values$dv, if (lang == "es") "Medida" else "Measure"),
                     `[[`, "", "name"), error = function(e) character(0))
   } else character(0)
   unique(c(values$between, wn))
@@ -16,7 +16,7 @@ analysis_anova <- function() {
   factors <- function(values) anova_factor_names(values)
   between_factors <- function(values) values$between
   pick <- function(id, label, max = Inf, help = NULL, from = factors)
-    opt_pick(id, label, of = c("between", "rm_vars", "within"), choices = from, max = max, help = help)
+    opt_pick(id, label, of = c("between", "dv", "within"), choices = from, max = max, help = help)
   comet_analysis(
     id = "anova", menu = "anova", order = 1,
     title = L("ANOVA", "ANOVA"),
@@ -36,10 +36,10 @@ analysis_anova <- function() {
     options = list(
       opt_section("variables",
         opt_variables("dv", L("Variable dependiente", "Dependent variable"), measures = "continuous",
-                      multiple = FALSE, required = FALSE,
-                      help = L("En dise\u00f1os sin medidas repetidas.", "For designs without repeated measures.")),
-        opt_variables("rm_vars", L("Medidas repetidas", "Repeated measures"), measures = "continuous", required = FALSE,
-                      help = L("Una columna por condici\u00f3n intra-sujetos.", "One column per within-subjects condition.")),
+                      help = L(paste("Una variable si no hay medidas repetidas (CA). Con medidas repetidas (MR), una variable",
+                                     "por cada nivel del factor intra (o por cada combinaci\u00f3n de niveles, si hay varios)."),
+                               paste("One variable without repeated measures (CA). With repeated measures (MR), one variable",
+                                     "per level of the within factor (or per combination of levels, if there are several)."))),
         opt_text("within", L("Factores intra-sujetos", "Within-subjects factors"),
                  placeholder = L("tiempo(pre, post, seguimiento)", "time(pre, post, follow-up)"),
                  help = L(paste("Escribe el nombre de cada factor y, entre par\u00e9ntesis, sus niveles separados por comas;",
@@ -163,15 +163,12 @@ run_anova <- function(data, options, ctx) {
       sprintf("%s%% CI (%s)", lvl_txt, if (side == "low") "lower" else "upper"))
 
   # Diseño ------------------------------------------------------------------
-  rm_vars <- options$rm_vars
-  dv <- options$dv
-  if (length(rm_vars) == 1) return(err("Las medidas repetidas necesitan al menos dos columnas.",
-                                       "Repeated measures need at least two columns."))
-  if (length(rm_vars) >= 2 && length(dv))
-    return(err("Elige una variable dependiente o medidas repetidas, no ambas.",
-               "Choose either a dependent variable or repeated measures, not both."))
-  if (!length(rm_vars) && !length(dv))
-    return(err("Elige la variable dependiente o las medidas repetidas.", "Choose the dependent variable or the repeated measures."))
+  # Una sola caja de VD: una variable = ANOVA CA; varias = medidas repetidas.
+  rm_vars <- if (length(options$dv) >= 2) options$dv else character(0)
+  dv <- if (length(options$dv) == 1) options$dv else character(0)
+  if (length(dv) && nzchar(trimws(if (is.null(options$within)) "" else options$within)))
+    return(err("Con una sola variable dependiente no hay factores intra-sujetos: a\u00f1ade una variable por cada nivel.",
+               "With a single dependent variable there are no within-subjects factors: add one variable per level."))
   between <- options$between
   covariates <- options$covariates
   within <- list()

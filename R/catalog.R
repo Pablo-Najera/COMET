@@ -29,11 +29,7 @@ catalog <- function() {
 
     # Regresión
     analysis_correlation(),
-    planned("linreg", ttl("Regresi\u00f3n lineal", "Linear regression"), "regression", order = 2,
-            kw(c("regresion multiple", "prediccion", "coeficientes", "r cuadrado", "beta estandarizado", "multicolinealidad", "vif",
-                 "residuos", "jerarquica", "bloques", "interaccion", "errores robustos", "hc3"),
-               c("multiple regression", "prediction", "coefficients", "r squared", "standardized beta", "multicollinearity", "vif",
-                 "residuals", "hierarchical", "blocks", "interaction", "robust standard errors", "hc3"))),
+    analysis_linreg(),
     planned("logreg", ttl("Regresi\u00f3n log\u00edstica", "Logistic regression"), "regression", order = 3,
             kw(c("binaria", "dicotomica", "ordinal", "multinomial", "odds ratio", "razon de ventajas", "pseudo r cuadrado",
                  "nagelkerke", "clasificacion", "curva roc", "odds proporcionales", "brant"),

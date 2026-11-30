@@ -182,9 +182,12 @@ format_column <- function(x, format, settings) {
 }
 
 # Convierte *cursiva* en HTML (tras escapar el texto).
+# "\\*" escribe un asterisco literal (p. ej., en las notas de significación).
 markup <- function(text) {
   html <- htmltools::htmlEscape(text)
+  html <- gsub("\\*", "\u0001", html, fixed = TRUE)
   html <- gsub("\\*([^*]+)\\*", "<em>\\1</em>", html)
+  html <- gsub("\u0001", "*", html, fixed = TRUE)
   htmltools::HTML(gsub("~([^~]+)~", "<sub>\\1</sub>", html))
 }
 

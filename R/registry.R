@@ -172,11 +172,25 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   if (length(miss)) {
     return(results(note(tr("results.missing_required", lang, options = paste(miss, collapse = ", ")))))
   }
-  ctx <- list(dataset = ds, lang = lang, settings = settings)
+  # Los análisis se ejecutan sobre una vista en la que las variables se llaman
+  # con su nombre para los resultados, de modo que este aparece siempre en las
+  # tablas, figuras e informes; en las opciones se sigue usando el nombre.
+  view <- display_view(ds)
+  vopts <- display_options(a, opts, view$map)
+  ctx <- list(dataset = view$ds, lang = lang, settings = settings)
   out <- tryCatch(
-    a$run(analysis_data(ds), opts, ctx),
+    a$run(analysis_data(view$ds), vopts, ctx),
     error = function(e) results(error_message(conditionMessage(e)))
   )
+  # Las variables que se guardan en los datos llevan el nombre (no el de los
+  # resultados): prefijo + nombre de la variable de origen.
+  if (length(out$save)) {
+    back <- stats::setNames(names(view$map), view$map)
+    names(out$save) <- vapply(names(out$save), function(nm) {
+      sv <- out$save[[nm]]
+      if (!is.null(sv$source) && sv$source %in% names(back)) paste0(sv$prefix, back[[sv$source]]) else nm
+    }, "")
+  }
   # El informe APA es opcional en todos los análisis y, si se pide, se reúne
   # al final de todos los resultados.
   texts <- unlist(lapply(out$items, function(it) {
@@ -189,6 +203,24 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   out$analysis <- a$id
   out$options <- opts
   out
+}
+
+# Traduce a nombres para los resultados los valores de las opciones que son
+# variables (de tipo variables o pick).
+display_options <- function(a, opts, map) {
+  if (all(names(map) == map)) return(opts)
+  for (o in flatten_options(a$options)) {
+    if (o$type %in% c("variables", "pick") && length(opts[[o$id]])) {
+      # También los componentes de las interacciones ("a \u00d7 b").
+      opts[[o$id]] <- vapply(as.character(opts[[o$id]]), function(x) {
+        parts <- strsplit(x, " \u00d7 ", fixed = TRUE)[[1]]
+        hit <- parts %in% names(map)
+        parts[hit] <- map[parts[hit]]
+        paste(parts, collapse = " \u00d7 ")
+      }, "", USE.NAMES = FALSE)
+    }
+  }
+  opts
 }
 
 #' Sintaxis de R equivalente a un análisis

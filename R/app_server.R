@@ -279,6 +279,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       switch(e$field,
         name = rename_variable(ds, e$var, e$value),
         label = set_variable_info(ds, e$var, label = e$value),
+        display = set_display_name(ds, e$var, e$value),
         measure = set_measure(ds, e$var, e$value),
         values = {
           rows <- e$value
@@ -346,6 +347,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     active[[inst$area]] <- if (identical(active[[inst$area]], inst$id)) NULL else inst$id
   })
   shiny::observeEvent(input$remove_instance, remove_analysis(input$remove_instance))
+  # Nuevo orden de los análisis (arrastrados en el índice); los resultados lo siguen.
+  shiny::observeEvent(input$reorder_instances, {
+    new <- as.character(unlist(input$reorder_instances$ids))
+    for (ar in c("analysis", "visual")) {
+      cur <- shiny::isolate(ids[[ar]])
+      if (length(cur) && setequal(cur, new) && length(cur) == length(new)) ids[[ar]] <- new
+    }
+  })
   shiny::observeEvent(input$duplicate_instance, {
     src <- st$inst[[input$duplicate_instance$id]]
     if (!is.null(src)) add_analysis(src$analysis, options = src$options, after = src$id, title = src$title)
@@ -670,7 +679,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         htmltools::tags$section(
           class = paste("cm-stack-item", if (open) "is-open"), `data-id` = iid,
           htmltools::tags$div(
-            class = "cm-stack-head", `data-id` = iid, role = "button", tabindex = "0",
+            class = "cm-stack-head", `data-id` = iid, role = "button", tabindex = "0", draggable = "true",
+            title = tr("analysis.drag_to_reorder", lang),
             `aria-expanded` = if (open) "true" else "false",
             htmltools::tags$i(class = paste0("bi bi-chevron-", if (open) "down" else "right")),
             htmltools::tags$span(class = "cm-stack-title", instance_title(inst, a, lang)),
@@ -786,6 +796,10 @@ variable_editor <- function(ds, var, lang) {
     class = "cm-var-editor", `data-var` = var,
     field(tr("variable.name", lang),
           htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "name", value = v$name)),
+    field(tr("variable.display", lang),
+          htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "display",
+                                value = if (is.null(v$display)) "" else v$display, placeholder = v$name),
+          help = tr("variable.display_help", lang)),
     field(tr("variable.label", lang),
           htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "label", value = v$label)),
     field(tr("variable.measure", lang), htmltools::tags$div(

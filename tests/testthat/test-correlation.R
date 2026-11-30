@@ -67,3 +67,8 @@ test_that("matriz, unilateral, gr\u00e1ficos y HTML", {
   expect_equal(sum(vapply(r$items, function(it) it$type == "plot", TRUE)), 2)
   expect_match(as.character(render_results(r, modifyList(default_settings(), list(lang = "en")))), "Pearson correlations")
 })
+
+test_that("la nota de significaci\u00f3n muestra los asteriscos", {
+  html <- as.character(markup("\\* *p* < ,05. \\*\\* *p* < ,01. \\*\\*\\* *p* < ,001."))
+  expect_equal(html, "* <em>p</em> &lt; ,05. ** <em>p</em> &lt; ,01. *** <em>p</em> &lt; ,001.")
+})

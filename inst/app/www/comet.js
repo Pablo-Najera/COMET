@@ -483,3 +483,48 @@
     document.execCommand('insertText', false, (ev.clipboardData || window.clipboardData).getData('text').replace(/\s+/g, ' '));
   });
 })();
+
+/* Reordenar los análisis arrastrando sus cabeceras en el índice ------------- */
+(function () {
+  'use strict';
+  var dragged = null;
+  function clear() {
+    document.querySelectorAll('.cm-stack-item.drop-before, .cm-stack-item.drop-after').forEach(function (el) {
+      el.classList.remove('drop-before', 'drop-after');
+    });
+  }
+  document.addEventListener('dragstart', function (ev) {
+    var head = ev.target.closest && ev.target.closest('.cm-stack-head');
+    if (!head) return;
+    dragged = head.closest('.cm-stack-item');
+    dragged.classList.add('is-dragging');
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', head.getAttribute('data-id'));
+  });
+  document.addEventListener('dragover', function (ev) {
+    if (!dragged) return;
+    var item = ev.target.closest && ev.target.closest('.cm-stack-item');
+    if (!item || item === dragged || item.parentNode !== dragged.parentNode) return;
+    ev.preventDefault();
+    clear();
+    var r = item.getBoundingClientRect();
+    var head = item.querySelector('.cm-stack-head').getBoundingClientRect();
+    // Antes o después según la mitad de la cabecera.
+    item.classList.add(ev.clientY < head.top + head.height / 2 ? 'drop-before' : 'drop-after');
+  });
+  document.addEventListener('drop', function (ev) {
+    if (!dragged) return;
+    var item = ev.target.closest && ev.target.closest('.cm-stack-item');
+    if (!item || item === dragged) return;
+    ev.preventDefault();
+    if (item.classList.contains('drop-before')) item.parentNode.insertBefore(dragged, item);
+    else item.parentNode.insertBefore(dragged, item.nextSibling);
+    var ids = [].map.call(dragged.parentNode.querySelectorAll(':scope > .cm-stack-item'), function (el) { return el.getAttribute('data-id'); });
+    Shiny.setInputValue('reorder_instances', { ids: ids, nonce: Math.random() }, { priority: 'event' });
+  });
+  document.addEventListener('dragend', function () {
+    clear();
+    if (dragged) dragged.classList.remove('is-dragging');
+    dragged = null;
+  });
+})();

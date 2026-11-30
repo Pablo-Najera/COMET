@@ -404,7 +404,7 @@ run_descriptives <- function(data, options, ctx) {
     for (v in vars[measure == "continuous"]) {
       x <- data[[v]]
       z <- (x - mean(x, na.rm = TRUE)) / stats::sd(x, na.rm = TRUE)
-      save[[paste0("z_", v)]] <- list(values = z, measure = "continuous",
+      save[[paste0("z_", v)]] <- list(values = z, measure = "continuous", source = v, prefix = "z_",
                                       label = T(paste0("Puntuaci\u00f3n z de ", v), paste0("z score of ", v)))
     }
   }

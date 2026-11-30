@@ -60,11 +60,9 @@ analysis_correlation <- function() {
           opt_checkbox("polychoric", L("Polic\u00f3rica / tetrac\u00f3rica (ordinales)", "Polychoric / tetrachoric (ordinal)"), FALSE)
         )
       ),
-      opt_section("effect",
-        opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE),
-        opt_checkbox("r2", L("Coeficiente de determinaci\u00f3n (*r*\u00b2)", "Coefficient of determination (*r*\u00b2)"), FALSE)
-      ),
       opt_section("advanced",
+        opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE),
+        opt_checkbox("r2", L("Coeficiente de determinaci\u00f3n (*r*\u00b2)", "Coefficient of determination (*r*\u00b2)"), FALSE),
         opt_checkbox("show_p", L("Mostrar los valores *p*", "Show *p* values"), TRUE),
         opt_checkbox("show_n", L("Mostrar *n*", "Show *n*"), FALSE),
         opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE)
@@ -204,8 +202,8 @@ run_correlation <- function(data, options, ctx) {
     if (isTRUE(options$flag) && !is.na(v[["r"]])) x <- paste0(x, stars(v[["p"]]))
     x
   }
-  flag_note <- if (isTRUE(options$flag)) "* *p* < ,05. ** *p* < ,01. *** *p* < ,001."
-  if (lang == "en" && !is.null(flag_note)) flag_note <- "* *p* < .05. ** *p* < .01. *** *p* < .001."
+  flag_note <- if (isTRUE(options$flag)) "\\* *p* < ,05. \\*\\* *p* < ,01. \\*\\*\\* *p* < ,001."
+  if (lang == "en" && !is.null(flag_note)) flag_note <- "\\* *p* < .05. \\*\\* *p* < .01. \\*\\*\\* *p* < .001."
   ci_note <- if (isTRUE(options$es_ci)) T(sprintf("IC %s %% por la transformaci\u00f3n de Fisher.", lvl_txt),
                                           sprintf("%s%% CIs via Fisher's transformation.", lvl_txt))
   alt_note <- if (alt != "two.sided") T(sprintf("Hip\u00f3tesis alternativa: correlaci\u00f3n %s; *p* e IC unilaterales.", if (alt == "greater") "positiva" else "negativa"),
