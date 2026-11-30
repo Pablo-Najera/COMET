@@ -11,8 +11,11 @@ analysis_ejemplo <- function() {
   comet_analysis(
     id = "ejemplo",                                   # identificador único
     title = list(es = "Ejemplo", en = "Example"),
-    menu = "explore",                                 # grupo del menú
+    menu = "descriptives",                            # grupo del menú (ver menu_groups())
     order = 10,                                       # orden dentro del grupo
+    keywords = list(es = c("media", "riesgo relativo"),   # para el buscador
+                    en = c("mean", "relative risk")),
+    area = "analysis",                                # "analysis" o "visual"
     options = list(
       opt_variables("vars", list(es = "Variables", en = "Variables"),
                     measures = "continuous"),
@@ -27,7 +30,8 @@ analysis_ejemplo <- function() {
       )
     ),
     run = function(data, options, ctx) {
-      # data:    data.frame (las nominales/ordinales ya son factores)
+      # data:    data.frame preparado con analysis_data(): perdidos como NA,
+      #          nominales/ordinales como factores con sus etiquetas
       # options: lista con todas las opciones, ya validadas y completas
       # ctx:     list(dataset, lang, settings)
       tab <- data.frame(variable = options$vars,
@@ -49,7 +53,17 @@ analysis_ejemplo <- function() {
 ```
 
 Tipos de opción: `opt_variables()`, `opt_checkbox()`, `opt_choice()`,
-`opt_number()` y `opt_section()` (grupo plegable).
+`opt_number()`, `opt_text()`, `opt_levels()` (categorías de una variable
+elegida en otra opción), `opt_pick()` (elementos calculados a partir de otras
+opciones, p. ej. los factores de un ANOVA) y `opt_report()` (informe APA).
+Se agrupan en `opt_section(kind, ...)`, con los tipos de sección comunes
+(`section_kinds()`) o `"custom"` con etiqueta, y `opt_group()` (subsección).
+
+Etiquetas y textos admiten `*cursiva*` y `~subíndice~`.
+
+Supuestos: `assumption_row()` y `assumption_table()` reúnen todos los
+contrastes de un análisis en una tabla con la nota común. El informe APA
+(`apa_report()` o `report` de una tabla) se reúne al final de los resultados.
 
 Elementos de resultados: `heading()`, `note()`, `error_message()` y
 `result_table()` con columnas `res_col()` de formato `"text"`, `"integer"`,
@@ -59,8 +73,14 @@ coma decimal) se aplica al mostrarlos.
 
 ## 2. Análisis del módulo base
 
-1. Crear `R/analysis_<id>.R` con la función anterior.
-2. Añadirla a `builtin_analyses()` en `R/zzz.R`.
+La estructura completa de los menús está en `R/catalog.R`. Los análisis aún
+no programados se declaran con `planned()` y aparecen como "Próximamente".
+Para programar uno:
+
+1. Crear `R/analysis_<id>.R` con la función anterior, con el mismo `id`,
+   menú y palabras clave que su entrada `planned()`.
+2. Sustituir la entrada `planned()` de `R/catalog.R` por la llamada a la
+   nueva función.
 3. Añadir pruebas en `tests/testthat/` que comparen los resultados con valores
    de referencia (R, Jamovi, SPSS).
 

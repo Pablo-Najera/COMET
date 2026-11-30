@@ -1,17 +1,24 @@
 # Objetos de resultados -------------------------------------------------------
 #
 # Los análisis no producen HTML directamente: devuelven una lista ordenada de
-# elementos (títulos, tablas, notas...). El formato de los números se aplica
-# al mostrarlos, de modo que cambiar los decimales no obliga a recalcular y
-# el mismo resultado puede exportarse a otros formatos más adelante.
+# elementos (títulos, tablas, gráficos, notas, informes APA...). Así el mismo
+# resultado puede mostrarse en la aplicación, imprimirse en la consola o
+# exportarse a otros formatos.
+#
+# En los textos (notas, informes) se admite *cursiva* con asteriscos, como en
+# APA para los símbolos estadísticos (*M*, *DT*, *t*, *p*...).
 
 #' Contenedor de resultados
-#' @param ... Elementos creados con `heading()`, `result_table()`, `note()`
-#'   o `error_message()`.
+#'
+#' @param ... Elementos creados con `heading()`, `result_table()`,
+#'   `result_plot()`, `apa_report()`, `note()` o `error_message()`.
+#' @param save Lista opcional de variables que el análisis guarda en los
+#'   datos: cada elemento, con el nombre de la variable, es una lista con
+#'   `values` (un valor por caso), `label` y `measure`.
 #' @export
-results <- function(...) {
+results <- function(..., save = NULL) {
   items <- Filter(Negate(is.null), list(...))
-  structure(list(items = items), class = "comet_results")
+  structure(list(items = items, save = save), class = "comet_results")
 }
 
 #' Título de sección dentro de los resultados
@@ -29,16 +36,40 @@ note <- function(text) structure(list(type = "note", text = text), class = "come
 #' @export
 error_message <- function(text) structure(list(type = "error", text = text), class = "comet_item")
 
+#' Mini-informe en formato APA
+#'
+#' Texto listo para copiar en un manuscrito (p. ej., "*t*(58) = 2,31,
+#' *p* = ,024"). Se muestra con un botón de copiar.
+#' @param text Texto o vector de textos (un párrafo por elemento).
+#' @export
+apa_report <- function(text) {
+  if (!length(text)) return(NULL)
+  structure(list(type = "report", text = text), class = "comet_item")
+}
+
 #' Columna de una tabla de resultados
 #'
 #' @param name Nombre de la columna en el data.frame.
 #' @param title Encabezado que se muestra.
-#' @param format "text", "integer", "number" (con los decimales elegidos),
-#'   "p" (valor p, estilo APA) o "number_nolead" (sin cero inicial, para
-#'   valores acotados por 1 como r).
+#' @param format Formato de los valores:
+#'   - "text": texto tal cual.
+#'   - "integer": números sin decimales.
+#'   - "number": números con los decimales elegidos por el usuario.
+#'   - "number_nolead": como "number", sin cero inicial (valores acotados por
+#'     1, como *r* o *p*).
+#'   - "p": valor *p* al estilo APA ("< ,001").
+#'   - "percent": porcentaje con un decimal.
+#'   - "n_pct": frecuencia y porcentaje, "12 (10,0 %)"; cada celda es un
+#'     vector `c(n, porcentaje)` en una columna de tipo lista.
+#'   - "ci": intervalo de confianza "[a; b]" en una sola columna; cada celda
+#'     es `c(inferior, superior)`. Si `data` no tiene esa columna pero tiene
+#'     `low` y `high`, [result_table()] la construye a partir de ellas.
+#'
+#'   En una columna de tipo lista cada celda puede ser un número (que se
+#'   formatea) o un texto (que se muestra tal cual).
 #' @export
 res_col <- function(name, title = name, format = "number") {
-  stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead"))
+  stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead", "percent", "n_pct", "ci"))
   list(name = name, title = title, format = format)
 }
 
@@ -48,26 +79,119 @@ res_col <- function(name, title = name, format = "number") {
 #' @param columns Lista de columnas creadas con [res_col()]. Las columnas de
 #'   `data` que no aparezcan aquí no se muestran.
 #' @param title Título de la tabla.
-#' @param notes Notas al pie (vector de textos).
+#' @param notes Notas de la tabla (vector de textos); se muestran tras
+#'   "*Nota.*", como en APA.
+#' @param report Mini-informe APA que se muestra debajo de la tabla (ver
+#'   [apa_report()]).
 #' @export
-result_table <- function(data, columns, title = NULL, notes = NULL) {
+result_table <- function(data, columns, title = NULL, notes = NULL, report = NULL) {
   stopifnot(is.data.frame(data))
+  for (cl in columns) if (cl$format == "ci" && !cl$name %in% names(data) && all(c("low", "high") %in% names(data)))
+    data[[cl$name]] <- Map(c, data$low, data$high)
   missing <- setdiff(vapply(columns, `[[`, "", "name"), names(data))
   if (length(missing)) stop("Columnas inexistentes: ", paste(missing, collapse = ", "))
-  structure(list(type = "table", data = data, columns = columns, title = title, notes = notes),
+  structure(list(type = "table", data = data, columns = columns, title = title,
+                 notes = notes, report = report), class = "comet_item")
+}
+
+#' Gráfico de resultados
+#'
+#' @param plot Gráfico de ggplot2 (se recomienda [theme_apa()]).
+#' @param title Título de la figura.
+#' @param note Nota de la figura.
+#' @param width,height Tamaño en pulgadas.
+#' @export
+result_plot <- function(plot, title = NULL, note = NULL, width = 6, height = 4) {
+  file <- tempfile(fileext = ".png")
+  on.exit(unlink(file))
+  if (capabilities("cairo")) {
+    grDevices::png(file, width = width, height = height, units = "in", res = 144, type = "cairo")
+  } else {
+    grDevices::png(file, width = width, height = height, units = "in", res = 144)
+  }
+  tryCatch(print(plot), finally = grDevices::dev.off())
+  img <- paste0("data:image/png;base64,", base64_file(file))
+  structure(list(type = "plot", src = img, title = title, note = note, width = width),
             class = "comet_item")
 }
 
+base64_file <- function(path) {
+  bytes <- readBin(path, "raw", file.info(path)$size)
+  chars <- c(LETTERS, letters, 0:9, "+", "/")
+  n <- length(bytes)
+  pad <- (3 - n %% 3) %% 3
+  v <- c(as.integer(bytes), rep(0L, pad))
+  i <- seq(1, length(v), by = 3)
+  b <- bitwOr(bitwOr(bitwShiftL(v[i], 16L), bitwShiftL(v[i + 1], 8L)), v[i + 2])
+  out <- rbind(chars[bitwAnd(bitwShiftR(b, 18L), 63L) + 1], chars[bitwAnd(bitwShiftR(b, 12L), 63L) + 1],
+               chars[bitwAnd(bitwShiftR(b, 6L), 63L) + 1], chars[bitwAnd(b, 63L) + 1])
+  out <- paste(out, collapse = "")
+  if (pad) out <- paste0(substr(out, 1, nchar(out) - pad), strrep("=", pad))
+  out
+}
+
+#' Tema de ggplot2 con estilo APA
+#'
+#' Fondo blanco, sin cuadrícula, ejes negros y letra sin serifa.
+#' @param base_size Tamaño base de la letra.
+#' @export
+theme_apa <- function(base_size = 11) {
+  ggplot2::theme_classic(base_size = base_size) +
+    ggplot2::theme(
+      axis.text = ggplot2::element_text(colour = "black"),
+      axis.line = ggplot2::element_line(colour = "black", linewidth = .4),
+      axis.ticks = ggplot2::element_line(colour = "black", linewidth = .4),
+      legend.position = "bottom",
+      legend.title = ggplot2::element_text(face = "plain"),
+      strip.background = ggplot2::element_blank(),
+      strip.text = ggplot2::element_text(face = "bold"),
+      plot.title = ggplot2::element_blank()
+    )
+}
+
+# Formato de valores ------------------------------------------------------------
+
+format_cell <- function(v, format, settings) {
+  lang <- settings$lang
+  if (is.null(v) || length(v) == 0 || (length(v) == 1 && is.na(v))) return("\u2014")
+  if (is.character(v)) return(v[1])
+  switch(format,
+    text = as.character(v[1]),
+    integer = format_number(v[1], 0, lang),
+    number = format_number(v[1], settings$decimals, lang),
+    number_nolead = format_number(v[1], settings$decimals, lang, leading_zero = FALSE),
+    p = format_p(v[1], settings$p_decimals, lang),
+    percent = paste0(format_number(v[1], 1, lang), "\u00a0%"),
+    n_pct = paste0(format_number(v[1], 0, lang), " (", format_number(v[2], 1, lang), "\u00a0%)"),
+    ci = if (all(is.na(v))) "\u2014" else format_ci(v[1], v[2], settings$decimals, lang)
+  )
+}
+
 format_column <- function(x, format, settings) {
+  if (is.list(x)) return(vapply(x, format_cell, "", format = format, settings = settings))
   lang <- settings$lang
   switch(format,
     text = ifelse(is.na(x), "\u2014", as.character(x)),
     integer = format_number(x, 0, lang),
     number = format_number(x, settings$decimals, lang),
     number_nolead = format_number(x, settings$decimals, lang, leading_zero = FALSE),
-    p = format_p(x, settings$p_decimals, lang)
+    p = format_p(x, settings$p_decimals, lang),
+    percent = ifelse(is.na(x), "\u2014", paste0(format_number(x, 1, lang), "\u00a0%")),
+    n_pct = vapply(x, format_cell, "", format = "integer", settings = settings)
   )
 }
+
+# Convierte *cursiva* en HTML (tras escapar el texto).
+# "\\*" escribe un asterisco literal (p. ej., en las notas de significación).
+markup <- function(text) {
+  html <- htmltools::htmlEscape(text)
+  html <- gsub("\\*", "\u0001", html, fixed = TRUE)
+  html <- gsub("\\*([^*]+)\\*", "<em>\\1</em>", html)
+  html <- gsub("\u0001", "*", html, fixed = TRUE)
+  htmltools::HTML(gsub("~([^~]+)~", "<sub>\\1</sub>", html))
+}
+
+# HTML ----------------------------------------------------------------------------
 
 #' Convierte los resultados en HTML
 #' @param res Objeto creado con [results()].
@@ -78,51 +202,112 @@ render_results <- function(res, settings = default_settings()) {
   items <- lapply(res$items, function(it) {
     switch(it$type,
       heading = htmltools::tags$h3(class = "res-heading", localize(it$text, lang)),
-      note = htmltools::tags$p(class = "res-note", localize(it$text, lang)),
+      note = htmltools::tags$p(class = "res-note", markup(localize(it$text, lang))),
       error = htmltools::tags$div(class = "res-error", role = "alert", localize(it$text, lang)),
+      report = render_report(it, lang),
+      plot = render_plot(it, lang),
       table = render_table(it, settings)
     )
   })
   htmltools::tagList(items)
 }
 
+render_report <- function(it, lang) {
+  htmltools::tags$div(
+    class = "res-report",
+    htmltools::tags$div(
+      class = "res-report-head",
+      htmltools::tags$span(htmltools::tags$i(class = "bi bi-journal-text"), tr("results.report", lang)),
+      htmltools::tags$button(type = "button", class = "cm-copy cm-copy-report",
+                             `data-done` = tr("analysis.copied", lang), tr("analysis.copy", lang))
+    ),
+    htmltools::tags$div(class = "res-report-body",
+                        lapply(localize(it$text, lang), function(p) htmltools::tags$p(markup(p))))
+  )
+}
+
+copy_button <- function(lang) {
+  htmltools::tags$button(type = "button", class = "cm-copy-obj", title = tr("results.copy_object", lang),
+                         `data-done` = tr("analysis.copied", lang),
+                         htmltools::tags$i(class = "bi bi-clipboard"), htmltools::tags$span(tr("analysis.copy", lang)))
+}
+
+render_plot <- function(it, lang) {
+  htmltools::tags$figure(
+    class = "res-figure res-copyable",
+    copy_button(lang),
+    if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
+    htmltools::tags$img(src = it$src, alt = localize(if (is.null(it$title)) "" else it$title, lang),
+                        style = paste0("max-width:", it$width * 96, "px")),
+    if (!is.null(it$note)) htmltools::tags$div(class = "res-figure-note",
+                                              htmltools::tags$em(tr("results.note", lang)), " ",
+                                              markup(localize(it$note, lang)))
+  )
+}
+
 render_table <- function(it, settings) {
   lang <- settings$lang
   cols <- it$columns
+  align <- function(cl) if (cl$format == "text") "txt" else "num"
   header <- htmltools::tags$tr(lapply(cols, function(cl) {
-    htmltools::tags$th(class = if (cl$format == "text") "txt" else "num", localize(cl$title, lang))
+    htmltools::tags$th(class = align(cl), markup(localize(cl$title, lang)))
   }))
   formatted <- lapply(cols, function(cl) format_column(it$data[[cl$name]], cl$format, settings))
   body <- lapply(seq_len(nrow(it$data)), function(i) {
     htmltools::tags$tr(lapply(seq_along(cols), function(j) {
-      htmltools::tags$td(class = if (cols[[j]]$format == "text") "txt" else "num", formatted[[j]][i])
+      v <- formatted[[j]][i]
+      htmltools::tags$td(class = align(cols[[j]]), if (cols[[j]]$format == "text") markup(v) else v)
     }))
   })
   notes <- if (length(it$notes)) {
-    htmltools::tags$tfoot(htmltools::tags$tr(htmltools::tags$td(
-      colspan = length(cols),
-      lapply(it$notes, function(n) htmltools::tags$div(class = "res-table-note", localize(n, lang)))
-    )))
+    texts <- vapply(it$notes, function(n) localize(n, lang), "")
+    htmltools::tags$div(class = "res-table-note",
+                        htmltools::tags$em(tr("results.note", lang)), " ", markup(paste(texts, collapse = " ")))
   }
-  htmltools::tags$figure(
-    class = "res-table",
-    if (!is.null(it$title)) htmltools::tags$figcaption(localize(it$title, lang)),
-    htmltools::tags$table(htmltools::tags$thead(header), htmltools::tags$tbody(body), notes)
+  htmltools::tagList(
+    htmltools::tags$figure(
+      class = "res-table res-copyable",
+      copy_button(lang),
+      if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
+      htmltools::tags$div(class = "res-table-scroll",
+                          htmltools::tags$table(htmltools::tags$thead(header), htmltools::tags$tbody(body))),
+      notes
+    ),
+    if (!is.null(it$report)) render_report(it$report, lang)
   )
 }
 
+# Consola ---------------------------------------------------------------------------
+
 #' @export
 print.comet_results <- function(x, ...) {
+  s <- default_settings()
+  plain <- function(t) gsub("\\*", "", t)
   for (it in x$items) {
     if (it$type == "table") {
-      if (!is.null(it$title)) cat("\n", localize(it$title), "\n", sep = "")
-      shown <- it$data[vapply(it$columns, `[[`, "", "name")]
-      names(shown) <- vapply(it$columns, function(cl) localize(cl$title), "")
-      print(shown, row.names = FALSE, digits = 4)
-      for (n in it$notes) cat("Nota:", localize(n), "\n")
+      if (!is.null(it$title)) cat("\n", plain(localize(it$title)), "\n", sep = "")
+      shown <- as.data.frame(lapply(it$columns, function(cl) format_column(it$data[[cl$name]], cl$format, s)),
+                             stringsAsFactors = FALSE)
+      names(shown) <- vapply(it$columns, function(cl) plain(localize(cl$title)), "")
+      print(shown, row.names = FALSE, right = TRUE)
+      if (length(it$notes)) cat("Nota.", plain(paste(vapply(it$notes, localize, ""), collapse = " ")), "\n")
+      if (!is.null(it$report)) cat(plain(localize(it$report$text)), sep = "\n")
+    } else if (it$type == "plot") {
+      cat("[Gr\u00e1fico]", plain(localize(if (is.null(it$title)) "" else it$title)), "\n")
+    } else if (it$type == "report") {
+      cat(plain(localize(it$text)), sep = "\n")
     } else {
-      cat(if (it$type == "heading") "\n## " else "", localize(it$text), "\n", sep = "")
+      cat(if (it$type == "heading") "\n## " else "", plain(localize(it$text)), "\n", sep = "")
     }
   }
   invisible(x)
+}
+
+# Etiquetas de ejes numéricos con coma decimal en español.
+axis_labels <- function(lang = "es") {
+  function(x) {
+    out <- format(x, trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+    out <- sub("^-", "\u2212", out)
+    if (lang == "es") chartr(".", ",", out) else out
+  }
 }

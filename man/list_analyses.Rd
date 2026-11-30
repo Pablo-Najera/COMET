@@ -4,7 +4,12 @@
 \alias{list_analyses}
 \title{Análisis registrados}
 \usage{
-list_analyses()
+list_analyses(area = NULL, available_only = FALSE)
+}
+\arguments{
+\item{area}{"analysis", "visual" o `NULL` (todos).}
+
+\item{available_only}{Si se devuelven solo los análisis disponibles.}
 }
 \value{
 Lista de análisis, ordenados por grupo y orden.

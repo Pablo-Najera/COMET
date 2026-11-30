@@ -11,12 +11,13 @@ comet_dataset(data, name = "datos", measures = NULL, labels = NULL)
 
 \item{name}{Nombre que se mostrará en la interfaz.}
 
-\item{measures}{Vector con nombres opcional para fijar el tipo de medida
+\item{measures}{Vector con nombres opcional para fijar el nivel de medida
 de algunas variables; el resto se deduce.}
 
-\item{labels}{Vector con nombres opcional con las etiquetas de las
+\item{labels}{Vector con nombres opcional con las descripciones de las
 variables.}
 }
 \description{
-Crea un conjunto de datos de COMET
+Los factores se guardan como texto, con sus niveles como etiquetas de
+valores (que conservan el orden de las categorías).
 }

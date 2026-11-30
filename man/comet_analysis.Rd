@@ -8,11 +8,14 @@ comet_analysis(
   id,
   title,
   menu,
-  options,
-  run,
+  options = list(),
+  run = NULL,
+  keywords = NULL,
+  area = "analysis",
   menu_title = NULL,
   order = 100,
-  module = "base"
+  module = "base",
+  status = "available"
 )
 }
 \arguments{
@@ -20,21 +23,30 @@ comet_analysis(
 
 \item{title}{Título (por idioma o clave de traducción).}
 
-\item{menu}{Grupo del menú en el que aparece. Los grupos básicos son
-"explore", "ttests", "anova", "regression", "frequencies", "factor" y
-"reliability". Un módulo puede crear grupos nuevos.}
+\item{menu}{Grupo del menú en el que aparece (ver [menu_groups()]). Un
+módulo puede crear grupos nuevos.}
 
 \item{options}{Lista de opciones creadas con `opt_*()`.}
 
 \item{run}{Función `function(data, options, ctx)` que devuelve un objeto
-creado con [results()]. `data` es el data.frame, `options` las opciones
-completas y `ctx` una lista con `dataset`, `lang` y `settings`.}
+creado con [results()]. `data` es el data.frame preparado con
+[analysis_data()], `options` las opciones completas y `ctx` una lista con
+`dataset`, `lang` y `settings`.}
+
+\item{keywords}{Términos para el buscador: lista por idioma de vectores de
+texto, p. ej. `list(es = c("riesgo relativo"), en = c("relative risk"))`.}
+
+\item{area}{"analysis" (pestaña Análisis) o "visual" (pestaña
+Visualización).}
 
 \item{menu_title}{Título del grupo del menú si es un grupo nuevo.}
 
 \item{order}{Orden dentro del grupo.}
 
 \item{module}{Nombre del módulo al que pertenece.}
+
+\item{status}{"available" o "planned" (aparece en el menú y en el buscador
+como "Próximamente").}
 }
 \description{
 Define un análisis

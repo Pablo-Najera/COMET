@@ -2,17 +2,33 @@
 % Please edit documentation in R/options.R
 \name{opt_section}
 \alias{opt_section}
-\title{Grupo de opciones plegable}
+\title{Secciones de opciones}
 \usage{
-opt_section(label, ..., open = FALSE)
+opt_section(kind, ..., label = NULL, open = FALSE)
 }
 \arguments{
-\item{label}{Título del grupo.}
+\item{kind}{Tipo de sección (ver arriba) o "custom".}
 
-\item{...}{Opciones del grupo.}
+\item{...}{Opciones de la sección.}
 
-\item{open}{Si el grupo aparece desplegado al abrir el análisis.}
+\item{label}{Título; por defecto, el de la sección estándar.}
+
+\item{open}{Si aparece desplegada al abrir el análisis.}
 }
 \description{
-Grupo de opciones plegable
+Todos los análisis organizan sus opciones en secciones plegables, en este
+orden, cuando procedan:
+}
+\details{
+1. `variables`: variables del análisis (siempre visible).
+2. `initial`: especificaciones iniciales (p. ej., valores perdidos).
+3. `hypothesis`: hipótesis o especificación del modelo.
+4. `assumptions`: comprobación de supuestos y alternativas.
+5. `effect`: tamaños del efecto.
+6. `advanced`: opciones avanzadas.
+7. `plots`: gráficos.
+8. `save`: guardar resultados en los datos.
+
+Un análisis puede añadir secciones propias (`kind = "custom"`, con su
+`label`), que se sitúan donde corresponda por su contenido.
 }

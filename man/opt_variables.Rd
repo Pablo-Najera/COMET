@@ -9,7 +9,8 @@ opt_variables(
   label,
   measures = c("continuous", "ordinal", "nominal"),
   multiple = TRUE,
-  required = TRUE
+  required = TRUE,
+  help = NULL
 )
 }
 \arguments{
@@ -22,6 +23,8 @@ opt_variables(
 \item{multiple}{Si se pueden elegir varias variables.}
 
 \item{required}{Si el análisis necesita al menos una variable aquí.}
+
+\item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
 }
 \description{
 Selector de variables

@@ -4,7 +4,7 @@
 \alias{opt_number}
 \title{Valor numérico}
 \usage{
-opt_number(id, label, default, min = -Inf, max = Inf, step = NA)
+opt_number(id, label, default, min = -Inf, max = Inf, step = NA, help = NULL)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
@@ -16,6 +16,8 @@ opt_number(id, label, default, min = -Inf, max = Inf, step = NA)
 \item{min, max}{Límites admitidos.}
 
 \item{step}{Incremento de las flechas del control.}
+
+\item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
 }
 \description{
 Valor numérico

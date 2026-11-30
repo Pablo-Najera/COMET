@@ -22,6 +22,6 @@ test_that("tr traduce, sustituye marcadores y recurre a la clave si no existe", 
 
 test_that("localize acepta listas por idioma, claves y texto libre", {
   expect_equal(localize(list(es = "Media", en = "Mean"), "en"), "Mean")
-  expect_equal(localize("tabs.analyses", "es"), "Análisis")
+  expect_equal(localize("tabs.analyses", "es"), "An\u00e1lisis")
   expect_equal(localize("edad", "en"), "edad")
 })

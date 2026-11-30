@@ -4,7 +4,7 @@
 \alias{result_table}
 \title{Tabla de resultados}
 \usage{
-result_table(data, columns, title = NULL, notes = NULL)
+result_table(data, columns, title = NULL, notes = NULL, report = NULL)
 }
 \arguments{
 \item{data}{data.frame con los valores sin formatear.}
@@ -14,7 +14,11 @@ result_table(data, columns, title = NULL, notes = NULL)
 
 \item{title}{Título de la tabla.}
 
-\item{notes}{Notas al pie (vector de textos).}
+\item{notes}{Notas de la tabla (vector de textos); se muestran tras
+"*Nota.*", como en APA.}
+
+\item{report}{Mini-informe APA que se muestra debajo de la tabla (ver
+[apa_report()]).}
 }
 \description{
 Tabla de resultados

@@ -4,11 +4,15 @@
 \alias{results}
 \title{Contenedor de resultados}
 \usage{
-results(...)
+results(..., save = NULL)
 }
 \arguments{
-\item{...}{Elementos creados con `heading()`, `result_table()`, `note()`
-o `error_message()`.}
+\item{...}{Elementos creados con `heading()`, `result_table()`,
+`result_plot()`, `apa_report()`, `note()` o `error_message()`.}
+
+\item{save}{Lista opcional de variables que el análisis guarda en los
+datos: cada elemento, con el nombre de la variable, es una lista con
+`values` (un valor por caso), `label` y `measure`.}
 }
 \description{
 Contenedor de resultados

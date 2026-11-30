@@ -2,10 +2,10 @@
 % Please edit documentation in R/dataset.R
 \name{measure_types}
 \alias{measure_types}
-\title{Tipos de medida disponibles}
+\title{Niveles de medida disponibles}
 \usage{
 measure_types()
 }
 \description{
-Tipos de medida disponibles
+Niveles de medida disponibles
 }

@@ -2,10 +2,14 @@
 % Please edit documentation in R/registry.R
 \name{menu_groups}
 \alias{menu_groups}
-\title{Grupos básicos del menú de análisis, en orden}
+\title{Grupos del menú, en orden}
 \usage{
 menu_groups()
 }
+\value{
+Vector con nombres: el nombre es el identificador del grupo y el
+  valor, el área a la que pertenece ("analysis" o "visual").
+}
 \description{
-Grupos básicos del menú de análisis, en orden
+Grupos del menú, en orden
 }
