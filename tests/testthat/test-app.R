@@ -52,6 +52,17 @@ test_that("la aplicaci\u00f3n se construye y responde a los flujos b\u00e1sicos"
       rev_ids <- rev(ids$analysis)
       session$setInputs(reorder_instances = list(ids = as.list(rev_ids), nonce = 1))
       expect_equal(ids$analysis, rev_ids)
+      # Plegar en el visor y eliminar con confirmaci\u00f3n.
+      session$setInputs(collapse_instance = list(id = "a1", collapsed = TRUE, nonce = 1))
+      expect_true(st$inst[["a1"]]$collapsed)
+      n_before <- length(ids$analysis)
+      session$setInputs(new_analysis = list(id = "descriptives", nonce = 99))
+      extra <- utils::tail(ids$analysis, 1)
+      session$setInputs(remove_request = list(id = extra, nonce = 1))
+      expect_length(ids$analysis, n_before + 1)
+      session$setInputs(confirm_remove = 1)
+      expect_length(ids$analysis, n_before)
+      expect_false(extra %in% ids$analysis)
       session$setInputs(remove_instance = "a1")
       expect_length(ids$analysis, 2)
     }

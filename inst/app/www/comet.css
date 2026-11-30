@@ -412,3 +412,32 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-stack-item.is-dragging { opacity: .45; }
 .cm-stack-item.drop-before { box-shadow: inset 0 3px 0 var(--cm-accent); }
 .cm-stack-item.drop-after { box-shadow: inset 0 -3px 0 var(--cm-accent); }
+
+/* Ayuda "?" junto a las opciones ------------------------------------------------- */
+.cm-help-tip { display: inline-flex; margin-left: 5px; color: var(--cm-muted); font-size: .78rem; cursor: help; vertical-align: 1px; }
+.cm-help-tip:hover, .cm-help-tip:focus-visible { color: #b37a00; outline: none; }
+.cm-tooltip {
+  position: fixed; z-index: 3000; max-width: 300px; padding: 8px 10px; border-radius: 6px;
+  background: #2b3036; color: #fff; font-size: .78rem; line-height: 1.4; box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+  pointer-events: none;
+}
+
+/* Texto de ejemplo de las cajas, algo más claro que el texto escrito ------------- */
+.form-control::placeholder, .selectize-input input::placeholder, input::placeholder { color: #8d949c; opacity: 1; }
+.selectize-control .selectize-input > input::placeholder { color: #8d949c; }
+.selectize-control.single .selectize-input .item[data-value=""] { color: #8d949c; }
+
+/* Plegar un análisis en el visor ----------------------------------------------------- */
+.cm-result-actions { display: inline-flex; gap: 2px; flex: none; }
+.cm-result-actions button {
+  border: 0; background: none; color: var(--cm-muted); width: 28px; height: 28px; border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center; position: static; opacity: 1;
+}
+.cm-result-actions button:hover { background: var(--cm-accent-soft); color: var(--cm-ink); }
+.cm-collapse .bi { transition: transform .15s; }
+.cm-result.is-collapsed .cm-collapse .bi { transform: rotate(180deg); }
+.cm-result.is-collapsed > :not(.cm-result-head) { display: none !important; }
+.cm-result-actions button { opacity: .5; }
+.cm-result:hover .cm-result-actions button, .cm-result.is-active .cm-result-actions button, .cm-result.is-collapsed .cm-result-actions button { opacity: 1; }
+.modal-footer { flex-wrap: nowrap; gap: 8px; }
+.modal-footer > * { margin: 0; }

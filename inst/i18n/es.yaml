@@ -110,6 +110,10 @@ analysis:
   copied: "Copiado"
 results:
   rename: "Pulsa para cambiar el nombre del análisis"
+  remove_title: "Eliminar el análisis"
+  remove_body: "¿Seguro que quieres eliminar «{name}»? No se puede deshacer."
+  remove_confirm: "Eliminar"
+  collapse: "Plegar o desplegar el análisis"
   copy_object: "Copiar para pegar en otro documento"
   duplicate: "Duplicar"
   remove_analysis: "Eliminar"

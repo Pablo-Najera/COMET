@@ -131,7 +131,7 @@
     }
     if ((el = t.closest('.cm-remove'))) {
       ev.stopPropagation();
-      send('remove_instance', el.getAttribute('data-id'));
+      send('remove_request', { id: el.getAttribute('data-id'), nonce: Math.random() });
       return;
     }
     if ((el = t.closest('.cm-copy'))) {
@@ -384,7 +384,7 @@
       if (!b) return;
       var act = b.getAttribute('data-act');
       if (act === 'duplicate') send('duplicate_instance', { id: id, nonce: Math.random() });
-      if (act === 'remove') send('remove_instance', id);
+      if (act === 'remove') send('remove_request', { id: id, nonce: Math.random() });
       if (act === 'copyall') {
         var parts = [], texts = [];
         result.querySelectorAll('.res-copyable').forEach(function (f) {
@@ -527,4 +527,57 @@
     if (dragged) dragged.classList.remove('is-dragging');
     dragged = null;
   });
+})();
+
+/* Ayudas "?" de las opciones -------------------------------------------------- */
+(function () {
+  'use strict';
+  var tip = null;
+  function show(el) {
+    hide();
+    tip = document.createElement('div');
+    tip.className = 'cm-tooltip';
+    tip.textContent = el.getAttribute('data-tip');
+    document.body.appendChild(tip);
+    var r = el.getBoundingClientRect();
+    var w = tip.offsetWidth, h = tip.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
+    var top = r.bottom + 8;
+    if (top + h > window.innerHeight - 8) top = r.top - h - 8;
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function hide() { if (tip) { tip.remove(); tip = null; } }
+  document.addEventListener('mouseover', function (ev) {
+    var el = ev.target.closest && ev.target.closest('.cm-help-tip');
+    if (el) show(el);
+  });
+  document.addEventListener('mouseout', function (ev) {
+    var el = ev.target.closest && ev.target.closest('.cm-help-tip');
+    if (el && !el.contains(ev.relatedTarget)) hide();
+  });
+  document.addEventListener('focusin', function (ev) {
+    var el = ev.target.closest && ev.target.closest('.cm-help-tip');
+    if (el) show(el);
+  });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('scroll', hide, true);
+  // Pulsar el icono no marca la casilla ni abre el desplegable.
+  document.addEventListener('click', function (ev) {
+    if (ev.target.closest && ev.target.closest('.cm-help-tip')) { ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
+})();
+
+/* Plegar y desplegar análisis en el visor de resultados ---------------------- */
+(function () {
+  'use strict';
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.cm-collapse');
+    if (!b) return;
+    ev.stopPropagation();
+    var r = b.closest('.cm-result');
+    var collapsed = !r.classList.contains('is-collapsed');
+    r.classList.toggle('is-collapsed', collapsed);
+    b.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    Shiny.setInputValue('collapse_instance', { id: r.getAttribute('data-id'), collapsed: collapsed, nonce: Math.random() }, { priority: 'event' });
+  }, true);
 })();

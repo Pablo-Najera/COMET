@@ -42,22 +42,10 @@ catalog <- function() {
                  "process", "hayes", "lavaan", "path model", "bootstrap"))),
 
     # Frecuencias
-    planned("binomial", ttl("Prueba binomial", "Binomial test"), "frequencies", order = 1,
-            kw(c("proporcion", "comparar proporcion con un valor", "dicotomica", "clopper-pearson"),
-               c("proportion", "compare proportion to a value", "dichotomous", "clopper-pearson"))),
-    planned("chisq_gof", ttl("Prueba \u03c7\u00b2 de bondad de ajuste", "\u03c7\u00b2 goodness-of-fit test"), "frequencies", order = 2,
-            kw(c("chi cuadrado", "ji cuadrado", "una variable categorica", "proporciones esperadas", "equiprobable", "multinomial", "w de cohen"),
-               c("chi-square", "chi squared", "one categorical variable", "expected proportions", "equiprobable", "multinomial", "cohen's w"))),
-    planned("chisq_ind", ttl("Prueba \u03c7\u00b2 de independencia", "\u03c7\u00b2 test of independence"), "frequencies", order = 3,
-            kw(c("chi cuadrado", "ji cuadrado", "tabla de contingencia", "tabla cruzada", "riesgo relativo", "odds ratio",
-                 "razon de ventajas", "v de cramer", "phi", "fisher", "prueba exacta", "mantel-haenszel", "asociacion entre categoricas"),
-               c("chi-square", "chi squared", "contingency table", "crosstab", "relative risk", "odds ratio",
-                 "cramer's v", "phi", "fisher", "exact test", "mantel-haenszel", "association between categorical"))),
-    planned("mcnemar", ttl("Prueba de McNemar", "McNemar test"), "frequencies", order = 4,
-            kw(c("proporciones relacionadas", "dicotomica antes y despues", "pre-post categorica", "muestras relacionadas",
-                 "bowker", "q de cochran"),
-               c("paired proportions", "dichotomous before and after", "categorical pre-post", "paired samples",
-                 "bowker", "cochran's q"))),
+    analysis_binomial(),
+    analysis_chisq_gof(),
+    analysis_chisq_ind(),
+    analysis_mcnemar(),
 
     # Psicometría
     planned("items", ttl("An\u00e1lisis de \u00edtems", "Item analysis"), "psychometrics", order = 1,
