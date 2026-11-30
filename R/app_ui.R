@@ -110,9 +110,15 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
     ))
   }
   id <- option_input_id(instance, o$id)
-  label <- markup(localize(o$label, lang))
+  # La ayuda va en un icono "?" junto a la etiqueta; se lee al pasar el ratón.
+  label <- htmltools::tagList(
+    markup(localize(o$label, lang)),
+    if (!is.null(o$help)) htmltools::tags$span(
+      class = "cm-help-tip", tabindex = "0", role = "img", `aria-label` = localize(o$help, lang),
+      `data-tip` = localize(o$help, lang), htmltools::tags$i(class = "bi bi-question-circle"))
+  )
   value <- values[[o$id]]
-  help <- if (!is.null(o$help)) htmltools::tags$div(class = "cm-opt-help", markup(localize(o$help, lang)))
+  help <- NULL
   wrap <- function(class, input) htmltools::tags$div(class = paste("cm-opt", class), input, help)
   switch(o$type,
     variables = {

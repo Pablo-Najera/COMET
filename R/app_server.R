@@ -347,6 +347,33 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     active[[inst$area]] <- if (identical(active[[inst$area]], inst$id)) NULL else inst$id
   })
   shiny::observeEvent(input$remove_instance, remove_analysis(input$remove_instance))
+  # Eliminar pide confirmación (para no perder análisis por error).
+  shiny::observeEvent(input$remove_request, {
+    id <- input$remove_request$id
+    inst <- st$inst[[id]]
+    if (is.null(inst)) return()
+    lang <- settings()$lang
+    st$pending_remove <- id
+    shiny::showModal(shiny::modalDialog(
+      title = tr("results.remove_title", lang),
+      htmltools::tags$p(tr("results.remove_body", lang, name = instance_title(inst, get_analysis(inst$analysis), lang))),
+      footer = htmltools::tagList(
+        shiny::modalButton(tr("common.cancel", lang)),
+        shiny::actionButton("confirm_remove", tr("results.remove_confirm", lang), class = "btn-danger")
+      ),
+      easyClose = TRUE, size = "s"
+    ))
+  })
+  shiny::observeEvent(input$confirm_remove, {
+    shiny::removeModal()
+    if (!is.null(st$pending_remove)) remove_analysis(st$pending_remove)
+    st$pending_remove <- NULL
+  })
+  # Plegar o desplegar un análisis en el visor (se recuerda al redibujar).
+  shiny::observeEvent(input$collapse_instance, {
+    id <- input$collapse_instance$id
+    if (!is.null(st$inst[[id]])) st$inst[[id]]$collapsed <- isTRUE(input$collapse_instance$collapsed)
+  })
   # Nuevo orden de los análisis (arrastrados en el índice); los resultados lo siguen.
   shiny::observeEvent(input$reorder_instances, {
     new <- as.character(unlist(input$reorder_instances$ids))
@@ -717,16 +744,25 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                           `data-t-copyall` = tr("results.copy_all", lang),
                           lapply(current, function(id) {
         a <- get_analysis(st$inst[[id]]$analysis)
+        collapsed <- isTRUE(st$inst[[id]]$collapsed)
         htmltools::tags$article(
-          class = "cm-result", `data-id` = id, `data-area` = ar,
+          class = paste("cm-result", if (collapsed) "is-collapsed"), `data-id` = id, `data-area` = ar,
           htmltools::tags$header(
+            class = "cm-result-head",
             htmltools::tags$h2(class = "cm-result-title", contenteditable = "true", spellcheck = "false",
                                title = tr("results.rename", lang), `data-id` = id,
                                `data-original` = localize(a$title, lang),
                                instance_title(st$inst[[id]], a, lang)),
-            htmltools::tags$button(type = "button", class = "cm-remove", `data-id` = id,
-                                   title = tr("analysis.remove", lang), `aria-label` = tr("analysis.remove", lang),
-                                   htmltools::tags$i(class = "bi bi-x-lg"))
+            htmltools::tags$span(
+              class = "cm-result-actions",
+              htmltools::tags$button(type = "button", class = "cm-collapse", `data-id` = id,
+                                     title = tr("results.collapse", lang), `aria-label` = tr("results.collapse", lang),
+                                     `aria-expanded` = if (collapsed) "false" else "true",
+                                     htmltools::tags$i(class = "bi bi-chevron-up")),
+              htmltools::tags$button(type = "button", class = "cm-remove", `data-id` = id,
+                                     title = tr("analysis.remove", lang), `aria-label` = tr("analysis.remove", lang),
+                                     htmltools::tags$i(class = "bi bi-x-lg"))
+            )
           ),
           shiny::uiOutput(paste0("res_", id))
         )

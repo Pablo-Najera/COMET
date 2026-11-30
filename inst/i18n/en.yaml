@@ -110,6 +110,10 @@ analysis:
   copied: "Copied"
 results:
   rename: "Click to rename the analysis"
+  remove_title: "Remove analysis"
+  remove_body: "Are you sure you want to remove «{name}»? This cannot be undone."
+  remove_confirm: "Remove"
+  collapse: "Collapse or expand the analysis"
   copy_object: "Copy to paste into another document"
   duplicate: "Duplicate"
   remove_analysis: "Remove"
