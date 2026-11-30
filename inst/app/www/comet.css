@@ -441,3 +441,14 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-result:hover .cm-result-actions button, .cm-result.is-active .cm-result-actions button, .cm-result.is-collapsed .cm-result-actions button { opacity: 1; }
 .modal-footer { flex-wrap: nowrap; gap: 8px; }
 .modal-footer > * { margin: 0; }
+
+/* Ventana de confirmación al eliminar --------------------------------------------- */
+.modal-dialog:has(.cm-confirm) { max-width: 460px; }
+.modal-dialog:has(.cm-confirm) .modal-header { padding: 18px 22px 6px; border-bottom: 0; }
+.modal-dialog:has(.cm-confirm) .modal-title { font-size: 1.05rem; font-weight: 650; }
+.modal-dialog:has(.cm-confirm) .modal-body { padding: 6px 22px 8px; }
+.modal-dialog:has(.cm-confirm) .modal-footer { padding: 10px 22px 18px; border-top: 0; justify-content: flex-end; }
+.cm-confirm { margin: 0; color: var(--cm-text); line-height: 1.5; }
+.cm-btn-remove { background: #b4574b; border: 1px solid #b4574b; color: #fff; padding: 6px 16px; border-radius: 6px; }
+.cm-btn-remove:hover, .cm-btn-remove:focus { background: #9e4a3f; border-color: #9e4a3f; color: #fff; }
+.modal-dialog:has(.cm-confirm) .btn-default { padding: 6px 16px; border-radius: 6px; }

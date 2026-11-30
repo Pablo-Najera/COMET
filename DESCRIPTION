@@ -23,6 +23,7 @@ Imports:
     readxl,
     yaml,
     htmltools,
+    MASS,
     stats,
     utils,
     tools

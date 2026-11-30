@@ -30,11 +30,7 @@ catalog <- function() {
     # Regresión
     analysis_correlation(),
     analysis_linreg(),
-    planned("logreg", ttl("Regresi\u00f3n log\u00edstica", "Logistic regression"), "regression", order = 3,
-            kw(c("binaria", "dicotomica", "ordinal", "multinomial", "odds ratio", "razon de ventajas", "pseudo r cuadrado",
-                 "nagelkerke", "clasificacion", "curva roc", "odds proporcionales", "brant"),
-               c("binary", "dichotomous", "ordinal", "multinomial", "odds ratio", "pseudo r squared",
-                 "nagelkerke", "classification", "roc curve", "proportional odds", "brant"))),
+    analysis_logreg(),
     planned("path", ttl("Path analysis", "Path analysis"), "regression", order = 4,
             kw(c("mediacion", "moderacion", "mediacion moderada", "efecto indirecto", "efectos condicionales", "johnson-neyman",
                  "process", "hayes", "lavaan", "analisis de rutas", "analisis de senderos", "bootstrap"),

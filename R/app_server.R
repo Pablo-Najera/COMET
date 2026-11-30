@@ -75,9 +75,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     ds <- shiny::isolate(dataset())
     a <- get_analysis(inst$analysis)
     res <- if (is.null(ds) && a$status == "available") {
-      results(note(tr("results.no_data", s$lang)))
+      results(note(tr("results.no_data", results_settings(s)$lang)))
     } else {
-      run_analysis(inst$analysis, ds, inst$options, lang = s$lang, settings = s)
+      rs <- results_settings(s)
+      run_analysis(inst$analysis, ds, inst$options, lang = rs$lang, settings = rs)
     }
     st$res[[id]](res)
     if (length(res$save) && !is.null(ds)) {
@@ -119,7 +120,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             htmltools::tags$pre(htmltools::HTML(paste0("<code>", htmltools::htmlEscape(code), "</code>")))
           )
         }
-        htmltools::tagList(syntax, render_results(r, s))
+        htmltools::tagList(syntax, render_results(r, results_settings(s)))
       })
     })
     compute(id)
@@ -356,12 +357,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$pending_remove <- id
     shiny::showModal(shiny::modalDialog(
       title = tr("results.remove_title", lang),
-      htmltools::tags$p(tr("results.remove_body", lang, name = instance_title(inst, get_analysis(inst$analysis), lang))),
+      htmltools::tags$p(class = "cm-confirm", tr("results.remove_body", lang, name = instance_title(inst, get_analysis(inst$analysis), lang))),
       footer = htmltools::tagList(
         shiny::modalButton(tr("common.cancel", lang)),
-        shiny::actionButton("confirm_remove", tr("results.remove_confirm", lang), class = "btn-danger")
+        shiny::actionButton("confirm_remove", tr("results.remove_confirm", lang), class = "cm-btn-remove")
       ),
-      easyClose = TRUE, size = "s"
+      easyClose = TRUE, size = "m"
     ))
   })
   shiny::observeEvent(input$confirm_remove, {
@@ -435,8 +436,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                   ds <- shiny::isolate(dataset())
                   if (length(of) == 1 && of %in% names(ds$vars)) variable_levels(ds, of) else character(0)
                 }
-                shiny::updateSelectizeInput(session, option_input_id(id, dep$id), choices = ch,
-                                            selected = updated[[dep$id]])
+                sel <- updated[[dep$id]]
+                ch <- c(intersect(sel, ch), setdiff(ch, sel))
+                shiny::updateSelectizeInput(session, option_input_id(id, dep$id), choices = ch, selected = sel)
               }
             }
           }
@@ -460,6 +462,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # los decimales, se recalcula todo.
   shiny::observeEvent(settings(), ignoreInit = TRUE, rerun_all())
   shiny::observeEvent(settings()$lang, ignoreInit = TRUE, push_grid())
+  shiny::observeEvent(settings()$font_size, session$sendCustomMessage("font-size", settings()$font_size))
 
   # Asistente "¿Qué gráfico uso?" ------------------------------------------------------
   show_assistant <- function() {
@@ -503,9 +506,21 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     s <- settings()
     shiny::showModal(shiny::modalDialog(
       title = L("settings.title"), easyClose = TRUE,
-      shiny::radioButtons("set_lang", L("settings.language"),
-                          choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
-                          selected = s$lang, inline = TRUE),
+      htmltools::tags$div(class = "cm-settings-grid",
+        shiny::radioButtons("set_lang", L("settings.language"),
+                            choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
+                            selected = s$lang, inline = TRUE),
+        shiny::radioButtons("set_results_lang", L("settings.results_language"),
+                            choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
+                            selected = if (is.null(s$results_lang)) s$lang else s$results_lang, inline = TRUE),
+        shiny::radioButtons("set_decimal", L("settings.decimal_mark"),
+                            choiceNames = c(L("settings.decimal_point"), L("settings.decimal_comma")), choiceValues = c(".", ","),
+                            selected = if (is.null(s$decimal)) "." else s$decimal, inline = TRUE),
+        shiny::radioButtons("set_font_size", L("settings.font_size"),
+                            choiceNames = c(L("settings.font_small"), L("settings.font_normal"), L("settings.font_large")),
+                            choiceValues = c("small", "normal", "large"),
+                            selected = if (is.null(s$font_size)) "normal" else s$font_size, inline = TRUE)
+      ),
       shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
       shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1),
       shiny::checkboxInput("set_syntax", L("settings.show_syntax"), isTRUE(s$show_syntax)),
@@ -520,6 +535,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     s <- settings()
     settings(utils::modifyList(s, list(
       lang = if (isTRUE(input$set_lang %in% comet_languages())) input$set_lang else s$lang,
+      results_lang = if (isTRUE(input$set_results_lang %in% comet_languages())) input$set_results_lang else s$results_lang,
+      decimal = if (isTRUE(input$set_decimal %in% c(".", ","))) input$set_decimal else s$decimal,
+      font_size = if (isTRUE(input$set_font_size %in% c("small", "normal", "large"))) input$set_font_size else s$font_size,
       decimals = clamp(input$set_decimals, 0, 6, s$decimals),
       p_decimals = clamp(input$set_p_decimals, 2, 6, s$p_decimals),
       show_syntax = isTRUE(input$set_syntax)
@@ -738,6 +756,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           tr(if (ar == "visual") "results.empty_visual" else "results.empty", lang)
         ))
       }
+      rlang <- results_settings(settings())$lang
       htmltools::tags$div(class = "cm-document",
                           `data-t-duplicate` = tr("results.duplicate", lang),
                           `data-t-remove` = tr("results.remove_analysis", lang),
@@ -751,8 +770,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             class = "cm-result-head",
             htmltools::tags$h2(class = "cm-result-title", contenteditable = "true", spellcheck = "false",
                                title = tr("results.rename", lang), `data-id` = id,
-                               `data-original` = localize(a$title, lang),
-                               instance_title(st$inst[[id]], a, lang)),
+                               `data-original` = localize(a$title, rlang),
+                               instance_title(st$inst[[id]], a, rlang)),
             htmltools::tags$span(
               class = "cm-result-actions",
               htmltools::tags$button(type = "button", class = "cm-collapse", `data-id` = id,

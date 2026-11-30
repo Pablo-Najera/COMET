@@ -125,6 +125,10 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
       vars <- if (is.null(dataset)) character(0) else variables_by_measure(dataset, o$measures)
       measure_of <- if (is.null(dataset)) character(0)
         else vapply(dataset$vars, `[[`, "", "measure")
+      # Las elegidas van primero y en su orden: selectize muestra las
+      # seleccionadas en el orden de las opciones (y el orden importa, p. ej.,
+      # en las parejas de la prueba t relacionada).
+      vars <- c(intersect(value, vars), setdiff(vars, value))
       choices <- stats::setNames(vars, vars)
       if (!o$multiple) choices <- c(stats::setNames("", ""), choices)
       htmltools::tags$div(
@@ -159,6 +163,7 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
     },
     pick = {
       ch <- o$choices(values)
+      ch <- c(intersect(value, ch), setdiff(ch, value))
       wrap(paste("cm-opt-full cm-opt-pick", if (!length(ch)) "is-empty"), shiny::selectizeInput(
         id, label, choices = ch, selected = value, multiple = TRUE,
         options = list(maxItems = if (is.finite(o$max)) o$max else NULL, plugins = list("remove_button"),

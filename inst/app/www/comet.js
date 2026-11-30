@@ -581,3 +581,16 @@
     Shiny.setInputValue('collapse_instance', { id: r.getAttribute('data-id'), collapsed: collapsed, nonce: Math.random() }, { priority: 'event' });
   }, true);
 })();
+
+/* Tamaño de letra (ajustes) --------------------------------------------------- */
+(function () {
+  'use strict';
+  var sizes = { small: '14px', normal: '16px', large: '18px' };
+  function apply(v) {
+    document.documentElement.style.fontSize = sizes[v] || sizes.normal;
+    if (window.CometGrid && CometGrid.redraw) setTimeout(CometGrid.redraw, 50);
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    Shiny.addCustomMessageHandler('font-size', apply);
+  });
+})();

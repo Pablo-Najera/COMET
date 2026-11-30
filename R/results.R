@@ -199,13 +199,15 @@ markup <- function(text) {
 #' @export
 render_results <- function(res, settings = default_settings()) {
   lang <- settings$lang
+  old <- options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal)
+  on.exit(options(old))
   items <- lapply(res$items, function(it) {
     switch(it$type,
       heading = htmltools::tags$h3(class = "res-heading", localize(it$text, lang)),
       note = htmltools::tags$p(class = "res-note", markup(localize(it$text, lang))),
       error = htmltools::tags$div(class = "res-error", role = "alert", localize(it$text, lang)),
       report = render_report(it, lang),
-      plot = render_plot(it, lang),
+      plot = render_plot(it, lang, if (is.null(settings$ui_lang)) lang else settings$ui_lang),
       table = render_table(it, settings)
     )
   })
@@ -232,10 +234,10 @@ copy_button <- function(lang) {
                          htmltools::tags$i(class = "bi bi-clipboard"), htmltools::tags$span(tr("analysis.copy", lang)))
 }
 
-render_plot <- function(it, lang) {
+render_plot <- function(it, lang, ui_lang = lang) {
   htmltools::tags$figure(
     class = "res-figure res-copyable",
-    copy_button(lang),
+    copy_button(ui_lang),
     if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
     htmltools::tags$img(src = it$src, alt = localize(if (is.null(it$title)) "" else it$title, lang),
                         style = paste0("max-width:", it$width * 96, "px")),
@@ -267,7 +269,7 @@ render_table <- function(it, settings) {
   htmltools::tagList(
     htmltools::tags$figure(
       class = "res-table res-copyable",
-      copy_button(lang),
+      copy_button(if (is.null(settings$ui_lang)) lang else settings$ui_lang),
       if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
       htmltools::tags$div(class = "res-table-scroll",
                           htmltools::tags$table(htmltools::tags$thead(header), htmltools::tags$tbody(body))),
@@ -308,6 +310,6 @@ axis_labels <- function(lang = "es") {
   function(x) {
     out <- format(x, trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
     out <- sub("^-", "\u2212", out)
-    if (lang == "es") chartr(".", ",", out) else out
+    if (decimal_mark() == ",") chartr(".", ",", out) else out
   }
 }

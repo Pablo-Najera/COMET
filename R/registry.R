@@ -175,6 +175,8 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   # Los análisis se ejecutan sobre una vista en la que las variables se llaman
   # con su nombre para los resultados, de modo que este aparece siempre en las
   # tablas, figuras e informes; en las opciones se sigue usando el nombre.
+  old <- options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal)
+  on.exit(options(old), add = TRUE)
   view <- display_view(ds)
   vopts <- display_options(a, opts, view$map)
   ctx <- list(dataset = view$ds, lang = lang, settings = settings)

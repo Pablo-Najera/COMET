@@ -2,17 +2,32 @@
 
 #' Ajustes por defecto
 #'
-#' @return Lista con el idioma, los decimales para estadísticos y los
-#'   decimales para valores p.
+#' @return Lista con el idioma del programa (`lang`), el de los resultados
+#'   (`results_lang`), el separador decimal (`decimal`, punto por defecto,
+#'   como en APA), los decimales para estadísticos y para valores p, y el
+#'   tamaño de letra.
 #' @export
 default_settings <- function() {
-  list(lang = "es", decimals = 2L, p_decimals = 3L)
+  list(lang = "es", results_lang = "es", decimal = ".", decimals = 2L, p_decimals = 3L, font_size = "normal")
 }
 
-#' Formatea números según el idioma y los decimales elegidos
+# Ajustes con los que se calculan y muestran los resultados: idioma de los
+# resultados (el del programa queda en ui_lang).
+results_settings <- function(s) {
+  s <- utils::modifyList(default_settings(), s)
+  utils::modifyList(s, list(lang = if (is.null(s$results_lang)) s$lang else s$results_lang, ui_lang = s$lang))
+}
+
+# Separador decimal en uso (lo fijan run_analysis y render_results).
+decimal_mark <- function() {
+  d <- getOption("comet.decimal", ".")
+  if (identical(d, ",")) "," else "."
+}
+
+#' Formatea números con los decimales elegidos
 #'
-#' En español se usa la coma decimal. Los valores no finitos se muestran con
-#' una raya.
+#' El separador decimal es el de los ajustes (punto por defecto; véase
+#' `default_settings()`). Los valores no finitos se muestran con una raya.
 #'
 #' @param x Vector numérico.
 #' @param digits Número de decimales.
@@ -24,7 +39,7 @@ format_number <- function(x, digits = 2, lang = "es", leading_zero = TRUE) {
   x <- suppressWarnings(as.numeric(x))
   out <- formatC(x, format = "f", digits = digits, big.mark = "")
   if (!leading_zero) out <- sub("^(-?)0\\.", "\\1.", out)
-  if (lang == "es") out <- chartr(".", ",", out)
+  if (decimal_mark() == ",") out <- chartr(".", ",", out)
   out <- sub("^-", "\u2212", out)
   out[is.na(x)] <- "\u2014"
   out[is.infinite(x) & x > 0] <- "\u221e"
@@ -48,10 +63,10 @@ format_p <- function(p, digits = 3, lang = "es") {
   out
 }
 
-# Intervalo de confianza "[a; b]" (con coma decimal, punto y coma como
-# separador) o "[a, b]" en inglés.
+# Intervalo de confianza "[a, b]" con punto decimal o "[a; b]" con coma
+# decimal (para no confundir los separadores).
 format_ci <- function(lo, hi, digits, lang = "es", leading_zero = TRUE) {
-  sep <- if (lang == "es") "; " else ", "
+  sep <- if (decimal_mark() == ",") "; " else ", "
   paste0("[", format_number(lo, digits, lang, leading_zero), sep, format_number(hi, digits, lang, leading_zero), "]")
 }
 

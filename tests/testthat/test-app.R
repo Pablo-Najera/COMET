@@ -68,3 +68,13 @@ test_that("la aplicaci\u00f3n se construye y responde a los flujos b\u00e1sicos"
     }
   )
 })
+
+test_that("el panel conserva el orden en que se eligieron las variables", {
+  ds <- example_dataset()
+  a <- get_analysis("ttest_paired")
+  html <- as.character(build_option_ui(flatten_options(a$options)[[1]], "a9",
+                                       list(vars1 = c("ansiedad_post", "ansiedad_pre")), ds, "es"))
+  pos <- function(v) regexpr(paste0('value="', v, '"'), html, fixed = TRUE)
+  expect_lt(pos("ansiedad_post"), pos("ansiedad_pre"))
+  expect_lt(pos("ansiedad_pre"), pos("edad"))
+})

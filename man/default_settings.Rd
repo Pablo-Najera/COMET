@@ -7,8 +7,10 @@
 default_settings()
 }
 \value{
-Lista con el idioma, los decimales para estadísticos y los
-  decimales para valores p.
+Lista con el idioma del programa (`lang`), el de los resultados
+  (`results_lang`), el separador decimal (`decimal`, punto por defecto,
+  como en APA), los decimales para estadísticos y para valores p, y el
+  tamaño de letra.
 }
 \description{
 Ajustes por defecto
