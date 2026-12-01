@@ -72,15 +72,3 @@ for (est in c("ML", "ULS", "MLR", "ULSMV")) for (pos in c(100, 0)) {
   cat("--", est, pos, ":", paste(vapply(r$items, function(it) paste(it$type, if (it$type %in% c("error", "note")) paste(unlist(it$text), collapse = " ") else ""), ""), collapse = " | "), "\n")
 }
 
-cat("\n===== Yuan-Bentler (MLR) frente a lavaan\n")
-dz <- na.omit(comet:::analysis_data(ej)[af])
-z <- as.data.frame(lapply(dz, function(x) (x - mean(x)) / sqrt(mean((x - mean(x))^2))))
-syn3 <- "A =~ apo1 + apo2 + apo3 + apo4\nP =~ pro1 + pro2 + pro3 + pro4\nE =~ evi1 + evi2 + evi3 + evi4"
-fr <- lavaan::cfa(syn3, z, estimator = "MLR", std.lv = TRUE)
-print(lapply(fr@test, function(t) unlist(t[c("test", "stat", "scaling.factor", "trace.UGamma")])))
-fr2 <- lavaan::cfa(syn3, z, estimator = "MLR", std.lv = TRUE, h1.information = "unstructured")
-print(unlist(fr2@test[[2]][c("stat", "scaling.factor")]))
-R <- cor(as.matrix(dz)); n <- nrow(dz)
-pa <- comet:::reg_path(R, n, list(1:4, 5:8, 9:12), n_lambda = 5, min_target = FALSE)
-for (st in c(TRUE, FALSE)) print(unlist(comet:::reg_yuan_bentler(pa$solutions[[1]], dz, pa$layout, structured = st)))
-cat("chisq ML:", pa$solutions[[1]]$chisq, "\n")

@@ -179,12 +179,12 @@ test_that("ECFA: el AFC final es el de lavaan con las cargas retenidas", {
   for (rule in c("sig", "bonf", "r2")) {
     r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "ecfa", n_factors = 3, rotation = "geomin",
                                         ecfa_rule = rule, ecfa_bic = FALSE, ecfa_phi = .9))
-    et <- fa_tab(r, "ECFA: cargas del AFE y cargas retenidas")
+    et <- fa_tab(r, "AFEC: primer paso (AFE)", values = FALSE)
     expect_false(is.null(et), info = rule)
-    kept <- strsplit(et$kept, ", ")
-    syn <- vapply(paste("Factor", 1:3), function(f) {
-      it <- et$item[vapply(kept, function(k) f %in% k, TRUE)]
-      paste0(gsub(" ", "", f), " =~ ", paste(it, collapse = " + "))
+    # Cargas retenidas: las que van en negrita.
+    syn <- vapply(1:3, function(j) {
+      it <- et$item[vapply(et[[paste0("f", j)]], function(v) is.character(v) && grepl("^\\*\\*", v), TRUE)]
+      paste0("Factor", j, " =~ ", paste(it, collapse = " + "))
     }, "")
     ref <- lavaan::cfa(paste(syn, collapse = "\n"), d)
     ft <- fa_tab(r, "Ajuste del modelo")
@@ -193,7 +193,7 @@ test_that("ECFA: el AFC final es el de lavaan con las cargas retenidas", {
   }
   # \u03c6 por BIC: se elige el modelo con menor BIC.
   r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "ecfa", n_factors = 3, rotation = "geomin"))
-  mt <- fa_tab(r, "ECFA: modelos evaluados")
+  mt <- fa_tab(r, "AFEC: modelos evaluados")
   expect_equal(which(mt$chosen == "\u2713"), which.min(mt$bic))
 })
 

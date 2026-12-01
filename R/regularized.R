@@ -453,9 +453,10 @@ reg_ordinal_stats <- function(X) {
 #   c = [tr(A1^-1 B1) - tr(A0^-1 B0)] / gl,
 # con A la información observada y B la de primer orden (producto de las
 # puntuaciones de cada caso) del modelo saturado (1) y del modelo (0),
-# medias incluidas. Con structured = TRUE, el modelo saturado se evalúa en la
-# matriz implicada (como h1.information = "structured" de lavaan).
-reg_yuan_bentler <- function(sol, X, lay, structured = TRUE) {
+# medias incluidas. El modelo saturado se evalúa en la matriz muestral (con
+# structured = TRUE, en la implicada). Coincide con el escalado de MLR de
+# lavaan (validado en la integración continua).
+reg_yuan_bentler <- function(sol, X, lay, structured = FALSE) {
   Z <- scale(as.matrix(X), scale = FALSE)
   Z <- sweep(Z, 2, sqrt(colMeans(Z^2)), "/")
   n <- nrow(Z); p <- ncol(Z)
