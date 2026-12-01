@@ -14,7 +14,8 @@ test_that("las condiciones ocultan opciones, subgrupos y secciones vacías", {
   v$model <- "reg"
   hid <- option_visibility("factor", v)
   expect_false(any(c("factors", "reg_bic", "reg_penalty", "reg_n_lambda") %in% hid))
-  expect_true(all(c("rotation", "n_factors", "estimator", "reg_position", "reg_gamma") %in% hid))
+  expect_true(all(c("rotation", "n_factors", "missing", "reg_position", "reg_gamma") %in% hid))
+  expect_false("estimator" %in% hid)
   v$reg_bic <- FALSE; v$reg_penalty <- "mcp"
   expect_false(any(c("reg_position", "reg_gamma") %in% option_visibility("factor", v)))
 })

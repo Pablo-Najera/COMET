@@ -78,10 +78,61 @@ reg_dsigma <- function(m, lay) {
   D
 }
 
-reg_penalty <- function(x, pen, lambda, gamma, type) {
+reg_penalty <- function(x, pen, lambda, gamma, type, ridge = 0) {
   a <- abs(x[pen])
-  if (type == "lasso") return(lambda * sum(a))
+  if (type == "lasso") return(lambda * sum(a) + ridge / 2 * sum(a^2))
   sum(ifelse(a <= gamma * lambda, lambda * a - a^2 / (2 * gamma), gamma * lambda^2 / 2))
+}
+
+# Función de ajuste: máxima verosimilitud o mínimos cuadrados (ULS, DWLS) sobre
+# los elementos de la matriz de correlaciones (con la diagonal o, con ítems
+# ordinales, sin ella), con pesos w.
+reg_make_loss <- function(R, type = "ML", w = NULL, diag = TRUE) {
+  p <- ncol(R)
+  if (type == "ML")
+    return(list(type = "ML", R = R, p = p, diag = TRUE, logdetR = as.numeric(determinant(R)$modulus),
+                idx = which(lower.tri(R, diag = TRUE))))
+  idx <- which(lower.tri(R, diag = diag))
+  if (is.null(w)) w <- rep(1, length(idx))
+  list(type = "LS", R = R, p = p, diag = diag, idx = idx, w = w, s = R[idx])
+}
+
+pd_ok <- function(M) ncol(M) < 2 || !is.null(tryCatch(chol(M), error = function(e) NULL))
+
+# Función de ajuste (sin penalizar); Inf si no es admisible.
+reg_loss_value <- function(m, loss) {
+  if (!pd_ok(m$Phi)) return(Inf)
+  if (loss$type == "ML") return(reg_fml(m, loss$R, loss$logdetR))
+  e <- loss$s - m$Sigma[loss$idx]
+  sum(loss$w * e^2) / 2
+}
+
+# Estadístico de contraste: N veces la función de ajuste ML, o N veces la suma
+# ponderada de los residuos al cuadrado (como lavaan con ULS y DWLS).
+reg_stat <- function(value, loss, n) if (loss$type == "ML") n * value else 2 * n * value
+
+# Gradiente y matriz de información (Fisher con ML; Gauss-Newton con mínimos
+# cuadrados).
+reg_loss_gh <- function(m, loss, lay) {
+  D <- reg_dsigma(m, lay)
+  p <- lay$p; q <- ncol(D)
+  if (loss$type == "ML") {
+    Si <- solve(m$Sigma)
+    G <- Si - Si %*% loss$R %*% Si
+    g <- as.vector(crossprod(D, as.vector(G)))
+    AD <- Si %*% matrix(D, p, p * q)
+    ADt <- aperm(array(AD, c(p, p, q)), c(2, 1, 3))
+    M <- Si %*% matrix(ADt, p, p * q)
+    H <- crossprod(D, matrix(M, p * p, q))
+  } else {
+    Dv <- D[loss$idx, , drop = FALSE]
+    e <- loss$s - m$Sigma[loss$idx]
+    g <- -as.vector(crossprod(Dv, loss$w * e))
+    H <- crossprod(Dv, loss$w * Dv)
+  }
+  H <- (H + t(H)) / 2
+  diag(H) <- diag(H) + 1e-8
+  list(g = g, H = H)
 }
 
 # Función de ajuste ML (sin penalizar); Inf si Sigma o Phi no son definidas positivas.
@@ -92,31 +143,20 @@ reg_fml <- function(m, R, logdetR) {
   2 * sum(log(diag(ch))) + sum(R * Si) - logdetR - nrow(R)
 }
 
-# Estimación para un lambda, desde x.
-reg_fit_one <- function(x, R, lay, lambda, gamma = 3, type = "lasso", maxit = 300, tol = 1e-7) {
-  logdetR <- as.numeric(determinant(R)$modulus)
+# Estimación para un lambda (lazo o MCP; con ridge > 0, red elástica), desde x.
+reg_fit_one <- function(x, loss, lay, lambda, gamma = 3, type = "lasso", ridge = 0, maxit = 300, tol = 1e-7) {
+  if (is.matrix(loss)) loss <- reg_make_loss(loss)
   pen_i <- as.integer(lay$pen); ptype <- if (type == "lasso") 1L else 2L
-  obj <- function(x) { m <- reg_unpack(x, lay); reg_fml(m, R, logdetR) + reg_penalty(x, lay$pen, lambda, gamma, type) }
+  obj <- function(x) reg_loss_value(reg_unpack(x, lay), loss) + reg_penalty(x, lay$pen, lambda, gamma, type, ridge)
   f0 <- obj(x)
   converged <- FALSE
   for (it in seq_len(maxit)) {
     m <- reg_unpack(x, lay)
-    Si <- solve(m$Sigma)
-    G <- Si - Si %*% R %*% Si
-    D <- reg_dsigma(m, lay)
-    g <- as.vector(crossprod(D, as.vector(G)))
-    p <- lay$p
-    q <- length(x)
-    AD <- Si %*% matrix(D, p, p * q)
-    ADt <- aperm(array(AD, c(p, p, q)), c(2, 1, 3))
-    M <- Si %*% matrix(ADt, p, p * q)
-    H <- crossprod(D, matrix(M, p * p, q))
-    H <- (H + t(H)) / 2
-    diag(H) <- diag(H) + 1e-8
-    xn <- .Call(comet_cd_quad, H, g, x, x, pen_i, as.double(lambda), as.double(gamma), ptype,
-                as.double(lay$lb), 500L, 1e-10)
+    gh <- reg_loss_gh(m, loss, lay)
+    xn <- .Call(comet_cd_quad, gh$H, gh$g, x, x, pen_i, as.double(lambda), as.double(gamma), ptype,
+                as.double(lay$lb), 500L, 1e-10, as.double(ridge))
     d <- xn - x
-    delta <- sum(g * d) + reg_penalty(xn, lay$pen, lambda, gamma, type) - reg_penalty(x, lay$pen, lambda, gamma, type)
+    delta <- sum(gh$g * d) + reg_penalty(xn, lay$pen, lambda, gamma, type, ridge) - reg_penalty(x, lay$pen, lambda, gamma, type, ridge)
     t <- 1; f1 <- Inf
     for (ls in 1:30) {
       xt <- x + t * d
@@ -143,6 +183,47 @@ reg_flip <- function(x, lay) {
   reg_pack(sweep(m$L, 2, s, "*"), m$Phi * outer(s, s), m$Theta, lay)
 }
 
+# Solución de una x: con ítems ordinales (sin la diagonal en la función de
+# ajuste), las varianzas de error son 1 - h^2.
+reg_solution <- function(x, loss, lay, n, npar = NULL, converged = TRUE) {
+  m <- reg_unpack(x, lay)
+  if (!loss$diag) {
+    diag(m$Theta) <- 1 - rowSums((m$L %*% m$Phi) * m$L)
+    m$Sigma <- m$L %*% m$Phi %*% t(m$L) + m$Theta
+  }
+  val <- reg_loss_value(m, loss)
+  if (is.null(npar)) npar <- sum(x[lay$pen] != 0) + sum(!lay$pen) - if (loss$diag) 0 else lay$p
+  moments <- if (loss$diag) lay$p * (lay$p + 1) / 2 else lay$p * (lay$p - 1) / 2
+  chisq <- reg_stat(val, loss, n)
+  list(x = x, L = m$L, Phi = m$Phi, Theta = m$Theta, Sigma = m$Sigma, fit_value = val, chisq = chisq,
+       npar = npar, df = moments - npar, n_cross = sum(m$L[!lay$main] != 0),
+       aic = chisq + 2 * npar, bic = chisq + log(n) * npar, converged = converged)
+}
+
+# Extremo de la menor penalización como AFE con rotación target parcialmente
+# especificada (Browne, 2001) hacia el modelo: cargas cruzadas con objetivo 0
+# y principales libres. Se estima el AFE (lambda = 0, desde la solución con
+# menos penalización) y se rota con GPArotation desde esa solución.
+reg_target_solution <- function(x, loss, lay, n) {
+  if (!requireNamespace("GPArotation", quietly = TRUE)) return(NULL)
+  fit <- reg_fit_one(x, loss, lay, lambda = 0)
+  m <- reg_unpack(fit$x, lay)
+  k <- lay$k
+  U <- chol(m$Phi)
+  A <- m$L %*% t(U)
+  W <- 1 * !lay$main
+  rot <- tryCatch(GPArotation::GPFoblq(A, Tmat = U, method = "pst", methodArgs = list(W = W, Target = matrix(0, lay$p, k)),
+                                       maxit = 10000, eps = 1e-8),
+                  error = function(e) NULL)
+  if (is.null(rot)) return(NULL)
+  L <- unclass(rot$loadings); Phi <- rot$Phi
+  xx <- reg_flip(reg_pack(L, Phi, m$Theta, lay), lay)
+  npar <- lay$p * k + k * (k - 1) / 2 - k * (k - 1) + nrow(lay$errors) + if (loss$diag) lay$p else 0
+  sol <- reg_solution(xx, loss, lay, n, npar = npar, converged = fit$converged)
+  sol$target <- TRUE
+  sol
+}
+
 #' Trayectoria del análisis factorial regularizado
 #'
 #' @param R Matriz de correlaciones.
@@ -156,71 +237,179 @@ reg_flip <- function(x, lay) {
 #' @param n_lambda Número de valores de lambda.
 #' @param ratio Lambda mínimo como proporción del máximo.
 #' @param progress Función opcional de avance.
-#' @return Lista con `lambda` y, para cada valor, la solución y el ajuste.
+#' @param loss Función de ajuste ([reg_make_loss()]); por defecto, ML sobre R.
+#' @param smooth Transición suave (solo con el lazo): red elástica con
+#'   alfa = posición / 100, del lazo (en el AFC) a la penalización cuadrática
+#'   (en el extremo del AFE), cuyo criterio de rotación es el de la target.
+#' @param min_target El extremo de menor penalización como AFE con rotación
+#'   target parcialmente especificada.
+#' @return Lista con `lambda`, `alpha` y, para cada valor, la solución y el
+#'   ajuste.
 #' @keywords internal
 #' @noRd
 reg_path <- function(R, n, groups, errors = matrix(integer(0), 0, 2), penalty = "lasso", gamma = 3,
-                     n_lambda = 50, ratio = .01, progress = NULL) {
+                     n_lambda = 50, ratio = .01, progress = NULL, loss = NULL, smooth = FALSE, min_target = FALSE) {
+  if (is.null(loss)) loss <- reg_make_loss(R)
   p <- ncol(R); k <- length(groups)
   lay <- reg_layout(p, k, groups, errors)
   L0 <- matrix(0, p, k); L0[lay$main] <- .6
   Th0 <- diag(pmax(1 - rowSums(L0^2) * 1, .2), p)
   x <- reg_pack(L0, diag(k), Th0, lay)
   # AFC: todas las cargas cruzadas en 0.
-  cfa <- reg_fit_one(x, R, lay, lambda = 1e6, gamma = gamma, type = penalty)
+  cfa <- reg_fit_one(x, loss, lay, lambda = 1e6, gamma = gamma, type = penalty)
   x <- reg_flip(cfa$x, lay)
-  m <- reg_unpack(x, lay)
-  Si <- solve(m$Sigma)
-  g <- as.vector(crossprod(reg_dsigma(m, lay), as.vector(Si - Si %*% R %*% Si)))
+  g <- reg_loss_gh(reg_unpack(x, lay), loss, lay)$g
   lmax <- max(abs(g[lay$pen]), 1e-6) * 1.0001
   lambdas <- lmax * exp(seq(0, log(ratio), length.out = n_lambda))
-  logdetR <- as.numeric(determinant(R)$modulus)
-  moments <- p * (p + 1) / 2
+  alpha <- if (smooth && penalty == "lasso") seq(1, 0, length.out = n_lambda) else rep(1, n_lambda)
   sols <- vector("list", n_lambda)
   for (i in seq_along(lambdas)) {
     if (!is.null(progress)) progress(i, n_lambda)
-    fit <- reg_fit_one(x, R, lay, lambdas[i], gamma = gamma, type = penalty)
+    fit <- reg_fit_one(x, loss, lay, lambdas[i] * alpha[i], gamma = gamma, type = penalty, ridge = lambdas[i] * (1 - alpha[i]))
     x <- reg_flip(fit$x, lay)
-    m <- reg_unpack(x, lay)
-    fml <- reg_fml(m, R, logdetR)
-    npar <- sum(x[lay$pen] != 0) + sum(!lay$pen)
-    chisq <- n * fml
-    sols[[i]] <- list(x = x, L = m$L, Phi = m$Phi, Theta = m$Theta, Sigma = m$Sigma, fml = fml, chisq = chisq,
-                      npar = npar, df = moments - npar, n_cross = sum(x[lay$pen] != 0),
-                      aic = chisq + 2 * npar, bic = chisq + log(n) * npar, converged = fit$converged)
+    sols[[i]] <- reg_solution(x, loss, lay, n, converged = fit$converged)
   }
-  list(lambda = lambdas, solutions = sols, layout = lay, n = n, R = R)
+  if (min_target && k > 1) {
+    ts <- reg_target_solution(x, loss, lay, n)
+    if (!is.null(ts)) sols[[n_lambda]] <- ts
+  }
+  list(lambda = lambdas, alpha = alpha, solutions = sols, layout = lay, n = n, R = R, loss = loss)
 }
 
-# Índices de ajuste de una solución (como lavaan con ML; N en el denominador).
-reg_fit_indices <- function(sol, R, n) {
+# Índices de ajuste de una solución (como lavaan; N en el denominador). Con
+# `robust` (lista con Gamma y el tipo de corrección), también los escalados.
+reg_fit_indices <- function(sol, R, n, loss = NULL, robust = NULL, lay = NULL) {
+  if (is.null(loss)) loss <- reg_make_loss(R)
   p <- ncol(R)
   chisq <- sol$chisq; df <- sol$df
-  chi0 <- -n * as.numeric(determinant(R)$modulus); df0 <- p * (p - 1) / 2
-  pv <- if (df > 0) stats::pchisq(chisq, df, lower.tail = FALSE) else NA
-  cfi <- 1 - max(chisq - df, 0) / max(chisq - df, chi0 - df0, 0)
-  tli <- if (df > 0) ((chi0 / df0) - (chisq / df)) / ((chi0 / df0) - 1) else NA
-  rmsea <- if (df > 0) sqrt(max(chisq - df, 0) / (df * n)) else NA
-  ci <- c(NA, NA)
-  if (df > 0) {
-    ncp_at <- function(prob) {
-      f <- function(l) stats::pchisq(chisq, df, ncp = l) - prob
-      if (f(0) < 0) return(0)
-      hi <- max(chisq * 2, 10)
-      while (f(hi) > 0) hi <- hi * 2
-      stats::uniroot(f, c(0, hi), tol = 1e-8)$root
+  df0 <- p * (p - 1) / 2
+  off <- which(lower.tri(R))
+  chi0 <- if (loss$type == "ML") -n * as.numeric(determinant(R)$modulus)
+          else n * sum((loss$w * loss$s^2)[match(off, loss$idx)], na.rm = TRUE)
+  idx <- function(T, T0, d, d0) {
+    pv <- if (d > 0) stats::pchisq(T, d, lower.tail = FALSE) else NA
+    cfi <- 1 - max(T - d, 0) / max(T - d, T0 - d0, 0)
+    tli <- if (d > 0) ((T0 / d0) - (T / d)) / ((T0 / d0) - 1) else NA
+    rmsea <- if (d > 0) sqrt(max(T - d, 0) / (d * n)) else NA
+    ci <- c(NA, NA)
+    if (d > 0) {
+      ncp_at <- function(prob) {
+        f <- function(l) stats::pchisq(T, d, ncp = l) - prob
+        if (f(0) < 0) return(0)
+        hi <- max(T * 2, 10)
+        while (f(hi) > 0) hi <- hi * 2
+        stats::uniroot(f, c(0, hi), tol = 1e-8)$root
+      }
+      ci <- sqrt(c(ncp_at(.95), ncp_at(.05)) / (d * n))
     }
-    ci <- sqrt(c(ncp_at(.95), ncp_at(.05)) / (df * n))
+    list(chisq = T, pvalue = pv, cfi = cfi, tli = tli, rmsea = rmsea, rmsea_lo = ci[1], rmsea_hi = ci[2])
   }
+  out <- idx(chisq, chi0, df, df0)
   Rimp <- stats::cov2cor(sol$Sigma)
-  res <- (R - Rimp)[lower.tri(R, diag = TRUE)]
-  srmr <- sqrt(mean(res^2))
-  list(chisq = chisq, df = df, pvalue = pv, cfi = cfi, tli = tli, rmsea = rmsea, rmsea_lo = ci[1], rmsea_hi = ci[2],
-       srmr = srmr, aic = sol$aic, bic = sol$bic)
+  res <- (R - Rimp)[lower.tri(R, diag = loss$diag)]
+  out$srmr <- sqrt(mean(res^2))
+  out$df <- df; out$aic <- sol$aic; out$bic <- sol$bic; out$chisq0 <- chi0
+  if (!is.null(robust) && !is.null(lay) && df > 0) {
+    sc <- reg_scaling(sol, loss, lay, robust)
+    if (!is.null(sc)) {
+      Ts <- sc$apply(chisq, sc$model); T0s <- sc$apply(chi0, sc$base)
+      r <- idx(Ts, T0s, df, df0)
+      names(r) <- paste0(names(r), ".scaled")
+      out <- c(out, r, list(scaling = sc$model))
+    }
+  }
+  out
+}
+
+# Corrección robusta del estadístico (Satorra y Bentler, 1994; escalado y
+# desplazado de Asparouhov y Muthén, 2010) con la matriz de covarianzas
+# asintótica Gamma de los estadísticos muestrales (N x ACOV):
+#   U = W - W D (D' W D)^-1 D' W; c = tr(U Gamma) / gl, o bien
+#   a = sqrt(gl / tr((U Gamma)^2)), b = gl - a tr(U Gamma).
+# D: derivadas de los estadísticos respecto de los parámetros activos (los
+# libres y las cargas cruzadas distintas de 0).
+reg_scaling <- function(sol, loss, lay, robust) {
+  Gamma <- robust$Gamma
+  stat_idx <- loss$idx
+  if (nrow(Gamma) != length(stat_idx)) return(NULL)
+  m <- reg_unpack(sol$x, lay)
+  m$Sigma <- sol$Sigma; m$Theta <- sol$Theta; m$L <- sol$L; m$Phi <- sol$Phi
+  D <- reg_dsigma(m, lay)[stat_idx, , drop = FALSE]
+  active <- (!lay$pen | sol$x != 0)
+  if (!loss$diag) active[lay$type == "theta"] <- FALSE
+  D <- D[, active, drop = FALSE]
+  W <- reg_weight(loss, sol$Sigma)
+  # Inversa generalizada: con la rotación target del extremo (AFE), k(k - 1)
+  # direcciones de los parámetros son redundantes (la rotación).
+  Uf <- function(W, D) if (ncol(D)) W - W %*% D %*% MASS::ginv(crossprod(D, W %*% D)) %*% t(D) %*% W else W
+  # Modelo nulo: solo las varianzas (con la diagonal).
+  D0 <- matrix(0, length(stat_idx), 0)
+  if (loss$diag) {
+    dpos <- which(stat_idx %in% ((seq_len(lay$p) - 1) * lay$p + seq_len(lay$p)))
+    D0 <- diag(length(stat_idx))[, dpos, drop = FALSE]
+  }
+  W0 <- reg_weight(loss, diag(diag(loss$R)))
+  tr_of <- function(U) { UG <- U %*% Gamma; c(sum(diag(UG)), sum(UG * t(UG))) }
+  mod <- tr_of(Uf(W, D)); base <- tr_of(Uf(W0, D0))
+  df <- sol$df; df0 <- lay$p * (lay$p - 1) / 2
+  if (robust$type == "sb") {
+    list(model = c(c = mod[1] / df), base = c(c = base[1] / df0), apply = function(T, s) T / s[["c"]])
+  } else {
+    ab <- function(tr, d) { a <- sqrt(d / tr[2]); c(a = a, b = d - a * tr[1]) }
+    list(model = ab(mod, df), base = ab(base, df0), apply = function(T, s) s[["a"]] * T + s[["b"]])
+  }
+}
+
+# Matriz de pesos de la función de ajuste, en los estadísticos usados.
+reg_weight <- function(loss, Sigma) {
+  if (loss$type == "LS") return(diag(loss$w, length(loss$w)))
+  # ML: 1/2 D' (Sigma^-1 x Sigma^-1) D en los elementos de vech(S), con D la
+  # matriz de duplicación: para (i, j) y (k, l),
+  # [s_ik s_jl + s_il s_jk] multiplicado por 1/2 por cada elemento diagonal.
+  p <- loss$p
+  Si <- solve(Sigma)
+  I <- (loss$idx - 1) %% p + 1; J <- (loss$idx - 1) %/% p + 1
+  f <- Si[I, I] * Si[J, J] + Si[I, J] * Si[J, I]
+  mm <- ifelse(I == J, .5, 1)
+  f * outer(mm, mm)
 }
 
 # Solución estandarizada (las correlaciones implicadas en la diagonal valen 1).
 reg_standardize <- function(sol) {
   d <- sqrt(diag(sol$Sigma))
   list(L = sol$L / d, Phi = sol$Phi, Theta = sol$Theta / outer(d, d))
+}
+
+# Matriz Gamma (N x ACOV) de las covarianzas de los datos tipificados (con la
+# DT de N), sin suponer normalidad, en el orden de lower.tri(diag = TRUE),
+# como lavaan con los datos tipificados.
+reg_gamma_continuous <- function(X) {
+  Z <- scale(as.matrix(X), scale = FALSE)
+  Z <- sweep(Z, 2, sqrt(colMeans(Z^2)), "/")
+  ij <- which(lower.tri(diag(ncol(Z)), diag = TRUE), arr.ind = TRUE)
+  Dm <- Z[, ij[, 1], drop = FALSE] * Z[, ij[, 2], drop = FALSE]
+  Dc <- sweep(Dm, 2, colMeans(Dm))
+  crossprod(Dc) / nrow(Z)
+}
+
+# Correlaciones policóricas y su Gamma (N x ACOV), con lavaan, en el orden de
+# lower.tri(diag = FALSE).
+reg_ordinal_stats <- function(X) {
+  d <- as.data.frame(lapply(as.data.frame(X), ordered))
+  v <- names(d)
+  fit0 <- lavaan::cfa(paste("f =~", paste(v, collapse = " + ")), data = d, ordered = v, estimator = "WLSMV")
+  R <- unclass(lavaan::lavInspect(fit0, "sampstat")$cov)
+  G <- lavaan::lavInspect(fit0, "gamma")
+  if (is.list(G)) G <- G[[1]]
+  G <- unclass(G)
+  ij <- which(lower.tri(R), arr.ind = TRUE)
+  nm <- rownames(G)
+  pos <- if (!is.null(nm)) {
+    a <- match(paste0(v[ij[, 2]], "~~", v[ij[, 1]]), nm)
+    b <- match(paste0(v[ij[, 1]], "~~", v[ij[, 2]]), nm)
+    ifelse(is.na(a), b, a)
+  } else nrow(G) - nrow(ij) + seq_len(nrow(ij))
+  if (anyNA(pos)) pos <- nrow(G) - nrow(ij) + seq_len(nrow(ij))
+  dimnames(R) <- NULL
+  list(R = R, Gamma = G[pos, pos, drop = FALSE])
 }

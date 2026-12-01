@@ -3,7 +3,8 @@
 
      min_x  g'(x - theta) + 1/2 (x - theta)' H (x - theta) + sum_i pen_i P(|x_i|)
 
-   con P el lazo (type = 1) o MCP (type = 2, parámetro gamma) y límites
+   con P el lazo (type = 1; con ridge > 0, la red elástica lambda |x| + ridge x^2 / 2)
+   o MCP (type = 2, parámetro gamma) y límites
    inferiores lb (p. ej., varianzas de error positivas). Es el paso de tipo
    Newton (con la información de Fisher) de Friedman et al. (2010) y Huang
    (2020, lslx). */
@@ -46,11 +47,11 @@ static double prox_1d(double z, double a, double lambda, double gamma, int type)
 }
 
 SEXP comet_cd_quad(SEXP H_, SEXP g_, SEXP theta_, SEXP x0_, SEXP pen_, SEXP lambda_, SEXP gamma_, SEXP type_,
-                   SEXP lb_, SEXP maxit_, SEXP tol_) {
+                   SEXP lb_, SEXP maxit_, SEXP tol_, SEXP ridge_) {
   int q = Rf_length(g_);
   const double *H = REAL(H_), *g = REAL(g_), *theta = REAL(theta_), *lb = REAL(lb_);
   const int *pen = INTEGER(pen_);
-  double lambda = REAL(lambda_)[0], gamma = REAL(gamma_)[0], tol = REAL(tol_)[0];
+  double lambda = REAL(lambda_)[0], gamma = REAL(gamma_)[0], tol = REAL(tol_)[0], ridge = REAL(ridge_)[0];
   int type = INTEGER(type_)[0], maxit = INTEGER(maxit_)[0];
   SEXP out = PROTECT(Rf_duplicate(x0_));
   double *x = REAL(out);
@@ -68,7 +69,10 @@ SEXP comet_cd_quad(SEXP H_, SEXP g_, SEXP theta_, SEXP x0_, SEXP pen_, SEXP lamb
       if (a <= 0) continue;
       double b = g[i] + r[i] - a * (x[i] - theta[i]);
       double z = theta[i] - b / a;
-      double xn = pen[i] ? prox_1d(z, a, lambda, gamma, type) : z;
+      double xn;
+      if (!pen[i]) xn = z;
+      else if (type == 1 && ridge > 0) xn = soft_t(a * z, lambda) / (a + ridge);   /* red elástica */
+      else xn = prox_1d(z, a, lambda, gamma, type);
       if (xn < lb[i]) xn = lb[i];
       double delta = xn - x[i];
       if (delta != 0.0) {

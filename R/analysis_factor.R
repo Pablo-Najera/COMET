@@ -32,9 +32,10 @@ analysis_factor <- function() {
         opt_choice("estimator", L("Estimador", "Estimator"),
                    list(auto = L("Autom\u00e1tico", "Automatic"), ML = "ML", MLR = "MLR", ULS = "ULS", ULSM = "ULSM", ULSMV = "ULSMV",
                         WLS = "WLS", WLSM = "WLSM", WLSMV = "WLSMV"),
-                   help = L("Autom\u00e1tico: ML con \u00edtems cuantitativos; ULSMV (correlaciones polic\u00f3ricas) si alguno es ordinal.",
-                            "Automatic: ML with quantitative items; ULSMV (polychoric correlations) if any is ordinal."),
-                   show_if = function(v) v$model != "reg"),
+                   help = L(paste("Autom\u00e1tico: ML con \u00edtems cuantitativos; ULSMV (correlaciones polic\u00f3ricas) si alguno es ordinal.",
+                                  "En el regularizado: ML, ULS o DWLS (WLS se estima con DWLS); con M o MV, \u03c7\u00b2 e \u00edndices corregidos."),
+                            paste("Automatic: ML with quantitative items; ULSMV (polychoric correlations) if any is ordinal.",
+                                  "In the regularized model: ML, ULS or DWLS (WLS is fitted with DWLS); with M or MV, corrected \u03c7\u00b2 and indices."))),
         opt_choice("missing", L("Valores perdidos", "Missing values"),
                    list(listwise = L("Excluir casos con alg\u00fan valor perdido", "Exclude cases with any missing value"),
                         fiml = L("M\u00e1xima verosimilitud con informaci\u00f3n completa (ML y MLR)", "Full-information maximum likelihood (ML and MLR)")),
@@ -132,6 +133,17 @@ analysis_factor <- function() {
           opt_number("reg_gamma", L("\u03b3 de MCP", "MCP \u03b3"), 3, min = 1.01, max = 100, step = .1,
                      show_if = function(v) v$reg_penalty == "mcp"),
           opt_number("reg_n_lambda", L("N\u00famero de valores de \u03bb", "Number of \u03bb values"), 50, min = 10, max = 200, step = 1),
+          opt_choice("reg_min", L("Con la menor penalizaci\u00f3n (posici\u00f3n 0)", "With the smallest penalty (position 0)"),
+                     list(target = L("Rotaci\u00f3n target (AFE)", "Target rotation (EFA)"),
+                          regularized = L("Cargas regularizadas (con ceros)", "Regularized loadings (with zeros)")),
+                     help = L(paste("Las dos tienen el ajuste del AFE. Target: el AFE rotado hacia el modelo (cargas cruzadas con objetivo 0), sin ceros forzados.",
+                                    "Regularizadas: la penalizaci\u00f3n elige la rotaci\u00f3n y deja en 0 hasta k(k \u2212 1) cargas cruzadas."),
+                              paste("Both have the EFA fit. Target: the EFA rotated towards the model (cross-loadings with target 0), without forced zeros.",
+                                    "Regularized: the penalty chooses the rotation and sets up to k(k \u2212 1) cross-loadings to 0."))),
+          opt_checkbox("reg_smooth", L("Transici\u00f3n suave hacia la target (experimental)", "Smooth transition towards the target (experimental)"), FALSE,
+                       help = L("Red el\u00e1stica: del lazo (cerca del AFC) a una penalizaci\u00f3n cuadr\u00e1tica (cerca del AFE), cuyo criterio de rotaci\u00f3n es el de la target.",
+                                "Elastic net: from the lasso (near CFA) to a quadratic penalty (near EFA), whose rotation criterion is that of the target."),
+                       show_if = function(v) v$reg_penalty == "lasso"),
           opt_number("reg_ratio", L("\u03bb m\u00ednimo (proporci\u00f3n del m\u00e1ximo)", "Minimum \u03bb (proportion of the maximum)"), .01,
                      min = .0001, max = .5, step = .001,
                      help = L("El \u03bb m\u00e1ximo es el menor que deja todas las cargas cruzadas en 0 (el AFC). Los valores se reparten en escala logar\u00edtmica.",
@@ -242,7 +254,9 @@ run_factor <- function(data, options, ctx) {
   ordinal <- items[vapply(items, function(v) is.factor(data[[v]]), TRUE)]
   notes_pre <- character(0)
   if (model == "reg") {
-    estimator <- "ML"
+    # Regularizado: ML, ULS o DWLS (WLS completo no); con M o MV, el
+    # estad\u00edstico y los \u00edndices corregidos de la soluci\u00f3n elegida.
+    estimator <- fa_estimator(options$estimator, length(ordinal) > 0)
     categorical <- length(ordinal) == length(items)
     if (length(ordinal) && !categorical)
       notes_pre <- c(notes_pre, T("Con \u00edtems ordinales y cuantitativos a la vez, se usan correlaciones de Pearson.",
@@ -280,7 +294,7 @@ run_factor <- function(data, options, ctx) {
   inames <- stats::setNames(items, alias)
   out <- list(); report <- character(0)
   pre_out <- list()             # tablas propias del ECFA o del regularizado, antes del ajuste
-  fit <- NULL; fa_warnings <- character(0)
+  fit <- NULL; fa_warnings <- character(0); reg_robust <- FALSE
   use_syntax <- FALSE
   groups <- NULL
   fit_rows <- list()            # filas de la tabla de ajuste: list(label, fm)
@@ -477,12 +491,39 @@ run_factor <- function(data, options, ctx) {
     factor_names <- vapply(sc$subs, `[[`, "", "name")
     k <- length(groups)
     Xn <- as.matrix(Xf)
-    R <- if (categorical) dim_cor(Xn, "polychoric") else stats::cor(Xn)
     n <- nrow(Xn)
+    family <- if (estimator %in% c("ML", "MLR")) "ML" else if (estimator %in% c("ULS", "ULSM", "ULSMV")) "ULS" else "DWLS"
+    robust_type <- if (estimator %in% c("MLR", "ULSM", "WLSM")) "sb" else if (estimator %in% c("ULSMV", "WLSMV")) "ss" else NULL
+    if (estimator == "WLS")
+      notes_pre <- c(notes_pre, T("WLS con la matriz de pesos completa no est\u00e1 disponible en el regularizado: se usa DWLS.",
+                                  "WLS with the full weight matrix is not available in the regularized model: DWLS is used."))
+    Gamma <- NULL
+    if (categorical && family != "ML") {
+      if (!requireNamespace("lavaan", quietly = TRUE))
+        return(results(error_message(T("Con \u00edtems ordinales, ULS y DWLS necesitan el paquete lavaan (correlaciones polic\u00f3ricas).",
+                                       "With ordinal items, ULS and DWLS need the lavaan package (polychoric correlations)."))))
+      os <- tryCatch(cached("regpoly", Xf, reg_ordinal_stats(Xf)), error = function(e) e)
+      if (inherits(os, "error")) return(lav_error(os))
+      R <- os$R; Gamma <- os$Gamma
+    } else {
+      R <- if (categorical) dim_cor(Xn, "polychoric") else stats::cor(Xn)
+      if (!categorical && (family == "DWLS" || !is.null(robust_type))) Gamma <- reg_gamma_continuous(Xn)
+    }
+    if (categorical && family == "ML" && !is.null(robust_type)) {
+      robust_type <- NULL
+      notes_pre <- c(notes_pre, T("Con ML sobre correlaciones polic\u00f3ricas no se dan las correcciones robustas.",
+                                  "With ML on polychoric correlations, no robust corrections are given."))
+    }
+    loss <- if (family == "ML") reg_make_loss(R)
+            else reg_make_loss(R, "LS", w = if (family == "DWLS") 1 / diag(Gamma) else NULL, diag = !categorical)
     gamma <- if (options$reg_penalty == "mcp") options$reg_gamma else 3
-    path <- tryCatch(cached("regfa", list(R, n, groups, errors, options$reg_penalty, gamma, options$reg_n_lambda, options$reg_ratio),
+    smooth <- isTRUE(options$reg_smooth) && options$reg_penalty == "lasso"
+    min_target <- identical(options$reg_min, "target") && k > 1
+    path <- tryCatch(cached("regfa", list(R, n, groups, errors, options$reg_penalty, gamma, options$reg_n_lambda, options$reg_ratio,
+                                         loss$type, loss$w, loss$diag, smooth, min_target),
                             reg_path(R, n, groups, errors, penalty = options$reg_penalty, gamma = gamma,
-                                     n_lambda = options$reg_n_lambda, ratio = options$reg_ratio,
+                                     n_lambda = options$reg_n_lambda, ratio = options$reg_ratio, loss = loss,
+                                     smooth = smooth, min_target = min_target,
                                      progress = make_progress(T("trayectoria, \u03bb", "path, \u03bb"), T("de", "of")))),
                      error = function(e) e)
     if (inherits(path, "error")) return(results(error_message(paste(T("No se pudo estimar el modelo regularizado:", "The regularized model could not be fitted:"),
@@ -493,19 +534,31 @@ run_factor <- function(data, options, ctx) {
     pos_of <- function(i) round(100 * (nl - i) / (nl - 1))
     sol <- path$solutions[[idx]]
     std <- reg_standardize(sol)
-    fi <- reg_fit_indices(sol, R, n)
+    fi <- reg_fit_indices(sol, R, n, loss, robust = if (!is.null(robust_type) && !is.null(Gamma)) list(Gamma = Gamma, type = robust_type),
+                          lay = path$layout)
     fm <- c(chisq = fi$chisq, df = fi$df, pvalue = fi$pvalue, cfi = fi$cfi, tli = fi$tli, rmsea = fi$rmsea,
             rmsea.ci.lower = fi$rmsea_lo, rmsea.ci.upper = fi$rmsea_hi, srmr = fi$srmr, aic = fi$aic, bic = fi$bic)
+    if (!is.null(fi$chisq.scaled))
+      fm <- c(fm, chisq.scaled = fi$chisq.scaled, pvalue.scaled = fi$pvalue.scaled, cfi.scaled = fi$cfi.scaled,
+              tli.scaled = fi$tli.scaled, rmsea.scaled = fi$rmsea.scaled, rmsea.ci.lower.scaled = fi$rmsea_lo.scaled,
+              rmsea.ci.upper.scaled = fi$rmsea_hi.scaled)
+    reg_robust <- !is.null(fi$chisq.scaled)
     Ls <- std$L; dimnames(Ls) <- list(items, factor_names)
     fx <- list(L = Ls, Lu = sol$L, Phi = sol$Phi, Theta = std$Theta, Phi_u = sol$Phi, Theta_u = sol$Theta, sign = rep(1, k),
                ov = alias, items = items, factors = factor_names, pe = NULL, fm = fm, n = n, S = R, implied = sol$Sigma,
                converged = isTRUE(sol$converged), case_idx = seq_len(n))
     fit_rows[[1]] <- list(label = T("Soluci\u00f3n elegida", "Chosen solution"), fm = fm)
     pen_txt <- if (options$reg_penalty == "lasso") T("lazo", "lasso") else paste0("MCP, \u03b3 = ", fnum(gamma, 1))
+    if (smooth) pen_txt <- T("lazo con transici\u00f3n suave", "lasso with smooth transition")
+    fam_txt <- switch(family, ML = T("m\u00e1xima verosimilitud penalizada", "penalized maximum likelihood"),
+                      ULS = T("m\u00ednimos cuadrados no ponderados (ULS) penalizados", "penalized unweighted least squares (ULS)"),
+                      DWLS = T("m\u00ednimos cuadrados ponderados en diagonal (DWLS) penalizados", "penalized diagonally weighted least squares (DWLS)"))
     extra_notes <- c(extra_notes,
-      T(sprintf("Estimaci\u00f3n: m\u00e1xima verosimilitud penalizada (%s) sobre la matriz de correlaciones%s.", pen_txt,
-                if (categorical) " polic\u00f3ricas" else ""),
-        sprintf("Estimation: penalized maximum likelihood (%s) on the %scorrelation matrix.", pen_txt, if (categorical) "polychoric " else "")),
+      T(sprintf("Estimaci\u00f3n: %s (%s) sobre la matriz de correlaciones%s%s.", fam_txt, pen_txt,
+                if (categorical) " polic\u00f3ricas" else "",
+                if (estimator %in% c("MLR", "ULSM", "ULSMV", "WLSM", "WLSMV")) paste0(" (", estimator, ")") else ""),
+        sprintf("Estimation: %s (%s) on the %scorrelation matrix%s.", fam_txt, pen_txt, if (categorical) "polychoric " else "",
+                if (estimator %in% c("MLR", "ULSM", "ULSMV", "WLSM", "WLSMV")) paste0(" (", estimator, ")") else "")),
       T(sprintf("\u03bb = %s (posici\u00f3n %d de 0 a 100%s); %d cargas cruzadas distintas de 0.", fnum(path$lambda[idx], 4, FALSE), pos_of(idx),
                 if (isTRUE(options$reg_bic)) "; elegido por BIC" else "", sol$n_cross),
         sprintf("\u03bb = %s (position %d from 0 to 100%s); %d nonzero cross-loadings.", fnum(path$lambda[idx], 4, FALSE), pos_of(idx),
@@ -538,7 +591,7 @@ run_factor <- function(data, options, ctx) {
   k <- ncol(fx$L)
   n <- fx$n
   shape <- if (model %in% c("efa", "reg")) "matrix" else "long"
-  robust <- model != "reg" && estimator %in% c("MLR", "ULSM", "ULSMV", "WLSM", "WLSMV")
+  robust <- if (model == "reg") reg_robust else estimator %in% c("MLR", "ULSM", "ULSMV", "WLSM", "WLSMV")
   est_txt <- if (model == "reg") NULL else
     paste0(T("Estimador: ", "Estimator: "), estimator, if (categorical) T(" (correlaciones polic\u00f3ricas)", " (polychoric correlations)"), ".")
   base_note <- c(T(sprintf("*N* = %d.", n), sprintf("*N* = %d.", n)), est_txt, if (model == "efa") rot_txt, notes_pre,
@@ -635,7 +688,20 @@ run_factor <- function(data, options, ctx) {
                                                         "Unstandardized loadings; *h*\u00b2 from the standardized solution.")
                            else T("Soluci\u00f3n estandarizada (cargas de configuraci\u00f3n).", "Standardized solution (pattern loadings)."),
                 if (model == "reg") T("0: carga cruzada anulada por la penalizaci\u00f3n.", "0: cross-loading set to zero by the penalty."),
-                if (model == "reg" && k > 1 && sum(fx$Lu[!path$layout$main] == 0) <= k * (k - 1))
+                if (model == "reg" && isTRUE(sol$target))
+                  T(paste("Posici\u00f3n 0: AFE con rotaci\u00f3n target parcialmente especificada hacia el modelo (cargas cruzadas con objetivo 0;",
+                          "Browne, 2001). Tiene el ajuste del AFE; los gl son los del AFE."),
+                    paste("Position 0: EFA with partially specified target rotation towards the model (cross-loadings with target 0;",
+                          "Browne, 2001). It has the EFA fit; the df are those of the EFA.")),
+                if (model == "reg" && smooth)
+                  T(paste("Transici\u00f3n suave (experimental): red el\u00e1stica con \u03b1 = posici\u00f3n / 100. Cerca del AFC domina el lazo (ceros exactos);",
+                          "cerca del AFE, la penalizaci\u00f3n cuadr\u00e1tica, cuyo criterio de rotaci\u00f3n es el de la target parcialmente especificada."),
+                    paste("Smooth transition (experimental): elastic net with \u03b1 = position / 100. Near CFA the lasso dominates (exact zeros);",
+                          "near EFA, the quadratic penalty, whose rotation criterion is that of the partially specified target.")),
+                if (model == "reg" && min_target && !isTRUE(path$solutions[[length(path$lambda)]]$target))
+                  T("No se pudo aplicar la rotaci\u00f3n target en la posici\u00f3n 0 (necesita el paquete GPArotation): se muestran las cargas regularizadas.",
+                    "The target rotation at position 0 could not be applied (it needs the GPArotation package): the regularized loadings are shown."),
+                if (model == "reg" && !isTRUE(sol$target) && !smooth && k > 1 && sum(fx$Lu[!path$layout$main] == 0) <= k * (k - 1))
                   T(sprintf(paste("Con tan poca penalizaci\u00f3n el ajuste es pr\u00e1cticamente el del AFE, que tiene infinitas rotaciones con el mismo ajuste;",
                                   "las cargas cruzadas que siguen en 0 (hasta k(k \u2212 1) = %d) son las restricciones que fijan la rotaci\u00f3n,",
                                   "la de menos cargas cruzadas."), k * (k - 1)),
@@ -893,7 +959,7 @@ fa_fit_table <- function(fit_rows, options, robust, model, fit, s, lang) {
   }))
   attr(tab, "values") <- do.call(rbind, lapply(raw, function(r) as.data.frame(r, stringsAsFactors = FALSE)))
   if (length(fit_rows) == 1 && model != "ecfa") cols <- cols[-1]
-  notes <- c(if (robust) T("Con correcciones robustas (escaladas o robustas, seg\u00fan el \u00edndice).", "With robust corrections (scaled or robust, depending on the index)."),
+  notes <- c(if (robust && model != "reg") T("Con correcciones robustas (escaladas o robustas, seg\u00fan el \u00edndice).", "With robust corrections (scaled or robust, depending on the index)."),
              notes,
              if (us_truncated) T(paste("El SRMR insesgado no puede ser negativo: la estimaci\u00f3n y los l\u00edmites del IC se truncan en 0.",
                                        "Un valor de 0 indica que los residuos no superan lo esperable por el error muestral."),
@@ -902,9 +968,13 @@ fa_fit_table <- function(fit_rows, options, robust, model, fit, s, lang) {
              if (isTRUE(options$fit_trad) && model != "reg") T("GFI y AGFI como en LISREL.", "GFI and AGFI as in LISREL."),
              if (isTRUE(options$fit_info) && model != "reg" && all(vapply(raw, function(r) is.na(if (is.null(r$aic)) NA else r$aic), TRUE)))
                T("AIC y BIC solo con ML y MLR.", "AIC and BIC only with ML and MLR."),
-             if (model == "reg") T(paste("Ajuste de la soluci\u00f3n penalizada (\u03c7\u00b2 = *N* \u00d7 funci\u00f3n de ajuste ML); los gl cuentan solo las cargas cruzadas distintas de 0.",
+             if (model == "reg" && robust) T(paste("Correcci\u00f3n robusta de la soluci\u00f3n elegida: Satorra-Bentler (MLR, ULSM, WLSM) o escalada y desplazada",
+                                                   "(ULSMV, WLSMV); la soluci\u00f3n se eligi\u00f3 con los mismos datos."),
+                                             paste("Robust correction of the chosen solution: Satorra-Bentler (MLR, ULSM, WLSM) or scaled and shifted",
+                                                   "(ULSMV, WLSMV); the solution was chosen with the same data.")),
+             if (model == "reg") T(paste("Ajuste de la soluci\u00f3n penalizada (\u03c7\u00b2 = *N* \u00d7 funci\u00f3n de ajuste; con ULS y DWLS, sin corregir no sigue una \u03c7\u00b2); los gl cuentan solo las cargas cruzadas distintas de 0.",
                                          "AIC = \u03c7\u00b2 + 2*q* y BIC = \u03c7\u00b2 + *q* ln *N* (difieren de los de lavaan en una constante)."),
-                                   paste("Fit of the penalized solution (\u03c7\u00b2 = *N* \u00d7 ML fit function); the df count only the nonzero cross-loadings.",
+                                   paste("Fit of the penalized solution (\u03c7\u00b2 = *N* \u00d7 fit function; with ULS and DWLS, uncorrected, it does not follow a \u03c7\u00b2); the df count only the nonzero cross-loadings.",
                                          "AIC = \u03c7\u00b2 + 2*q* and BIC = \u03c7\u00b2 + *q* ln *N* (they differ from lavaan's by a constant).")))
   list(table = result_table(tab, cols, title = T("Ajuste del modelo", "Model fit"), notes = notes), report = report)
 }

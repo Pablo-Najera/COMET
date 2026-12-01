@@ -180,3 +180,61 @@ test_that("ECFA: el AFC final es el de lavaan con las cargas retenidas", {
   mt <- fa_tab(r, "ECFA: modelos evaluados")
   expect_equal(which(mt$chosen == "\u2713"), which.min(mt$bic))
 })
+
+test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en el AFC (extremo de m\u00e1xima penalizaci\u00f3n)", {
+  skip_if_not_installed("lavaan")
+  ds <- example_dataset()
+  af <- c(paste0("apo", 1:4), paste0("pro", 1:4), paste0("evi", 1:4))
+  fa3 <- list(list(name = "A", items = paste0("apo", 1:4)), list(name = "P", items = paste0("pro", 1:4)),
+              list(name = "E", items = paste0("evi", 1:4)))
+  d <- na.omit(analysis_data(ds)[af])
+  z <- as.data.frame(lapply(d, function(x) (x - mean(x)) / sqrt(mean((x - mean(x))^2))))
+  syn <- "A =~ apo1 + apo2 + apo3 + apo4\nP =~ pro1 + pro2 + pro3 + pro4\nE =~ evi1 + evi2 + evi3 + evi4"
+  run_cfa_end <- function(est, data = ds) run_analysis("factor", data, list(items = af, model = "reg", factors = fa3, estimator = est,
+                                                                           reg_bic = FALSE, reg_position = 100))
+  std_L <- function(r) as.matrix(attr(fa_tab(r, "Cargas factoriales"), "values")[, 2:4])
+  ref_L <- function(f) unclass(lavaan::lavInspect(f, "std")$lambda)
+  for (est in c("ULS", "MLR", "ULSMV", "WLSMV")) {
+    r <- run_cfa_end(est)
+    lav_est <- if (est == "MLR") "MLM" else est
+    ref <- lavaan::cfa(syn, z, estimator = lav_est, std.lv = TRUE)
+    fm <- lavaan::fitMeasures(ref)
+    ft <- fa_tab(r, "Ajuste del modelo")
+    expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3, info = est)
+    if (est == "ULS") {
+      expect_equal(ft$chisq, unname(fm["chisq"]), tolerance = 1e-3, info = est)
+    } else {
+      expect_equal(ft$chisq, unname(fm["chisq.scaled"]), tolerance = 1e-3, info = est)
+      expect_equal(ft$cfi, unname(fm["cfi.scaled"]), tolerance = 1e-3, info = est)
+      expect_equal(ft$rmsea, unname(fm["rmsea.scaled"]), tolerance = 1e-3, info = est)
+    }
+  }
+  # \u00cdtems ordinales: polic\u00f3ricas y Gamma de lavaan.
+  ds2 <- ds
+  for (v in af) ds2 <- set_variable_info(ds2, v, measure = "ordinal")
+  for (est in c("ULSMV", "WLSMV")) {
+    r <- run_cfa_end(est, ds2)
+    ref <- lavaan::cfa(syn, d, estimator = est, ordered = af, std.lv = TRUE)
+    fm <- lavaan::fitMeasures(ref)
+    ft <- fa_tab(r, "Ajuste del modelo")
+    expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3, info = paste("ordinal", est))
+    expect_equal(ft$chisq, unname(fm["chisq.scaled"]), tolerance = 1e-3, info = paste("ordinal", est))
+    expect_equal(ft$cfi, unname(fm["cfi.scaled"]), tolerance = 1e-3, info = paste("ordinal", est))
+  }
+})
+
+test_that("regularizado: la posici\u00f3n 0 con rotaci\u00f3n target es el AFE con target de COMET", {
+  skip_if_not_installed("lavaan")
+  skip_if_not_installed("GPArotation")
+  ds <- example_dataset()
+  af <- c(paste0("apo", 1:4), paste0("pro", 1:4), paste0("evi", 1:4))
+  fa3 <- list(list(name = "A", items = paste0("apo", 1:4)), list(name = "P", items = paste0("pro", 1:4)),
+              list(name = "E", items = paste0("evi", 1:4)))
+  r <- run_analysis("factor", ds, list(items = af, model = "reg", factors = fa3, reg_bic = FALSE, reg_position = 0))
+  e <- run_analysis("factor", ds, list(items = af, model = "efa", rotation = "target", factors = fa3))
+  Lr <- as.matrix(attr(fa_tab(r, "Cargas factoriales"), "values")[, 2:4])
+  Le <- as.matrix(attr(fa_tab(e, "Cargas factoriales"), "values")[, 2:4])
+  expect_equal(unname(Lr), unname(Le), tolerance = 5e-3)
+  expect_equal(fa_tab(r, "Ajuste del modelo")$chisq, fa_tab(e, "Ajuste del modelo")$chisq, tolerance = 1e-3)
+  expect_equal(fa_tab(r, "Ajuste del modelo")$df, fa_tab(e, "Ajuste del modelo")$df)
+})

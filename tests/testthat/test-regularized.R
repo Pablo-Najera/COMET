@@ -50,7 +50,7 @@ test_that("con poca penalización, el ajuste se acerca al del AFE de máxima ver
   X <- reg_sim(); R <- cor(X); n <- nrow(X)
   pa <- reg_path(R, n, list(1:4, 5:8, 9:12), n_lambda = 40, ratio = .001)
   f <- psych::fa(R, 3, n.obs = n, fm = "ml", rotate = "none")
-  expect_equal(pa$solutions[[40]]$fml, f$objective, tolerance = 1e-3)
+  expect_equal(pa$solutions[[40]]$fit_value, f$objective, tolerance = 1e-3)
 })
 
 test_that("ECFA con la regla de R² (vectores q y PVAF)", {
@@ -78,4 +78,34 @@ test_that("ECFA con la regla de R² (vectores q y PVAF)", {
   expect_equal(ecfa_q_sig(L, P, .05, bonferroni = TRUE)[3, ], c(TRUE, TRUE))
   P[3, 2] <- .01
   expect_equal(ecfa_q_sig(L, P, .05, bonferroni = TRUE)[3, ], c(TRUE, FALSE))
+})
+
+test_that("transici\u00f3n suave (red el\u00e1stica): condiciones de optimalidad y menos ceros cerca del AFE", {
+  X <- reg_sim(); R <- cor(X)
+  pa <- reg_path(R, nrow(X), list(1:4, 5:8, 9:12), n_lambda = 20, smooth = TRUE)
+  lay <- pa$layout
+  expect_equal(pa$alpha[c(1, 20)], c(1, 0))
+  for (i in c(5, 12, 19)) {
+    x <- pa$solutions[[i]]$x; l1 <- pa$lambda[i] * pa$alpha[i]; l2 <- pa$lambda[i] * (1 - pa$alpha[i])
+    m <- reg_unpack(x, lay)
+    g <- reg_loss_gh(m, pa$loss, lay)$g
+    z <- lay$pen & x == 0; nz <- lay$pen & x != 0
+    if (any(z)) expect_lte(max(abs(g[z])), l1 * (1 + 1e-4) + 1e-8)
+    if (any(nz)) expect_lt(max(abs(g[nz] + l1 * sign(x[nz]) + l2 * x[nz])), 1e-4)
+  }
+  expect_equal(pa$solutions[[20]]$n_cross, sum(!lay$main))
+  expect_equal(pa$solutions[[1]]$n_cross, 0)
+})
+
+test_that("ULS: condiciones de optimalidad y AFC en el extremo", {
+  X <- reg_sim(); R <- cor(X)
+  lu <- reg_make_loss(R, "LS")
+  pa <- reg_path(R, nrow(X), list(1:4, 5:8, 9:12), n_lambda = 15, loss = lu)
+  expect_equal(pa$solutions[[1]]$n_cross, 0)
+  lay <- pa$layout
+  x <- pa$solutions[[8]]$x; lam <- pa$lambda[8]
+  g <- reg_loss_gh(reg_unpack(x, lay), lu, lay)$g
+  nz <- lay$pen & x != 0
+  if (any(nz)) expect_lt(max(abs(g[nz] + lam * sign(x[nz]))), 1e-4)
+  expect_lt(max(abs(g[!lay$pen])), 1e-4)
 })

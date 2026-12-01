@@ -5,11 +5,11 @@
 
 SEXP comet_glasso(SEXP S_, SEXP rho_, SEXP W_, SEXP B_, SEXP thr_, SEXP maxit_);
 SEXP comet_cd_quad(SEXP H_, SEXP g_, SEXP theta_, SEXP x0_, SEXP pen_, SEXP lambda_, SEXP gamma_, SEXP type_,
-                   SEXP lb_, SEXP maxit_, SEXP tol_);
+                   SEXP lb_, SEXP maxit_, SEXP tol_, SEXP ridge_);
 
 static const R_CallMethodDef CallEntries[] = {
   {"comet_glasso", (DL_FUNC) &comet_glasso, 6},
-  {"comet_cd_quad", (DL_FUNC) &comet_cd_quad, 11},
+  {"comet_cd_quad", (DL_FUNC) &comet_cd_quad, 12},
   {NULL, NULL, 0}
 };
 
