@@ -95,9 +95,16 @@ Análisis factorial: `R/analysis_factor.R` (con lavaan), `R/factor_indices.R`
 sobre las cargas cruzadas; paso de tipo Newton con la información de Fisher y
 descenso por coordenadas en `src/penalized.c`; trayectoria de λ con arranques
 en caliente) y `R/ecfa.R` (ECFA: reglas de R² y de significación). El
-regularizado se valida con las condiciones de optimalidad (KKT), con el AFC
-de lavaan en el extremo y con regsem en la integración continua
-(`dev-docs/ci/explorar.R`).
+regularizado admite ML, ULS y DWLS (policóricas y su Gamma con lavaan), con
+el χ² corregido de Satorra-Bentler o escalado y desplazado (`reg_scaling()`),
+el de Browne con ULS/DWLS sin corrección (`reg_browne()`), la red elástica
+con α = posición / 100 (transición suave) y la rotación target del extremo
+de mínima penalización (`reg_target_solution()`, con GPArotation). Se valida
+con las condiciones de optimalidad (KKT) y, en la integración continua, con
+lavaan: el AFC en el extremo de máxima penalización (cargas, χ² corregidos,
+CFI y RMSEA con ML, MLR, ULS, ULSMV y WLSMV, también con ítems ordinales) y
+el AFE con target en el de mínima. Convenciones de lavaan: N con ML; N − 1
+con ULS y DWLS y en su RMSEA.
 
 Supuestos: `assumption_row()` y `assumption_table()` reúnen todos los
 contrastes de un análisis en una tabla con la nota común. El informe APA

@@ -141,6 +141,10 @@ ref_db <- function() c(
   huang2020 = "Huang, P.-H. (2020). lslx: Semi-confirmatory structural equation modeling via penalized likelihood. *Journal of Statistical Software, 93*(7), 1\u201337.",
   scharf2019 = "Scharf, F., & Nestler, S. (2019). Should regularization replace simple structure rotation in exploratory factor analysis? *Structural Equation Modeling, 26*(4), 576\u2013590.",
   tseng2009 = "Tseng, P., & Yun, S. (2009). A coordinate gradient descent method for nonsmooth separable minimization. *Mathematical Programming, 117*(1\u20132), 387\u2013423.",
+  zou2005 = "Zou, H., & Hastie, T. (2005). Regularization and variable selection via the elastic net. *Journal of the Royal Statistical Society: Series B, 67*(2), 301\u2013320.",
+  browne1984 = "Browne, M. W. (1984). Asymptotically distribution-free methods for the analysis of covariance structures. *British Journal of Mathematical and Statistical Psychology, 37*(1), 62\u201383.",
+  satorra1994 = "Satorra, A., & Bentler, P. M. (1994). Corrections to test statistics and standard errors in covariance structure analysis. In A. von Eye & C. C. Clogg (Eds.), *Latent variables analysis: Applications for developmental research* (pp. 399\u2013419). Sage.",
+  asparouhov2010 = "Asparouhov, T., & Muth\u00e9n, B. (2010). *Simple second order chi-square correction* [Technical appendix]. Muth\u00e9n & Muth\u00e9n.",
   delatorre2016 = "de la Torre, J., & Chiu, C.-Y. (2016). A general method of empirical Q-matrix validation. *Psychometrika, 81*(2), 253\u2013273."
 )
 
@@ -280,9 +284,16 @@ analysis_references <- function(id, o) {
         add(identical(o$rotation, "varimax"), "kaiser1958")
         add(o$model == "efa", "asparouhov2009")
       }
-      if (identical(o$model, "reg"))
+      if (identical(o$model, "reg")) {
+        est <- o$estimator
         add(TRUE, c("jacobucci2016", "huang2017", "huang2020", "scharf2019", "tseng2009", "schwarz1978",
-                    if (identical(o$reg_penalty, "mcp")) "zhang2010" else "tibshirani1996"))
+                    if (identical(o$reg_penalty, "mcp")) "zhang2010" else "tibshirani1996",
+                    if (isTRUE(o$reg_smooth) && identical(o$reg_penalty, "lasso")) "zou2005",
+                    if (identical(o$reg_min, "target")) "browne2001",
+                    if (est %in% c("ULS", "WLS", "WLSM", "ULSM", "ULSMV", "WLSMV")) "browne1984",
+                    if (est %in% c("MLR", "ULSM", "WLSM")) "satorra1994",
+                    if (est %in% c("ULSMV", "WLSMV")) "asparouhov2010"))
+      }
       if (identical(o$model, "ecfa"))
         add(TRUE, c(if (identical(o$ecfa_rule, "r2")) "delatorre2016",
                     if (identical(o$ecfa_rule, "bonf")) "dunn1961",
