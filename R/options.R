@@ -136,8 +136,8 @@ opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA, hel
 #' @param default Valor por defecto.
 #' @param placeholder Texto de ayuda dentro del campo.
 #' @export
-opt_text <- function(id, label, default = "", placeholder = NULL, help = NULL) {
-  new_option("text", id, label, default = as.character(default), placeholder = placeholder, help = help)
+opt_text <- function(id, label, default = "", placeholder = NULL, help = NULL, rows = NULL) {
+  new_option("text", id, label, default = as.character(default), placeholder = placeholder, help = help, rows = rows)
 }
 
 #' Secciones de opciones

@@ -92,7 +92,7 @@ run_dimensionality <- function(data, options, ctx) {
   of <- T("de", "of")
   type <- options$cor_type
   if (type == "auto") type <- if (all(apply(X, 2, function(x) all(x == round(x)) && length(unique(x)) <= 7))) "polychoric" else "pearson"
-  R <- dim_cor(X, type)
+  R <- cached("cor", list(X, type), dim_cor(X, type))
   dimnames(R) <- list(items, items)
   pd <- min(eigen(R, symmetric = TRUE, only.values = TRUE)$values) > 0
   if (!pd) R <- psych::cor.smooth(R)
@@ -104,8 +104,11 @@ run_dimensionality <- function(data, options, ctx) {
 
   pa <- NULL
   if (isTRUE(options$pa) || isTRUE(options$hull) || isTRUE(options$plot_scree)) {
-    pa <- parallel_analysis(X, R, type, options$pa_base, options$pa_crit, options$pa_reps, options$pa_data,
-                            progress = make_progress(T("an\u00e1lisis paralelo", "parallel analysis"), of))
+    pa <- cached("pa", list(X, R, type, options$pa_base, options$pa_crit, options$pa_reps, options$pa_data, options$seed), {
+      set.seed(options$seed)
+      parallel_analysis(X, R, type, options$pa_base, options$pa_crit, options$pa_reps, options$pa_data,
+                        progress = make_progress(T("an\u00e1lisis paralelo", "parallel analysis"), of))
+    })
   }
   if (isTRUE(options$pa)) {
     add(T("An\u00e1lisis paralelo", "Parallel analysis"), pa$n,
@@ -160,10 +163,11 @@ run_dimensionality <- function(data, options, ctx) {
   if (isTRUE(options$hull) || isTRUE(options$plot_hull)) {
     # Límite superior: análisis paralelo con factores más uno (el ya hecho, si
     # es con factores; si no, uno rápido con datos normales).
-    pa_f <- if (!is.null(pa) && options$pa_base == "factors") pa$n else parallel_analysis(X, R, "pearson", "factors", "p95", 200, "normal")$n
+    pa_f <- if (!is.null(pa) && options$pa_base == "factors") pa$n else
+      cached("pa", list(X, R, "hull-bound", options$seed), { set.seed(options$seed); parallel_analysis(X, R, "pearson", "factors", "p95", 200, "normal")$n })
     up <- min(max(pa_f, 1) + 1, max_m)
     if (up < 2) up <- min(2, max_m)
-    hl <- hull_method(R, n, up, options$hull_fit)
+    hl <- cached("hull", list(R, n, up, options$hull_fit), hull_method(R, n, up, options$hull_fit))
     fit_lab <- if (options$hull_fit == "caf") "CAF" else "CFI"
     if (isTRUE(options$hull)) add("Hull", hl$n, paste0(fit_lab, T(" (Lorenzo-Seva et al., 2011)", " (Lorenzo-Seva et al., 2011)")))
     if (isTRUE(options$details) && isTRUE(options$hull)) {
@@ -178,7 +182,10 @@ run_dimensionality <- function(data, options, ctx) {
     }
   }
   if (isTRUE(options$cd)) {
-    cd <- comparison_data(X, max_m, progress = make_progress(T("comparison data, factores", "comparison data, factors"), of))
+    cd <- cached("cd", list(X, max_m, options$seed), {
+      set.seed(options$seed)
+      comparison_data(X, max_m, progress = make_progress(T("comparison data, factores", "comparison data, factors"), of))
+    })
     add("Comparison data", cd$n, T("Ruscio y Roche (2012); \u03b1 = ,30", "Ruscio and Roche (2012); \u03b1 = .30"))
     if (isTRUE(options$details)) {
       tb <- cd$table
@@ -191,7 +198,10 @@ run_dimensionality <- function(data, options, ctx) {
     }
   }
   if (isTRUE(options$nest)) {
-    ne <- nest_method(R, n, max_m, progress = make_progress("NEST", of))
+    ne <- cached("nest", list(R, n, max_m, options$seed), {
+      set.seed(options$seed)
+      nest_method(R, n, max_m, progress = make_progress("NEST", of))
+    })
     add("NEST", ne$n, T("Achim (2017); percentil 95", "Achim (2017); 95th percentile"))
     if (isTRUE(options$details)) {
       tb <- ne$table; tb$dim <- tb$m + 1
@@ -205,15 +215,18 @@ run_dimensionality <- function(data, options, ctx) {
   }
   eg <- NULL
   if (isTRUE(options$ega) || isTRUE(options$boot_ega) || isTRUE(options$plot_network)) {
-    eg <- ega(R, n, options$ega_algorithm)
+    eg <- cached("ega", list(R, n, options$ega_algorithm), ega(R, n, options$ega_algorithm))
   }
   if (isTRUE(options$ega)) {
     add("EGA", eg$n, paste0(T("Lazo gr\u00e1fico (EBIC) y ", "Graphical lasso (EBIC) and "), if (options$ega_algorithm == "walktrap") "walktrap" else "Louvain"))
   }
   bt <- NULL
   if (isTRUE(options$boot_ega)) {
-    bt <- boot_ega(X, R, type, eg$membership, options$boot_reps, options$boot_type, options$ega_algorithm,
-                   progress = make_progress("bootEGA", of))
+    bt <- cached("bootega", list(X, R, type, eg$membership, options$boot_reps, options$boot_type, options$ega_algorithm, options$seed), {
+      set.seed(options$seed)
+      boot_ega(X, R, type, eg$membership, options$boot_reps, options$boot_type, options$ega_algorithm,
+               progress = make_progress("bootEGA", of))
+    })
     add("bootEGA", stats::median(bt$dims), T(paste0("Mediana de ", bt$reps, " r\u00e9plicas ", if (options$boot_type == "parametric") "param\u00e9tricas" else "de los casos"),
                                              paste0("Median of ", bt$reps, if (options$boot_type == "parametric") " parametric" else " case", " replications")))
   }

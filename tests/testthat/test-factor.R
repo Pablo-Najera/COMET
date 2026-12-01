@@ -1,0 +1,129 @@
+fa_tab <- function(r, title, values = TRUE) {
+  it <- Filter(function(it) it$type == "table" && identical(it$title, title), r$items)
+  if (!length(it)) return(NULL)
+  if (values) attr(it[[1]]$data, "values") else it[[1]]$data
+}
+
+test_that("índices: FDI² (= psych con la matriz implicada), H, ω, SR, EPTD y Bentler", {
+  L <- matrix(c(.8, .7, .6, .5, 0, 0, 0, 0, 0, 0, 0, 0, .7, .6, .65, .55), 8, 2)
+  Phi <- matrix(c(1, .4, .4, 1), 2)
+  Theta <- diag(1 - rowSums((L %*% Phi) * L))
+  Sigma <- L %*% Phi %*% t(L) + Theta
+  fs <- psych::factor.stats(Sigma, L, Phi, n.obs = 500)
+  expect_equal(fdi2(L, Phi, Theta), unname(fs$R2), tolerance = 1e-8)
+  # Un factor: FDI² = H.
+  l <- c(.8, .7, .6, .5)
+  expect_equal(fdi2(matrix(l), matrix(1), diag(1 - l^2)), hancock_h(l))
+  expect_equal(omega_factor(l, diag(1 - l^2)), sum(l)^2 / (sum(l)^2 + sum(1 - l^2)))
+  expect_equal(score_sr(.8), 2)
+  expect_equal(score_eptd(1), 100)
+  expect_equal(score_eptd(0), 50)
+  expect_equal(bentler_simplicity(L), 1)
+  expect_lt(bentler_simplicity(L + .3), 1)
+  # ω total = (1'Σ1 − 1'Θ1) / 1'Σ1.
+  one <- rep(1, 8)
+  expect_equal(omega_total(L, Phi, Theta), 1 - sum(Theta) / sum(Sigma))
+})
+
+test_that("Haberman: una subescala fiable y poco relacionada aporta valor; con subescalas casi idénticas, no", {
+  set.seed(2)
+  n <- 800
+  f <- MASS::mvrnorm(n, c(0, 0), matrix(c(1, .2, .2, 1), 2))
+  X <- cbind(f[, 1] %o% rep(.8, 5), f[, 2] %o% rep(.8, 5)) + matrix(rnorm(n * 10, sd = .6), n)
+  hb <- haberman(X, list(1:5, 6:10))
+  expect_true(all(hb$prmse_s > hb$prmse_x))
+  f2 <- MASS::mvrnorm(n, c(0, 0), matrix(c(1, .97, .97, 1), 2))
+  X2 <- cbind(f2[, 1] %o% rep(.5, 3), f2[, 2] %o% rep(.5, 3)) + matrix(rnorm(n * 6), n)
+  hb2 <- haberman(X2, list(1:3, 4:6))
+  expect_true(all(hb2$prmse_s < hb2$prmse_x))
+})
+
+# Con lavaan (en la integración continua) ---------------------------------------------------------
+
+hs_dataset <- function() {
+  d <- lavaan::HolzingerSwineford1939[paste0("x", 1:9)]
+  comet_dataset(d, "hs")
+}
+hs_factors <- list(list(name = "Visual", items = c("x1", "x2", "x3")), list(name = "Textual", items = c("x4", "x5", "x6")),
+                   list(name = "Speed", items = c("x7", "x8", "x9")))
+
+test_that("AFC: cargas, ajuste, uSRMR, ω (semTools), puntuaciones y sintaxis como lavaan", {
+  skip_if_not_installed("lavaan")
+  ds <- hs_dataset()
+  d <- lavaan::HolzingerSwineford1939
+  r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "cfa", factors = hs_factors, usrmr = TRUE,
+                                      fit_trad = TRUE, fit_info = TRUE, save_scores = TRUE, haberman = TRUE, mod_indices = TRUE))
+  ref <- lavaan::cfa("Visual =~ x1 + x2 + x3\nTextual =~ x4 + x5 + x6\nSpeed =~ x7 + x8 + x9", d)
+  pe <- lavaan::parameterEstimates(ref, standardized = TRUE)
+  ct <- fa_tab(r, "Cargas factoriales")
+  expect_equal(ct$std, pe$std.all[pe$op == "=~"], tolerance = 1e-6)
+  expect_equal(ct$se, pe$se[pe$op == "=~"], tolerance = 1e-6)
+  fm <- lavaan::fitMeasures(ref)
+  ft <- fa_tab(r, "Ajuste del modelo")
+  expect_equal(ft$value[ft$index == "CFI"], unname(fm["cfi"]), tolerance = 1e-8)
+  expect_equal(ft$value[ft$index == "RMSEA"], unname(fm["rmsea"]), tolerance = 1e-8)
+  expect_equal(ft$value[ft$index == "GFI"], unname(fm["gfi_lisrel"]), tolerance = 1e-8)
+  us <- lavaan::lavResiduals(ref)$summary
+  expect_equal(ft$value[ft$index == "SRMR insesgado"], us["usrmr", 1], tolerance = 1e-8)
+  rel <- fa_tab(r, "Fiabilidad y calidad de las puntuaciones")
+  if (requireNamespace("semTools", quietly = TRUE)) {
+    om <- semTools::compRelSEM(ref, obs.var = FALSE)
+    expect_equal(rel$omega[1:3], unname(om[c("Visual", "Textual", "Speed")]), tolerance = 1e-6)
+  }
+  sc <- lavaan::lavPredict(ref)
+  expect_equal(r$save$fac_visual$values, unname(sc[, "Visual"]), tolerance = 1e-6)
+  expect_true(!is.null(fa_tab(r, "Valor añadido de las subpuntuaciones (Haberman)")))
+  expect_true(!is.null(fa_tab(r, "Índices de modificación")))
+  # La misma AFC con sintaxis y una correlación entre errores.
+  r2 <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "cfa",
+                                       syntax = "vis =~ x1 + x2 + x3\ntex =~ x4 + x5 + x6\nspe =~ x7 + x8 + x9",
+                                       error_cors = "x7 – x8"))
+  ref2 <- lavaan::cfa("vis =~ x1 + x2 + x3\ntex =~ x4 + x5 + x6\nspe =~ x7 + x8 + x9\nx7 ~~ x8", d)
+  ft2 <- fa_tab(r2, "Ajuste del modelo")
+  expect_equal(ft2$value[ft2$index == "CFI"], unname(lavaan::fitMeasures(ref2, "cfi")), tolerance = 1e-8)
+  expect_true(!is.null(fa_tab(r2, "Correlaciones entre errores")))
+})
+
+test_that("AFE: rotaciones, KMO, Bartlett, target y MLR como lavaan y psych", {
+  skip_if_not_installed("lavaan")
+  skip_if_not_installed("GPArotation")
+  ds <- hs_dataset()
+  d <- lavaan::HolzingerSwineford1939[paste0("x", 1:9)]
+  me <- 'efa("e")*f1 + efa("e")*f2 + efa("e")*f3 =~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9'
+  for (rot in c("oblimin", "geomin", "varimax")) {
+    r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), n_factors = 3, rotation = rot, color = TRUE))
+    ref <- lavaan::cfa(me, d, rotation = rot, rotation.args = list(orthogonal = rot == "varimax"))
+    Lr <- unclass(lavaan::lavInspect(ref, "std")$lambda)
+    Lr <- sweep(Lr, 2, ifelse(colSums(Lr) < 0, -1, 1), "*")
+    lt <- fa_tab(r, "Cargas factoriales")
+    expect_equal(unname(as.matrix(lt[, c("f1", "f2", "f3")])), unname(Lr), tolerance = 1e-6, info = rot)
+  }
+  ad <- fa_tab(r, "Adecuación de los datos")
+  R <- cor(d)
+  expect_equal(ad$value[1], psych::KMO(R)$MSA, tolerance = 1e-8)
+  expect_equal(ad$value[2], psych::cortest.bartlett(R, n = nrow(d))$chisq, tolerance = 1e-8)
+  # Target parcialmente especificada con los factores.
+  rt <- run_analysis("factor", ds, list(items = paste0("x", 1:9), rotation = "target", factors = hs_factors))
+  tg <- matrix(0, 9, 3); tg[1:3, 1] <- NA; tg[4:6, 2] <- NA; tg[7:9, 3] <- NA
+  ref <- lavaan::cfa(me, d, rotation = "pst", rotation.args = list(orthogonal = FALSE, target = tg))
+  Lr <- unclass(lavaan::lavInspect(ref, "std")$lambda); Lr <- sweep(Lr, 2, ifelse(colSums(Lr) < 0, -1, 1), "*")
+  expect_equal(unname(as.matrix(fa_tab(rt, "Cargas factoriales")[, c("f1", "f2", "f3")])), unname(Lr), tolerance = 1e-6)
+  # MLR: índices robustos.
+  rm <- run_analysis("factor", ds, list(items = paste0("x", 1:9), n_factors = 2, estimator = "MLR"))
+  ref <- lavaan::cfa('efa("e")*f1 + efa("e")*f2 =~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9', d, estimator = "MLR", rotation = "oblimin")
+  ft <- fa_tab(rm, "Ajuste del modelo")
+  expect_equal(ft$value[ft$index == "CFI"], unname(lavaan::fitMeasures(ref, "cfi.robust")), tolerance = 1e-6)
+})
+
+test_that("AFE y AFC con ítems ordinales (ULSMV automático)", {
+  skip_if_not_installed("lavaan")
+  ds <- example_dataset()
+  d <- analysis_data(ds)
+  r <- run_analysis("factor", ds, list(items = paste0("item", 1:6), n_factors = 1))
+  expect_true(!is.null(fa_tab(r, "Cargas factoriales")))
+  dd <- d[paste0("item", 1:6)]
+  if (all(vapply(dd, is.numeric, TRUE))) succeed() else {
+    ref <- lavaan::cfa('efa("e")*f1 =~ item1 + item2 + item3 + item4 + item5 + item6', dd, ordered = names(dd), estimator = "ULSMV")
+    expect_equal(abs(fa_tab(r, "Cargas factoriales")$f1), abs(unname(lavaan::lavInspect(ref, "std")$lambda[, 1])), tolerance = 1e-6)
+  }
+})

@@ -445,6 +445,7 @@
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && ev.target.classList && ev.target.classList.contains('cm-deferred-text')) {
+      if (ev.target.tagName === 'TEXTAREA' && !(ev.ctrlKey || ev.metaKey)) return;
       ev.preventDefault(); commit(ev.target);
     }
   });

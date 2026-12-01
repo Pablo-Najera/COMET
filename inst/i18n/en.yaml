@@ -115,6 +115,7 @@ analysis:
 results:
   rename: "Click to rename the analysis"
   computing: "Computing…"
+  waiting: "Waiting until you finish choosing variables…"
   computing_step: "Computing ({step})…"
   remove_title: "Remove analysis"
   remove_body: "Are you sure you want to remove «{name}»? This cannot be undone."

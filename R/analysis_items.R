@@ -204,7 +204,7 @@ run_items <- function(data, options, ctx) {
     st[sub$items, "rest"] <- item_rest(Xs)
     st[sub$items, "d"] <- (colMeans(Xs[eg$high, , drop = FALSE]) - colMeans(Xs[eg$low, , drop = FALSE])) / diff(rng)
     st[sub$items, "adrop"] <- alpha_drop(stats::cov(Xs))
-    if (isTRUE(options$omega_drop)) st[sub$items, "odrop"] <- omega_drop(Xs)
+    if (isTRUE(options$omega_drop)) st[sub$items, "odrop"] <- cached("omega_drop", Xs, omega_drop(Xs))
   }
   # Proporción de cada categoría de respuesta (respuestas originales).
   cat_cols <- list(); cat_note <- NULL
@@ -342,7 +342,7 @@ run_items <- function(data, options, ctx) {
       a <- rel_alpha(S)
       ci <- feldt_ci(a, n, k, level)
       sp <- rel_split(Xs)
-      ao <- if (isTRUE(options$alpha_ord)) rel_alpha_ordinal(Xs) else NA_real_
+      ao <- if (isTRUE(options$alpha_ord)) cached("alpha_ord", Xs, rel_alpha_ordinal(Xs)) else NA_real_
       if (isTRUE(options$alpha_ord) && is.na(ao)) ord_fail <<- TRUE
       strat <- NA_real_
       if (isTRUE(sl$total)) {
@@ -350,7 +350,7 @@ run_items <- function(data, options, ctx) {
         strat <- 1 - err / sum(S)
       }
       data.frame(scale = sl$name, k = k, alpha = a, low = ci[1], high = ci[2],
-                 omega = if (isTRUE(options$omega) && !isTRUE(sl$total)) rel_omega(Xs) else NA_real_,
+                 omega = if (isTRUE(options$omega) && !isTRUE(sl$total)) cached("omega", Xs, rel_omega(Xs)) else NA_real_,
                  alpha_ord = ao, kr20 = if (all(Xs %in% c(0, 1))) a else NA_real_,
                  lambda2 = rel_lambda2(S), lambda6 = rel_lambda6(S), split_r = sp[["r"]], split_sb = sp[["sb"]],
                  split_g = sp[["guttman"]], mean_r = rel_mean_r(Xs), strat = strat, stringsAsFactors = FALSE)

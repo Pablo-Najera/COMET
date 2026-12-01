@@ -337,8 +337,8 @@ run_correlation <- function(data, options, ctx) {
                                           "Polychoric and polyserial correlations need some ordinal or dichotomous variable."))
     } else {
       X <- stats::na.omit(num[vars])
-      pcl <- if (length(ord) >= 2) tryCatch(suppressWarnings(suppressMessages(psych::polychoric(X[ord], correct = 0, progress = FALSE))),
-                                            error = function(e) NULL)
+      pcl <- if (length(ord) >= 2) cached("polychoric", X[ord], tryCatch(suppressWarnings(suppressMessages(psych::polychoric(X[ord], correct = 0, progress = FALSE))),
+                                            error = function(e) NULL))
       if (length(ord) >= 2 && is.null(pcl)) {
         items[[length(items) + 1]] <- error_message(T("No se pudieron estimar las correlaciones polic\u00f3ricas.",
                                                       "Polychoric correlations could not be estimated."))

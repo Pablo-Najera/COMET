@@ -46,13 +46,7 @@ catalog <- function() {
     # Psicometría
     analysis_items(),
     analysis_dimensionality(),
-    planned("factor", ttl("An\u00e1lisis factorial", "Factor analysis"), "psychometrics", order = 3,
-            kw(c("exploratorio", "confirmatorio", "afe", "afc", "esem", "bifactor", "segundo orden", "cargas factoriales", "kmo",
-                 "bartlett", "rotacion", "oblimin", "geomin", "promin", "varimax", "procrustes", "invarianza", "multigrupo",
-                 "indices de modificacion", "fdi", "determinacion", "omega", "ecfa", "bootfa", "haberman", "estructura interna", "validez"),
-               c("exploratory", "confirmatory", "efa", "cfa", "esem", "bifactor", "second order", "factor loadings", "kmo",
-                 "bartlett", "rotation", "oblimin", "geomin", "promin", "varimax", "procrustes", "invariance", "multigroup",
-                 "modification indices", "fdi", "determinacy", "omega", "ecfa", "bootfa", "haberman", "internal structure", "validity"))),
+    analysis_factor(),
     analysis_norms(),
     analysis_agreement(),
 

@@ -208,10 +208,18 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
     text = wrap("cm-opt-full cm-opt-text", htmltools::tags$div(
       class = "form-group shiny-input-container",
       htmltools::tags$label(class = "control-label", `for` = id, label),
-      htmltools::tags$input(id = paste0(id, "__box"), type = "text", class = "form-control cm-deferred-text",
-                            `data-input` = id, value = if (is.null(value)) "" else value,
-                            placeholder = if (is.null(o$placeholder)) NULL else localize(o$placeholder, lang),
-                            autocomplete = "off", spellcheck = "false")
+      if (is.null(o$rows)) {
+        htmltools::tags$input(id = paste0(id, "__box"), type = "text", class = "form-control cm-deferred-text",
+                              `data-input` = id, value = if (is.null(value)) "" else value,
+                              placeholder = if (is.null(o$placeholder)) NULL else localize(o$placeholder, lang),
+                              autocomplete = "off", spellcheck = "false")
+      } else {
+        # Varias líneas: Intro escribe una línea nueva; se aplica al salir o
+        # con Ctrl/Cmd + Intro.
+        htmltools::tags$textarea(id = paste0(id, "__box"), class = "form-control cm-deferred-text cm-code", rows = o$rows,
+                                 `data-input` = id, placeholder = if (is.null(o$placeholder)) NULL else localize(o$placeholder, lang),
+                                 autocomplete = "off", spellcheck = "false", if (is.null(value)) "" else value)
+      }
     )),
     number = wrap("cm-opt-half cm-opt-number", shiny::numericInput(
       id, label, value = value,

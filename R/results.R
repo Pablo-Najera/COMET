@@ -69,9 +69,19 @@ apa_report <- function(text) {
 #'   En una columna de tipo lista cada celda puede ser un número (que se
 #'   formatea) o un texto (que se muestra tal cual).
 #' @export
-res_col <- function(name, title = name, format = "number") {
+res_col <- function(name, title = name, format = "number", heat = FALSE) {
   stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead", "percent", "n_pct", "ci"))
-  list(name = name, title = title, format = format)
+  list(name = name, title = title, format = format, heat = heat)
+}
+
+# Color de fondo de una celda según su valor entre −1 (azul), 0 (blanco) y 1
+# (rojo), p. ej., para las cargas factoriales.
+heat_color <- function(v) {
+  if (!is.numeric(v) || is.na(v)) return(NULL)
+  v <- max(-1, min(1, v))
+  mix <- function(a, b, t) round(a + (b - a) * t)
+  col <- if (v >= 0) c(mix(255, 214, v), mix(255, 96, v), mix(255, 77, v)) else c(mix(255, 59, -v), mix(255, 110, -v), mix(255, 165, -v))
+  sprintf("background-color: rgb(%d, %d, %d)%s", col[1], col[2], col[3], if (abs(v) > .6) "; color: #fff" else "")
 }
 
 #' Tabla de resultados
@@ -268,7 +278,9 @@ render_table <- function(it, settings) {
   body <- lapply(seq_len(nrow(it$data)), function(i) {
     htmltools::tags$tr(lapply(seq_along(cols), function(j) {
       v <- formatted[[j]][i]
-      htmltools::tags$td(class = align(cols[[j]]), if (cols[[j]]$format == "text") markup(v) else v)
+      raw <- if (isTRUE(cols[[j]]$heat)) it$data[[cols[[j]]$name]][[i]]
+      htmltools::tags$td(class = align(cols[[j]]), style = if (isTRUE(cols[[j]]$heat)) heat_color(raw),
+                         if (cols[[j]]$format == "text") markup(v) else v)
     }))
   })
   notes <- if (length(it$notes)) {

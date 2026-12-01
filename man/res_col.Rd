@@ -4,7 +4,7 @@
 \alias{res_col}
 \title{Columna de una tabla de resultados}
 \usage{
-res_col(name, title = name, format = "number")
+res_col(name, title = name, format = "number", heat = FALSE)
 }
 \arguments{
 \item{name}{Nombre de la columna en el data.frame.}

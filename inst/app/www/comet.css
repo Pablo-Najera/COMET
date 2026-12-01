@@ -485,3 +485,6 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-spinner { width: .85rem; height: .85rem; border: 2px solid #d6dade; border-top-color: #c9a227; border-radius: 50%;
   animation: cm-spin .8s linear infinite; }
 @keyframes cm-spin { to { transform: rotate(360deg); } }
+
+/* Cuadros de sintaxis */
+textarea.cm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; resize: vertical; }

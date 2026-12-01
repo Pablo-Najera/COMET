@@ -69,7 +69,20 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   }
 
   # Ejecución de análisis ---------------------------------------------------------
+  # Cálculo diferido: tras un cambio en las variables se espera 2,5 s (por si
+  # se siguen eligiendo); cualquier cálculo posterior anula el pendiente.
+  st$pending <- list()
+  var_delay <- 2.5
+  schedule_compute <- function(id) {
+    tok <- (if (is.null(st$pending[[id]])) 0 else st$pending[[id]]) + 1
+    st$pending[[id]] <- tok
+    session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = tr("results.waiting", shiny::isolate(settings())$lang)))
+    later::later(function() {
+      if (identical(st$pending[[id]], tok) && !is.null(st$inst[[id]])) shiny::withReactiveDomain(session, shiny::isolate(compute(id)))
+    }, var_delay)
+  }
   compute <- function(id) {
+    st$pending[[id]] <- (if (is.null(st$pending[[id]])) 0 else st$pending[[id]]) + 1
     inst <- st$inst[[id]]
     s <- shiny::isolate(settings())
     # Indicador de "Calculando…" (y avance de los métodos largos) en la
@@ -432,7 +445,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             updated <- resolve_options(a, updated, shiny::isolate(dataset()))
             if (!identical(updated, current)) {
               st$inst[[id]]$options <- updated
-              compute(id)
+              if (opt$type == "variables") schedule_compute(id) else compute(id)
               # Los selectores que dependen de esta opción se actualizan en su
               # sitio (sin redibujar el panel, que cerraría el desplegable).
               dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
