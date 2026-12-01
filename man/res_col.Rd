@@ -27,6 +27,9 @@ res_col(name, title = name, format = "number", heat = FALSE)
 
   En una columna de tipo lista cada celda puede ser un número (que se
   formatea) o un texto (que se muestra tal cual).}
+
+\item{heat}{Colorear el fondo de las celdas según el valor (de −1, azul,
+a 1, rojo; p. ej., cargas factoriales).}
 }
 \description{
 Columna de una tabla de resultados

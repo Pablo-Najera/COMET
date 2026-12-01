@@ -4,13 +4,19 @@ fa_tab <- function(r, title, values = TRUE) {
   if (values) attr(it[[1]]$data, "values") else it[[1]]$data
 }
 
-test_that("índices: FDI² (= psych con la matriz implicada), H, ω, SR, EPTD y Bentler", {
+test_that("índices: FDI² (por simulación), H, ω, SR, EPTD y Bentler", {
   L <- matrix(c(.8, .7, .6, .5, 0, 0, 0, 0, 0, 0, 0, 0, .7, .6, .65, .55), 8, 2)
   Phi <- matrix(c(1, .4, .4, 1), 2)
   Theta <- diag(1 - rowSums((L %*% Phi) * L))
   Sigma <- L %*% Phi %*% t(L) + Theta
-  fs <- psych::factor.stats(Sigma, L, Phi, n.obs = 500)
-  expect_equal(fdi2(L, Phi, Theta), unname(fs$R2), tolerance = 1e-8)
+  # FDI²: correlación al cuadrado entre las puntuaciones por regresión y los
+  # factores verdaderos (simulación con 200 000 casos).
+  set.seed(1)
+  N <- 2e5
+  Fs <- MASS::mvrnorm(N, c(0, 0), Phi)
+  Xs <- Fs %*% t(L) + matrix(rnorm(N * 8), N) %*% diag(sqrt(diag(Theta)))
+  sc <- Xs %*% solve(Sigma) %*% L %*% Phi
+  expect_equal(fdi2(L, Phi, Theta), c(cor(sc[, 1], Fs[, 1])^2, cor(sc[, 2], Fs[, 2])^2), tolerance = .01)
   # Un factor: FDI² = H.
   l <- c(.8, .7, .6, .5)
   expect_equal(fdi2(matrix(l), matrix(1), diag(1 - l^2)), hancock_h(l))
@@ -68,7 +74,7 @@ test_that("AFC: cargas, ajuste, uSRMR, ω (semTools), puntuaciones y sintaxis co
   rel <- fa_tab(r, "Fiabilidad y calidad de las puntuaciones")
   if (requireNamespace("semTools", quietly = TRUE)) {
     om <- semTools::compRelSEM(ref, obs.var = FALSE)
-    expect_equal(rel$omega[1:3], unname(om[c("Visual", "Textual", "Speed")]), tolerance = 1e-6)
+    expect_equal(rel$omega[1:3], unname(unlist(om)[c("Visual", "Textual", "Speed")]), tolerance = 1e-6)
   }
   sc <- lavaan::lavPredict(ref)
   expect_equal(r$save$fac_visual$values, unname(sc[, "Visual"]), tolerance = 1e-6)

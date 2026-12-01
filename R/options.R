@@ -68,9 +68,11 @@ opt_pick <- function(id, label, of, choices, max = Inf, placeholder = NULL, help
 #' @inheritParams opt_variables
 #' @param of Identificador de la opción de variables cuyos elementos se
 #'   reparten.
+#' @param add_label Texto del botón para añadir una fila (por defecto,
+#'   "Añadir subescala").
 #' @export
-opt_subscales <- function(id, label, of, help = NULL) {
-  new_option("subscales", id, label, of = of, default = list(), help = help)
+opt_subscales <- function(id, label, of, help = NULL, add_label = NULL) {
+  new_option("subscales", id, label, of = of, default = list(), help = help, add_label = add_label)
 }
 
 # Normaliza el valor de unas subescalas (lista o JSON enviado por el
@@ -135,6 +137,8 @@ opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA, hel
 #' @inheritParams opt_variables
 #' @param default Valor por defecto.
 #' @param placeholder Texto de ayuda dentro del campo.
+#' @param rows Si se indica, un cuadro de varias líneas con ese número de
+#'   filas (p. ej., para sintaxis).
 #' @export
 opt_text <- function(id, label, default = "", placeholder = NULL, help = NULL, rows = NULL) {
   new_option("text", id, label, default = as.character(default), placeholder = placeholder, help = help, rows = rows)

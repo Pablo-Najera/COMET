@@ -31,7 +31,7 @@ analysis_factor <- function() {
                    list(efa = L("Exploratorio (AFE)", "Exploratory (EFA)"), cfa = L("Confirmatorio (AFC)", "Confirmatory (CFA)"))),
         opt_number("n_factors", L("N\u00famero de factores (AFE)", "Number of factors (EFA)"), 1, min = 1, max = 20, step = 1),
         opt_subscales("factors", L("Factores y sus \u00edtems (AFC y rotaci\u00f3n target)", "Factors and their items (CFA and target rotation)"),
-                      of = "items",
+                      of = "items", add_label = L("A\u00f1adir factor", "Add factor"),
                       help = L(paste("En el AFC, el modelo: cada factor con sus \u00edtems. En el AFE con rotaci\u00f3n target o Procrustes,",
                                      "la matriz objetivo: cada \u00edtem deber\u00eda cargar en su factor y no en los dem\u00e1s."),
                                paste("In CFA, the model: each factor with its items. In EFA with target or Procrustes rotation,",

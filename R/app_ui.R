@@ -187,7 +187,7 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
           `data-remove` = tr("analysis.subscale_remove", lang),
           htmltools::tags$div(class = "cm-subscale-rows"),
           htmltools::tags$button(type = "button", class = "cm-subscale-add",
-                                 htmltools::tags$i(class = "bi bi-plus-lg"), " ", tr("analysis.subscale_add", lang))
+                                 htmltools::tags$i(class = "bi bi-plus-lg"), " ", if (is.null(o$add_label)) tr("analysis.subscale_add", lang) else localize(o$add_label, lang))
         )
       )
     },

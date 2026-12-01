@@ -68,6 +68,8 @@ apa_report <- function(text) {
 #'
 #'   En una columna de tipo lista cada celda puede ser un número (que se
 #'   formatea) o un texto (que se muestra tal cual).
+#' @param heat Colorear el fondo de las celdas según el valor (de −1, azul,
+#'   a 1, rojo; p. ej., cargas factoriales).
 #' @export
 res_col <- function(name, title = name, format = "number", heat = FALSE) {
   stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead", "percent", "n_pct", "ci"))

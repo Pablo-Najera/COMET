@@ -16,6 +16,9 @@ opt_text(id, label, default = "", placeholder = NULL, help = NULL, rows = NULL)
 \item{placeholder}{Texto de ayuda dentro del campo.}
 
 \item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
+
+\item{rows}{Si se indica, un cuadro de varias líneas con ese número de
+filas (p. ej., para sintaxis).}
 }
 \description{
 Campo de texto
