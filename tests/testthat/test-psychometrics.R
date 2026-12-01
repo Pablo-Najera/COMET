@@ -3,12 +3,12 @@ it <- paste0("item", 1:6)
 X <- stats::na.omit(as.matrix(analysis_data(ds)[it]))
 
 test_that("la fiabilidad coincide con psych::alpha (alfa, IC de Feldt, ítem-resto, alfa si se elimina)", {
-  r <- run_analysis("reliability", ds, list(items = it))
+  r <- run_analysis("items", ds, list(items = it))
   ref <- suppressWarnings(psych::alpha(X))
-  rt <- attr(r$items[[1]]$data, "values")
+  rt <- attr(r$items[[3]]$data, "values")
   expect_equal(rt$alpha, ref$total$raw_alpha, tolerance = 1e-8)
   expect_equal(c(rt$low, rt$high), unlist(c(ref$feldt$lower.ci, ref$feldt$upper.ci)), tolerance = 1e-6, ignore_attr = TRUE)
-  st <- attr(r$items[[2]]$data, "values")
+  st <- attr(r$items[[1]]$data, "values")
   expect_equal(st$adrop, ref$alpha.drop$raw_alpha, tolerance = 1e-8, ignore_attr = TRUE)
   expect_equal(st$rest, ref$item.stats$r.drop, tolerance = 1e-8, ignore_attr = TRUE)
 })
@@ -32,17 +32,17 @@ test_that("lambda 2 y 6 coinciden con psych::guttman con datos tipificados; omeg
 
 test_that("con subescalas, los estadísticos se calculan dentro de cada una y el total da alfa estratificado", {
   subs <- list(list(name = "A", items = c("item1", "item3", "item5")), list(name = "B", items = c("item2", "item4", "item6")))
-  r <- run_analysis("reliability", ds, list(items = it, subscales = subs))
-  rt <- attr(r$items[[1]]$data, "values")
+  r <- run_analysis("items", ds, list(items = it, subscales = subs))
+  rt <- attr(r$items[[3]]$data, "values")
   a1 <- rel_alpha(cov(X[, c(1, 3, 5)])); a2 <- rel_alpha(cov(X[, c(2, 4, 6)]))
   expect_equal(rt$alpha[1:2], c(a1, a2))
   v1 <- var(rowSums(X[, c(1, 3, 5)])); v2 <- var(rowSums(X[, c(2, 4, 6)]))
   expect_equal(rt$strat[3], 1 - (v1 * (1 - a1) + v2 * (1 - a2)) / var(rowSums(X)))
-  st <- attr(r$items[[2]]$data, "values")
+  st <- attr(r$items[[1]]$data, "values")
   expect_equal(st$item[1:2], c("item1^a^", "item2^b^"))
   expect_equal(st["item1", "rest"], cor(X[, 1], X[, 3] + X[, 5]))
   # Errores: ítems sin asignar o repetidos.
-  bad <- run_analysis("reliability", ds, list(items = it, subscales = subs[1]))
+  bad <- run_analysis("items", ds, list(items = it, subscales = subs[1]))
   expect_equal(bad$items[[1]]$type, "error")
   # El JSON del navegador se normaliza igual.
   json <- '[{"name":"A","items":["item1","item3","item5"]},{"name":"B","items":["item2","item4","item6"]},{"name":"","items":[]}]'
@@ -50,8 +50,8 @@ test_that("con subescalas, los estadísticos se calculan dentro de cada una y el
 })
 
 test_that("ítems inversos: mínimo + máximo − respuesta", {
-  r <- run_analysis("reliability", ds, list(items = it, reversed = "item2", scale_min = 1, scale_max = 5))
-  st <- attr(r$items[[2]]$data, "values")
+  r <- run_analysis("items", ds, list(items = it, reversed = "item2", scale_min = 1, scale_max = 5))
+  st <- attr(r$items[[1]]$data, "values")
   expect_equal(st["item2", "mean"], 6 - mean(X[, "item2"]))
 })
 
@@ -127,4 +127,51 @@ test_that("correlación: covarianzas, umbrales policóricos y nominales dicotóm
   expect_equal(C["edad", "edad"], var(d$edad))
   bad <- run_analysis("correlation", ds, list(vars = c("grupo", "edad")))
   expect_false(any(vapply(bad$items, `[[`, "", "type") == "error"))
+})
+
+test_that("nota de examen: aciertos − errores / (k − 1), omisiones sin restar, nota sobre el máximo", {
+  mc <- data.frame(p1 = c("A", "B", "A", "C", "A", "A", NA, "B"), p2 = c("B", "B", "C", "B", "A", "B", "B", "C"),
+                   p3 = c("C", "C", "C", "A", "C", "B", "C", NA), p4 = c("D", "A", "D", "D", "D", "C", "D", "D"))
+  mds <- comet_dataset(mc, measures = c(p1 = "nominal", p2 = "nominal", p3 = "nominal", p4 = "nominal"))
+  r <- run_analysis("items", mds, list(items = names(mc), type = "multiple", key = "A; B; C; D", exam = TRUE,
+                                       n_options = 4, save_exam = TRUE, cat_props = TRUE))
+  # Caso 2: B, B, C, A -> 2 aciertos, 2 errores; caso 7: omisión, B, C, D -> 3 aciertos.
+  expect_equal(r$save$examen_aciertos$values[c(2, 7)], c(2, 3))
+  expect_equal(r$save$examen_errores$values[c(2, 7)], c(2, 0))
+  expect_equal(r$save$examen_omisiones$values[7], 1)
+  expect_equal(r$save$examen_corregida$values[2], 2 - 2 / 3)
+  expect_equal(r$save$examen_nota$values[2], 10 * (2 - 2 / 3) / 4)
+  # Notas negativas: se mantienen.
+  ex <- exam_scores(list(c("B"), c("A")), c("A", "B"), 3, 10)
+  expect_equal(ex$grade, 10 * (0 - 2 / 2) / 2)
+  # Sin opciones indicadas: el mayor número de opciones distintas elegidas en una pregunta (3).
+  r2 <- run_analysis("items", mds, list(items = names(mc), type = "multiple", key = "A; B; C; D", exam = TRUE, save_exam = TRUE))
+  expect_equal(r2$save$examen_corregida$values[2], 2 - 2 / 2)
+  # Proporción de cada categoría, con las omisiones.
+  st <- attr(r$items[[1]]$data, "values")
+  expect_equal(st["p1", "cat1"], 4 / 8)
+  expect_equal(st["p1", "cat_na"], 1 / 8)
+  # Con ítems Likert, la nota de examen no se calcula (nota explicativa).
+  r3 <- run_analysis("items", ds, list(items = it, exam = TRUE))
+  expect_true(any(vapply(r3$items, `[[`, "", "type") == "note"))
+})
+
+test_that("aviso del rango de la escala de respuesta", {
+  X <- matrix(c(1, 2, 3, 4, 2, 3, 4, 4), ncol = 2, dimnames = list(NULL, c("a", "b")))
+  expect_match(range_notes(X, 1, 5, character(0), "es"), "no cubren")
+  expect_match(range_notes(X, 1, 3, character(0), "es"), "fuera del rango")
+  expect_match(range_notes(X, NA, NA, "a", "es"), "observados")
+  expect_length(range_notes(X, NA, NA, character(0), "es"), 0)
+})
+
+test_that("CCI: se da la forma elegida (modelo, tipo y unidad)", {
+  d <- analysis_data(ds)
+  Y <- as.matrix(stats::na.omit(d[c("ansiedad_pre", "ansiedad_post")]))
+  ref <- psych::ICC(Y, lmer = FALSE)$results
+  get <- function(...) attr(run_analysis("agreement", ds, list(raters = c("ansiedad_pre", "ansiedad_post"), pct = FALSE,
+                                                              cohen = FALSE, icc = TRUE, ...))$items[[1]]$data, "values")$icc
+  expect_equal(get(), ref$ICC[2], tolerance = 1e-8)
+  expect_equal(get(icc_model = "mixed", icc_type = "consistency", icc_unit = "average"), ref$ICC[6], tolerance = 1e-8)
+  expect_equal(get(icc_model = "oneway"), ref$ICC[1], tolerance = 1e-8)
+  expect_equal(get(icc_model = "random", icc_type = "consistency"), ref$ICC[3], tolerance = 1e-8)
 })

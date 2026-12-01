@@ -213,12 +213,17 @@ display_options <- function(a, opts, map) {
   if (all(names(map) == map)) return(opts)
   for (o in flatten_options(a$options)) {
     if (o$type %in% c("variables", "pick") && length(opts[[o$id]])) {
-      # También los componentes de las interacciones ("a \u00d7 b").
+      # También los componentes de las interacciones ("a \u00d7 b") y de las
+      # parejas de variables ("a \u2013 b").
       opts[[o$id]] <- vapply(as.character(opts[[o$id]]), function(x) {
-        parts <- strsplit(x, " \u00d7 ", fixed = TRUE)[[1]]
-        hit <- parts %in% names(map)
-        parts[hit] <- map[parts[hit]]
-        paste(parts, collapse = " \u00d7 ")
+        pairs <- strsplit(x, " \u2013 ", fixed = TRUE)[[1]]
+        pairs <- vapply(pairs, function(y) {
+          parts <- strsplit(y, " \u00d7 ", fixed = TRUE)[[1]]
+          hit <- parts %in% names(map)
+          parts[hit] <- map[parts[hit]]
+          paste(parts, collapse = " \u00d7 ")
+        }, "", USE.NAMES = FALSE)
+        paste(pairs, collapse = " \u2013 ")
       }, "", USE.NAMES = FALSE)
     } else if (o$type == "subscales" && length(opts[[o$id]])) {
       opts[[o$id]] <- lapply(opts[[o$id]], function(s) {

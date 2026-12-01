@@ -74,12 +74,14 @@ run_norms <- function(data, options, ctx) {
   scores <- list()
   for (v in options$scores) scores[[length(scores) + 1]] <- list(name = v, x = item_scores(data[[v]], ctx$dataset$vars[[v]]), source = v)
   sc <- NULL
+  range_txt <- character(0)
   if (length(options$items)) {
     items <- options$items
     if (length(items) < 2) return(results(error_message(T("Elige al menos dos \u00edtems.", "Choose at least two items."))))
     sc <- check_subscales(options$subscales, items, lang)
     if (!is.null(sc$error)) return(results(error_message(sc$error)))
     X <- item_matrix(data, items, ctx$dataset)
+    range_txt <- range_notes(X[stats::complete.cases(X), , drop = FALSE], options$scale_min, options$scale_max, options$reversed, lang)
     rng <- scale_range(X, options$scale_min, options$scale_max)
     if (length(options$reversed)) X <- reverse_items(X, options$reversed, rng[1], rng[2])
     if (sc$multi) for (su in sc$subs) scores[[length(scores) + 1]] <- list(name = su$name, x = rowSums(X[, su$items, drop = FALSE]),
@@ -171,6 +173,7 @@ run_norms <- function(data, options, ctx) {
                                          if (length(options$items) && length(options$reversed))
                                            T(paste0("\u00cdtems invertidos: ", paste(options$reversed, collapse = ", "), "."),
                                              paste0("Reversed items: ", paste(options$reversed, collapse = ", "), ".")),
+                                         range_txt,
                                          if (length(options$items)) T("Puntuaciones de los \u00edtems: suma, con los casos que responden a todos los \u00edtems de la escala.",
                                                                       "Item scores: sum, with cases answering every item of the scale.")))),
              out)

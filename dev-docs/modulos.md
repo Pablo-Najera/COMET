@@ -65,6 +65,10 @@ Etiquetas y textos admiten `*cursiva*`, `~subíndice~` y `^superíndice^`.
 
 Psicometría: `R/psychometrics.R` reúne lo común (puntuaciones de los ítems,
 inversos, `check_subscales()`, coeficientes de fiabilidad).
+Dimensionalidad: `R/dimensionality.R` (métodos) y `src/glasso.c` (lazo
+gráfico en C, por velocidad; `glasso_fit_r()` es la misma versión en R para
+comprobarla). Valores de referencia con EFAtools y EGAnet:
+`dev-docs/validacion/referencia_dimensionalidad.R`.
 
 Supuestos: `assumption_row()` y `assumption_table()` reúnen todos los
 contrastes de un análisis en una tabla con la nota común. El informe APA

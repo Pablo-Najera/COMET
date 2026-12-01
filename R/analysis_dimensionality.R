@@ -1,0 +1,326 @@
+# Análisis de la dimensionalidad ------------------------------------------------------------------
+#
+# Número de dimensiones (factores) de un conjunto de ítems según varios
+# métodos, con una tabla de resumen y el detalle de cada uno. Los métodos
+# están en dimensionality.R. Sin el criterio de Kaiser (decisión de Pablo).
+
+analysis_dimensionality <- function() {
+  L <- function(es, en) list(es = es, en = en)
+  comet_analysis(
+    id = "dimensionality", menu = "psychometrics", order = 2,
+    title = L("An\u00e1lisis de la dimensionalidad", "Dimensionality analysis"),
+    keywords = kw(c("numero de factores", "analisis paralelo", "empirical kaiser criterion", "map de velicer", "exploratory graph analysis",
+                    "ega", "bootega", "hull", "comparison data", "nest", "unidimensionalidad", "sedimentacion", "autovalores",
+                    "estructura interna", "redes"),
+                  c("number of factors", "parallel analysis", "empirical kaiser criterion", "velicer's map", "exploratory graph analysis",
+                    "ega", "bootega", "hull", "comparison data", "nest", "unidimensionality", "scree", "eigenvalues",
+                    "internal structure", "networks")),
+    options = list(
+      opt_section("variables",
+        opt_variables("items", L("\u00cdtems", "Items"), measures = c("continuous", "ordinal"))),
+      opt_section("initial",
+        opt_choice("cor_type", L("Correlaciones", "Correlations"),
+                   list(auto = L("Autom\u00e1ticas", "Automatic"), pearson = L("Pearson", "Pearson"),
+                        polychoric = L("Polic\u00f3ricas", "Polychoric")),
+                   help = L("Autom\u00e1ticas: polic\u00f3ricas si todos los \u00edtems tienen 7 categor\u00edas o menos; si no, Pearson.",
+                            "Automatic: polychoric if every item has 7 or fewer categories; otherwise, Pearson.")),
+        opt_number("max_dims", L("M\u00e1ximo de dimensiones que se eval\u00faan", "Maximum number of dimensions evaluated"), NA, min = 1, max = 50, step = 1,
+                   help = L("En blanco: 8 (o menos, si el n\u00famero de \u00edtems no permite tantos factores).",
+                            "Blank: 8 (or fewer, if the number of items does not allow that many factors).")),
+        opt_number("seed", L("Semilla (m\u00e9todos con simulaci\u00f3n)", "Seed (simulation-based methods)"), 1234, min = 1, max = 1e9, step = 1),
+        opt_report()),
+      opt_section("custom", label = L("M\u00e9todos", "Methods"), open = TRUE,
+        opt_checkbox("pa", L("An\u00e1lisis paralelo", "Parallel analysis"), TRUE),
+        opt_checkbox("map", L("MAP de Velicer", "Velicer's MAP"), TRUE),
+        opt_checkbox("ekc", L("Empirical Kaiser criterion", "Empirical Kaiser criterion"), TRUE),
+        opt_checkbox("hull", L("Hull", "Hull"), TRUE),
+        opt_checkbox("cd", L("Comparison data", "Comparison data"), FALSE),
+        opt_checkbox("nest", "NEST", FALSE),
+        opt_checkbox("ega", L("Exploratory graph analysis (EGA)", "Exploratory graph analysis (EGA)"), TRUE),
+        opt_checkbox("boot_ega", "bootEGA", FALSE),
+        opt_checkbox("details", L("Detalle de cada m\u00e9todo", "Details of each method"), FALSE)),
+      opt_section("custom", label = L("Opciones de los m\u00e9todos", "Method options"),
+        opt_group(L("An\u00e1lisis paralelo", "Parallel analysis"),
+          opt_choice("pa_base", L("Autovalores", "Eigenvalues"),
+                     list(components = L("De componentes (matriz de correlaciones)", "Of components (correlation matrix)"),
+                          factors = L("De factores (matriz reducida)", "Of factors (reduced matrix)"))),
+          opt_choice("pa_crit", L("Referencia", "Reference"),
+                     list(p95 = L("Percentil 95", "95th percentile"), mean = L("Media", "Mean"))),
+          opt_choice("pa_data", L("Datos de referencia", "Reference data"),
+                     list(permutation = L("Permutaciones de los datos", "Permutations of the data"),
+                          normal = L("Normales simulados", "Simulated normal"))),
+          opt_number("pa_reps", L("R\u00e9plicas", "Replications"), 100, min = 10, max = 10000, step = 10,
+                     help = L("M\u00e1s r\u00e9plicas dan una referencia m\u00e1s estable, pero tardan m\u00e1s (sobre todo con correlaciones polic\u00f3ricas).",
+                              "More replications give a more stable reference but take longer (especially with polychoric correlations)."))),
+        opt_group(L("Hull", "Hull"),
+          opt_choice("hull_fit", L("\u00cdndice de ajuste", "Fit index"),
+                     list(caf = L("CAF (ULS)", "CAF (ULS)"), cfi = L("CFI (ML)", "CFI (ML)")))),
+        opt_group(L("EGA y bootEGA", "EGA and bootEGA"),
+          opt_choice("ega_algorithm", L("Algoritmo de comunidades", "Community algorithm"),
+                     list(walktrap = "Walktrap", louvain = "Louvain")),
+          opt_choice("boot_type", L("Remuestreo de bootEGA", "bootEGA resampling"),
+                     list(parametric = L("Param\u00e9trico (normal)", "Parametric (normal)"), resampling = L("De los casos", "Of cases"))),
+          opt_number("boot_reps", L("R\u00e9plicas de bootEGA", "bootEGA replications"), 500, min = 10, max = 10000, step = 10))),
+      opt_section("plots",
+        opt_checkbox("plot_scree", L("Gr\u00e1fico de sedimentaci\u00f3n (con el an\u00e1lisis paralelo)", "Scree plot (with parallel analysis)"), TRUE),
+        opt_checkbox("plot_network", L("Red de EGA", "EGA network"), FALSE))
+    ),
+    run = run_dimensionality
+  )
+}
+
+run_dimensionality <- function(data, options, ctx) {
+  lang <- ctx$lang; s <- ctx$settings
+  T <- function(es, en) if (lang == "es") es else en
+  fnum <- function(x, d = s$decimals) format_number(x, d, lang)
+  items <- options$items
+  if (length(items) < 3) return(results(error_message(T("Elige al menos tres \u00edtems.", "Choose at least three items."))))
+  X <- item_matrix(data, items, ctx$dataset)
+  cc <- stats::complete.cases(X)
+  X <- X[cc, , drop = FALSE]
+  n <- nrow(X); p <- ncol(X)
+  if (n <= p) return(results(error_message(T("Hay menos casos completos que \u00edtems.", "There are fewer complete cases than items."))))
+  if (any(apply(X, 2, stats::sd) == 0)) return(results(error_message(T("Alg\u00fan \u00edtem no var\u00eda.", "Some item has no variance."))))
+
+  # Semilla fija (y se restaura el estado aleatorio al terminar).
+  old_seed <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv())
+  on.exit(if (is.null(old_seed)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
+  set.seed(options$seed)
+
+  type <- options$cor_type
+  if (type == "auto") type <- if (all(apply(X, 2, function(x) all(x == round(x)) && length(unique(x)) <= 7))) "polychoric" else "pearson"
+  R <- dim_cor(X, type)
+  dimnames(R) <- list(items, items)
+  pd <- min(eigen(R, symmetric = TRUE, only.values = TRUE)$values) > 0
+  if (!pd) R <- psych::cor.smooth(R)
+  max_m <- if (is.finite(options$max_dims)) options$max_dims else 8
+  max_m <- min(max_m, max(which(efa_df(p, 0:p) >= 0)) - 1, p - 1)
+  type_txt <- if (type == "polychoric") T("polic\u00f3ricas", "polychoric") else "Pearson"
+  out <- list(); summ <- list(); report <- character(0); details <- list(); plots <- list()
+  add <- function(method, k, crit) summ[[length(summ) + 1]] <<- data.frame(method = method, n = k, crit = crit, stringsAsFactors = FALSE)
+
+  pa <- NULL
+  if (isTRUE(options$pa) || isTRUE(options$hull) || isTRUE(options$plot_scree)) {
+    pa <- parallel_analysis(X, R, type, options$pa_base, options$pa_crit, options$pa_reps, options$pa_data)
+  }
+  if (isTRUE(options$pa)) {
+    add(T("An\u00e1lisis paralelo", "Parallel analysis"), pa$n,
+        paste0(if (options$pa_base == "components") T("Componentes", "Components") else T("Factores", "Factors"), ", ",
+               if (options$pa_crit == "p95") T("percentil 95", "95th percentile") else T("media", "mean"), ", ",
+               if (options$pa_data == "permutation") T("permutaciones", "permutations") else T("datos normales", "normal data"),
+               " (", options$pa_reps, T(" r\u00e9plicas)", " replications)")))
+    if (isTRUE(options$details)) {
+      k <- min(p, max_m + 2)
+      tb <- data.frame(dim = seq_len(k), obs = pa$obs[seq_len(k)], ref = pa$ref[seq_len(k)],
+                       keep = ifelse(seq_len(k) <= pa$n, "\u2713", ""))
+      attr(tb, "values") <- tb
+      details[[length(details) + 1]] <- result_table(tb, list(
+        res_col("dim", T("Dimensi\u00f3n", "Dimension"), "integer"), res_col("obs", T("Autovalor observado", "Observed eigenvalue"), "number"),
+        res_col("ref", if (options$pa_crit == "p95") T("Percentil 95", "95th percentile") else T("Media", "Mean"), "number"),
+        res_col("keep", T("Se retiene", "Retained"), "text")),
+        title = T("An\u00e1lisis paralelo", "Parallel analysis"),
+        notes = T("Se retienen las dimensiones hasta la primera cuyo autovalor observado no supera al de referencia.",
+                  "Dimensions are retained up to the first whose observed eigenvalue does not exceed the reference."))
+    }
+  }
+  if (isTRUE(options$map)) {
+    mp <- velicer_map(R)
+    add(T("MAP de Velicer (*r*\u00b2)", "Velicer's MAP (*r*\u00b2)"), mp$n2,
+        "Velicer (1976)")
+    add(T("MAP de Velicer (*r*\u2074)", "Velicer's MAP (*r*\u2074)"), mp$n4,
+        T("Velicer et al. (2000)", "Velicer et al. (2000)"))
+    if (isTRUE(options$details)) {
+      tb <- mp$table[mp$table$m <= max_m, ]
+      attr(tb, "values") <- tb
+      details[[length(details) + 1]] <- result_table(tb, list(
+        res_col("m", T("Componentes parcializados", "Components partialled out"), "integer"),
+        res_col("map2", "MAP (*r*\u00b2)", "number_nolead"), res_col("map4", "MAP (*r*\u2074)", "number_nolead")),
+        title = T("MAP de Velicer", "Velicer's MAP"), notes = T("N\u00famero de dimensiones: el que da el m\u00ednimo.", "Number of dimensions: the one giving the minimum."))
+    }
+  }
+  if (isTRUE(options$ekc)) {
+    ek <- ekc(R, n)
+    add(T("Empirical Kaiser criterion", "Empirical Kaiser criterion"), ek$n,
+        T("Braeken y van Assen (2017)", "Braeken and van Assen (2017)"))
+    if (isTRUE(options$details)) {
+      k <- min(p, max_m + 2)
+      tb <- data.frame(dim = seq_len(k), obs = ek$obs[seq_len(k)], ref = ek$ref[seq_len(k)], keep = ifelse(seq_len(k) <= ek$n, "\u2713", ""))
+      attr(tb, "values") <- tb
+      details[[length(details) + 1]] <- result_table(tb, list(
+        res_col("dim", T("Dimensi\u00f3n", "Dimension"), "integer"), res_col("obs", T("Autovalor", "Eigenvalue"), "number"),
+        res_col("ref", T("Referencia", "Reference"), "number"), res_col("keep", T("Se retiene", "Retained"), "text")),
+        title = "Empirical Kaiser criterion")
+    }
+  }
+  if (isTRUE(options$hull)) {
+    # Límite superior: análisis paralelo con factores más uno (el ya hecho, si
+    # es con factores; si no, uno rápido con datos normales).
+    pa_f <- if (!is.null(pa) && options$pa_base == "factors") pa$n else parallel_analysis(X, R, "pearson", "factors", "p95", 200, "normal")$n
+    up <- min(max(pa_f, 1) + 1, max_m)
+    if (up < 2) up <- min(2, max_m)
+    hl <- hull_method(R, n, up, options$hull_fit)
+    fit_lab <- if (options$hull_fit == "caf") "CAF" else "CFI"
+    add("Hull", hl$n, paste0(fit_lab, T(" (Lorenzo-Seva et al., 2011)", " (Lorenzo-Seva et al., 2011)")))
+    if (isTRUE(options$details)) {
+      tb <- hl$table
+      attr(tb, "values") <- tb
+      details[[length(details) + 1]] <- result_table(tb, list(
+        res_col("m", T("Factores", "Factors"), "integer"), res_col("f", fit_lab, "number_nolead"), res_col("df", T("gl", "df"), "integer"),
+        res_col("st", "*st*", "number")),
+        title = "Hull",
+        notes = T(paste0("Hasta ", up, " factores (los del an\u00e1lisis paralelo con factores m\u00e1s uno). *st*: cociente entre pendientes, solo en la frontera convexa."),
+                  paste0("Up to ", up, " factors (those from parallel analysis with factors plus one). *st*: ratio of slopes, only on the convex hull.")))
+    }
+  }
+  if (isTRUE(options$cd)) {
+    cd <- comparison_data(X, max_m)
+    add("Comparison data", cd$n, T("Ruscio y Roche (2012); \u03b1 = ,30", "Ruscio and Roche (2012); \u03b1 = .30"))
+    if (isTRUE(options$details)) {
+      tb <- cd$table
+      attr(tb, "values") <- tb
+      details[[length(details) + 1]] <- result_table(tb, list(
+        res_col("m", T("Factores", "Factors"), "integer"), res_col("rmsr", T("RMSR media de los autovalores", "Mean eigenvalue RMSR"), "number"),
+        res_col("p", T("*p* (frente a un factor menos)", "*p* (vs. one factor fewer)"), "p")),
+        title = "Comparison data",
+        notes = T("Con correlaciones de Pearson; 10 000 casos por poblaci\u00f3n y 500 muestras.", "With Pearson correlations; 10,000 cases per population and 500 samples."))
+    }
+  }
+  if (isTRUE(options$nest)) {
+    ne <- nest_method(R, n, max_m)
+    add("NEST", ne$n, T("Achim (2017); percentil 95", "Achim (2017); 95th percentile"))
+    if (isTRUE(options$details)) {
+      tb <- ne$table; tb$dim <- tb$m + 1
+      attr(tb, "values") <- tb
+      details[[length(details) + 1]] <- result_table(tb, list(
+        res_col("m", T("Factores del modelo", "Model factors"), "integer"), res_col("dim", T("Autovalor n.\u00ba", "Eigenvalue no."), "integer"),
+        res_col("eig", T("Observado", "Observed"), "number"), res_col("ref", T("Percentil 95", "95th percentile"), "number")),
+        title = "NEST", notes = T("1000 muestras normales simuladas del modelo factorial (ML) de cada fila.",
+                                  "1,000 simulated normal samples from the (ML) factor model of each row."))
+    }
+  }
+  eg <- NULL
+  if (isTRUE(options$ega) || isTRUE(options$boot_ega) || isTRUE(options$plot_network)) {
+    eg <- ega(R, n, options$ega_algorithm)
+  }
+  if (isTRUE(options$ega)) {
+    add("EGA", eg$n, paste0(T("Lazo gr\u00e1fico (EBIC) y ", "Graphical lasso (EBIC) and "), if (options$ega_algorithm == "walktrap") "walktrap" else "Louvain"))
+  }
+  bt <- NULL
+  if (isTRUE(options$boot_ega)) {
+    bt <- boot_ega(X, R, type, eg$membership, options$boot_reps, options$boot_type, options$ega_algorithm)
+    add("bootEGA", stats::median(bt$dims), T(paste0("Mediana de ", bt$reps, " r\u00e9plicas ", if (options$boot_type == "parametric") "param\u00e9tricas" else "de los casos"),
+                                             paste0("Median of ", bt$reps, if (options$boot_type == "parametric") " parametric" else " case", " replications")))
+  }
+
+  if (length(summ)) {
+    st <- do.call(rbind, summ)
+    attr(st, "values") <- st
+    out[[length(out) + 1]] <- result_table(st, list(
+      res_col("method", T("M\u00e9todo", "Method"), "text"), res_col("n", T("Dimensiones", "Dimensions"), "integer"),
+      res_col("crit", T("Detalles", "Details"), "text")),
+      title = T("N\u00famero de dimensiones", "Number of dimensions"),
+      notes = c(T(sprintf("*N* = %d; %d \u00edtems; correlaciones %s.", n, p, type_txt), sprintf("*N* = %d; %d items; %s correlations.", n, p, type_txt)),
+                if (any(!cc)) T(sprintf("Se excluyen %d casos con alg\u00fan valor perdido.", sum(!cc)), sprintf("%d cases with any missing value are excluded.", sum(!cc))),
+                if (!pd) T("La matriz de correlaciones no era definida positiva y se suaviz\u00f3 (psych::cor.smooth).",
+                           "The correlation matrix was not positive definite and was smoothed (psych::cor.smooth)."),
+                if (any(c(isTRUE(options$cd), isTRUE(options$nest))) && type == "polychoric")
+                  T("Comparison data y NEST usan correlaciones de Pearson en sus simulaciones.", "Comparison data and NEST use Pearson correlations in their simulations."),
+                T(sprintf("Semilla: %s.", format(options$seed, scientific = FALSE)), sprintf("Seed: %s.", format(options$seed, scientific = FALSE)))))
+    report <- c(report, paste0(T("N\u00famero de dimensiones: ", "Number of dimensions: "),
+                               paste(paste0(gsub("[*]", "", st$method), " = ", st$n), collapse = "; "), "."))
+  } else {
+    out[[length(out) + 1]] <- note(T("Elige alg\u00fan m\u00e9todo.", "Choose some method."))
+  }
+  if (!is.null(eg) && isTRUE(options$ega)) {
+    et <- data.frame(item = items, dim = ifelse(is.na(eg$membership), "\u2014", as.character(eg$membership)), stringsAsFactors = FALSE)
+    if (!is.null(bt)) et$stab <- bt$stability
+    attr(et, "values") <- et
+    out[[length(out) + 1]] <- result_table(et, c(list(res_col("item", T("\u00cdtem", "Item"), "text"), res_col("dim", T("Dimensi\u00f3n", "Dimension"), "text")),
+      if (!is.null(bt)) list(res_col("stab", T("Estabilidad (bootEGA)", "Stability (bootEGA)"), "number_nolead"))),
+      title = T("Dimensiones de EGA", "EGA dimensions"),
+      notes = c(if (eg$unidimensional) T("La comprobaci\u00f3n de unidimensionalidad (Louvain sobre las correlaciones) indica una sola dimensi\u00f3n.",
+                                         "The unidimensionality check (Louvain on the correlations) indicates a single dimension."),
+                if (anyNA(eg$membership)) T("\u2014: \u00edtem sin conexiones en la red.", "\u2014: item with no connections in the network."),
+                if (!is.null(bt)) T("Estabilidad: proporci\u00f3n de r\u00e9plicas en que el \u00edtem queda en su dimensi\u00f3n de EGA.",
+                                    "Stability: proportion of replications in which the item falls in its EGA dimension."),
+                T(paste0("Red: lazo gr\u00e1fico elegido por EBIC (\u03b3 = ", format_number(.5, 1, lang), ", \u03bb = ", fnum(eg$lambda, 3), ")."),
+                  paste0("Network: graphical lasso chosen by EBIC (\u03b3 = 0.5, \u03bb = ", fnum(eg$lambda, 3), ")."))))
+  }
+  if (!is.null(bt)) {
+    tb <- as.data.frame(table(bt$dims), stringsAsFactors = FALSE)
+    names(tb) <- c("dims", "freq")
+    tb$pct <- 100 * tb$freq / bt$reps
+    attr(tb, "values") <- tb
+    q <- stats::quantile(bt$dims, c(.025, .975), names = FALSE)
+    out[[length(out) + 1]] <- result_table(tb, list(
+      res_col("dims", T("Dimensiones", "Dimensions"), "text"), res_col("freq", T("Frecuencia", "Frequency"), "integer"),
+      res_col("pct", "%", "percent")),
+      title = T("Dimensiones en las r\u00e9plicas de bootEGA", "Dimensions across bootEGA replications"),
+      notes = T(sprintf("%d r\u00e9plicas; mediana = %s; percentiles 2,5 y 97,5: %s y %s.", bt$reps, fnum(stats::median(bt$dims), 0), fnum(q[1], 0), fnum(q[2], 0)),
+                sprintf("%d replications; median = %s; 2.5th and 97.5th percentiles: %s and %s.", bt$reps, fnum(stats::median(bt$dims), 0), fnum(q[1], 0), fnum(q[2], 0))))
+  }
+  out <- c(out, details)
+  out[[length(out) + 1]] <- apa_report(report)
+
+  # Gráficos
+  if (isTRUE(options$plot_scree)) {
+    k <- min(p, max(max_m + 2, 6))
+    df <- data.frame(dim = rep(seq_len(k), 2), value = c(pa$obs[seq_len(k)], pa$ref[seq_len(k)]),
+                     serie = rep(c(T("Observados", "Observed"), T("An\u00e1lisis paralelo", "Parallel analysis")), each = k))
+    df$serie <- factor(df$serie, levels = unique(df$serie))
+    pl <- ggplot2::ggplot(df, ggplot2::aes(x = .data$dim, y = .data$value, linetype = .data$serie, shape = .data$serie)) +
+      ggplot2::geom_line() + ggplot2::geom_point(fill = "white", size = 2.2) +
+      ggplot2::scale_shape_manual(values = c(16, 21)) + ggplot2::scale_linetype_manual(values = c("solid", "dashed")) +
+      ggplot2::scale_x_continuous(breaks = seq_len(k)) + ggplot2::scale_y_continuous(labels = axis_labels(lang)) +
+      ggplot2::labs(x = T("Dimensi\u00f3n", "Dimension"), y = T("Autovalor", "Eigenvalue"), linetype = NULL, shape = NULL) +
+      theme_apa() + ggplot2::theme(legend.position = c(.98, .98), legend.justification = c(1, 1))
+    plots[[length(plots) + 1]] <- result_plot(pl, title = T("Gr\u00e1fico de sedimentaci\u00f3n", "Scree plot"), width = 5.5, height = 3.8)
+  }
+  if (isTRUE(options$plot_network) && !is.null(eg)) plots[[length(plots) + 1]] <- ega_plot(eg, items, lang)
+  do.call(results, c(out, plots))
+}
+
+# Disposición de Fruchterman y Reingold (1991) para dibujar la red.
+fr_layout <- function(A, iter = 500) {
+  n <- ncol(A)
+  ang <- 2 * pi * (seq_len(n) - 1) / n
+  pos <- cbind(cos(ang), sin(ang))
+  k <- sqrt(4 / n)
+  temp <- .2
+  for (it in seq_len(iter)) {
+    d <- as.matrix(stats::dist(pos)) + 1e-9
+    dx <- outer(pos[, 1], pos[, 1], "-"); dy <- outer(pos[, 2], pos[, 2], "-")
+    rep_f <- k^2 / d; att <- A * d^2 / k
+    f <- (rep_f - att) / d
+    diag(f) <- 0
+    disp <- cbind(rowSums(f * dx), rowSums(f * dy))
+    len <- sqrt(rowSums(disp^2)) + 1e-9
+    pos <- pos + disp / len * pmin(len, temp)
+    temp <- temp * .99
+  }
+  pos
+}
+
+ega_plot <- function(eg, items, lang) {
+  T <- function(es, en) if (lang == "es") es else en
+  W <- eg$network
+  A <- abs(W)
+  pos <- fr_layout(A / max(c(A, 1e-9)))
+  ed <- which(upper.tri(W) & W != 0, arr.ind = TRUE)
+  edges <- data.frame(x = pos[ed[, 1], 1], y = pos[ed[, 1], 2], xend = pos[ed[, 2], 1], yend = pos[ed[, 2], 2],
+                      w = abs(W[ed]), sign = ifelse(W[ed] > 0, "+", "\u2212"))
+  memb <- ifelse(is.na(eg$membership), "\u2014", as.character(eg$membership))
+  nodes <- data.frame(x = pos[, 1], y = pos[, 2], item = items, dim = factor(memb))
+  pal <- c("#c9a227", "#5b8db8", "#b4574b", "#6a9a5b", "#8a6bb0", "#c47f3d", "#4f9e9e", "#9e9e4f", "#b06b8a", "#7a7a7a")
+  pl <- ggplot2::ggplot() +
+    ggplot2::geom_segment(data = edges, ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend, yend = .data$yend,
+                                                     linewidth = .data$w, colour = .data$sign), alpha = .8) +
+    ggplot2::scale_colour_manual(values = c("+" = "#3b6ea5", "\u2212" = "#b4574b"), guide = "none") +
+    ggplot2::scale_linewidth(range = c(.3, 2.5), guide = "none") +
+    ggplot2::geom_point(data = nodes, ggplot2::aes(x = .data$x, y = .data$y, fill = .data$dim), shape = 21, size = 9, colour = "black") +
+    ggplot2::scale_fill_manual(values = rep(pal, length.out = nlevels(nodes$dim)), name = T("Dimensi\u00f3n", "Dimension")) +
+    ggplot2::geom_text(data = nodes, ggplot2::aes(x = .data$x, y = .data$y, label = .data$item), size = 2.6) +
+    ggplot2::coord_equal(clip = "off") + ggplot2::theme_void() +
+    ggplot2::theme(legend.position = "right", plot.margin = ggplot2::margin(10, 10, 10, 10))
+  result_plot(pl, title = T("Red de EGA", "EGA network"), width = 6, height = 5)
+}

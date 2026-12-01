@@ -22,16 +22,18 @@ analysis_agreement <- function() {
   L <- function(es, en) list(es = es, en = en)
   comet_analysis(
     id = "agreement", menu = "psychometrics", order = 6,
-    title = L("Acuerdo entre jueces", "Inter-rater agreement"),
+    title = L("Acuerdo entre jueces y fiabilidad test-retest", "Inter-rater agreement and test-retest reliability"),
     keywords = kw(c("kappa de cohen", "kappa ponderada", "kappa de fleiss", "alfa de krippendorff", "correlacion intraclase", "cci", "icc",
-                    "concordancia", "test-retest", "w de kendall", "porcentaje de acuerdo", "evaluadores", "codificadores"),
+                    "concordancia", "test-retest", "fiabilidad test-retest", "estabilidad temporal", "w de kendall", "porcentaje de acuerdo", "evaluadores", "codificadores"),
                   c("cohen's kappa", "weighted kappa", "fleiss' kappa", "krippendorff's alpha", "intraclass correlation", "icc",
-                    "concordance", "test-retest", "kendall's w", "percent agreement", "raters", "coders")),
+                    "concordance", "test-retest", "test-retest reliability", "temporal stability", "kendall's w", "percent agreement", "raters", "coders")),
     options = list(
       opt_section("variables",
-        opt_variables("raters", L("Jueces", "Raters"), measures = c("nominal", "ordinal", "continuous"),
-                      help = L("Una variable por juez; cada caso es un objeto calificado.",
-                               "One variable per rater; each case is a rated object."))),
+        opt_variables("raters", L("Jueces u ocasiones", "Raters or occasions"), measures = c("nominal", "ordinal", "continuous"),
+                      help = L(paste("Una variable por juez (acuerdo entre jueces) o por ocasi\u00f3n de medida (test-retest, p. ej., la",
+                                     "puntuaci\u00f3n total de una escala en dos momentos); cada caso es un objeto o persona."),
+                               paste("One variable per rater (inter-rater agreement) or per measurement occasion (test-retest, e.g., a",
+                                     "scale's total score at two time points); each case is an object or person.")))),
       opt_section("initial",
         opt_choice("level", L("Nivel de medida de las calificaciones", "Level of measurement of the ratings"),
                    list(nominal = L("Nominal", "Nominal"), ordinal = L("Ordinal", "Ordinal"),
@@ -49,6 +51,21 @@ analysis_agreement <- function() {
           opt_checkbox("kripp", L("Alfa de Krippendorff", "Krippendorff's alpha"), FALSE)),
         opt_group(L("Puntuaciones", "Scores"),
           opt_checkbox("icc", L("Correlaci\u00f3n intraclase (CCI)", "Intraclass correlation (ICC)"), FALSE),
+          opt_choice("icc_model", L("Modelo del CCI", "ICC model"),
+                     list(random = L("Dos factores, aleatorios", "Two-way random"), mixed = L("Dos factores, mixtos", "Two-way mixed"),
+                          oneway = L("Un factor, aleatorio", "One-way random")),
+                     help = L(paste("Aleatorios: los jueces u ocasiones son una muestra de los posibles; mixtos: son los \u00fanicos de inter\u00e9s;",
+                                    "un factor: cada objeto lo califican jueces distintos."),
+                              paste("Random: raters or occasions are a sample of the possible ones; mixed: they are the only ones of interest;",
+                                    "one-way: each object is rated by different raters."))),
+          opt_choice("icc_type", L("Tipo del CCI", "ICC type"),
+                     list(agreement = L("Acuerdo absoluto", "Absolute agreement"), consistency = L("Consistencia", "Consistency")),
+                     help = L("Acuerdo absoluto: tambi\u00e9n cuentan las diferencias de nivel entre jueces u ocasiones; consistencia: no.",
+                              "Absolute agreement: differences in level between raters or occasions also count; consistency: they do not.")),
+          opt_choice("icc_unit", L("Unidad del CCI", "ICC unit"),
+                     list(single = L("Medidas individuales", "Single measures"), average = L("Medidas promedio", "Average measures")),
+                     help = L("Individuales: fiabilidad de un juez u ocasi\u00f3n; promedio: de la media de todos.",
+                              "Single: reliability of one rater or occasion; average: of the mean of all.")),
           opt_checkbox("kendall", L("*W* de Kendall", "Kendall's *W*"), FALSE)))
     ),
     run = run_agreement
@@ -312,13 +329,18 @@ run_agreement <- function(data, options, ctx) {
       out[[length(out) + 1]] <- note(T("La correlaci\u00f3n intraclase necesita calificaciones ordinales o cuantitativas.",
                                        "The intraclass correlation needs ordinal or quantitative ratings."))
     } else {
-      ic <- icc_forms(Xn, level)
-      ic$label <- c(T("Un factor, medidas individuales (CCI1)", "One-way, single measures (ICC1)"),
-                    T("Dos factores aleatorios, acuerdo absoluto, individuales (CCI2)", "Two-way random, absolute agreement, single (ICC2)"),
-                    T("Dos factores mixtos, consistencia, individuales (CCI3)", "Two-way mixed, consistency, single (ICC3)"),
-                    T("Un factor, medidas promedio (CCI1k)", "One-way, average measures (ICC1k)"),
-                    T("Dos factores aleatorios, acuerdo absoluto, promedio (CCI2k)", "Two-way random, absolute agreement, average (ICC2k)"),
-                    T("Dos factores mixtos, consistencia, promedio (CCI3k)", "Two-way mixed, consistency, average (ICC3k)"))
+      forms <- icc_forms(Xn, level)
+      model <- options$icc_model; type <- if (model == "oneway") "agreement" else options$icc_type
+      avg <- options$icc_unit == "average"
+      form <- paste0(if (model == "oneway") "ICC1" else if (type == "agreement") "ICC2" else "ICC3", if (avg) "k" else "")
+      ic <- forms[forms$form == form, , drop = FALSE]
+      mw <- paste0(T("CCI", "ICC"), "(", if (model == "oneway") "" else if (type == "agreement") "A," else "C,", if (avg) "*k*" else "1", ")")
+      model_txt <- c(random = T("dos factores aleatorios", "two-way random"), mixed = T("dos factores mixtos", "two-way mixed"),
+                     oneway = T("un factor aleatorio", "one-way random"))[[model]]
+      type_txt <- if (model == "oneway") NULL else if (type == "agreement") T("acuerdo absoluto", "absolute agreement") else T("consistencia", "consistency")
+      unit_txt <- if (avg) T("medidas promedio", "average measures") else T("medidas individuales", "single measures")
+      desc <- paste(c(model_txt, type_txt, unit_txt), collapse = ", ")
+      ic$label <- paste0(mw, ": ", desc)
       attr(ic, "values") <- ic
       ic$ci_txt <- mapply(citxt, ic$low, ic$high)
       out[[length(out) + 1]] <- result_table(ic, list(
@@ -326,12 +348,18 @@ run_agreement <- function(data, options, ctx) {
         res_col("F", "*F*", "number"), res_col("df1", T("gl~1~", "df~1~"), "integer"), res_col("df2", T("gl~2~", "df~2~"), "integer"),
         res_col("p", "*p*", "p")),
         title = T("Correlaci\u00f3n intraclase", "Intraclass correlation"),
-        notes = T(sprintf("*n* = %d objetos y %d jueces. Formas de Shrout y Fleiss (1979); IC de McGraw y Wong (1996).", nc, m),
-                  sprintf("*n* = %d objects and %d raters. Shrout and Fleiss (1979) forms; McGraw and Wong (1996) CIs.", nc, m)))
-      report <- c(report, paste0(T("CCI (dos factores aleatorios, acuerdo absoluto, medidas individuales) = ",
-                                   "ICC (two-way random, absolute agreement, single measures) = "), fnum(ic$icc[2]), ", ",
+        notes = c(T(sprintf("*n* = %d objetos y %d jueces u ocasiones. Notaci\u00f3n e IC de McGraw y Wong (1996).", nc, m),
+                    sprintf("*n* = %d objects and %d raters or occasions. McGraw and Wong (1996) notation and CIs.", nc, m)),
+                  if (model == "oneway" && options$icc_type == "consistency")
+                    T("Con un factor solo hay acuerdo absoluto.", "With one-way, there is only absolute agreement."),
+                  if (model != "oneway") T("Los modelos aleatorio y mixto dan el mismo valor; cambia a qu\u00e9 jueces u ocasiones se generaliza.",
+                                           "Random and mixed models give the same value; what changes is the raters or occasions generalized to."),
+                  T("*F*: contraste de CCI = 0.", "*F*: test of ICC = 0.")))
+      report <- c(report, paste0(gsub("\\*", "", mw), " (", desc, ") = ", fnum(ic$icc), ", ",
                                  T(paste0("IC ", lvl_txt, " % "), paste0(lvl_txt, "% CI ")),
-                                 format_ci(ic$low[2], ic$high[2], s$decimals, lang, leading_zero = FALSE), "."))
+                                 format_ci(ic$low, ic$high, s$decimals, lang, leading_zero = FALSE),
+                                 ", *F*(", ic$df1, ", ", format_number(ic$df2, 0, lang), ") = ", format_number(ic$F, s$decimals, lang),
+                                 ", *p* ", p_text(ic$p, s), "."))
     }
   }
   if (!length(out)) out <- list(note(T("Elige alg\u00fan coeficiente.", "Choose some coefficient.")))

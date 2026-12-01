@@ -45,11 +45,7 @@ catalog <- function() {
 
     # Psicometría
     analysis_items(),
-    planned("dimensionality", ttl("An\u00e1lisis de la dimensionalidad", "Dimensionality analysis"), "psychometrics", order = 2,
-            kw(c("numero de factores", "analisis paralelo", "empirical kaiser criterion", "map de velicer", "exploratory graph analysis",
-                 "ega", "bootega", "hull", "comparison data", "nest", "unidimensionalidad", "unico", "ecv", "mireal"),
-               c("number of factors", "parallel analysis", "empirical kaiser criterion", "velicer's map", "exploratory graph analysis",
-                 "ega", "bootega", "hull", "comparison data", "nest", "unidimensionality", "unico", "ecv", "mireal"))),
+    analysis_dimensionality(),
     planned("factor", ttl("An\u00e1lisis factorial", "Factor analysis"), "psychometrics", order = 3,
             kw(c("exploratorio", "confirmatorio", "afe", "afc", "esem", "bifactor", "segundo orden", "cargas factoriales", "kmo",
                  "bartlett", "rotacion", "oblimin", "geomin", "promin", "varimax", "procrustes", "invarianza", "multigrupo",
@@ -57,7 +53,6 @@ catalog <- function() {
                c("exploratory", "confirmatory", "efa", "cfa", "esem", "bifactor", "second order", "factor loadings", "kmo",
                  "bartlett", "rotation", "oblimin", "geomin", "promin", "varimax", "procrustes", "invariance", "multigroup",
                  "modification indices", "fdi", "determinacy", "omega", "ecfa", "bootfa", "haberman", "internal structure", "validity"))),
-    analysis_reliability(),
     analysis_norms(),
     analysis_agreement(),
 

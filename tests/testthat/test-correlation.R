@@ -72,3 +72,31 @@ test_that("la nota de significaci\u00f3n muestra los asteriscos", {
   html <- as.character(markup("\\* *p* < ,05. \\*\\* *p* < ,01. \\*\\*\\* *p* < ,001."))
   expect_equal(html, "* <em>p</em> &lt; ,05. ** <em>p</em> &lt; ,01. *** <em>p</em> &lt; ,001.")
 })
+
+test_that("poliserial y biserial (Olsson et al., 1982) y comparación de correlaciones", {
+  set.seed(3); z <- MASS::mvrnorm(500, c(0, 0), matrix(c(1, .5, .5, 1), 2))
+  x <- z[, 1]; y <- cut(z[, 2], c(-Inf, -.5, .3, 1, Inf), labels = FALSE); d <- as.numeric(z[, 2] > .2)
+  expect_equal(polyserial_adhoc(x, y), psych::polyserial(matrix(x), matrix(y))[1, 1], tolerance = 1e-8)
+  p <- mean(d)
+  expect_equal(polyserial_adhoc(x, d), cor(x, d) * sqrt(p * (1 - p)) / dnorm(qnorm(p)), tolerance = 1e-8)
+  # Dos grupos: la χ² de homogeneidad es z² de la diferencia de Fisher (= psych::r.test).
+  h <- cor_homogeneity(c(.5, .3), c(100, 120))
+  expect_equal(sqrt(h[["chisq"]]), psych::r.test(100, .5, .3, n2 = 120)$z, tolerance = 1e-8)
+  ds <- example_dataset()
+  r <- run_analysis("correlation", ds, list(vars = c("satisfaccion", "edad", "ansiedad_pre", "ansiedad_post"), compare_group = "grupo",
+                                            compare_pairs = c("edad – ansiedad_pre", "satisfaccion – edad", "ansiedad_pre – ansiedad_post")))
+  titles <- vapply(r$items, function(i) if (is.null(i$title)) "" else localize(i$title), "")
+  g <- attr(r$items[[which(startsWith(titles, "Comparación de correlaciones entre"))]]$data, "values")
+  d0 <- analysis_data(ds)
+  a <- d0[d0$grupo == "Control", ]; b <- d0[d0$grupo != "Control", ]
+  ok <- function(x, y) !is.na(x) & !is.na(y)
+  ra <- cor(a$edad, a$ansiedad_pre, use = "complete.obs"); rb <- cor(b$edad, b$ansiedad_pre, use = "complete.obs")
+  ref <- psych::r.test(sum(ok(a$edad, a$ansiedad_pre)), ra, rb, n2 = sum(ok(b$edad, b$ansiedad_pre)))
+  expect_equal(g$p[g$pair == "edad – ansiedad_pre"], ref$p, tolerance = 1e-8)
+  m <- attr(r$items[[which(titles == "Comparación de correlaciones (misma muestra)")]]$data, "values")
+  expect_equal(m$method, c("Williams", "Williams", "Steiger"))
+  X <- na.omit(d0[c("satisfaccion", "edad", "ansiedad_pre")]); X$satisfaccion <- as.numeric(X$satisfaccion)
+  R <- cor(X)
+  w <- psych::r.test(nrow(X), r12 = R["edad", "ansiedad_pre"], r13 = R["edad", "satisfaccion"], r23 = R["ansiedad_pre", "satisfaccion"])
+  expect_equal(m$p[1], w$p, tolerance = 1e-8)
+})

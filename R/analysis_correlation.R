@@ -14,7 +14,14 @@
 #   (igual que la t del coeficiente en la regresión).
 # - Policórica/tetracórica: psych::polychoric (estimación en dos pasos):
 #   umbrales (τ) a partir de las proporciones marginales y ρ por máxima
-#   verosimilitud dados los umbrales.
+#   verosimilitud dados los umbrales. Poliserial (cuantitativa con ordinal)
+#   y biserial (con dicotómica): estimador de Olsson, Drasgow y Dorans
+#   (1982), r · DT(y) / Σ φ(τ), como psych::polyserial; con dos categorías
+#   es la biserial clásica.
+# - Comparación de correlaciones (Pearson): entre grupos independientes, z
+#   de Fisher (dos grupos) o χ² de homogeneidad Σ (n − 3)(z − z̄)² con
+#   gl = grupos − 1; en la misma muestra, t de Williams si comparten una
+#   variable y Z de Steiger (1980) si no (como psych::r.test).
 # - Covarianzas: stats::cov (n − 1), con los mismos casos que las
 #   correlaciones.
 # - Normalidad multivariante de Mardia (asimetría chi-cuadrado y curtosis z),
@@ -26,10 +33,10 @@ analysis_correlation <- function() {
     id = "correlation", menu = "regression", order = 1,
     title = L("Correlaci\u00f3n", "Correlation"),
     keywords = kw(c("pearson", "spearman", "rho", "tau de kendall", "matriz de correlaciones", "correlacion parcial",
-                    "policorica", "tetracorica", "asociacion entre variables", "relacion lineal", "mardia",
+                    "policorica", "tetracorica", "poliserial", "biserial", "comparar correlaciones", "steiger", "williams", "asociacion entre variables", "relacion lineal", "mardia",
                     "normalidad multivariante", "mapa de calor", "matriz de dispersion"),
                   c("pearson", "spearman", "rho", "kendall's tau", "correlation matrix", "partial correlation",
-                    "polychoric", "tetrachoric", "association between variables", "linear relationship", "mardia",
+                    "polychoric", "tetrachoric", "polyserial", "biserial", "compare correlations", "steiger", "williams", "association between variables", "linear relationship", "mardia",
                     "multivariate normality", "heatmap", "scatterplot matrix")),
     options = list(
       opt_section("variables",
@@ -37,7 +44,11 @@ analysis_correlation <- function() {
                       help = L("Las nominales solo pueden ser dicot\u00f3micas (dos categor\u00edas).",
                                "Nominal variables must be dichotomous (two categories).")),
         opt_variables("partial", L("Controlar por (correlaciones parciales)", "Control for (partial correlations)"),
-                      measures = c("continuous", "ordinal"), required = FALSE)
+                      measures = c("continuous", "ordinal"), required = FALSE),
+        opt_variables("compare_group", L("Comparar las correlaciones entre los grupos de", "Compare correlations across the groups of"),
+                      measures = c("nominal", "ordinal"), multiple = FALSE, required = FALSE,
+                      help = L("Contrasta si cada correlaci\u00f3n de Pearson es igual en todos los grupos (muestras independientes).",
+                               "Tests whether each Pearson correlation is equal in all groups (independent samples)."))
       ),
       opt_section("initial",
         opt_choice("layout", L("Presentaci\u00f3n", "Layout"),
@@ -63,8 +74,14 @@ analysis_correlation <- function() {
           opt_checkbox("pearson", "Pearson", TRUE),
           opt_checkbox("spearman", "Spearman", FALSE),
           opt_checkbox("kendall", L("Tau-b de Kendall", "Kendall's tau-b"), FALSE),
-          opt_checkbox("polychoric", L("Polic\u00f3rica / tetrac\u00f3rica (ordinales y dicot\u00f3micas)",
-                                       "Polychoric / tetrachoric (ordinal and dichotomous)"), FALSE)
+          opt_checkbox("polychoric", L("Polic\u00f3rica, tetrac\u00f3rica, poliserial y biserial",
+                                       "Polychoric, tetrachoric, polyserial and biserial"), FALSE,
+                       help = L(paste("Correlaciones entre las variables latentes normales que se suponen detr\u00e1s de las ordinales y",
+                                      "dicot\u00f3micas: polic\u00f3rica (ordinal con ordinal), tetrac\u00f3rica (dicot\u00f3mica con dicot\u00f3mica),",
+                                      "poliserial (cuantitativa con ordinal) y biserial (cuantitativa con dicot\u00f3mica)."),
+                                paste("Correlations between the normal latent variables assumed to underlie ordinal and dichotomous",
+                                      "variables: polychoric (ordinal with ordinal), tetrachoric (dichotomous with dichotomous),",
+                                      "polyserial (quantitative with ordinal) and biserial (quantitative with dichotomous).")))
         )
       ),
       opt_section("advanced",
@@ -75,6 +92,19 @@ analysis_correlation <- function() {
         opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE),
         opt_checkbox("covariance", L("Matriz de covarianzas", "Covariance matrix"), FALSE)
       ),
+      opt_section("custom", label = L("Comparaci\u00f3n de correlaciones", "Comparing correlations"),
+        opt_pick("compare_pairs", L("Comparar entre s\u00ed estas correlaciones (misma muestra)", "Compare these correlations with each other (same sample)"),
+                 of = "vars", choices = function(values) {
+                   v <- as.character(values$vars)
+                   if (length(v) < 3) return(character(0))
+                   cb <- utils::combn(v, 2)
+                   paste(cb[1, ], cb[2, ], sep = " \u2013 ")
+                 },
+                 placeholder = L("Elige dos o m\u00e1s correlaciones\u2026", "Choose two or more correlations\u2026"),
+                 help = L(paste("Se compara cada pareja de las correlaciones de Pearson elegidas: t de Williams si comparten una variable;",
+                                "Z de Steiger si no. Se necesitan al menos tres variables."),
+                          paste("Each pair of the chosen Pearson correlations is compared: Williams' t if they share a variable;",
+                                "Steiger's Z otherwise. At least three variables are needed.")))),
       opt_section("plots",
         opt_checkbox("plot_scatter", L("Matriz de diagramas de dispersi\u00f3n", "Scatterplot matrix"), FALSE),
         opt_checkbox("plot_heatmap", L("Mapa de calor", "Heatmap"), FALSE)
@@ -115,6 +145,25 @@ cor_pair <- function(x, y, Z = NULL, method = "pearson", alternative = "two.side
   ci <- tanh(atanh(r) + c(-1, 1) * stats::qnorm((1 + lv) / 2) * se)
   ci <- limit_ci(ci, alternative, -1, 1)
   c(r = r, n = n, p = p, low = ci[1], high = ci[2], df = n - 2 - k)
+}
+
+# Poliserial (biserial con dos categorías): estimador de Olsson, Drasgow y
+# Dorans (1982), como psych::polyserial.
+polyserial_adhoc <- function(x, y) {
+  ok <- !is.na(x) & !is.na(y)
+  x <- x[ok]; y <- y[ok]
+  n <- length(y)
+  y <- as.numeric(factor(y))
+  tau <- stats::qnorm(cumsum(table(y)) / n)
+  tau <- tau[-length(tau)]
+  stats::cor(x, y) * sqrt(stats::var(y) * (n - 1) / n) / sum(stats::dnorm(tau))
+}
+
+# χ² de homogeneidad de correlaciones independientes (Fisher).
+cor_homogeneity <- function(r, n) {
+  z <- atanh(r); w <- n - 3
+  chi <- sum(w * (z - sum(w * z) / sum(w))^2)
+  c(chisq = chi, df = length(r) - 1, p = stats::pchisq(chi, length(r) - 1, lower.tail = FALSE))
 }
 
 mardia_test <- function(X) {
@@ -279,44 +328,71 @@ run_correlation <- function(data, options, ctx) {
       notes = c(miss_note, if (isTRUE(options$es_ci)) T("Entre corchetes, IC.", "In brackets, CI."), ci_note, alt_note, flag_note))
   }
 
-  # Policóricas
+  # Policóricas, tetracóricas, poliseriales y biseriales
   if (isTRUE(options$polychoric)) {
     ord <- vars[vapply(vars, function(v) is.factor(data[[v]]), TRUE)]
-    skipped <- setdiff(vars, ord)
-    if (length(ord) < 2) {
-      items[[length(items) + 1]] <- note(T("Las correlaciones polic\u00f3ricas necesitan al menos dos variables ordinales o dicot\u00f3micas.",
-                                          "Polychoric correlations need at least two ordinal or dichotomous variables."))
+    cont <- setdiff(vars, ord)
+    if (!length(ord)) {
+      items[[length(items) + 1]] <- note(T("Las correlaciones polic\u00f3ricas y poliseriales necesitan alguna variable ordinal o dicot\u00f3mica.",
+                                          "Polychoric and polyserial correlations need some ordinal or dichotomous variable."))
     } else {
-      X <- stats::na.omit(num[ord])
-      pcl <- tryCatch(suppressWarnings(suppressMessages(psych::polychoric(X, correct = 0, progress = FALSE))),
-                      error = function(e) NULL)
-      pc <- if (!is.null(pcl)) pcl$rho
-      if (is.null(pc)) {
+      X <- stats::na.omit(num[vars])
+      pcl <- if (length(ord) >= 2) tryCatch(suppressWarnings(suppressMessages(psych::polychoric(X[ord], correct = 0, progress = FALSE))),
+                                            error = function(e) NULL)
+      if (length(ord) >= 2 && is.null(pcl)) {
         items[[length(items) + 1]] <- error_message(T("No se pudieron estimar las correlaciones polic\u00f3ricas.",
                                                       "Polychoric correlations could not be estimated."))
       } else {
-        k <- length(ord)
-        tab <- data.frame(variable = paste0(seq_len(k), ". ", ord), stringsAsFactors = FALSE)
+        k <- length(vars)
+        pc <- diag(k); dimnames(pc) <- list(vars, vars)
+        ncat <- vapply(vars, function(v) length(unique(X[[v]])), 0)
+        for (i in 2:k) for (j in seq_len(i - 1)) {
+          a <- vars[i]; b <- vars[j]
+          pc[i, j] <- pc[j, i] <- if (a %in% ord && b %in% ord) pcl$rho[a, b]
+            else if (a %in% cont && b %in% cont) stats::cor(X[[a]], X[[b]])
+            else if (a %in% cont) polyserial_adhoc(X[[a]], X[[b]]) else polyserial_adhoc(X[[b]], X[[a]])
+        }
+        tab <- data.frame(variable = paste0(seq_len(k), ". ", vars), stringsAsFactors = FALSE)
         for (j in seq_len(k - 1)) tab[[paste0("c", j)]] <- lapply(seq_len(k), function(i)
           if (i == j) "\u2014" else if (j > i) "" else format_number(pc[i, j], s$decimals, lang, leading_zero = FALSE))
         attr(tab, "values") <- pc
+        dich <- ord[ncat[ord] == 2]
+        kinds <- character(0)
+        for (i in 2:k) for (j in seq_len(i - 1)) {
+          a <- vars[i]; b <- vars[j]
+          kinds <- c(kinds, if (a %in% cont && b %in% cont) "pearson" else if (a %in% cont || b %in% cont) {
+            if (any(c(a, b) %in% dich)) "biserial" else "polyserial" } else if (all(c(a, b) %in% dich)) "tetrachoric" else "polychoric")
+        }
+        kinds <- unique(kinds)
+        kind_txt <- list(polychoric = T("polic\u00f3rica entre ordinales", "polychoric between ordinal variables"),
+                         tetrachoric = T("tetrac\u00f3rica entre dicot\u00f3micas", "tetrachoric between dichotomous variables"),
+                         polyserial = T("poliserial entre cuantitativa y ordinal", "polyserial between quantitative and ordinal"),
+                         biserial = T("biserial entre cuantitativa y dicot\u00f3mica", "biserial between quantitative and dichotomous"),
+                         pearson = T("Pearson entre cuantitativas", "Pearson between quantitative variables"))
+        title_parts <- c(if (any(c("polychoric", "tetrachoric") %in% kinds)) T("polic\u00f3ricas", "polychoric"),
+                         if (any(c("polyserial", "biserial") %in% kinds)) T("poliseriales", "polyserial"))
         items[[length(items) + 1]] <- result_table(tab,
           c(list(res_col("variable", T("Variable", "Variable"), "text")),
             lapply(seq_len(k - 1), function(j) res_col(paste0("c", j), as.character(j), "number"))),
-          title = T("Correlaciones polic\u00f3ricas (\u03c1)", "Polychoric correlations (\u03c1)"),
-          notes = c(T(sprintf("Estimaci\u00f3n en dos pasos (psych::polychoric), con los %d casos completos; entre dos variables dicot\u00f3micas, tetrac\u00f3rica.", nrow(X)),
-                      sprintf("Two-step estimation (psych::polychoric), with the %d complete cases; between two dichotomous variables, tetrachoric.", nrow(X))),
-                    if (length(skipped)) T(paste0("No se incluyen las variables cuantitativas (", paste(skipped, collapse = ", "), ")."),
-                                           paste0("Quantitative variables are not included (", paste(skipped, collapse = ", "), ").")),
+          title = paste0(T("Correlaciones ", ""), paste(title_parts, collapse = T(" y ", " and ")), T("", " correlations"), " (\u03c1)"),
+          notes = c(T(paste0("Con los ", nrow(X), " casos completos: ", paste(unlist(kind_txt[kinds]), collapse = "; "), "."),
+                      paste0("With the ", nrow(X), " complete cases: ", paste(unlist(kind_txt[kinds]), collapse = "; "), ".")),
+                    if (any(c("polychoric", "tetrachoric") %in% kinds))
+                      T("Polic\u00f3ricas: estimaci\u00f3n en dos pasos (psych::polychoric).", "Polychoric: two-step estimation (psych::polychoric)."),
+                    if (any(c("polyserial", "biserial") %in% kinds))
+                      T("Poliseriales y biseriales: estimador de Olsson, Drasgow y Dorans (1982).", "Polyserial and biserial: Olsson, Drasgow and Dorans (1982) estimator."),
                     if (length(partial)) T("Sin controlar por otras variables.", "Not controlling for other variables.")))
         # Umbrales (τ): un valor por punto de corte entre categorías consecutivas.
-        tau <- pcl$tau
-        if (is.null(dim(tau))) tau <- matrix(tau, nrow = k, dimnames = list(ord, NULL))
-        tau[!is.finite(tau)] <- NA
-        nt <- max(1, max(rowSums(!is.na(tau))))
+        nt <- max(ncat[ord]) - 1
+        tau <- t(vapply(ord, function(v) {
+          y <- as.numeric(factor(X[[v]]))
+          tt <- stats::qnorm(cumsum(table(y)) / length(y))
+          tt <- tt[-length(tt)]
+          c(tt, rep(NA, nt - length(tt)))
+        }, numeric(nt)))
+        if (nt == 1) tau <- matrix(tau, ncol = 1, dimnames = list(ord, NULL))
         tt <- data.frame(variable = ord, stringsAsFactors = FALSE)
         for (j in seq_len(nt)) tt[[paste0("t", j)]] <- tau[, j]
-        tt <- tt[, c("variable", paste0("t", seq_len(nt))), drop = FALSE]
         attr(tt, "values") <- tau
         items[[length(items) + 1]] <- result_table(tt,
           c(list(res_col("variable", T("Variable", "Variable"), "text")),
@@ -325,6 +401,87 @@ run_correlation <- function(data, options, ctx) {
           notes = T("\u03c4~*j*~: valor de la normal tipificada que deja por debajo la proporci\u00f3n acumulada hasta la categor\u00eda *j*.",
                     "\u03c4~*j*~: standard normal value below which lies the cumulative proportion up to category *j*."))
       }
+    }
+  }
+  # Comparación de correlaciones (Pearson)
+  if (length(options$compare_group)) {
+    g <- droplevels(as.factor(data[[options$compare_group]]))
+    if (options$missing == "listwise") g <- g[stats::complete.cases(as.data.frame(lapply(data[c(vars, partial)], as.numeric)))]
+    gl <- levels(droplevels(g[!is.na(g)]))
+    if (length(gl) < 2) {
+      items[[length(items) + 1]] <- note(T("Para comparar correlaciones entre grupos hacen falta al menos dos grupos.",
+                                          "At least two groups are needed to compare correlations across groups."))
+    } else {
+      rows <- lapply(seq_len(ncol(pairs)), function(j) {
+        a <- vars[pairs[1, j]]; b <- vars[pairs[2, j]]
+        rr <- vapply(gl, function(l) { sel <- !is.na(g) & g == l; x <- num[[a]][sel]; y <- num[[b]][sel]; ok <- !is.na(x) & !is.na(y)
+          c(r = if (sum(ok) > 3) stats::cor(x[ok], y[ok]) else NA, n = sum(ok)) }, c(r = 0, n = 0))
+        row <- data.frame(pair = paste(a, b, sep = " \u2013 "), stringsAsFactors = FALSE)
+        for (l in seq_along(gl)) row[[paste0("g", l)]] <- paste0(format_number(rr["r", l], s$decimals, lang, leading_zero = FALSE),
+                                                                 " (", rr["n", l], ")")
+        if (length(gl) == 2) {
+          z <- (atanh(rr["r", 1]) - atanh(rr["r", 2])) / sqrt(1 / (rr["n", 1] - 3) + 1 / (rr["n", 2] - 3))
+          row$stat <- paste0("*z* = ", format_number(z, s$decimals, lang)); row$p <- 2 * stats::pnorm(-abs(z))
+        } else {
+          h <- cor_homogeneity(rr["r", ], rr["n", ])
+          row$stat <- paste0("\u03c7\u00b2(", h[["df"]], ") = ", format_number(h[["chisq"]], s$decimals, lang)); row$p <- h[["p"]]
+        }
+        row
+      })
+      ct <- do.call(rbind, rows)
+      attr(ct, "values") <- ct
+      items[[length(items) + 1]] <- result_table(ct,
+        c(list(res_col("pair", T("Correlaci\u00f3n", "Correlation"), "text")),
+          lapply(seq_along(gl), function(l) res_col(paste0("g", l), paste0(gl[l], " *r* (*n*)"), "text")),
+          list(res_col("stat", T("Estad\u00edstico", "Statistic"), "text"), res_col("p", "*p*", "p"))),
+        title = paste0(T("Comparaci\u00f3n de correlaciones entre los grupos de ", "Comparison of correlations across groups of "), options$compare_group),
+        notes = c(T("Correlaciones de Pearson; *n* de cada grupo entre par\u00e9ntesis.", "Pearson correlations; *n* of each group in parentheses."),
+                  if (length(gl) == 2) T("*z*: diferencia entre las *z* de Fisher.", "*z*: difference between Fisher's *z*.")
+                  else T("\u03c7\u00b2 de homogeneidad de las *z* de Fisher.", "\u03c7\u00b2 test of homogeneity of Fisher's *z*."),
+                  T("Contraste bilateral.", "Two-sided test."),
+                  if (length(partial)) T("Sin controlar por otras variables.", "Not controlling for other variables.")))
+    }
+  }
+  if (length(options$compare_pairs) >= 1) {
+    sel <- strsplit(options$compare_pairs, " \u2013 ", fixed = TRUE)
+    if (length(sel) < 2) {
+      items[[length(items) + 1]] <- note(T("Elige al menos dos correlaciones para compararlas.", "Choose at least two correlations to compare them."))
+    } else {
+      cmp <- utils::combn(length(sel), 2)
+      rows <- lapply(seq_len(ncol(cmp)), function(j) {
+        p1 <- sel[[cmp[1, j]]]; p2 <- sel[[cmp[2, j]]]
+        vv <- unique(c(p1, p2))
+        X <- stats::na.omit(num[vv])
+        R <- stats::cor(X); n <- nrow(X)
+        common <- intersect(p1, p2)
+        if (length(common) == 1) {
+          a <- setdiff(p1, common); b <- setdiff(p2, common)
+          rt <- psych::r.test(n, r12 = R[common, a], r13 = R[common, b], r23 = R[a, b])
+          st <- paste0("*t*(", n - 3, ") = ", format_number(rt$t, s$decimals, lang)); pv <- rt$p
+          method <- "Williams"
+        } else {
+          rt <- psych::r.test(n, r12 = R[p1[1], p1[2]], r34 = R[p2[1], p2[2]], r13 = R[p1[1], p2[1]], r14 = R[p1[1], p2[2]],
+                              r23 = R[p1[2], p2[1]], r24 = R[p1[2], p2[2]])
+          st <- paste0("*Z* = ", format_number(rt$z, s$decimals, lang)); pv <- rt$p
+          method <- "Steiger"
+        }
+        data.frame(c1 = paste(p1, collapse = " \u2013 "), r1 = R[p1[1], p1[2]], c2 = paste(p2, collapse = " \u2013 "), r2 = R[p2[1], p2[2]],
+                   n = n, method = method, stat = st, p = pv, stringsAsFactors = FALSE)
+      })
+      dt <- do.call(rbind, rows)
+      attr(dt, "values") <- dt
+      items[[length(items) + 1]] <- result_table(dt, list(
+        res_col("c1", T("Correlaci\u00f3n 1", "Correlation 1"), "text"), res_col("r1", "*r*~1~", "number_nolead"),
+        res_col("c2", T("Correlaci\u00f3n 2", "Correlation 2"), "text"), res_col("r2", "*r*~2~", "number_nolead"),
+        res_col("n", "*n*", "integer"), res_col("method", T("Prueba", "Test"), "text"),
+        res_col("stat", T("Estad\u00edstico", "Statistic"), "text"), res_col("p", "*p*", "p")),
+        title = T("Comparaci\u00f3n de correlaciones (misma muestra)", "Comparison of correlations (same sample)"),
+        notes = c(T(paste("Correlaciones de Pearson con los casos completos en las variables de cada comparaci\u00f3n.",
+                          "Williams: *t* para dos correlaciones con una variable en com\u00fan; Steiger (1980): *Z* para dos correlaciones sin variables en com\u00fan."),
+                    paste("Pearson correlations with the complete cases on the variables of each comparison.",
+                          "Williams: *t* for two correlations sharing a variable; Steiger (1980): *Z* for two correlations with no variable in common.")),
+                  T("Contraste bilateral.", "Two-sided test."),
+                  if (length(partial)) T("Sin controlar por otras variables.", "Not controlling for other variables.")))
     }
   }
   # Covarianzas (con los mismos casos que las correlaciones)
@@ -341,7 +498,7 @@ run_correlation <- function(data, options, ctx) {
       notes = c(T("En la diagonal, las varianzas (con *n* \u2212 1).", "Variances on the diagonal (with *n* \u2212 1)."),
                 miss_note, if (length(partial)) T("Sin controlar por otras variables.", "Not controlling for other variables.")))
   }
-  if (!length(methods) && !isTRUE(options$polychoric))
+  if (!length(methods) && !isTRUE(options$polychoric) && !length(options$compare_group) && !length(options$compare_pairs))
     items[[length(items) + 1]] <- note(T("Elige alg\u00fan coeficiente en Supuestos.", "Choose a coefficient under Assumptions."))
   if (length(report)) items[[length(items) + 1]] <- apa_report(report)
 
