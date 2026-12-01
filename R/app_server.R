@@ -38,6 +38,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       n = nrow(ds$data),
       columns = unname(Map(function(v, f) list(
         field = f, name = v$name, label = v$label, measure = v$measure, type = v$type,
+        decimals = if (is.null(v$decimals) || is.na(v$decimals)) NULL else v$decimals,
         labels = if (nrow(v$values)) as.list(stats::setNames(v$values$label, v$values$value)) else NULL,
         missing = I(as.character(v$missing))
       ), vars, fields)),
@@ -321,6 +322,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           set_variable_info(ds, e$var, values = values)
         },
         missing = set_variable_info(ds, e$var, missing = strsplit(e$value, "[;[:space:]]+")[[1]]),
+        decimals = set_decimals(ds, e$var, if (nzchar(trimws(e$value))) e$value else NA),
         fill_values = {
           v <- ds$vars[[e$var]]
           x <- ds$data[[e$var]]
@@ -333,7 +335,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         NULL
       ),
       comet_bad_name = function(err) fail("variable.name_error"),
-      comet_not_numeric = function(err) fail(if (e$field == "measure") "data.measure_error" else "variable.numeric_error")
+      comet_not_numeric = function(err) fail(if (e$field == "measure") "data.measure_error" else "variable.numeric_error"),
+      comet_bad_decimals = function(err) fail("variable.decimals_error")
     )
     if (is.null(new)) return()
     if (e$field == "name") {
@@ -346,6 +349,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       }
       selected_var(new_name)
     }
+    # Los decimales solo cambian la presentación: no se recalculan los análisis.
+    if (e$field == "decimals") st$skip_rerun <- TRUE
     commit(new, structural = TRUE)
   })
 
@@ -1003,6 +1008,9 @@ apply_saves <- function(ds, saves) {
       if (same) next
     } else {
       ds <- add_variable(ds, name, measure = measure)
+      # Variables calculadas (puntuaciones factoriales, z, residuos...): 5
+      # decimales en la hoja si no son enteras.
+      if (is.numeric(values) && any(abs(values - round(values)) > 1e-9, na.rm = TRUE)) ds$vars[[name]]$decimals <- 5L
     }
     ds$data[[name]] <- if (is.numeric(values)) as.numeric(values) else as.character(values)
     ds$vars[[name]]$type <- if (is.numeric(values)) "numeric" else "text"
@@ -1076,6 +1084,10 @@ variable_editor <- function(ds, var, lang) {
                                tr("variable.fill_values", lang))
       )
     ), help = tr("variable.values_help", lang)),
+    if (v$type == "numeric") field(tr("variable.decimals", lang),
+          htmltools::tags$input(type = "number", class = "form-control form-control-sm cm-input-narrow", `data-field` = "decimals",
+                                min = 0, max = 10, step = 1, value = if (is.null(v$decimals) || is.na(v$decimals)) "" else v$decimals),
+          help = tr("variable.decimals_help", lang)),
     field(tr("variable.missing", lang),
           htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "missing",
                                 value = paste(v$missing, collapse = " ")),

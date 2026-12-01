@@ -524,3 +524,6 @@ textarea.cm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
 .cm-drawer-tabs { padding: 8px 18px 0; }
 .cm-drawer .offcanvas-body { padding: 16px 18px; overflow-y: auto; }
 .cm-drawer-actions { margin-top: 12px; display: flex; justify-content: flex-end; }
+.cm-input-narrow { max-width: 110px; }
+/* Ítem en varias subescalas o factores */
+.cm-subscales .selectize-control.multi .selectize-input > div.item.cm-shared { background: #fff4d6; border-color: #e5c66a; }

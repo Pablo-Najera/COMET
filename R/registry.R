@@ -217,8 +217,8 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   out$items <- Filter(function(it) it$type != "report", out$items)
   out$items <- lapply(out$items, function(it) { if (it$type == "table") it$report <- NULL; it })
   if (isTRUE(opts$apa_report) && length(texts)) out$items <- c(out$items, list(apa_report(texts)))
-  # Referencias de los procedimientos y paquetes (opcional), al final.
-  if (isTRUE(opts$show_refs) && !any(vapply(out$items, `[[`, "", "type") == "error"))
+  # Con el informe APA, sus referencias (procedimientos y paquetes), al final.
+  if (isTRUE(opts$apa_report) && !any(vapply(out$items, `[[`, "", "type") == "error"))
     out$items <- c(out$items, list(references_item(a$id, opts)))
   out$items <- lapply(out$items, singular_notes)
   out$analysis <- a$id

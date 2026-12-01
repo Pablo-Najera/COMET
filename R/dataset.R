@@ -10,6 +10,8 @@
 #   values   etiquetas de valores: data.frame(value, label). Su orden es
 #            también el orden de las categorías.
 #   missing  valores definidos como perdidos (p. ej., 99 o -9)
+#   decimals decimales con que se muestra en la hoja (NA: tal como está). Solo
+#            cambia la presentación: el valor se guarda completo.
 #
 # Los análisis no usan los códigos directamente, sino analysis_data(), que
 # convierte los perdidos en NA y las variables categóricas en factores con
@@ -21,10 +23,34 @@
 measure_types <- function() c("continuous", "ordinal", "nominal", "id")
 
 new_variable <- function(name, type = "numeric", measure = "continuous", label = "",
-                         values = NULL, missing = character(0), display = "") {
+                         values = NULL, missing = character(0), display = "", decimals = NA_integer_) {
   if (is.null(values)) values <- data.frame(value = character(0), label = character(0))
   list(name = name, label = label, measure = measure, type = type,
-       values = values, missing = as.character(missing), display = display)
+       values = values, missing = as.character(missing), display = display, decimals = decimals)
+}
+
+# Decimales observados en unos valores (como mucho, `max`).
+observed_decimals <- function(x, max = 6L) {
+  x <- x[is.finite(x)]
+  if (!length(x)) return(0L)
+  for (d in 0:max) if (all(abs(round(x, d) - x) < 1e-9 * pmax(1, abs(x)))) return(as.integer(d))
+  as.integer(max)
+}
+
+#' Decimales con que se muestra una variable en la hoja
+#'
+#' Solo cambia la presentación en la hoja de datos: el valor se guarda y se
+#' analiza completo.
+#' @inheritParams set_measure
+#' @param decimals Número de decimales (0 a 10); `NA`, tal como está guardado.
+#' @export
+set_decimals <- function(ds, variable, decimals) {
+  check_var(ds, variable)
+  d <- suppressWarnings(as.integer(decimals))
+  if (length(d) != 1 || (!is.na(d) && (d < 0 || d > 10)))
+    stop(errorCondition("Decimales entre 0 y 10", class = "comet_bad_decimals"))
+  ds$vars[[variable]]$decimals <- d
+  ds
 }
 
 #' Nombre de una variable para los resultados
@@ -97,7 +123,8 @@ comet_dataset <- function(data, name = "datos", measures = NULL, labels = NULL) 
     }
     if (is.numeric(x)) x <- as.numeric(x) else x <- as.character(x)
     data[[v]] <- x
-    vars[[v]] <- new_variable(v, if (is.numeric(x)) "numeric" else "text", measure, values = values)
+    vars[[v]] <- new_variable(v, if (is.numeric(x)) "numeric" else "text", measure, values = values,
+                              decimals = if (is.numeric(x)) observed_decimals(x) else NA_integer_)
   }
   ds <- structure(list(data = data, vars = vars, name = name), class = "comet_dataset")
   for (v in names(measures)) ds <- set_measure(ds, v, measures[[v]])

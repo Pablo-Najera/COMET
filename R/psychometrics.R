@@ -51,8 +51,8 @@ check_subscales <- function(subs, items, lang) {
   err <- function(es, en) list(error = T(es, en))
   if (any(!nzchar(nm))) return(err("Escribe el nombre de todas las subescalas.", "Write the name of every subscale."))
   if (anyDuplicated(nm)) return(err("Los nombres de las subescalas deben ser distintos.", "Subscale names must be different."))
+  # Un ítem puede estar en varias subescalas (no todos son unidimensionales).
   assigned <- unlist(lapply(subs, `[[`, "items"))
-  if (anyDuplicated(assigned)) return(err("Cada \u00edtem solo puede estar en una subescala.", "Each item can only belong to one subscale."))
   miss <- setdiff(items, assigned)
   if (length(miss)) return(err(paste0("Asigna cada \u00edtem a una subescala. Sin asignar: ", paste(miss, collapse = ", "), "."),
                                paste0("Assign every item to a subscale. Unassigned: ", paste(miss, collapse = ", "), ".")))
@@ -63,20 +63,23 @@ check_subscales <- function(subs, items, lang) {
   small <- nm[vapply(subs, function(s) length(s$items) < 2, TRUE)]
   if (length(small)) return(err(paste0("Cada subescala necesita al menos dos \u00edtems: ", paste(small, collapse = ", "), "."),
                                 paste0("Each subscale needs at least two items: ", paste(small, collapse = ", "), ".")))
-  list(subs = subs, multi = TRUE)
+  shared <- unique(assigned[duplicated(assigned)])
+  list(subs = subs, multi = TRUE, shared = items[items %in% shared])
 }
 
-# Nombre del ítem con la letra de su subescala en superíndice.
+# Nombre del ítem con la letra de su subescala (o de sus subescalas) en
+# superíndice.
 item_label <- function(items, sc) {
   if (!sc$multi) return(items)
-  let <- character(0)
-  for (s in sc$subs) let[s$items] <- s$letter
-  paste0(items, "^", let[items], "^")
+  let <- vapply(items, function(v) paste(vapply(Filter(function(s) v %in% s$items, sc$subs), `[[`, "", "letter"), collapse = ","), "")
+  paste0(items, "^", let, "^")
 }
 
 subscale_note <- function(sc, lang) {
   if (!sc$multi) return(NULL)
-  paste0(vapply(sc$subs, function(s) paste0("^", s$letter, "^ ", s$name, "."), ""), collapse = " ")
+  c(paste0(vapply(sc$subs, function(s) paste0("^", s$letter, "^ ", s$name, "."), ""), collapse = " "),
+    if (length(sc$shared)) if (lang == "es") paste0("\u00cdtems en varias subescalas: ", paste(sc$shared, collapse = ", "), ".")
+                           else paste0("Items in several subscales: ", paste(sc$shared, collapse = ", "), "."))
 }
 
 # Invierte los ítems elegidos: mínimo + máximo − x.

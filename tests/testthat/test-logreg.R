@@ -91,5 +91,5 @@ test_that("bloques, guardar y gr\u00e1fico ROC", {
   expect_equal(ms$dchi[2], deviance(m1) - deviance(m2), tolerance = 1e-6)
   expect_setequal(names(r$save), c("prob_grupo", "pred_grupo"))
   expect_equal(sum(vapply(r$items, function(it) it$type == "plot", TRUE)), 1)
-  expect_equal(utils::tail(r$items, 1)[[1]]$type, "report")
+  expect_equal(report_item(r)$type, "report")
 })

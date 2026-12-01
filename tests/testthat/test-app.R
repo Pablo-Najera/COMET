@@ -109,7 +109,7 @@ test_that("proyecto .comet: datos, análisis y resultados se guardan y se recupe
 
 test_that("referencias: procedimientos según las opciones y paquetes con su versión", {
   ds <- example_dataset()
-  r <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo", mann_whitney = TRUE, show_refs = TRUE))
+  r <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo", mann_whitney = TRUE, apa_report = TRUE))
   it <- r$items[[length(r$items)]]
   expect_equal(it$type, "references")
   expect_true(any(grepl("^Mann, H. B.", it$methods)))
@@ -117,7 +117,7 @@ test_that("referencias: procedimientos según las opciones y paquetes con su ver
   expect_false(any(grepl("^Welch", it$methods)))
   expect_true(any(grepl("COMET", it$packages)))
   expect_true(any(grepl("R Core Team", it$packages)))
-  # Sin la casilla, no hay referencias.
+  # Sin el informe APA, no hay referencias.
   r2 <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo"))
   expect_false(any(vapply(r2$items, `[[`, "", "type") == "references"))
   # Todas las claves de todos los análisis existen en la base de referencias.

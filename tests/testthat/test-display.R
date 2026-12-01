@@ -10,7 +10,7 @@ test_that("el nombre para los resultados aparece en el visor y el nombre, en las
   html <- as.character(render_results(r))
   expect_match(html, "Ansiedad (pre)", fixed = TRUE)
   expect_false(grepl(">ansiedad_pre<", html, fixed = TRUE))
-  expect_match(utils::tail(r$items, 1)[[1]]$text[1], "Ansiedad (pre)", fixed = TRUE)
+  expect_match(report_item(r)$text[1], "Ansiedad (pre)", fixed = TRUE)
   expect_equal(r$options$vars, c("ansiedad_pre", "edad"))
   # Las variables guardadas llevan el nombre, no el de los resultados.
   expect_setequal(names(r$save), c("z_ansiedad_pre", "z_edad"))

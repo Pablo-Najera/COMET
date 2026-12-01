@@ -68,12 +68,15 @@ apa_report <- function(text) {
 #'
 #'   En una columna de tipo lista cada celda puede ser un número (que se
 #'   formatea) o un texto (que se muestra tal cual).
+#' @param markup Aplicar el formato de texto (`**negrita**`, `*cursiva*`) también
+#'   en una columna numérica: las celdas que son texto (p. ej., un valor ya
+#'   formateado con asteriscos) lo admiten.
 #' @param heat Colorear el fondo de las celdas según el valor (de −1, azul,
 #'   a 1, rojo; p. ej., cargas factoriales).
 #' @export
-res_col <- function(name, title = name, format = "number", heat = FALSE) {
+res_col <- function(name, title = name, format = "number", heat = FALSE, markup = FALSE) {
   stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead", "percent", "n_pct", "ci"))
-  list(name = name, title = title, format = format, heat = heat)
+  list(name = name, title = title, format = format, heat = heat, markup = markup)
 }
 
 # Color de fondo de una celda según su valor entre −1 (azul), 0 (blanco) y 1
@@ -202,11 +205,12 @@ format_column <- function(x, format, settings) {
   )
 }
 
-# Convierte *cursiva* en HTML (tras escapar el texto).
+# Convierte **negrita** y *cursiva* en HTML (tras escapar el texto).
 # "\\*" escribe un asterisco literal (p. ej., en las notas de significación).
 markup <- function(text) {
   html <- htmltools::htmlEscape(text)
   html <- gsub("\\*", "\u0001", html, fixed = TRUE)
+  html <- gsub("\\*\\*([^*]+)\\*\\*", "<strong>\\1</strong>", html)
   html <- gsub("\\*([^*]+)\\*", "<em>\\1</em>", html)
   html <- gsub("\u0001", "*", html, fixed = TRUE)
   html <- gsub("\\^([^^]+)\\^", "<sup>\\1</sup>", html)
@@ -281,9 +285,14 @@ render_table <- function(it, settings) {
   body <- lapply(seq_len(nrow(it$data)), function(i) {
     htmltools::tags$tr(lapply(seq_along(cols), function(j) {
       v <- formatted[[j]][i]
-      raw <- if (isTRUE(cols[[j]]$heat)) it$data[[cols[[j]]$name]][[i]]
+      raw <- if (isTRUE(cols[[j]]$heat)) {
+        r <- it$data[[cols[[j]]$name]][[i]]
+        vv <- attr(it$data, "values")
+        if (!is.numeric(r) && is.data.frame(vv) && !is.null(vv[[cols[[j]]$name]])) r <- vv[[cols[[j]]$name]][[i]]
+        r
+      }
       htmltools::tags$td(class = align(cols[[j]]), style = if (isTRUE(cols[[j]]$heat)) heat_color(raw),
-                         if (cols[[j]]$format == "text") markup(v) else v)
+                         if (cols[[j]]$format == "text" || isTRUE(cols[[j]]$markup)) markup(v) else v)
     }))
   })
   notes <- if (length(it$notes)) {

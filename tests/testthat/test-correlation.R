@@ -22,7 +22,7 @@ test_that("Pearson, Spearman y Kendall coinciden con cor.test", {
   ck <- suppressWarnings(cor.test(d$edad, d$ansiedad_pre, method = "kendall"))
   expect_equal(kd[[1]][["r"]], unname(ck$estimate))
   expect_equal(kd[[1]][["p"]], ck$p.value)
-  expect_equal(utils::tail(r$items, 1)[[1]]$type, "report")
+  expect_equal(report_item(r)$type, "report")
 })
 
 test_that("correlaciones parciales coinciden con la f\u00f3rmula y con la t de la regresi\u00f3n", {

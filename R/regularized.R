@@ -339,6 +339,10 @@ reg_fit_indices <- function(sol, R, n, loss = NULL, robust = NULL, lay = NULL) {
 # D: derivadas de los estadísticos respecto de los parámetros activos (los
 # libres y las cargas cruzadas distintas de 0).
 reg_scaling <- function(sol, loss, lay, robust) {
+  if (identical(robust$type, "yb")) {
+    yb <- reg_yuan_bentler(sol, robust$X, lay)
+    return(list(model = c(c = yb$c), base = c(c = yb$c0), apply = function(T, s) T / s[["c"]]))
+  }
   Gamma <- robust$Gamma
   stat_idx <- loss$idx
   if (nrow(Gamma) != length(stat_idx)) return(NULL)
@@ -442,4 +446,63 @@ reg_ordinal_stats <- function(X) {
   if (anyNA(pos)) pos <- nrow(G) - nrow(ij) + seq_len(nrow(ij))
   dimnames(R) <- NULL
   list(R = R, Gamma = G[pos, pos, drop = FALSE])
+}
+
+# Corrección de Yuan y Bentler (2000) del estadístico ML, en la versión de
+# Mplus que usa lavaan con MLR (datos completos):
+#   c = [tr(A1^-1 B1) - tr(A0^-1 B0)] / gl,
+# con A la información observada y B la de primer orden (producto de las
+# puntuaciones de cada caso) del modelo saturado (1) y del modelo (0),
+# medias incluidas. Con structured = TRUE, el modelo saturado se evalúa en la
+# matriz implicada (como h1.information = "structured" de lavaan).
+reg_yuan_bentler <- function(sol, X, lay, structured = TRUE) {
+  Z <- scale(as.matrix(X), scale = FALSE)
+  Z <- sweep(Z, 2, sqrt(colMeans(Z^2)), "/")
+  n <- nrow(Z); p <- ncol(Z)
+  S <- crossprod(Z) / n
+  Sig <- sol$Sigma
+  Si <- solve(Sig)
+  m <- reg_unpack(sol$x, lay)
+  m$L <- sol$L; m$Phi <- sol$Phi; m$Theta <- sol$Theta; m$Sigma <- Sig
+  active <- !lay$pen | sol$x != 0
+  D <- reg_dsigma(m, lay)[, active, drop = FALSE]
+  # Puntuaciones de cada caso respecto de vec(Sigma): 1/2 (S^-1 z z' S^-1 - S^-1).
+  case_scores <- function(Pinv) {
+    ZP <- Z %*% Pinv
+    t(vapply(seq_len(n), function(i) 0.5 * (as.vector(ZP[i, ] %o% ZP[i, ]) - as.vector(Pinv)), numeric(p * p)))
+  }
+  # Modelo: B0 con las puntuaciones de los parámetros activos; A0, hessiano
+  # observado (numérico) de la log-verosimilitud media.
+  Gc <- case_scores(Si)
+  s0 <- Gc %*% D
+  B0 <- crossprod(s0) / n
+  ml <- reg_make_loss(S)
+  grad <- function(x) { mm <- reg_unpack(x, lay); reg_loss_gh(mm, ml, lay)$g[active] }
+  x0 <- sol$x
+  idx <- which(active)
+  h <- 1e-5
+  A0 <- vapply(idx, function(j) { xp <- x0; xm <- x0; xp[j] <- xp[j] + h; xm[j] <- xm[j] - h; (grad(xp) - grad(xm)) / (2 * h) }, numeric(length(idx)))
+  A0 <- 0.5 * (A0 + t(A0)) / 2
+  tr0 <- sum(diag(MASS::ginv(A0) %*% B0)) + sum(diag(Si %*% S))
+  # Saturado: vech(Sigma) libre.
+  P1 <- if (structured) Sig else S
+  P1i <- solve(P1)
+  vidx <- which(lower.tri(diag(p), diag = TRUE))
+  I <- (vidx - 1) %% p + 1; J <- (vidx - 1) %/% p + 1
+  Dp <- matrix(0, p * p, length(vidx))
+  Dp[cbind(vidx, seq_along(vidx))] <- 1
+  Dp[cbind((I - 1) * p + J, seq_along(vidx))] <- 1
+  s1 <- case_scores(P1i) %*% Dp
+  B1 <- crossprod(s1) / n
+  A1 <- reg_weight(reg_make_loss(P1), P1)
+  tr1 <- sum(diag(solve(A1, B1))) + sum(diag(P1i %*% S))
+  # Modelo nulo (solo las varianzas): en su estimación, observada = esperada.
+  S0 <- diag(diag(S)); S0i <- solve(S0)
+  dpos <- which(I == J)
+  s00 <- case_scores(S0i) %*% Dp[, dpos, drop = FALSE]
+  B00 <- crossprod(s00) / n
+  A00 <- reg_weight(reg_make_loss(S0), S0)[dpos, dpos, drop = FALSE]
+  tr00 <- sum(diag(solve(A00, B00))) + sum(diag(S0i %*% S))
+  df0 <- p * (p - 1) / 2
+  list(c = (tr1 - tr0) / sol$df, c0 = (tr1 - tr00) / df0, tr1 = tr1, tr0 = tr0)
 }

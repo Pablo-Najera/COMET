@@ -58,12 +58,28 @@ test_that("AFC: cargas, ajuste, uSRMR, ω (semTools), puntuaciones y sintaxis co
   ds <- hs_dataset()
   d <- lavaan::HolzingerSwineford1939
   r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "cfa", factors = hs_factors, usrmr = TRUE,
-                                      fit_trad = TRUE, fit_info = TRUE, save_scores = TRUE, haberman = TRUE, mod_indices = TRUE))
+                                      fit_trad = TRUE, fit_info = TRUE, save_scores = TRUE, haberman = TRUE, mod_indices = TRUE,
+                                      load_extra = TRUE, residuals = TRUE, mi_min = 3.84))
   ref <- lavaan::cfa("Visual =~ x1 + x2 + x3\nTextual =~ x4 + x5 + x6\nSpeed =~ x7 + x8 + x9", d)
   pe <- lavaan::parameterEstimates(ref, standardized = TRUE)
-  ct <- fa_tab(r, "Cargas factoriales")
+  ct <- fa_tab(r, "Cargas factoriales: estimaciones")
   expect_equal(ct$std, pe$std.all[pe$op == "=~"], tolerance = 1e-6)
   expect_equal(ct$se, pe$se[pe$op == "=~"], tolerance = 1e-6)
+  # Matriz de pesos: las cargas fijadas, "0"; las estimadas con asteriscos.
+  lm <- fa_tab(r, "Cargas factoriales", values = FALSE)
+  expect_equal(lm$f2[[1]], "0")
+  expect_match(lm$f1[[2]], "\\\\\\*")
+  Lr <- unclass(lavaan::lavInspect(ref, "std")$lambda)
+  expect_equal(unname(as.matrix(fa_tab(r, "Cargas factoriales")[, c("f1", "f2", "f3")])), unname(Lr), tolerance = 1e-6)
+  # Índices de modificación: todos los que superan el mínimo.
+  mi <- lavaan::modindices(ref)
+  mi <- mi[mi$op %in% c("=~", "~~") & mi$lhs != mi$rhs & mi$mi >= 3.84, ]
+  expect_equal(nrow(fa_tab(r, "\u00cdndices de modificaci\u00f3n")), nrow(mi))
+  # Residuos mayores que ,10, en negrita.
+  rr <- fa_tab(r, "Correlaciones residuales", values = FALSE)
+  res <- attr(fa_tab(r, "Correlaciones residuales", values = FALSE), "values")
+  nb <- sum(vapply(rr[-1], function(col) sum(grepl("^\\*\\*", unlist(col))), 0))
+  expect_equal(nb, sum(abs(res[lower.tri(res)]) > .10))
   fm <- lavaan::fitMeasures(ref)
   ft <- fa_tab(r, "Ajuste del modelo")
   expect_equal(ft$cfi, unname(fm["cfi"]), tolerance = 1e-8)
@@ -191,14 +207,14 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
   z <- as.data.frame(lapply(d, function(x) (x - mean(x)) / sqrt(mean((x - mean(x))^2))))
   z1 <- as.data.frame(scale(d))
   syn <- "A =~ apo1 + apo2 + apo3 + apo4\nP =~ pro1 + pro2 + pro3 + pro4\nE =~ evi1 + evi2 + evi3 + evi4"
-  run_cfa_end <- function(est, data = ds) run_analysis("factor", data, list(items = af, model = "reg", factors = fa3, estimator = est,
-                                                                           reg_bic = FALSE, reg_position = 100))
+  run_cfa_end <- function(est, data = ds, mlr = "yb") run_analysis("factor", data, list(items = af, model = "reg", factors = fa3, estimator = est,
+                                                                                       reg_bic = FALSE, reg_position = 100, reg_mlr = mlr))
   std_L <- function(r) as.matrix(fa_tab(r, "Cargas factoriales")[, 2:4])
   ref_L <- function(f) unclass(lavaan::lavInspect(f, "std")$lambda)
-  for (est in c("ULS", "MLR", "ULSMV")) {
-    r <- run_cfa_end(est)
-    lav_est <- if (est == "MLR") "MLM" else est
-    ref <- lavaan::cfa(syn, if (est == "MLR") z else z1, estimator = lav_est, std.lv = TRUE)
+  for (est in c("ULS", "MLR", "MLM", "ULSMV")) {
+    r <- if (est == "MLM") run_cfa_end("MLR", mlr = "sb") else run_cfa_end(est)
+    lav_est <- est
+    ref <- lavaan::cfa(syn, if (est %in% c("MLR", "MLM")) z else z1, estimator = lav_est, std.lv = TRUE)
     fm <- lavaan::fitMeasures(ref)
     ft <- fa_tab(r, "Ajuste del modelo")
     expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3, info = est)
@@ -247,4 +263,17 @@ test_that("regularizado: la posici\u00f3n 0 con rotaci\u00f3n target es el AFE c
   expect_equal(unname(Lr), unname(Le), tolerance = 5e-3)
   expect_equal(fa_tab(r, "Ajuste del modelo")$chisq, fa_tab(e, "Ajuste del modelo")$chisq, tolerance = 1e-3)
   expect_equal(fa_tab(r, "Ajuste del modelo")$df, fa_tab(e, "Ajuste del modelo")$df)
+})
+
+test_that("AFC con un ítem en dos factores: carga cruzada libre, como en lavaan", {
+  skip_if_not_installed("lavaan")
+  ds <- example_dataset()
+  af <- c(paste0("apo", 1:4), paste0("pro", 1:4), paste0("evi", 1:4))
+  fa3 <- list(list(name = "A", items = paste0("apo", 1:4)), list(name = "P", items = c(paste0("pro", 1:4), "apo4")),
+              list(name = "E", items = paste0("evi", 1:4)))
+  r <- run_analysis("factor", ds, list(items = af, model = "cfa", factors = fa3))
+  d <- na.omit(analysis_data(ds)[af])
+  ref <- lavaan::cfa("A =~ apo1 + apo2 + apo3 + apo4\nP =~ pro1 + pro2 + pro3 + pro4 + apo4\nE =~ evi1 + evi2 + evi3 + evi4", d)
+  expect_equal(fa_tab(r, "Ajuste del modelo")$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
+  expect_equal(fa_tab(r, "Ajuste del modelo")$df, unname(lavaan::fitMeasures(ref, "df")))
 })

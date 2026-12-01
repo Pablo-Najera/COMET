@@ -63,6 +63,9 @@ data:
   new_column: "Type here to create a variable"
   untitled: "untitled"
 variable:
+  decimals: "Decimals"
+  decimals_help: "It only changes how it looks in the sheet; the full value is kept. Blank: as stored."
+  decimals_error: "Decimals must be between 0 and 10."
   title: "Variable"
   none: "Select a column in the sheet to view and edit its information."
   name: "Name"

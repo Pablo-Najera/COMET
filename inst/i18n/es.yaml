@@ -63,6 +63,9 @@ data:
   new_column: "Escribe aquí para crear una variable"
   untitled: "sin_titulo"
 variable:
+  decimals: "Decimales"
+  decimals_help: "Solo cambia cómo se ve en la hoja; el valor se guarda completo. En blanco: tal como está."
+  decimals_error: "Los decimales deben estar entre 0 y 10."
   title: "Variable"
   none: "Selecciona una columna de la hoja para ver y editar su información."
   name: "Nombre"

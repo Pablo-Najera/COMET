@@ -647,21 +647,32 @@
     box.dataset.sent = v;
     if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(box.getAttribute('data-input'), v, { priority: 'event' });
   }
-  // Los ítems ya usados en otras subescalas no se ofrecen en esta.
+  // Un ítem puede estar en varias subescalas (o factores): todos se ofrecen en
+  // todas, con las letras de las otras en las que ya está, y los que están en
+  // varias se marcan.
   function refreshOptions(box) {
     var choices = box._choices || [];
-    var rows = box.querySelectorAll('.cm-subscale-row select');
-    rows.forEach(function (sel) {
+    var rows = Array.prototype.slice.call(box.querySelectorAll('.cm-subscale-row select'));
+    var usage = {};
+    rows.forEach(function (o, i) {
+      if (o.selectize) (o.selectize.getValue() || []).forEach(function (v) { (usage[v] = usage[v] || []).push(letter(i)); });
+    });
+    rows.forEach(function (sel, i) {
       var z = sel.selectize;
       if (!z) return;
       var mine = z.getValue() || [];
-      var used = {};
-      rows.forEach(function (o) { if (o !== sel && o.selectize) (o.selectize.getValue() || []).forEach(function (v) { used[v] = 1; }); });
       mine.filter(function (v) { return choices.indexOf(v) < 0; }).forEach(function (v) { z.removeItem(v, true); });
-      mine = z.getValue() || [];
-      Object.keys(z.options).forEach(function (k) { if (mine.indexOf(k) < 0) z.removeOption(k, true); });
-      choices.forEach(function (c) { if (!used[c] && !z.options[c]) z.addOption({ value: c, text: c }); });
+      Object.keys(z.options).forEach(function (k) { if (choices.indexOf(k) < 0) z.removeOption(k, true); });
+      choices.forEach(function (c) {
+        var others = (usage[c] || []).filter(function (l) { return l !== letter(i); });
+        var text = others.length ? c + ' (' + others.join(', ') + ')' : c;
+        if (z.options[c]) { if (z.options[c].text !== text) z.updateOption(c, { value: c, text: text }); }
+        else z.addOption({ value: c, text: text });
+      });
       z.refreshOptions(false);
+      z.$control.find('.item').each(function () {
+        this.classList.toggle('cm-shared', (usage[this.getAttribute('data-value')] || []).length > 1);
+      });
     });
     box.querySelectorAll('.cm-subscale-letter').forEach(function (el, i) { el.textContent = letter(i); });
   }

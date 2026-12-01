@@ -75,5 +75,5 @@ test_that("supuestos, guardar y nombres para los resultados", {
   html <- as.character(render_results(r))
   expect_match(html, "Ansiedad (pre) \u00d7 grupo: Tratamiento", fixed = TRUE)
   expect_equal(sum(vapply(r$items, function(it) it$type == "plot", TRUE)), 3)
-  expect_equal(utils::tail(r$items, 1)[[1]]$type, "report")
+  expect_equal(report_item(r)$type, "report")
 })

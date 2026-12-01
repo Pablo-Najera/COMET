@@ -24,7 +24,7 @@ test_that("t para una muestra coincide con t.test, wilcox.test y effectsize", {
   expect_equal(c(es$value[2], es$low[2], es$high[2]), c(refg$Hedges_g, refg$CI_low, refg$CI_high), tolerance = 1e-5)
   rb <- effectsize::rank_biserial(x, mu = 20)
   expect_equal(c(es$value[3], es$low[3], es$high[3]), c(rb$r_rank_biserial, rb$CI_low, rb$CI_high), tolerance = 1e-6)
-  last <- utils::tail(r$items, 1)[[1]]
+  last <- report_item(r)
   expect_equal(last$type, "report")
   expect_match(last$text[1], "\\*t\\*\\(119\\)")
 })

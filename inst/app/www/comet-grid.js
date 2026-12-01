@@ -49,6 +49,9 @@
       el.classList.add('cm-cell-label');
       return escapeHtml(m.labels[String(v)]);
     }
+    // Decimales de la variable: solo la presentación.
+    if (m.type === 'numeric' && m.decimals !== undefined && m.decimals !== null && typeof v === 'number' && isFinite(v))
+      return escapeHtml(v.toFixed(m.decimals));
     return escapeHtml(String(v));
   }
 
@@ -212,12 +215,20 @@
     }, true);
   }
 
+  // Si la hoja está oculta (p. ej., al guardar variables desde un análisis),
+  // Tabulator no puede medir las columnas y las cabeceras se descuadran de
+  // las celdas: los datos se guardan y la hoja se rehace al volver a verla.
+  var pending = null;
+  function visible(el) { return el && el.offsetParent !== null && el.clientWidth > 0; }
+
   function load(payload) {
     texts = payload.texts || texts;
     nRows = payload.n;
     var el = document.getElementById('cm-grid');
     if (!el) return;
     if (!table) create(el);
+    if (!visible(el)) { pending = payload; return; }
+    pending = null;
     var key = JSON.stringify(payload.columns) + '|' + JSON.stringify(texts);
     var rows = rowsFrom(payload);
     var apply = function () {
@@ -225,7 +236,7 @@
         table.setColumns(columnDefs(payload.columns));
         lastColumnsKey = key;
       }
-      table.replaceData(rows);
+      table.replaceData(rows).then(function () { table.redraw(true); });
     };
     if (table.initialized) apply(); else table.on('tableBuilt', apply);
   }
@@ -257,7 +268,14 @@
       showLabels = value;
       if (table) table.getRows().forEach(function (r) { r.reformat(); });
     },
-    redraw: function () { if (table) table.redraw(); },
+    redraw: function () {
+      if (!table) return;
+      if (pending) {
+        var el = document.getElementById('cm-grid');
+        if (visible(el)) { lastColumnsKey = ''; load(pending); return; }
+      }
+      table.redraw();
+    },
     clear: function () { if (table) { table.clearData(); } }
   };
 

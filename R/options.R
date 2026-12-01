@@ -106,11 +106,10 @@ normalize_subscales <- function(v, available = NULL) {
 #' de R usados; ver [references_item()]).
 #' @export
 opt_report <- function() {
-  structure(list(
-    opt_checkbox("apa_report", list(es = "Mostrar el informe APA", en = "Show the APA report"), FALSE),
-    opt_checkbox("show_refs", list(es = "Mostrar las referencias (procedimientos y paquetes de R)",
-                                   en = "Show the references (procedures and R packages)"), FALSE)
-  ), class = "comet_option_list")
+  opt_checkbox("apa_report", list(es = "Mostrar el informe APA (con las referencias)",
+                                  en = "Show the APA report (with the references)"), FALSE,
+               help = list(es = "Al final de los resultados: el informe y las referencias de los procedimientos y de los paquetes de R usados.",
+                           en = "At the end of the results: the report and the references of the procedures and R packages used."))
 }
 
 # Une las listas de opciones (p. ej., opt_report()) con el resto.

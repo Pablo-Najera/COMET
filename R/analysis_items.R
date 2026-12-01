@@ -205,18 +205,28 @@ run_items <- function(data, options, ctx) {
   out <- list(); report <- character(0)
 
   # Estadísticos de los ítems (lo que depende de la puntuación, por subescala) ------
-  st <- data.frame(item = item_label(items, sc), mean = colMeans(X), sd = apply(X, 2, stats::sd),
+  # Una fila por ítem; un ítem de varias subescalas tiene una fila por cada
+  # una (con su letra), con lo que depende de la puntuación en esa subescala.
+  memb <- do.call(rbind, lapply(items, function(v) {
+    ss <- which(vapply(sc$subs, function(su) v %in% su$items, TRUE))
+    data.frame(item = v, sub = ss, stringsAsFactors = FALSE)
+  }))
+  lab <- if (sc$multi) paste0(memb$item, "^", vapply(memb$sub, function(i) sc$subs[[i]]$letter, ""), "^") else memb$item
+  st <- data.frame(item = lab, mean = colMeans(X)[memb$item], sd = apply(X, 2, stats::sd)[memb$item],
                    rest = NA_real_, d = NA_real_, adrop = NA_real_, odrop = NA_real_, stringsAsFactors = FALSE)
-  rownames(st) <- items
+  rownames(st) <- ifelse(memb$item %in% memb$item[duplicated(memb$item)], lab, memb$item)
   groups <- list()
-  for (sub in sc$subs) {
+  for (si in seq_along(sc$subs)) {
+    sub <- sc$subs[[si]]
     Xs <- X[, sub$items, drop = FALSE]
     eg <- extreme_groups(rowSums(Xs))
     groups[[if (nzchar(sub$letter)) sub$letter else "all"]] <- eg
-    st[sub$items, "rest"] <- item_rest(Xs)
-    st[sub$items, "d"] <- (colMeans(Xs[eg$high, , drop = FALSE]) - colMeans(Xs[eg$low, , drop = FALSE])) / diff(rng)
-    st[sub$items, "adrop"] <- alpha_drop(stats::cov(Xs))
-    if (isTRUE(options$omega_drop)) st[sub$items, "odrop"] <- cached("omega_drop", Xs, omega_drop(Xs))
+    rows <- which(memb$sub == si)
+    pos <- match(memb$item[rows], sub$items)
+    st$rest[rows] <- item_rest(Xs)[pos]
+    st$d[rows] <- ((colMeans(Xs[eg$high, , drop = FALSE]) - colMeans(Xs[eg$low, , drop = FALSE])) / diff(rng))[pos]
+    st$adrop[rows] <- alpha_drop(stats::cov(Xs))[pos]
+    if (isTRUE(options$omega_drop)) st$odrop[rows] <- cached("omega_drop", Xs, omega_drop(Xs))[pos]
   }
   # Proporción de cada categoría de respuesta (respuestas originales).
   cat_cols <- list(); cat_note <- NULL
@@ -231,11 +241,11 @@ run_items <- function(data, options, ctx) {
                     "Category proportions are not shown: there are more than 12 distinct responses.")
     } else {
       for (j in seq_along(cats)) {
-        st[[paste0("cat", j)]] <- vapply(raw, function(x) mean(!is.na(x) & as.character(x) == cats[j]), 0)
+        st[[paste0("cat", j)]] <- vapply(raw, function(x) mean(!is.na(x) & as.character(x) == cats[j]), 0)[match(memb$item, items)]
         cat_cols[[j]] <- res_col(paste0("cat", j), cats[j], "number_nolead")
       }
       if (any(vapply(raw, anyNA, TRUE))) {
-        st$cat_na <- vapply(raw, function(x) mean(is.na(x)), 0)
+        st$cat_na <- vapply(raw, function(x) mean(is.na(x)), 0)[match(memb$item, items)]
         cat_cols[[length(cat_cols) + 1]] <- res_col("cat_na", T("Omisi\u00f3n", "Omitted"), "number_nolead")
       }
       cat_note <- T(paste0("Proporci\u00f3n de respuestas en cada categor\u00eda (", paste(cats, collapse = ", "), ")",
@@ -295,7 +305,7 @@ run_items <- function(data, options, ctx) {
       for (o in seq_along(opts)) {
         ch <- if (is.na(opts[o])) is.na(r) else (!is.na(r) & r == opts[o])
         rows[[length(rows) + 1]] <- data.frame(
-          item = if (o == 1) st$item[j] else "", option = if (is.na(opts[o])) T("Omisi\u00f3n", "Omitted") else opts[o],
+          item = if (o == 1) item_label(v, sc) else "", option = if (is.na(opts[o])) T("Omisi\u00f3n", "Omitted") else opts[o],
           key = if (!is.na(opts[o]) && toupper(opts[o]) == toupper(key[j])) "\u2713" else "",
           prop = mean(ch), high = mean(ch[eg$high]), low = mean(ch[eg$low]),
           r = if (stats::sd(ch) > 0 && stats::sd(rest) > 0) stats::cor(as.numeric(ch), rest) else NA_real_,
@@ -357,7 +367,8 @@ run_items <- function(data, options, ctx) {
       ao <- if (isTRUE(options$alpha_ord)) cached("alpha_ord", Xs, rel_alpha_ordinal(Xs)) else NA_real_
       if (isTRUE(options$alpha_ord) && is.na(ao)) ord_fail <<- TRUE
       strat <- NA_real_
-      if (isTRUE(sl$total)) {
+      # El \u03b1 estratificado supone subescalas sin \u00edtems comunes.
+      if (isTRUE(sl$total) && !length(sc$shared)) {
         err <- sum(vapply(sc$subs, function(su) { Ss <- stats::cov(X[, su$items, drop = FALSE]); sum(Ss) * (1 - rel_alpha(Ss)) }, 0))
         strat <- 1 - err / sum(S)
       }
@@ -374,7 +385,7 @@ run_items <- function(data, options, ctx) {
     all01 <- all(X %in% c(0, 1))
     show_kr20 <- isTRUE(options$kr20) && all01
     rcols <- c(if (isTRUE(options$alpha)) list(res_col("alpha_txt", if (isTRUE(options$alpha_ci)) T(sprintf("\u03b1 [IC %s %%]", lvl_txt), sprintf("\u03b1 [%s%% CI]", lvl_txt)) else "\u03b1", "number_nolead")),
-               if (sc$multi && isTRUE(options$alpha)) list(res_col("strat", T("\u03b1 estratificado", "Stratified \u03b1"), "number_nolead")),
+               if (sc$multi && isTRUE(options$alpha) && !length(sc$shared)) list(res_col("strat", T("\u03b1 estratificado", "Stratified \u03b1"), "number_nolead")),
                if (isTRUE(options$omega)) list(res_col("omega", "\u03c9", "number_nolead")),
                if (isTRUE(options$alpha_ord)) list(res_col("alpha_ord", T("\u03b1 ordinal", "Ordinal \u03b1"), "number_nolead")),
                if (show_kr20) list(res_col("kr20", "KR-20", "number_nolead")),
@@ -396,7 +407,9 @@ run_items <- function(data, options, ctx) {
                                                      "(v\u00e9ase An\u00e1lisis factorial)."),
                                                paste("\u03c9 is not given for the total, since with subscales it requires a multidimensional model",
                                                      "(see Factor analysis).")),
-      if (sc$multi && isTRUE(options$alpha)) T("\u03b1 estratificado: combina el \u03b1 de cada subescala.", "Stratified \u03b1: combines the \u03b1 of each subscale."),
+      if (sc$multi && isTRUE(options$alpha) && !length(sc$shared)) T("\u03b1 estratificado: combina el \u03b1 de cada subescala.", "Stratified \u03b1: combines the \u03b1 of each subscale."),
+      if (sc$multi && isTRUE(options$alpha) && length(sc$shared))
+        T("El \u03b1 estratificado no se calcula: supone subescalas sin \u00edtems comunes.", "Stratified \u03b1 is not computed: it assumes subscales without common items."),
       if (isTRUE(options$alpha_ord)) T("\u03b1 ordinal: con la matriz de correlaciones polic\u00f3ricas.", "Ordinal \u03b1: with the polychoric correlation matrix."),
       if (ord_fail) T("No se pudieron estimar las correlaciones polic\u00f3ricas en alguna escala.", "Polychoric correlations could not be estimated for some scale."),
       if (isTRUE(options$kr20) && !all01) T("KR-20 solo se calcula con \u00edtems dicot\u00f3micos (0/1).", "KR-20 is only computed with dichotomous (0/1) items."),

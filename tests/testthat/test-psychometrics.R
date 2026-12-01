@@ -180,3 +180,27 @@ test_that("CCI: se da la forma elegida (modelo, tipo y unidad)", {
   expect_equal(get(icc_model = "oneway"), ref$ICC[1], tolerance = 1e-8)
   expect_equal(get(icc_model = "random", icc_type = "consistency"), ref$ICC[3], tolerance = 1e-8)
 })
+
+test_that("un ítem puede estar en varias subescalas", {
+  set.seed(5)
+  X <- as.data.frame(matrix(sample(1:5, 600, TRUE), 100, 6)); names(X) <- paste0("i", 1:6)
+  ds <- comet_dataset(X)
+  subs <- list(list(name = "A", items = c("i1", "i2", "i3", "i4")), list(name = "B", items = c("i4", "i5", "i6")))
+  sc <- check_subscales(subs, names(X), "es")
+  expect_null(sc$error)
+  expect_equal(sc$shared, "i4")
+  expect_equal(item_label("i4", sc), "i4^a,b^")
+  r <- run_analysis("items", ds, list(items = names(X), subscales = subs, save_total = TRUE))
+  tab <- Filter(function(it) identical(it$title, "Estadísticos de los ítems"), r$items)[[1]]
+  v <- attr(tab$data, "values")
+  expect_equal(nrow(v), 7)
+  expect_equal(sum(grepl("^i4", v$item)), 2)
+  # Ítem-resto de i4 en cada subescala.
+  xa <- as.matrix(X[, c("i1", "i2", "i3", "i4")]); xb <- as.matrix(X[, c("i4", "i5", "i6")])
+  expect_equal(v$rest[v$item == "i4^a^"], cor(xa[, 4], rowSums(xa[, 1:3])))
+  expect_equal(v$rest[v$item == "i4^b^"], cor(xb[, 1], rowSums(xb[, 2:3])))
+  # Las subescalas suman sus ítems (también los compartidos); el total, cada ítem una vez.
+  expect_equal(r$save$punt_a$values, rowSums(xa))
+  expect_equal(r$save$punt_b$values, rowSums(xb))
+  expect_equal(r$save$punt_total$values, rowSums(as.matrix(X)))
+})

@@ -1,8 +1,7 @@
 # Referencias de los análisis ------------------------------------------------------------
 #
-# Cada análisis puede mostrar, al final de los resultados, las referencias de
-# los procedimientos que se han calculado y las de los paquetes de R que ha
-# usado (opción "Mostrar las referencias", junto al informe APA).
+# Con el informe APA, cada análisis muestra al final las referencias de los
+# procedimientos que se han calculado y las de los paquetes de R que ha usado.
 #
 # - ref_db(): referencias de los procedimientos (formato APA; *cursiva*).
 # - analysis_references(id, options): claves de los procedimientos y paquetes
@@ -126,6 +125,7 @@ ref_db <- function() c(
   hendrickson1964 = "Hendrickson, A. E., & White, P. O. (1964). Promax: A quick method for rotation to oblique simple structure. *British Journal of Statistical Psychology, 17*(1), 65\u201370.",
   kaiser1958 = "Kaiser, H. F. (1958). The varimax criterion for analytic rotation in factor analysis. *Psychometrika, 23*(3), 187\u2013200.",
   asparouhov2009 = "Asparouhov, T., & Muth\u00e9n, B. (2009). Exploratory structural equation modeling. *Structural Equation Modeling, 16*(3), 397\u2013438.",
+  kline2016 = "Kline, R. B. (2016). *Principles and practice of structural equation modeling* (4th ed.). Guilford Press.",
   maydeu2017 = "Maydeu-Olivares, A. (2017). Assessing the size of model misfit in structural equation models. *Psychometrika, 82*(3), 533\u2013558.",
   schwarz1978 = "Schwarz, G. (1978). Estimating the dimension of a model. *The Annals of Statistics, 6*(2), 461\u2013464.",
   grice2001 = "Grice, J. W. (2001). Computing and evaluating factor scores. *Psychological Methods, 6*(4), 430\u2013450.",
@@ -145,6 +145,7 @@ ref_db <- function() c(
   browne1984 = "Browne, M. W. (1984). Asymptotically distribution-free methods for the analysis of covariance structures. *British Journal of Mathematical and Statistical Psychology, 37*(1), 62\u201383.",
   satorra1994 = "Satorra, A., & Bentler, P. M. (1994). Corrections to test statistics and standard errors in covariance structure analysis. In A. von Eye & C. C. Clogg (Eds.), *Latent variables analysis: Applications for developmental research* (pp. 399\u2013419). Sage.",
   asparouhov2010 = "Asparouhov, T., & Muth\u00e9n, B. (2010). *Simple second order chi-square correction* [Technical appendix]. Muth\u00e9n & Muth\u00e9n.",
+  najera2025 = "N\u00e1jera, P., Abad, F. J., & Sorrel, M. A. (2025). Is exploratory factor analysis always to be preferred? A systematic comparison of factor analytic techniques throughout the confirmatory\u2013exploratory continuum. *Psychological Methods, 30*(1), 16\u201339. https://doi.org/10.1037/met0000579",
   delatorre2016 = "de la Torre, J., & Chiu, C.-Y. (2016). A general method of empirical Q-matrix validation. *Psychometrika, 81*(2), 253\u2013273."
 )
 
@@ -295,10 +296,11 @@ analysis_references <- function(id, o) {
                     if (est %in% c("ULSMV", "WLSMV")) "asparouhov2010"))
       }
       if (identical(o$model, "ecfa"))
-        add(TRUE, c(if (identical(o$ecfa_rule, "r2")) "delatorre2016",
+        add(TRUE, c("najera2025", if (identical(o$ecfa_rule, "r2")) "delatorre2016",
                     if (identical(o$ecfa_rule, "bonf")) "dunn1961",
                     if (identical(o$ecfa_rule, "r2") && on("ecfa_bic")) c("schwarz1978", "huang2017")))
       add(on("usrmr"), "maydeu2017")
+      add(on("residuals"), "kline2016")
       add(on("rel_alpha"), "cronbach1951")
       add(on("rel_omega"), "mcdonald1999")
       add(on("rel_h"), "hancock2001")
