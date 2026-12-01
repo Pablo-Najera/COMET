@@ -71,3 +71,42 @@ for (est in c("ML", "ULS", "MLR", "ULSMV")) for (pos in c(100, 0)) {
   r <- comet::run_analysis("factor", ej, list(items = af, model = "reg", factors = fa3, estimator = est, reg_bic = FALSE, reg_position = pos))
   cat("--", est, pos, ":", paste(vapply(r$items, function(it) paste(it$type, if (it$type %in% c("error", "note")) paste(unlist(it$text), collapse = " ") else ""), ""), collapse = " | "), "\n")
 }
+
+cat("\n===== Estadísticos de ULS frente a lavaan\n")
+dz <- na.omit(comet:::analysis_data(ej)[af])
+z <- as.data.frame(lapply(dz, function(x) (x - mean(x)) / sqrt(mean((x - mean(x))^2))))
+syn3 <- "A =~ apo1 + apo2 + apo3 + apo4\nP =~ pro1 + pro2 + pro3 + pro4\nE =~ evi1 + evi2 + evi3 + evi4"
+for (est in c("ULS", "ULSMV", "DWLS")) {
+  fu <- if (est == "DWLS") lavaan::cfa(syn3, z, estimator = "WLSMV", ordered = FALSE, std.lv = TRUE) else lavaan::cfa(syn3, z, estimator = est, std.lv = TRUE)
+  fm <- lavaan::fitMeasures(fu)
+  cat(est, ": chisq", fm["chisq"], " scaled", fm["chisq.scaled"], " fmin", fm["fmin"], " N", lavaan::lavInspect(fu, "nobs"), "\n")
+  for (tt in c("standard", "browne.residual.nt", "browne.residual.nt.model", "browne.residual.adf"))
+    print(tryCatch(unlist(lavaan::lavTest(fu, test = tt)[c("test", "stat", "df")]), error = function(e) conditionMessage(e)))
+  print(fu@test[[1]][c("test", "stat")])
+  if (length(fu@test) > 1) print(lapply(fu@test[-1], function(t) unlist(t[c("test", "stat", "scaling.factor", "shift.parameter", "trace.UGamma", "trace.UGamma2")])))
+  print(fm[c("rmsea", "rmsea.scaled", "cfi.scaled", "baseline.chisq", "baseline.chisq.scaled")])
+}
+X <- as.matrix(dz); R <- cor(X); n <- nrow(X)
+lu <- comet:::reg_make_loss(R, "LS")
+pa <- comet:::reg_path(R, n, list(1:4, 5:8, 9:12), loss = lu, n_lambda = 5, min_target = FALSE)
+s1 <- pa$solutions[[1]]
+cat("COMET N*sum e^2:", s1$chisq, "\n")
+lay <- pa$layout; ml <- comet:::reg_make_loss(R)
+m <- comet:::reg_unpack(s1$x, lay)
+D <- comet:::reg_dsigma(m, lay)[ml$idx, , drop = FALSE]
+act <- (!lay$pen | s1$x != 0); D <- D[, act, drop = FALSE]
+W <- comet:::reg_weight(ml, s1$Sigma)
+U <- W - W %*% D %*% MASS::ginv(crossprod(D, W %*% D)) %*% t(D) %*% W
+e <- (R - s1$Sigma)[ml$idx]
+cat("Browne NT (COMET):", n * sum(e * (U %*% e)), "\n")
+# Ordinales: ULSMV
+do <- as.data.frame(lapply(dz, ordered))
+fo <- lavaan::cfa(syn3, do, estimator = "ULSMV", ordered = af, std.lv = TRUE)
+fmo <- lavaan::fitMeasures(fo)
+cat("Ordinal ULSMV: chisq", fmo["chisq"], " scaled", fmo["chisq.scaled"], " rmsea.scaled", fmo["rmsea.scaled"], " cfi.scaled", fmo["cfi.scaled"], "\n")
+print(lapply(fo@test, function(t) unlist(t[c("test", "stat", "scaling.factor", "shift.parameter", "trace.UGamma", "trace.UGamma2")])))
+os <- comet:::reg_ordinal_stats(dz)
+lo <- comet:::reg_make_loss(os$R, "LS", diag = FALSE)
+po <- comet:::reg_path(os$R, n, list(1:4, 5:8, 9:12), loss = lo, n_lambda = 5, min_target = FALSE)
+fio <- comet:::reg_fit_indices(po$solutions[[1]], os$R, n, lo, robust = list(Gamma = os$Gamma, type = "ss"), lay = po$layout)
+print(unlist(fio[c("chisq", "chisq.scaled", "rmsea.scaled", "cfi.scaled", "chisq0", "scaling")]))
