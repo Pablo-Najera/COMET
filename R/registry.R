@@ -220,9 +220,25 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   # Referencias de los procedimientos y paquetes (opcional), al final.
   if (isTRUE(opts$show_refs) && !any(vapply(out$items, `[[`, "", "type") == "error"))
     out$items <- c(out$items, list(references_item(a$id, opts)))
+  out$items <- lapply(out$items, singular_notes)
   out$analysis <- a$id
   out$options <- opts
   out
+}
+
+# Concordancia en singular de las notas de casos excluidos ("Se excluyen 1
+# casos" -> "Se excluye 1 caso"; "1 cases ... are excluded" -> "1 case ... is
+# excluded").
+singular_text <- function(x) {
+  if (!is.character(x)) return(x)
+  x <- gsub("Se excluyen 1 casos que no pertenecen a los grupos comparados o tienen", "Se excluye 1 caso que no pertenece a los grupos comparados o tiene", x, fixed = TRUE)
+  x <- gsub("Se excluyen 1 casos", "Se excluye 1 caso", x, fixed = TRUE)
+  gsub("(^|[^0-9.,])1 cases([^.]*?) are excluded", "\\11 case\\2 is excluded", x, perl = TRUE)
+}
+singular_notes <- function(it) {
+  if (!is.null(it$notes)) it$notes <- lapply(it$notes, function(n) if (is.list(n)) lapply(n, singular_text) else singular_text(n))
+  if (it$type == "note" && !is.null(it$text)) it$text <- if (is.list(it$text)) lapply(it$text, singular_text) else singular_text(it$text)
+  it
 }
 
 # Traduce a nombres para los resultados los valores de las opciones que son
