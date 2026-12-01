@@ -220,6 +220,12 @@ display_options <- function(a, opts, map) {
         parts[hit] <- map[parts[hit]]
         paste(parts, collapse = " \u00d7 ")
       }, "", USE.NAMES = FALSE)
+    } else if (o$type == "subscales" && length(opts[[o$id]])) {
+      opts[[o$id]] <- lapply(opts[[o$id]], function(s) {
+        hit <- s$items %in% names(map)
+        s$items[hit] <- map[s$items[hit]]
+        s
+      })
     }
   }
   opts

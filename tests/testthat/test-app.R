@@ -78,3 +78,10 @@ test_that("el panel conserva el orden en que se eligieron las variables", {
   expect_lt(pos("ansiedad_post"), pos("ansiedad_pre"))
   expect_lt(pos("ansiedad_pre"), pos("edad"))
 })
+
+test_that("los ajustes recordados se comprueban antes de aplicarse", {
+  expect_equal(clean_settings(list(lang = "en", decimal = ",", decimals = 3, p_decimals = 9, show_syntax = TRUE, x = 1)),
+               list(lang = "en", decimal = ",", decimals = 3L, show_syntax = TRUE))
+  expect_equal(clean_settings(NULL), list())
+  expect_equal(names(stored_settings(default_settings())), c("lang", "results_lang", "decimal", "decimals", "p_decimals"))
+})

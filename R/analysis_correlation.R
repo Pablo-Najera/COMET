@@ -12,7 +12,11 @@
 # - Parciales: correlación de los residuos de cada variable sobre las de
 #   control (en Spearman, sobre los rangos); p con t de gl = n - 2 - k
 #   (igual que la t del coeficiente en la regresión).
-# - Policórica/tetracórica: psych::polychoric (estimación en dos pasos).
+# - Policórica/tetracórica: psych::polychoric (estimación en dos pasos):
+#   umbrales (τ) a partir de las proporciones marginales y ρ por máxima
+#   verosimilitud dados los umbrales.
+# - Covarianzas: stats::cov (n − 1), con los mismos casos que las
+#   correlaciones.
 # - Normalidad multivariante de Mardia (asimetría chi-cuadrado y curtosis z),
 #   como psych::mardia.
 
@@ -29,7 +33,9 @@ analysis_correlation <- function() {
                     "multivariate normality", "heatmap", "scatterplot matrix")),
     options = list(
       opt_section("variables",
-        opt_variables("vars", L("Variables", "Variables"), measures = c("continuous", "ordinal")),
+        opt_variables("vars", L("Variables", "Variables"), measures = c("continuous", "ordinal", "nominal"),
+                      help = L("Las nominales solo pueden ser dicot\u00f3micas (dos categor\u00edas).",
+                               "Nominal variables must be dichotomous (two categories).")),
         opt_variables("partial", L("Controlar por (correlaciones parciales)", "Control for (partial correlations)"),
                       measures = c("continuous", "ordinal"), required = FALSE)
       ),
@@ -57,7 +63,8 @@ analysis_correlation <- function() {
           opt_checkbox("pearson", "Pearson", TRUE),
           opt_checkbox("spearman", "Spearman", FALSE),
           opt_checkbox("kendall", L("Tau-b de Kendall", "Kendall's tau-b"), FALSE),
-          opt_checkbox("polychoric", L("Polic\u00f3rica / tetrac\u00f3rica (ordinales)", "Polychoric / tetrachoric (ordinal)"), FALSE)
+          opt_checkbox("polychoric", L("Polic\u00f3rica / tetrac\u00f3rica (ordinales y dicot\u00f3micas)",
+                                       "Polychoric / tetrachoric (ordinal and dichotomous)"), FALSE)
         )
       ),
       opt_section("advanced",
@@ -65,7 +72,8 @@ analysis_correlation <- function() {
         opt_checkbox("r2", L("Coeficiente de determinaci\u00f3n (*r*\u00b2)", "Coefficient of determination (*r*\u00b2)"), FALSE),
         opt_checkbox("show_p", L("Mostrar los valores *p*", "Show *p* values"), TRUE),
         opt_checkbox("show_n", L("Mostrar *n*", "Show *n*"), FALSE),
-        opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE)
+        opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE),
+        opt_checkbox("covariance", L("Matriz de covarianzas", "Covariance matrix"), FALSE)
       ),
       opt_section("plots",
         opt_checkbox("plot_scatter", L("Matriz de diagramas de dispersi\u00f3n", "Scatterplot matrix"), FALSE),
@@ -136,6 +144,12 @@ run_correlation <- function(data, options, ctx) {
   lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
   alt <- options$alternative
   ds <- ctx$dataset
+  # Las nominales solo se admiten si son dicotómicas.
+  nominal <- vars[vapply(vars, function(v) is.factor(data[[v]]) && !is.ordered(data[[v]]), TRUE)]
+  bad <- nominal[vapply(nominal, function(v) length(levels(droplevels(data[[v]]))) != 2, TRUE)]
+  if (length(bad)) return(results(error_message(T(
+    paste0("Las variables nominales deben ser dicot\u00f3micas (dos categor\u00edas): ", paste(bad, collapse = ", "), "."),
+    paste0("Nominal variables must be dichotomous (two categories): ", paste(bad, collapse = ", "), ".")))))
   # Ordinales con sus códigos de orden (1, 2, ...).
   num <- as.data.frame(lapply(data[c(vars, partial)], function(x) if (is.factor(x)) as.numeric(x) else x))
   names(num) <- c(vars, partial)
@@ -267,14 +281,16 @@ run_correlation <- function(data, options, ctx) {
 
   # Policóricas
   if (isTRUE(options$polychoric)) {
-    ord <- vars[vapply(vars, function(v) ds$vars[[v]]$measure == "ordinal", TRUE)]
+    ord <- vars[vapply(vars, function(v) is.factor(data[[v]]), TRUE)]
+    skipped <- setdiff(vars, ord)
     if (length(ord) < 2) {
-      items[[length(items) + 1]] <- note(T("Las correlaciones polic\u00f3ricas necesitan al menos dos variables ordinales.",
-                                          "Polychoric correlations need at least two ordinal variables."))
+      items[[length(items) + 1]] <- note(T("Las correlaciones polic\u00f3ricas necesitan al menos dos variables ordinales o dicot\u00f3micas.",
+                                          "Polychoric correlations need at least two ordinal or dichotomous variables."))
     } else {
       X <- stats::na.omit(num[ord])
-      pc <- tryCatch(suppressWarnings(suppressMessages(psych::polychoric(X, correct = 0, progress = FALSE)$rho)),
-                     error = function(e) NULL)
+      pcl <- tryCatch(suppressWarnings(suppressMessages(psych::polychoric(X, correct = 0, progress = FALSE))),
+                      error = function(e) NULL)
+      pc <- if (!is.null(pcl)) pcl$rho
       if (is.null(pc)) {
         items[[length(items) + 1]] <- error_message(T("No se pudieron estimar las correlaciones polic\u00f3ricas.",
                                                       "Polychoric correlations could not be estimated."))
@@ -287,12 +303,43 @@ run_correlation <- function(data, options, ctx) {
         items[[length(items) + 1]] <- result_table(tab,
           c(list(res_col("variable", T("Variable", "Variable"), "text")),
             lapply(seq_len(k - 1), function(j) res_col(paste0("c", j), as.character(j), "number"))),
-          title = T("Correlaciones polic\u00f3ricas", "Polychoric correlations"),
-          notes = c(T(sprintf("Estimaci\u00f3n en dos pasos (psych::polychoric), con los %d casos completos; con dos categor\u00edas, tetrac\u00f3rica.", nrow(X)),
-                      sprintf("Two-step estimation (psych::polychoric), with the %d complete cases; with two categories, tetrachoric.", nrow(X))),
+          title = T("Correlaciones polic\u00f3ricas (\u03c1)", "Polychoric correlations (\u03c1)"),
+          notes = c(T(sprintf("Estimaci\u00f3n en dos pasos (psych::polychoric), con los %d casos completos; entre dos variables dicot\u00f3micas, tetrac\u00f3rica.", nrow(X)),
+                      sprintf("Two-step estimation (psych::polychoric), with the %d complete cases; between two dichotomous variables, tetrachoric.", nrow(X))),
+                    if (length(skipped)) T(paste0("No se incluyen las variables cuantitativas (", paste(skipped, collapse = ", "), ")."),
+                                           paste0("Quantitative variables are not included (", paste(skipped, collapse = ", "), ").")),
                     if (length(partial)) T("Sin controlar por otras variables.", "Not controlling for other variables.")))
+        # Umbrales (τ): un valor por punto de corte entre categorías consecutivas.
+        tau <- pcl$tau
+        if (is.null(dim(tau))) tau <- matrix(tau, nrow = k, dimnames = list(ord, NULL))
+        tau[!is.finite(tau)] <- NA
+        nt <- max(1, max(rowSums(!is.na(tau))))
+        tt <- data.frame(variable = ord, stringsAsFactors = FALSE)
+        for (j in seq_len(nt)) tt[[paste0("t", j)]] <- tau[, j]
+        tt <- tt[, c("variable", paste0("t", seq_len(nt))), drop = FALSE]
+        attr(tt, "values") <- tau
+        items[[length(items) + 1]] <- result_table(tt,
+          c(list(res_col("variable", T("Variable", "Variable"), "text")),
+            lapply(seq_len(nt), function(j) res_col(paste0("t", j), paste0("\u03c4~", j, "~"), "number"))),
+          title = T("Umbrales (\u03c4)", "Thresholds (\u03c4)"),
+          notes = T("\u03c4~*j*~: valor de la normal tipificada que deja por debajo la proporci\u00f3n acumulada hasta la categor\u00eda *j*.",
+                    "\u03c4~*j*~: standard normal value below which lies the cumulative proportion up to category *j*."))
       }
     }
+  }
+  # Covarianzas (con los mismos casos que las correlaciones)
+  if (isTRUE(options$covariance)) {
+    k <- length(vars)
+    C <- stats::cov(num[vars], use = "pairwise.complete.obs")
+    tab <- data.frame(variable = paste0(seq_len(k), ". ", vars), stringsAsFactors = FALSE)
+    for (j in seq_len(k)) tab[[paste0("c", j)]] <- lapply(seq_len(k), function(i) if (j > i) "" else C[i, j])
+    attr(tab, "values") <- C
+    items[[length(items) + 1]] <- result_table(tab,
+      c(list(res_col("variable", T("Variable", "Variable"), "text")),
+        lapply(seq_len(k), function(j) res_col(paste0("c", j), as.character(j), "number"))),
+      title = T("Matriz de covarianzas", "Covariance matrix"),
+      notes = c(T("En la diagonal, las varianzas (con *n* \u2212 1).", "Variances on the diagonal (with *n* \u2212 1)."),
+                miss_note, if (length(partial)) T("Sin controlar por otras variables.", "Not controlling for other variables.")))
   }
   if (!length(methods) && !isTRUE(options$polychoric))
     items[[length(items) + 1]] <- note(T("Elige alg\u00fan coeficiente en Supuestos.", "Choose a coefficient under Assumptions."))

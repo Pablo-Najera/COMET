@@ -171,6 +171,26 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
                                      else localize(o$placeholder, lang))
       ))
     },
+    # Subescalas: filas con nombre y elementos; las maneja comet.js y envían
+    # su valor como JSON.
+    subscales = {
+      avail <- as.character(values[[o$of]])
+      htmltools::tags$div(
+        class = "cm-opt cm-opt-full cm-opt-subscales",
+        htmltools::tags$label(class = "control-label", label),
+        htmltools::tags$div(
+          class = "cm-subscales", `data-input` = id,
+          `data-choices` = subscale_json(avail),
+          `data-value` = subscale_json(lapply(if (is.null(value)) list() else value, function(s) list(name = s$name, items = I(s$items)))),
+          `data-name-ph` = tr("analysis.subscale_name", lang),
+          `data-items-ph` = tr("analysis.subscale_items", lang),
+          `data-remove` = tr("analysis.subscale_remove", lang),
+          htmltools::tags$div(class = "cm-subscale-rows"),
+          htmltools::tags$button(type = "button", class = "cm-subscale-add",
+                                 htmltools::tags$i(class = "bi bi-plus-lg"), " ", tr("analysis.subscale_add", lang))
+        )
+      )
+    },
     checkbox = wrap("cm-opt-half cm-opt-check", shiny::checkboxInput(id, label, value = isTRUE(value))),
     choice = wrap(
       "cm-opt-full cm-opt-choice",
@@ -202,6 +222,12 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
   )
 }
 
+
+# JSON de las subescalas y de los ítems disponibles para el navegador.
+subscale_json <- function(x) {
+  if (!length(x)) return("[]")
+  as.character(jsonlite::toJSON(if (is.list(x)) x else as.list(x), auto_unbox = TRUE))
+}
 
 # JSON mínimo para pasar un objeto {nombre: medida} al navegador (evita una
 # dependencia solo para esto).

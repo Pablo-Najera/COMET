@@ -431,6 +431,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
               # sitio (sin redibujar el panel, que cerraría el desplegable).
               dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
               for (dep in dependents) {
+                if (dep$type == "subscales") {
+                  session$sendCustomMessage("subscales-choices", list(
+                    id = option_input_id(id, dep$id), choices = as.list(as.character(updated[[oid]]))))
+                  next
+                }
                 ch <- if (dep$type == "pick") dep$choices(updated) else {
                   of <- updated[[dep$of]]
                   ds <- shiny::isolate(dataset())
@@ -462,7 +467,17 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # los decimales, se recalcula todo.
   shiny::observeEvent(settings(), ignoreInit = TRUE, rerun_all())
   shiny::observeEvent(settings()$lang, ignoreInit = TRUE, push_grid())
-  shiny::observeEvent(settings()$font_size, session$sendCustomMessage("font-size", settings()$font_size))
+  # Ajustes recordados entre sesiones (en el navegador). Solo se guardan
+  # después de haber leído los anteriores, para no sobrescribirlos.
+  restored <- FALSE
+  shiny::observeEvent(input$stored_settings, once = TRUE, ignoreNULL = FALSE, {
+    restored <<- TRUE
+    saved <- clean_settings(input$stored_settings)
+    if (length(saved)) settings(utils::modifyList(shiny::isolate(settings()), saved))
+  })
+  shiny::observeEvent(settings(), {
+    if (restored) session$sendCustomMessage("store-settings", stored_settings(settings()))
+  })
 
   # Asistente "¿Qué gráfico uso?" ------------------------------------------------------
   show_assistant <- function() {
@@ -516,10 +531,19 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         shiny::radioButtons("set_decimal", L("settings.decimal_mark"),
                             choiceNames = c(L("settings.decimal_point"), L("settings.decimal_comma")), choiceValues = c(".", ","),
                             selected = if (is.null(s$decimal)) "." else s$decimal, inline = TRUE),
-        shiny::radioButtons("set_font_size", L("settings.font_size"),
-                            choiceNames = c(L("settings.font_small"), L("settings.font_normal"), L("settings.font_large")),
-                            choiceValues = c("small", "normal", "large"),
-                            selected = if (is.null(s$font_size)) "normal" else s$font_size, inline = TRUE)
+        # Zoom de toda la interfaz: lo aplica el navegador al momento (comet.js).
+        htmltools::tags$div(
+          class = "form-group cm-zoom",
+          htmltools::tags$label(class = "control-label", L("settings.zoom")),
+          htmltools::tags$div(
+            class = "cm-zoom-control",
+            htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "-10", title = L("settings.zoom_out"),
+                                   htmltools::tags$i(class = "bi bi-dash-lg")),
+            htmltools::tags$span(class = "cm-zoom-value", "100\u00a0%"),
+            htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "10", title = L("settings.zoom_in"),
+                                   htmltools::tags$i(class = "bi bi-plus-lg"))
+          )
+        )
       ),
       shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
       shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1),
@@ -537,7 +561,6 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       lang = if (isTRUE(input$set_lang %in% comet_languages())) input$set_lang else s$lang,
       results_lang = if (isTRUE(input$set_results_lang %in% comet_languages())) input$set_results_lang else s$results_lang,
       decimal = if (isTRUE(input$set_decimal %in% c(".", ","))) input$set_decimal else s$decimal,
-      font_size = if (isTRUE(input$set_font_size %in% c("small", "normal", "large"))) input$set_font_size else s$font_size,
       decimals = clamp(input$set_decimals, 0, 6, s$decimals),
       p_decimals = clamp(input$set_p_decimals, 2, 6, s$p_decimals),
       show_syntax = isTRUE(input$set_syntax)
@@ -797,6 +820,25 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 
 # Nombre de un análisis: el que le haya puesto el usuario o el del catálogo.
 instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title else localize(a$title, lang)
+
+# Ajustes que se recuerdan entre sesiones y comprobación de los leídos del
+# navegador (se descarta lo que no sea válido).
+stored_settings <- function(s) {
+  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "show_syntax"), names(s))]
+}
+
+clean_settings <- function(x) {
+  if (!is.list(x) || !length(x)) return(list())
+  out <- list()
+  if (isTRUE(x$lang %in% comet_languages())) out$lang <- x$lang
+  if (isTRUE(x$results_lang %in% comet_languages())) out$results_lang <- x$results_lang
+  if (isTRUE(x$decimal %in% c(".", ","))) out$decimal <- x$decimal
+  int <- function(v, lo, hi) { v <- suppressWarnings(as.integer(v)); if (length(v) == 1 && !is.na(v) && v >= lo && v <= hi) v }
+  out$decimals <- int(x$decimals, 0, 6)
+  out$p_decimals <- int(x$p_decimals, 2, 6)
+  if (is.logical(x$show_syntax) && length(x$show_syntax) == 1 && !is.na(x$show_syntax)) out$show_syntax <- x$show_syntax
+  Filter(Negate(is.null), out)
+}
 
 # Guarda en los datos las variables que devuelve un análisis. Solo modifica
 # las que han cambiado, para no provocar recálculos en cadena.

@@ -6,7 +6,8 @@
 # exportarse a otros formatos.
 #
 # En los textos (notas, informes) se admite *cursiva* con asteriscos, como en
-# APA para los símbolos estadísticos (*M*, *DT*, *t*, *p*...).
+# APA para los símbolos estadísticos (*M*, *DT*, *t*, *p*...), ~subíndices~ y
+# ^superíndices^.
 
 #' Contenedor de resultados
 #'
@@ -188,6 +189,7 @@ markup <- function(text) {
   html <- gsub("\\*", "\u0001", html, fixed = TRUE)
   html <- gsub("\\*([^*]+)\\*", "<em>\\1</em>", html)
   html <- gsub("\u0001", "*", html, fixed = TRUE)
+  html <- gsub("\\^([^^]+)\\^", "<sup>\\1</sup>", html)
   htmltools::HTML(gsub("~([^~]+)~", "<sub>\\1</sub>", html))
 }
 
@@ -284,7 +286,7 @@ render_table <- function(it, settings) {
 #' @export
 print.comet_results <- function(x, ...) {
   s <- default_settings()
-  plain <- function(t) gsub("\\*", "", t)
+  plain <- function(t) gsub("[*^~]", "", t)
   for (it in x$items) {
     if (it$type == "table") {
       if (!is.null(it$title)) cat("\n", plain(localize(it$title)), "\n", sep = "")

@@ -46,7 +46,7 @@ test_that("polic\u00f3ricas como psych y Mardia como psych::mardia", {
   r <- run_analysis("correlation", ds, list(vars = paste0("item", 1:3), polychoric = TRUE))
   X <- stats::na.omit(sapply(analysis_data(ds)[paste0("item", 1:3)], as.numeric))
   ref <- suppressWarnings(psych::polychoric(X, correct = 0)$rho)
-  expect_equal(unname(attr(tab_of(r, "Correlaciones polic\u00f3ricas")$data, "values")), unname(ref))
+  expect_equal(unname(attr(tab_of(r, "Correlaciones polic\u00f3ricas (\u03c1)")$data, "values")), unname(ref))
   sup <- tab_of(r, "Comprobaci\u00f3n de supuestos")$data
   md <- psych::mardia(X, plot = FALSE)
   expect_equal(sup$stat[4:5], c(md$skew, md$kurtosis))

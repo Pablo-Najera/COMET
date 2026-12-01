@@ -55,11 +55,16 @@ analysis_ejemplo <- function() {
 Tipos de opción: `opt_variables()`, `opt_checkbox()`, `opt_choice()`,
 `opt_number()`, `opt_text()`, `opt_levels()` (categorías de una variable
 elegida en otra opción), `opt_pick()` (elementos calculados a partir de otras
-opciones, p. ej. los factores de un ANOVA) y `opt_report()` (informe APA).
+opciones, p. ej. los factores de un ANOVA), `opt_subscales()` (reparte los
+elementos de otra opción en subescalas con nombre; valor: lista de
+`list(name, items)`) y `opt_report()` (informe APA).
 Se agrupan en `opt_section(kind, ...)`, con los tipos de sección comunes
 (`section_kinds()`) o `"custom"` con etiqueta, y `opt_group()` (subsección).
 
-Etiquetas y textos admiten `*cursiva*` y `~subíndice~`.
+Etiquetas y textos admiten `*cursiva*`, `~subíndice~` y `^superíndice^`.
+
+Psicometría: `R/psychometrics.R` reúne lo común (puntuaciones de los ítems,
+inversos, `check_subscales()`, coeficientes de fiabilidad).
 
 Supuestos: `assumption_row()` y `assumption_table()` reúnen todos los
 contrastes de un análisis en una tabla con la nota común. El informe APA

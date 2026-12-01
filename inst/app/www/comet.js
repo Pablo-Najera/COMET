@@ -582,15 +582,147 @@
   }, true);
 })();
 
-/* Tamaño de letra (ajustes) --------------------------------------------------- */
+/* Zoom de la interfaz y ajustes recordados -------------------------------------- */
 (function () {
   'use strict';
-  var sizes = { small: '14px', normal: '16px', large: '18px' };
-  function apply(v) {
-    document.documentElement.style.fontSize = sizes[v] || sizes.normal;
+  var KEY_ZOOM = 'comet.zoom', KEY_SETTINGS = 'comet.settings';
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  var zoom = parseInt(get(KEY_ZOOM), 10);
+  if (!(zoom >= 50 && zoom <= 200)) zoom = 100;
+  function show() {
+    document.querySelectorAll('.cm-zoom-value').forEach(function (el) { el.textContent = zoom + '\u00a0%'; });
+    document.querySelectorAll('.cm-zoom-step').forEach(function (b) {
+      var st = parseInt(b.getAttribute('data-step'), 10);
+      b.disabled = (st < 0 && zoom <= 50) || (st > 0 && zoom >= 200);
+    });
+  }
+  function apply() {
+    document.documentElement.style.zoom = zoom === 100 ? '' : (zoom / 100);
+    show();
     if (window.CometGrid && CometGrid.redraw) setTimeout(CometGrid.redraw, 50);
   }
+  apply();
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.cm-zoom-step');
+    if (!b) return;
+    zoom = Math.min(200, Math.max(50, zoom + parseInt(b.getAttribute('data-step'), 10)));
+    put(KEY_ZOOM, String(zoom));
+    apply();
+  });
+  new MutationObserver(function () {
+    var el = document.querySelector('.cm-zoom-value');
+    if (el && el.textContent !== zoom + '\u00a0%') show();
+  }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('DOMContentLoaded', function () {
-    Shiny.addCustomMessageHandler('font-size', apply);
+    apply();
+    Shiny.addCustomMessageHandler('store-settings', function (msg) { put(KEY_SETTINGS, JSON.stringify(msg)); });
+    $(document).on('shiny:connected', function () {
+      var saved = null;
+      try { saved = JSON.parse(get(KEY_SETTINGS) || 'null'); } catch (e) { saved = null; }
+      Shiny.setInputValue('stored_settings', saved || {}, { priority: 'event' });
+    });
+  });
+})();
+
+/* Subescalas (nombre + ítems) ------------------------------------------------- */
+(function () {
+  'use strict';
+  function parse(s) { try { return JSON.parse(s || '[]') || []; } catch (e) { return []; } }
+  function letter(i) { return String.fromCharCode(97 + i); }
+
+  function collect(box) {
+    var out = [];
+    box.querySelectorAll('.cm-subscale-row').forEach(function (row) {
+      var sel = row.querySelector('select');
+      var items = sel && sel.selectize ? sel.selectize.getValue() : [];
+      out.push({ name: row.querySelector('.cm-subscale-name').value.trim(), items: items || [] });
+    });
+    return out;
+  }
+  function send(box) {
+    var v = JSON.stringify(collect(box).filter(function (s) { return s.name || s.items.length; }));
+    if (box.dataset.sent === v) return;
+    box.dataset.sent = v;
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(box.getAttribute('data-input'), v, { priority: 'event' });
+  }
+  // Los ítems ya usados en otras subescalas no se ofrecen en esta.
+  function refreshOptions(box) {
+    var choices = box._choices || [];
+    var rows = box.querySelectorAll('.cm-subscale-row select');
+    rows.forEach(function (sel) {
+      var z = sel.selectize;
+      if (!z) return;
+      var mine = z.getValue() || [];
+      var used = {};
+      rows.forEach(function (o) { if (o !== sel && o.selectize) (o.selectize.getValue() || []).forEach(function (v) { used[v] = 1; }); });
+      mine.filter(function (v) { return choices.indexOf(v) < 0; }).forEach(function (v) { z.removeItem(v, true); });
+      mine = z.getValue() || [];
+      Object.keys(z.options).forEach(function (k) { if (mine.indexOf(k) < 0) z.removeOption(k, true); });
+      choices.forEach(function (c) { if (!used[c] && !z.options[c]) z.addOption({ value: c, text: c }); });
+      z.refreshOptions(false);
+    });
+    box.querySelectorAll('.cm-subscale-letter').forEach(function (el, i) { el.textContent = letter(i); });
+  }
+  function addRow(box, s) {
+    var row = document.createElement('div');
+    row.className = 'cm-subscale-row';
+    var tag = document.createElement('span');
+    tag.className = 'cm-subscale-letter';
+    var name = document.createElement('input');
+    name.type = 'text'; name.className = 'form-control cm-subscale-name';
+    name.placeholder = box.getAttribute('data-name-ph') || '';
+    name.value = (s && s.name) || '';
+    name.setAttribute('autocomplete', 'off');
+    var sel = document.createElement('select');
+    sel.multiple = true;
+    var rm = document.createElement('button');
+    rm.type = 'button'; rm.className = 'cm-subscale-remove';
+    rm.title = box.getAttribute('data-remove') || '';
+    rm.innerHTML = '<i class="bi bi-x-lg"></i>';
+    row.appendChild(tag); row.appendChild(name); row.appendChild(sel); row.appendChild(rm);
+    box.querySelector('.cm-subscale-rows').appendChild(row);
+    var items = (s && s.items) || [];
+    $(sel).selectize({
+      plugins: ['remove_button'], placeholder: box.getAttribute('data-items-ph') || '',
+      options: items.map(function (v) { return { value: v, text: v }; }), items: items,
+      onChange: function () { refreshOptions(box); send(box); },
+      onDropdownOpen: function () { refreshOptions(box); }
+    });
+    name.addEventListener('change', function () { send(box); });
+    name.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); send(box); } });
+    rm.addEventListener('click', function () {
+      if (sel.selectize) sel.selectize.destroy();
+      row.remove(); refreshOptions(box); send(box);
+    });
+    return row;
+  }
+  function init(box) {
+    box.dataset.ready = '1';
+    box._choices = parse(box.getAttribute('data-choices'));
+    var value = parse(box.getAttribute('data-value'));
+    box.dataset.sent = JSON.stringify(value);
+    value.forEach(function (s) { addRow(box, s); });
+    refreshOptions(box);
+    box.querySelector('.cm-subscale-add').addEventListener('click', function () {
+      var row = addRow(box, null);
+      refreshOptions(box);
+      row.querySelector('.cm-subscale-name').focus();
+    });
+  }
+  function scan() {
+    if (!window.jQuery || !$.fn.selectize) return;
+    document.querySelectorAll('.cm-subscales:not([data-ready])').forEach(init);
+  }
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', function () {
+    scan();
+    Shiny.addCustomMessageHandler('subscales-choices', function (msg) {
+      var box = document.querySelector('.cm-subscales[data-input="' + msg.id + '"]');
+      if (!box) return;
+      box._choices = msg.choices || [];
+      refreshOptions(box);
+      send(box);
+    });
   });
 })();

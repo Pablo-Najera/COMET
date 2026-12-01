@@ -60,6 +60,38 @@ opt_pick <- function(id, label, of, choices, max = Inf, placeholder = NULL, help
              placeholder = placeholder, help = help)
 }
 
+#' Subescalas de una escala
+#'
+#' Permite agrupar los elementos elegidos en otra opción (p. ej., los ítems)
+#' en subescalas con nombre. El valor es una lista de subescalas, cada una con
+#' `name` (texto) e `items` (vector de texto). Vacía: una sola escala.
+#' @inheritParams opt_variables
+#' @param of Identificador de la opción de variables cuyos elementos se
+#'   reparten.
+#' @export
+opt_subscales <- function(id, label, of, help = NULL) {
+  new_option("subscales", id, label, of = of, default = list(), help = help)
+}
+
+# Normaliza el valor de unas subescalas (lista o JSON enviado por el
+# navegador): lista de list(name, items), sin las filas vacías y solo con
+# elementos disponibles.
+normalize_subscales <- function(v, available = NULL) {
+  if (is.character(v)) {
+    v <- if (length(v) && nzchar(v[1])) tryCatch(jsonlite::fromJSON(v[1], simplifyVector = FALSE), error = function(e) list())
+         else list()
+  }
+  if (!is.list(v)) return(list())
+  out <- lapply(v, function(s) {
+    name <- trimws(as.character(if (is.null(s$name)) "" else s$name)[1])
+    items <- as.character(unlist(s$items))
+    items <- items[nzchar(items)]
+    if (!is.null(available)) items <- items[items %in% available]
+    list(name = if (is.na(name)) "" else name, items = unique(items))
+  })
+  Filter(function(s) nzchar(s$name) || length(s$items), out)
+}
+
 #' Opción común: mostrar el informe APA
 #'
 #' Se incluye en las especificaciones iniciales de todos los análisis. Si no
@@ -208,6 +240,8 @@ resolve_options <- function(analysis, values, dataset = NULL) {
         v <- intersect(v, lv)
       }
       v <- utils::head(v, o$max)
+    } else if (o$type == "subscales") {
+      v <- normalize_subscales(v, if (!is.null(dataset)) out[[o$of]])
     } else if (o$type == "pick") {
       v <- as.character(v)
       v <- utils::head(intersect(v[nzchar(v)], o$choices(out)), o$max)

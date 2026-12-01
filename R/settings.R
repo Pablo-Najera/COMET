@@ -4,11 +4,11 @@
 #'
 #' @return Lista con el idioma del programa (`lang`), el de los resultados
 #'   (`results_lang`), el separador decimal (`decimal`, punto por defecto,
-#'   como en APA), los decimales para estadísticos y para valores p, y el
-#'   tamaño de letra.
+#'   como en APA) y los decimales para estadísticos y para valores p. El
+#'   zoom de la interfaz lo guarda el navegador.
 #' @export
 default_settings <- function() {
-  list(lang = "es", results_lang = "es", decimal = ".", decimals = 2L, p_decimals = 3L, font_size = "normal")
+  list(lang = "es", results_lang = "es", decimal = ".", decimals = 2L, p_decimals = 3L)
 }
 
 # Ajustes con los que se calculan y muestran los resultados: idioma de los
