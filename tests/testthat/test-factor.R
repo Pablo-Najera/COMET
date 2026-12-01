@@ -220,7 +220,7 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
   expect_equal(ft$rmsea, unname(fm["rmsea.scaled"]), tolerance = 1e-3)
   # \u00cdtems ordinales: polic\u00f3ricas y Gamma de lavaan.
   ds2 <- ds
-  for (v in af) ds2 <- set_variable_info(ds2, v, measure = "ordinal")
+  for (v in af) ds2 <- set_measure(ds2, v, "ordinal")
   for (est in c("ULSMV", "WLSMV")) {
     r <- run_cfa_end(est, ds2)
     ref <- lavaan::cfa(syn, d, estimator = est, ordered = af, std.lv = TRUE)

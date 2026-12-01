@@ -109,9 +109,8 @@ reg_loss_value <- function(m, loss) {
 
 # Estadístico de contraste: N veces la función de ajuste ML, o N veces la suma
 # ponderada de los residuos al cuadrado (como lavaan con ULS y DWLS).
-# Como lavaan: N con ML y con ULS/DWLS sobre datos cuantitativos; N - 1 con
-# correlaciones policóricas.
-reg_stat <- function(value, loss, n) if (loss$type == "ML") n * value else 2 * (if (loss$diag) n else n - 1) * value
+# Como lavaan: N con ML; N - 1 con ULS y DWLS.
+reg_stat <- function(value, loss, n) if (loss$type == "ML") n * value else 2 * (n - 1) * value
 
 # Gradiente y matriz de información (Fisher con ML; Gauss-Newton con mínimos
 # cuadrados).
@@ -372,7 +371,7 @@ reg_scaling <- function(sol, loss, lay, robust) {
 }
 
 # Estadístico de los residuos de Browne (1984) con teoría normal, con la
-# matriz de pesos en la muestra: T = N e' U e, U = W - W D (D' W D)^- D' W, y
+# matriz de pesos en la muestra: T = (N - 1) e' U e (como lavaan), U = W - W D (D' W D)^- D' W, y
 # el del modelo nulo (solo las varianzas).
 reg_browne <- function(sol, R, n, lay) {
   ml <- reg_make_loss(R)
@@ -386,7 +385,7 @@ reg_browne <- function(sol, R, n, lay) {
   dpos <- which(ml$idx %in% ((seq_len(lay$p) - 1) * lay$p + seq_len(lay$p)))
   e0 <- R[ml$idx]; e0[dpos] <- 0
   D0 <- diag(length(ml$idx))[, dpos, drop = FALSE]
-  list(T = n * sum(e * (Uf(D) %*% e)), T0 = n * sum(e0 * (Uf(D0) %*% e0)))
+  list(T = (n - 1) * sum(e * (Uf(D) %*% e)), T0 = (n - 1) * sum(e0 * (Uf(D0) %*% e0)))
 }
 
 # Matriz de pesos de la función de ajuste, en los estadísticos usados.
