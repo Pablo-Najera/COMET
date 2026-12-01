@@ -4,7 +4,7 @@
 \alias{opt_subscales}
 \title{Subescalas de una escala}
 \usage{
-opt_subscales(id, label, of, help = NULL, add_label = NULL)
+opt_subscales(id, label, of, help = NULL, add_label = NULL, show_if = NULL)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
@@ -18,6 +18,11 @@ reparten.}
 
 \item{add_label}{Texto del botón para añadir una fila (por defecto,
 "Añadir subescala").}
+
+\item{show_if}{Condición para mostrar la opción: función de los valores
+actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
+Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
+siempre visible. Ver [option_visibility()].}
 }
 \description{
 Permite agrupar los elementos elegidos en otra opción (p. ej., los ítems)

@@ -155,9 +155,10 @@ test_that("nota de examen: aciertos − errores / (k − 1), omisiones sin resta
   st <- attr(r$items[[1]]$data, "values")
   expect_equal(st["p1", "cat1"], 4 / 8)
   expect_equal(st["p1", "cat_na"], 1 / 8)
-  # Con ítems Likert, la nota de examen no se calcula (nota explicativa).
-  r3 <- run_analysis("items", ds, list(items = it, exam = TRUE))
-  expect_true(any(vapply(r3$items, `[[`, "", "type") == "note"))
+  # Con ítems Likert, la opción no se ve y la nota de examen no se calcula.
+  expect_true("exam" %in% option_visibility("items", resolve_options(get_analysis("items"), list(items = it, exam = TRUE))))
+  r3 <- run_analysis("items", ds, list(items = it, exam = TRUE, save_exam = TRUE))
+  expect_false(any(grepl("^examen", names(r3$save))))
 })
 
 test_that("aviso del rango de la escala de respuesta", {

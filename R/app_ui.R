@@ -89,9 +89,20 @@ app_ui <- function(lang = "es") {
 
 option_input_id <- function(instance, option) paste0("opt_", instance, "_", option)
 
-build_option_ui <- function(o, instance, values, dataset, lang) {
+# Cada opción, subgrupo y sección lleva su clave (data-cm-key) para que el
+# navegador la muestre u oculte según las condiciones show_if (ver
+# option_visibility()); `hidden` son las claves ocultas al dibujar el panel.
+build_option_ui <- function(o, instance, values, dataset, lang, hidden = character(0)) {
+  tag <- build_option_tag(o, instance, values, dataset, lang, hidden)
+  if (is.null(o$key)) return(tag)
+  tag <- htmltools::tagAppendAttributes(tag, `data-cm-key` = o$key)
+  if (o$key %in% hidden) tag <- htmltools::tagAppendAttributes(tag, class = "cm-cond-hidden")
+  tag
+}
+
+build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
   children <- function(opts) lapply(opts, build_option_ui, instance = instance, values = values,
-                                    dataset = dataset, lang = lang)
+                                    dataset = dataset, lang = lang, hidden = hidden)
   if (identical(o$type, "section")) {
     if (identical(o$kind, "variables")) {
       return(htmltools::tags$div(class = "cm-opt-variables-block", children(o$options)))
@@ -226,6 +237,14 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
       min = if (is.finite(o$min)) o$min else NA,
       max = if (is.finite(o$max)) o$max else NA,
       step = o$step
+    )),
+    # Deslizador con los nombres de los extremos debajo.
+    slider = wrap("cm-opt-full cm-opt-slider", htmltools::tagList(
+      shiny::sliderInput(id, label, min = o$min, max = o$max, value = value, step = o$step, ticks = FALSE, width = "100%"),
+      if (!is.null(o$left) || !is.null(o$right)) htmltools::tags$div(
+        class = "cm-slider-ends",
+        htmltools::tags$span(if (!is.null(o$left)) localize(o$left, lang)),
+        htmltools::tags$span(if (!is.null(o$right)) localize(o$right, lang)))
     ))
   )
 }

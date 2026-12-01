@@ -18,3 +18,38 @@ cat("\n===== AFC con MLR y FIML\n")
 d2 <- d; d2$x1[1:30] <- NA
 print(comet::run_analysis("factor", comet::comet_dataset(d2, "hs2"), list(items = paste0("x", 1:9), model = "cfa", factors = f,
                                                                        estimator = "MLR", missing = "fiml")))
+
+cat("\n===== ECFA (R², φ por BIC; y significación)\n")
+print(comet::run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "ecfa", n_factors = 3, rotation = "geomin", fit_info = TRUE)))
+print(comet::run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "ecfa", n_factors = 3, rotation = "geomin", ecfa_rule = "bonf")))
+cat("\n===== Regularizado (lazo, BIC)\n")
+print(comet::run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "reg", factors = f, fit_info = TRUE, residuals = TRUE)))
+
+# Comparación con regsem: misma penalización (lazo) sobre las cargas cruzadas.
+if (requireNamespace("regsem", quietly = TRUE)) {
+  cat("\n===== regsem frente a COMET\n")
+  R <- cor(d); n <- nrow(d)
+  items <- paste0("x", 1:9); grp <- list(1:3, 4:6, 7:9)
+  lab <- 0
+  syn <- vapply(1:3, function(f) {
+    terms <- vapply(1:9, function(j) if (j %in% grp[[f]]) items[j] else { lab <<- lab + 1; paste0("c", lab, "*", items[j]) }, "")
+    paste0("f", f, " =~ ", paste(terms, collapse = " + "))
+  }, "")
+  base <- lavaan::cfa(paste(syn, collapse = "\n"), sample.cov = R, sample.nobs = n, sample.cov.rescale = FALSE, std.lv = TRUE,
+                      do.fit = FALSE)
+  pa <- comet:::reg_path(R, n, grp, n_lambda = 30)
+  print(data.frame(lambda = pa$lambda, cross = sapply(pa$solutions, `[[`, "n_cross")))
+  for (l in c(.02, .05, .1, .2)) {
+    rs <- tryCatch(regsem::regsem(base, lambda = l, type = "lasso", pars_pen = paste0("c", 1:18)), error = function(e) e)
+    if (inherits(rs, "error")) { cat("regsem error:", conditionMessage(rs), "\n"); next }
+    cat("\n-- lambda regsem =", l, "\n")
+    print(round(unlist(rs$out$pars), 4))
+    for (mult in c(.5, 1, 2)) {
+      lay <- pa$layout
+      x <- comet:::reg_fit_one(pa$solutions[[1]]$x, R, lay, l * mult)$x
+      m <- comet:::reg_unpack(x, lay)
+      cat("COMET lambda =", l * mult, " cruzadas:", round(m$L[!lay$main], 4), "\n")
+      cat("   principales:", round(m$L[lay$main], 4), "\n")
+    }
+  }
+}

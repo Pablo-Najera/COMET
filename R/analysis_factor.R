@@ -12,63 +12,85 @@
 
 analysis_factor <- function() {
   L <- function(es, en) list(es = es, en = en)
+  model_in <- function(...) { m <- c(...); function(v) v$model %in% m }
+  is_target <- function(v) v$rotation %in% c("target", "target_orth")
   comet_analysis(
     id = "factor", menu = "psychometrics", order = 3,
     title = L("An\u00e1lisis factorial", "Factor analysis"),
     keywords = kw(c("exploratorio", "confirmatorio", "afe", "afc", "cargas factoriales", "kmo", "bartlett", "rotacion", "oblimin",
-                    "geomin", "promax", "varimax", "target", "procrustes", "indices de modificacion", "fdi", "determinacion",
+                    "geomin", "promax", "varimax", "target", "indices de modificacion", "fdi", "determinacion",
                     "omega", "orion", "estructura interna", "validez", "lavaan", "cfi", "rmsea", "srmr", "gfi", "haberman",
-                    "puntuaciones factoriales"),
+                    "puntuaciones factoriales", "regularizado", "lazo", "lasso", "mcp", "penalizacion", "cargas cruzadas", "ecfa", "bic"),
                   c("exploratory", "confirmatory", "efa", "cfa", "factor loadings", "kmo", "bartlett", "rotation", "oblimin",
-                    "geomin", "promax", "varimax", "target", "procrustes", "modification indices", "fdi", "determinacy",
+                    "geomin", "promax", "varimax", "target", "modification indices", "fdi", "determinacy",
                     "omega", "orion", "internal structure", "validity", "lavaan", "cfi", "rmsea", "srmr", "gfi", "haberman",
-                    "factor scores")),
+                    "factor scores", "regularized", "lasso", "mcp", "penalty", "cross-loadings", "ecfa", "bic")),
     options = list(
       opt_section("variables",
         opt_variables("items", L("\u00cdtems", "Items"), measures = c("continuous", "ordinal"))),
       opt_section("initial",
-        opt_choice("model", L("Tipo de an\u00e1lisis", "Type of analysis"),
-                   list(efa = L("Exploratorio (AFE)", "Exploratory (EFA)"), cfa = L("Confirmatorio (AFC)", "Confirmatory (CFA)"))),
-        opt_number("n_factors", L("N\u00famero de factores (AFE)", "Number of factors (EFA)"), 1, min = 1, max = 20, step = 1),
-        opt_subscales("factors", L("Factores y sus \u00edtems (AFC y rotaci\u00f3n target)", "Factors and their items (CFA and target rotation)"),
-                      of = "items", add_label = L("A\u00f1adir factor", "Add factor"),
-                      help = L(paste("En el AFC, el modelo: cada factor con sus \u00edtems. En el AFE con rotaci\u00f3n target o Procrustes,",
-                                     "la matriz objetivo: cada \u00edtem deber\u00eda cargar en su factor y no en los dem\u00e1s."),
-                               paste("In CFA, the model: each factor with its items. In EFA with target or Procrustes rotation,",
-                                     "the target matrix: each item should load on its factor and not on the others."))),
-        opt_text("syntax", L("Sintaxis de lavaan (AFC, opcional)", "lavaan syntax (CFA, optional)"), rows = 4,
-                 placeholder = L("F1 =~ item1 + item2 + item3", "F1 =~ item1 + item2 + item3"),
-                 help = L(paste("Si se escribe, sustituye a los factores definidos arriba. Se aplica al salir del cuadro o con Ctrl + Intro.",
-                                "Usa los nombres de las variables."),
-                          paste("If written, it replaces the factors defined above. It is applied on leaving the box or with Ctrl + Enter.",
-                                "Use the variable names."))),
         opt_choice("estimator", L("Estimador", "Estimator"),
                    list(auto = L("Autom\u00e1tico", "Automatic"), ML = "ML", MLR = "MLR", ULS = "ULS", ULSM = "ULSM", ULSMV = "ULSMV",
                         WLS = "WLS", WLSM = "WLSM", WLSMV = "WLSMV"),
                    help = L("Autom\u00e1tico: ML con \u00edtems cuantitativos; ULSMV (correlaciones polic\u00f3ricas) si alguno es ordinal.",
-                            "Automatic: ML with quantitative items; ULSMV (polychoric correlations) if any is ordinal.")),
+                            "Automatic: ML with quantitative items; ULSMV (polychoric correlations) if any is ordinal."),
+                   show_if = function(v) v$model != "reg"),
         opt_choice("missing", L("Valores perdidos", "Missing values"),
                    list(listwise = L("Excluir casos con alg\u00fan valor perdido", "Exclude cases with any missing value"),
-                        fiml = L("M\u00e1xima verosimilitud con informaci\u00f3n completa (ML y MLR)", "Full-information maximum likelihood (ML and MLR)"))),
+                        fiml = L("M\u00e1xima verosimilitud con informaci\u00f3n completa (ML y MLR)", "Full-information maximum likelihood (ML and MLR)")),
+                   show_if = function(v) v$model != "reg"),
+        opt_report()),
+      opt_section("custom", label = L("Especificaci\u00f3n del modelo", "Model specification"), open = TRUE,
+        opt_choice("model", L("Tipo de an\u00e1lisis", "Type of analysis"),
+                   list(efa = L("Exploratorio (AFE)", "Exploratory (EFA)"), cfa = L("Confirmatorio (AFC)", "Confirmatory (CFA)"),
+                        reg = L("Entre AFE y AFC (regularizado)", "Between EFA and CFA (regularized)"),
+                        ecfa = L("Del AFE al AFC (ECFA)", "From EFA to CFA (ECFA)")),
+                   help = L(paste("Regularizado: las cargas cruzadas se penalizan; de poca penalizaci\u00f3n (cerca del AFE) a mucha (el AFC).",
+                                  "ECFA: se estima un AFE, se fijan en 0 las cargas que no son relevantes y se estima el AFC."),
+                            paste("Regularized: cross-loadings are penalized, from little penalty (close to EFA) to a lot (CFA).",
+                                  "ECFA: an EFA is fitted, the loadings that are not relevant are fixed at 0 and the CFA is fitted."))),
+        opt_number("n_factors", L("N\u00famero de factores", "Number of factors"), 1, min = 1, max = 20, step = 1,
+                   show_if = function(v) v$model %in% c("efa", "ecfa") && !is_target(v)),
+        opt_choice("rotation", L("Rotaci\u00f3n", "Rotation"),
+                   list(oblimin = L("Oblimin (cuartim\u00edn)", "Oblimin (quartimin)"), geomin = L("Geom\u00edn", "Geomin"),
+                        promax = "Promax", target = L("Target (parcialmente especificada)", "Target (partially specified)"),
+                        varimax = L("(Varimax)", "(Varimax)"), quartimax = L("(Cuartimax)", "(Quartimax)"),
+                        geomin_orth = L("(Geom\u00edn ortogonal)", "(Orthogonal geomin)"),
+                        target_orth = L("(Target ortogonal)", "(Orthogonal target)"),
+                        none = L("Sin rotar", "Unrotated")),
+                   help = L("Primero las oblicuas; entre par\u00e9ntesis, las ortogonales. Con target, los factores se definen abajo.",
+                            "Oblique first; orthogonal ones in parentheses. With target, the factors are defined below."),
+                   show_if = model_in("efa", "ecfa")),
+        opt_subscales("factors", L("Factores y sus \u00edtems", "Factors and their items"),
+                      of = "items", add_label = L("A\u00f1adir factor", "Add factor"),
+                      help = L(paste("En el AFC y el regularizado, el modelo: cada factor con sus \u00edtems (en el regularizado, las dem\u00e1s",
+                                     "cargas son las cruzadas, que se penalizan). Con rotaci\u00f3n target, la matriz objetivo:",
+                                     "cada \u00edtem deber\u00eda cargar en su factor y no en los dem\u00e1s."),
+                               paste("In CFA and the regularized model, the model: each factor with its items (in the regularized model,",
+                                     "the other loadings are the cross-loadings, which are penalized). With target rotation, the target",
+                                     "matrix: each item should load on its factor and not on the others.")),
+                      show_if = function(v) v$model %in% c("cfa", "reg") || (v$model %in% c("efa", "ecfa") && is_target(v))),
+        opt_text("syntax", L("Sintaxis de lavaan (opcional)", "lavaan syntax (optional)"), rows = 4,
+                 placeholder = L("F1 =~ item1 + item2 + item3", "F1 =~ item1 + item2 + item3"),
+                 help = L(paste("Si se escribe, sustituye a los factores definidos arriba. Se aplica al salir del cuadro o con Ctrl + Intro.",
+                                "Usa los nombres de las variables."),
+                          paste("If written, it replaces the factors defined above. It is applied on leaving the box or with Ctrl + Enter.",
+                                "Use the variable names.")),
+                 show_if = model_in("cfa")),
+        opt_checkbox("reg_bic", L("Elegir la penalizaci\u00f3n por BIC", "Choose the penalty by BIC"), TRUE,
+                     show_if = model_in("reg")),
+        opt_slider("reg_position", L("Penalizaci\u00f3n de las cargas cruzadas", "Penalty on the cross-loadings"), 50,
+                   min = 0, max = 100, step = 1, left = L("AFE", "EFA"), right = L("AFC", "CFA"),
+                   help = L("0: la menor penalizaci\u00f3n de la rejilla (cerca del AFE); 100: todas las cargas cruzadas en 0 (el AFC).",
+                            "0: the smallest penalty in the grid (close to EFA); 100: all cross-loadings at 0 (CFA)."),
+                   show_if = function(v) v$model == "reg" && !isTRUE(v$reg_bic)),
         opt_pick("error_cors", L("Correlaciones entre errores", "Error correlations"), of = "items",
                  choices = function(values) {
                    v <- as.character(values$items)
                    if (length(v) < 2) return(character(0))
                    cb <- utils::combn(v, 2)
                    paste(cb[1, ], cb[2, ], sep = " \u2013 ")
-                 }, placeholder = L("Parejas de \u00edtems\u2026", "Pairs of items\u2026")),
-        opt_report()),
-      opt_section("custom", label = L("Rotaci\u00f3n (AFE)", "Rotation (EFA)"),
-        opt_choice("rotation", L("Rotaci\u00f3n", "Rotation"),
-                   list(oblimin = L("Oblimin (cuartim\u00edn)", "Oblimin (quartimin)"), geomin = L("Geom\u00edn", "Geomin"),
-                        promax = "Promax", target = L("Target (parcialmente especificada)", "Target (partially specified)"),
-                        procrustes = "Procrustes",
-                        varimax = L("(Varimax)", "(Varimax)"), quartimax = L("(Cuartimax)", "(Quartimax)"),
-                        geomin_orth = L("(Geom\u00edn ortogonal)", "(Orthogonal geomin)"),
-                        target_orth = L("(Target ortogonal)", "(Orthogonal target)"),
-                        procrustes_orth = L("(Procrustes ortogonal)", "(Orthogonal Procrustes)"),
-                        none = L("Sin rotar", "Unrotated")),
-                   help = L("Primero las oblicuas; entre par\u00e9ntesis, las ortogonales.", "Oblique first; orthogonal ones in parentheses."))),
+                 }, placeholder = L("Parejas de \u00edtems\u2026", "Pairs of items\u2026"))),
       opt_section("custom", label = L("Resultados", "Results"), open = TRUE,
         opt_group(L("Adecuaci\u00f3n de los datos", "Data adequacy"),
           opt_checkbox("kmo", L("KMO global", "Overall KMO"), TRUE),
@@ -76,17 +98,23 @@ analysis_factor <- function() {
           opt_checkbox("bartlett", L("Prueba de esfericidad de Bartlett", "Bartlett's test of sphericity"), TRUE)),
         opt_group(L("Ajuste", "Fit"),
           opt_checkbox("fit", L("\u00cdndices de ajuste (\u03c7\u00b2, CFI, TLI, RMSEA, SRMR)", "Fit indices (\u03c7\u00b2, CFI, TLI, RMSEA, SRMR)"), TRUE),
-          opt_checkbox("usrmr", L("SRMR insesgado (con IC)", "Unbiased SRMR (with CI)"), FALSE),
-          opt_checkbox("fit_trad", L("\u00cdndices tradicionales (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)", "Traditional indices (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)"), FALSE),
-          opt_checkbox("fit_info", L("AIC y BIC (ML y MLR)", "AIC and BIC (ML and MLR)"), FALSE),
+          opt_checkbox("usrmr", L("SRMR insesgado (con IC)", "Unbiased SRMR (with CI)"), FALSE, show_if = function(v) v$model != "reg"),
+          opt_checkbox("fit_trad", L("\u00cdndices tradicionales (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)", "Traditional indices (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)"), FALSE,
+                       show_if = function(v) v$model != "reg"),
+          opt_checkbox("fit_info", L("AIC y BIC", "AIC and BIC"), FALSE),
           opt_checkbox("residuals", L("Correlaciones residuales", "Residual correlations"), FALSE),
-          opt_checkbox("mod_indices", L("\u00cdndices de modificaci\u00f3n (los 10 mayores)", "Modification indices (top 10)"), FALSE)),
+          opt_checkbox("mod_indices", L("\u00cdndices de modificaci\u00f3n (los 10 mayores)", "Modification indices (top 10)"), FALSE,
+                       show_if = function(v) v$model != "reg")),
         opt_group(L("Soluci\u00f3n", "Solution"),
-          opt_checkbox("variance", L("Varianza explicada", "Explained variance"), TRUE),
+          opt_checkbox("reg_table", L("Resumen de la trayectoria", "Path summary"), TRUE, show_if = model_in("reg")),
+          opt_checkbox("ecfa_table", L("Primer paso (AFE) y cargas retenidas", "First step (EFA) and retained loadings"), TRUE,
+                       show_if = model_in("ecfa")),
+          opt_checkbox("variance", L("Varianza explicada", "Explained variance"), TRUE, show_if = model_in("efa")),
           opt_checkbox("color", L("Colorear las cargas", "Colour the loadings"), FALSE),
-          opt_checkbox("unstd", L("Soluci\u00f3n sin estandarizar", "Unstandardized solution"), FALSE),
+          opt_checkbox("unstd", L("Soluci\u00f3n sin estandarizar", "Unstandardized solution"), FALSE, show_if = function(v) v$model != "reg"),
           opt_checkbox("factor_cor", L("Correlaciones entre factores", "Factor correlations"), TRUE),
-          opt_checkbox("simplicity", L("\u00cdndice de simplicidad de Bentler (AFE)", "Bentler's simplicity index (EFA)"), FALSE))),
+          opt_checkbox("simplicity", L("\u00cdndice de simplicidad de Bentler", "Bentler's simplicity index"), FALSE,
+                       show_if = model_in("efa", "reg")))),
       opt_section("custom", label = L("Fiabilidad y puntuaciones", "Reliability and scores"),
         opt_checkbox("rel_alpha", L("\u03b1 de Cronbach", "Cronbach's \u03b1"), TRUE),
         opt_checkbox("rel_omega", L("\u03c9 de McDonald", "McDonald's \u03c9"), TRUE),
@@ -94,11 +122,41 @@ analysis_factor <- function() {
         opt_checkbox("rel_fdi", L("FDI\u00b2 (ORION)", "FDI\u00b2 (ORION)"), TRUE),
         opt_checkbox("rel_sr", L("SR (sensitivity ratio)", "SR (sensitivity ratio)"), FALSE),
         opt_checkbox("rel_eptd", L("EPTD (% esperado de diferencias verdaderas)", "EPTD (expected % of true differences)"), FALSE),
-        opt_checkbox("haberman", L("Valor a\u00f1adido de las subpuntuaciones (Haberman; AFC)", "Added value of subscores (Haberman; CFA)"), FALSE)),
+        opt_checkbox("haberman", L("Valor a\u00f1adido de las subpuntuaciones (Haberman)", "Added value of subscores (Haberman)"), FALSE,
+                     show_if = model_in("cfa", "reg", "ecfa"))),
+      opt_section("advanced",
+        opt_group(L("Regularizado", "Regularized"), show_if = model_in("reg"),
+          opt_choice("reg_penalty", L("Penalizaci\u00f3n", "Penalty"), list(lasso = L("Lazo", "Lasso"), mcp = "MCP"),
+                     help = L("MCP penaliza menos las cargas grandes, por lo que las sesga menos hacia 0.",
+                              "MCP penalizes large loadings less, so it biases them less towards 0.")),
+          opt_number("reg_gamma", L("\u03b3 de MCP", "MCP \u03b3"), 3, min = 1.01, max = 100, step = .1,
+                     show_if = function(v) v$reg_penalty == "mcp"),
+          opt_number("reg_n_lambda", L("N\u00famero de valores de \u03bb", "Number of \u03bb values"), 50, min = 10, max = 200, step = 1),
+          opt_number("reg_ratio", L("\u03bb m\u00ednimo (proporci\u00f3n del m\u00e1ximo)", "Minimum \u03bb (proportion of the maximum)"), .01,
+                     min = .0001, max = .5, step = .001,
+                     help = L("El \u03bb m\u00e1ximo es el menor que deja todas las cargas cruzadas en 0 (el AFC). Los valores se reparten en escala logar\u00edtmica.",
+                              "The maximum \u03bb is the smallest that sets all cross-loadings to 0 (CFA). The values are spaced on a log scale."))),
+        opt_group(L("ECFA", "ECFA"), show_if = model_in("ecfa"),
+          opt_choice("ecfa_rule", L("Cargas relevantes", "Relevant loadings"),
+                     list(r2 = L("Por su aporte a la *R*\u00b2 del \u00edtem", "By their contribution to the item's *R*\u00b2"),
+                          sig = L("Significativas (\u03b1 nominal)", "Significant (nominal \u03b1)"),
+                          bonf = L("Significativas (Bonferroni)", "Significant (Bonferroni)"))),
+          opt_checkbox("ecfa_bic", L("Elegir \u03c6 por BIC", "Choose \u03c6 by BIC"), TRUE,
+                       show_if = function(v) v$ecfa_rule == "r2"),
+          opt_number("ecfa_phi", L("\u03c6 (proporci\u00f3n m\u00ednima de la comunalidad)", "\u03c6 (minimum proportion of the communality)"), .90,
+                     min = .01, max = 1, step = .01,
+                     help = L("Para cada \u00edtem se eligen los factores m\u00e1s sencillos que explican al menos esa proporci\u00f3n de su comunalidad (PVAF).",
+                              "For each item, the simplest set of factors that explains at least that proportion of its communality (PVAF) is chosen."),
+                     show_if = function(v) v$ecfa_rule == "r2" && !isTRUE(v$ecfa_bic)),
+          opt_number("ecfa_alpha", L("Nivel de significaci\u00f3n (\u03b1)", "Significance level (\u03b1)"), .05, min = .0001, max = .5, step = .01,
+                     show_if = function(v) v$ecfa_rule %in% c("sig", "bonf")))),
+      opt_section("plots",
+        opt_checkbox("plot_path", L("Trayectoria de las cargas cruzadas", "Cross-loading path"), FALSE, show_if = model_in("reg"))),
       opt_section("save",
         opt_checkbox("save_scores", L("Puntuaciones factoriales", "Factor scores"), FALSE),
-        opt_choice("score_method", L("M\u00e9todo de las puntuaciones", "Score method"),
-                   list(regression = L("Regresi\u00f3n", "Regression"), bartlett = "Bartlett")))
+        opt_choice("score_method", L("M\u00e9todo de las puntuaciones factoriales", "Factor score method"),
+                   list(regression = L("Regresi\u00f3n", "Regression"), bartlett = "Bartlett"),
+                   show_if = function(v) isTRUE(v$save_scores)))
     ),
     run = run_factor
   )
@@ -115,10 +173,9 @@ fa_rotation <- function(rot) {
   switch(rot,
     oblimin = list(rotation = "oblimin", orthogonal = FALSE), geomin = list(rotation = "geomin", orthogonal = FALSE),
     promax = list(rotation = "promax", orthogonal = FALSE), target = list(rotation = "pst", orthogonal = FALSE),
-    procrustes = list(rotation = "target", orthogonal = FALSE), varimax = list(rotation = "varimax", orthogonal = TRUE),
+    varimax = list(rotation = "varimax", orthogonal = TRUE),
     quartimax = list(rotation = "quartimax", orthogonal = TRUE), geomin_orth = list(rotation = "geomin", orthogonal = TRUE),
-    target_orth = list(rotation = "pst", orthogonal = TRUE), procrustes_orth = list(rotation = "target", orthogonal = TRUE),
-    none = list(rotation = "none", orthogonal = TRUE))
+    target_orth = list(rotation = "pst", orthogonal = TRUE), none = list(rotation = "none", orthogonal = TRUE))
 }
 
 # Sintaxis del modelo con alias (v1, v2... y F1, F2...).
@@ -175,25 +232,33 @@ run_factor <- function(data, options, ctx) {
   lang <- ctx$lang; s <- ctx$settings
   T <- function(es, en) if (lang == "es") es else en
   fnum <- function(x, d = s$decimals, lead = TRUE) format_number(x, d, lang, leading_zero = lead)
-  if (!requireNamespace("lavaan", quietly = TRUE))
+  model <- options$model
+  if (model != "reg" && !requireNamespace("lavaan", quietly = TRUE))
     return(results(error_message(T("El an\u00e1lisis factorial necesita el paquete lavaan: install.packages(\"lavaan\").",
                                    "Factor analysis needs the lavaan package: install.packages(\"lavaan\")."))))
   items <- options$items
   if (length(items) < 3) return(results(error_message(T("Elige al menos tres \u00edtems.", "Choose at least three items."))))
-  model <- options$model
   ds <- ctx$dataset
   ordinal <- items[vapply(items, function(v) is.factor(data[[v]]), TRUE)]
-  estimator <- fa_estimator(options$estimator, length(ordinal) > 0)
-  categorical <- estimator %in% c("ULS", "ULSM", "ULSMV", "WLS", "WLSM", "WLSMV") && length(ordinal) > 0
   notes_pre <- character(0)
-  if (length(ordinal) && !categorical)
-    notes_pre <- c(notes_pre, T("Con este estimador, los \u00edtems ordinales se tratan como cuantitativos.",
-                                "With this estimator, ordinal items are treated as quantitative."))
+  if (model == "reg") {
+    estimator <- "ML"
+    categorical <- length(ordinal) == length(items)
+    if (length(ordinal) && !categorical)
+      notes_pre <- c(notes_pre, T("Con \u00edtems ordinales y cuantitativos a la vez, se usan correlaciones de Pearson.",
+                                  "With both ordinal and quantitative items, Pearson correlations are used."))
+  } else {
+    estimator <- fa_estimator(options$estimator, length(ordinal) > 0)
+    categorical <- estimator %in% c("ULS", "ULSM", "ULSMV", "WLS", "WLSM", "WLSMV") && length(ordinal) > 0
+    if (length(ordinal) && !categorical)
+      notes_pre <- c(notes_pre, T("Con este estimador, los \u00edtems ordinales se tratan como cuantitativos.",
+                                  "With this estimator, ordinal items are treated as quantitative."))
+  }
   X <- as.data.frame(item_matrix(data, items, ds))
   alias <- paste0("v", seq_along(items)); names(alias) <- items
   names(X) <- alias
-  if (options$missing == "listwise" || categorical || !estimator %in% c("ML", "MLR")) {
-    if (options$missing == "fiml" && !(estimator %in% c("ML", "MLR") && !categorical))
+  if (model == "reg" || options$missing == "listwise" || categorical || !estimator %in% c("ML", "MLR")) {
+    if (model != "reg" && options$missing == "fiml" && !(estimator %in% c("ML", "MLR") && !categorical))
       notes_pre <- c(notes_pre, T("FIML solo est\u00e1 disponible con ML y MLR; se excluyen los casos con alg\u00fan valor perdido.",
                                   "FIML is only available with ML and MLR; cases with any missing value are excluded."))
     keep <- stats::complete.cases(X)
@@ -212,92 +277,275 @@ run_factor <- function(data, options, ctx) {
   errors <- if (length(ep)) do.call(rbind, lapply(ep, function(x) match(x, items))) else matrix(integer(0), 0, 2)
   errors <- errors[stats::complete.cases(errors), , drop = FALSE]
 
-  # Modelo.
-  sc <- check_subscales(options$factors, items, lang)
-  use_syntax <- model == "cfa" && nzchar(trimws(options$syntax))
-  rot <- NULL; target <- NULL; groups <- NULL
-  if (model == "efa") {
+  inames <- stats::setNames(items, alias)
+  out <- list(); report <- character(0)
+  pre_out <- list()             # tablas propias del ECFA o del regularizado, antes del ajuste
+  fit <- NULL; fa_warnings <- character(0)
+  use_syntax <- FALSE
+  groups <- NULL
+  fit_rows <- list()            # filas de la tabla de ajuste: list(label, fm)
+  extra_notes <- character(0)
+  rot_txt <- NULL
+  rot_label <- function() paste0(T("Rotaci\u00f3n: ", "Rotation: "),
+    localize(list(es = c(oblimin = "oblimin (cuartim\u00edn)", geomin = "geom\u00edn", promax = "promax",
+                         target = "target parcialmente especificada", varimax = "varimax", quartimax = "cuartimax",
+                         geomin_orth = "geom\u00edn ortogonal", target_orth = "target ortogonal", none = "sin rotar")[[options$rotation]],
+                  en = c(oblimin = "oblimin (quartimin)", geomin = "geomin", promax = "promax",
+                         target = "partially specified target", varimax = "varimax", quartimax = "quartimax",
+                         geomin_orth = "orthogonal geomin", target_orth = "orthogonal target", none = "unrotated")[[options$rotation]]), lang), ".")
+  lav_error <- function(e) results(error_message(paste(T("lavaan no pudo estimar el modelo:", "lavaan could not fit the model:"), conditionMessage(e))))
+
+  # Primer paso del AFE (también para el ECFA).
+  efa_setup <- function() {
     k <- options$n_factors
     rot <- fa_rotation(options$rotation)
-    if (options$rotation %in% c("target", "procrustes", "target_orth", "procrustes_orth")) {
+    target <- NULL; fnames <- NULL
+    if (options$rotation %in% c("target", "target_orth")) {
       if (!length(options$factors))
-        return(results(error_message(T("Para la rotaci\u00f3n target o Procrustes, define los factores y sus \u00edtems.",
-                                       "For target or Procrustes rotation, define the factors and their items."))))
+        return(list(error = T("Para la rotaci\u00f3n target, define los factores y sus \u00edtems.",
+                              "For target rotation, define the factors and their items.")))
       subs <- options$factors
       k <- length(subs)
-      target <- matrix(if (rot$rotation == "pst") NA_real_ else 0, length(items), k)
-      if (rot$rotation == "pst") target[] <- 0
-      for (f in seq_len(k)) {
-        rows <- match(subs[[f]]$items, items)
-        target[rows, f] <- if (rot$rotation == "pst") NA_real_ else 1
-      }
-      if (rot$rotation == "pst") {
-        unassigned <- which(rowSums(is.na(target)) == 0)
-        target[unassigned, ] <- NA_real_
-      }
+      target <- matrix(0, length(items), k)
+      for (f in seq_len(k)) target[match(subs[[f]]$items, items), f] <- NA_real_
+      unassigned <- which(rowSums(is.na(target)) == 0)
+      target[unassigned, ] <- NA_real_
+      fnames <- vapply(subs, `[[`, "", "name")
+      fnames[!nzchar(fnames)] <- paste0("Factor ", which(!nzchar(fnames)))
     }
     if (efa_df(length(items), k) < 0)
-      return(results(error_message(T("Demasiados factores para el n\u00famero de \u00edtems.", "Too many factors for the number of items."))))
-    factor_names <- paste0(T("Factor ", "Factor "), seq_len(k))
-    syntax <- fa_syntax("efa", alias, k, NULL, errors)
-  } else if (use_syntax) {
-    syntax <- options$syntax
-    lat <- tryCatch(lavaan::lavaanify(syntax), error = function(e) NULL)
-    if (is.null(lat)) return(results(error_message(T("La sintaxis de lavaan no es v\u00e1lida.", "The lavaan syntax is not valid."))))
-    used <- unique(lat$rhs[lat$op == "=~"])
-    missing_vars <- setdiff(used, c(items, unique(lat$lhs[lat$op == "=~"])))
-    if (length(missing_vars)) return(results(error_message(T(
-      paste0("La sintaxis usa variables que no est\u00e1n entre los \u00edtems: ", paste(missing_vars, collapse = ", "), "."),
-      paste0("The syntax uses variables that are not among the items: ", paste(missing_vars, collapse = ", "), ".")))))
-    names(Xf) <- items
-    alias <- stats::setNames(items, items)
-    if (length(ordered)) ordered <- ordinal
-    factor_names <- unique(lat$lhs[lat$op == "=~"])
-    syntax <- c(syntax, if (nrow(errors)) paste(items[errors[, 1]], "~~", items[errors[, 2]]))
+      return(list(error = T("Demasiados factores para el n\u00famero de \u00edtems.", "Too many factors for the number of items.")))
+    if (is.null(fnames)) fnames <- paste0("Factor ", seq_len(k))
+    list(k = k, rot = rot, target = target, factor_names = fnames,
+         syntax = paste(fa_syntax("efa", alias, k, NULL, errors), collapse = "\n"))
+  }
+  fit_lavaan <- function(syntax, rot = NULL, target = NULL)
+    cached("lavaan", list(syntax, Xf, estimator, ordered, miss, rot, target), fa_fit(syntax, Xf, estimator, ordered, miss, rot, target))
+
+  if (model %in% c("efa", "ecfa")) {
+    es <- efa_setup()
+    if (!is.null(es$error)) return(results(error_message(es$error)))
+    ff <- tryCatch(fit_lavaan(es$syntax, es$rot, es$target), error = function(e) e)
+    if (inherits(ff, "error")) return(lav_error(ff))
+    k <- es$k
+    factor_names <- es$factor_names
+    if (k > 1) rot_txt <- rot_label()
+    if (model == "efa") {
+      fit <- ff$fit; fa_warnings <- ff$warnings
+      fx <- fa_extract(fit, inames, factor_names)
+      colnames(fx$L) <- colnames(fx$Lu) <- factor_names
+      fit_rows[[1]] <- list(label = T("AFE", "EFA"), fm = fx$fm)
+    } else {
+      # ECFA: cargas relevantes del AFE y AFC con ellas.
+      fe <- fa_extract(ff$fit, inames, factor_names)
+      Le <- fe$L; colnames(Le) <- factor_names; rownames(Le) <- fe$items
+      pe <- fe$pe[fe$pe$op == "=~", ]
+      P <- matrix(NA_real_, length(items), k)
+      P[cbind(match(pe$rhs, alias), as.integer(sub("^F", "", pe$lhs)))] <- pe$pvalue
+      rule <- options$ecfa_rule
+      fit_q <- function(Q) {
+        grp <- ecfa_groups(Q, Le)
+        if (any(lengths(grp) == 0)) return(NULL)
+        syn <- paste(fa_syntax("cfa", alias, k, grp, errors), collapse = "\n")
+        r <- tryCatch(fit_lavaan(syn), error = function(e) NULL)
+        if (is.null(r) || !isTRUE(lavaan::lavInspect(r$fit, "converged"))) return(NULL)
+        fm <- lavaan::fitMeasures(r$fit)
+        bic <- if ("bic" %in% names(fm) && !is.na(fm[["bic"]])) unname(fm[["bic"]])
+               else unname(fm[["chisq"]] + log(lavaan::lavInspect(r$fit, "nobs")) * fm[["npar"]])
+        list(fit = r, groups = grp, bic = bic, df = unname(fm[["df"]]))
+      }
+      cands <- if (rule == "r2") ecfa_candidates(Le, fe$Phi) else NULL
+      models_tab <- NULL
+      if (rule == "r2" && isTRUE(options$ecfa_bic)) {
+        phis <- seq(.01, .99, by = .01)
+        Qs <- lapply(phis, function(ph) ecfa_q_r2(cands, k, ph))
+        keyq <- vapply(Qs, function(Q) paste(which(Q), collapse = ","), "")
+        uk <- unique(keyq)
+        prog <- make_progress(T("ECFA, modelos", "ECFA, models"), T("de", "of"))
+        fits <- lapply(seq_along(uk), function(i) { if (!is.null(prog)) prog(i, length(uk)); fit_q(Qs[[match(uk[i], keyq)]]) })
+        ok <- !vapply(fits, is.null, TRUE)
+        if (!any(ok)) return(results(error_message(T("Ninguno de los modelos del ECFA se pudo estimar.", "None of the ECFA models could be fitted."))))
+        bics <- vapply(fits, function(f) if (is.null(f)) NA_real_ else f$bic, 0)
+        best <- which.min(bics)
+        Q <- Qs[[match(uk[best], keyq)]]
+        chosen <- fits[[best]]
+        rng <- vapply(uk, function(u) { ph <- phis[keyq == u]; paste0(fnum(min(ph), 2, FALSE), if (max(ph) > min(ph)) paste0("\u2013", fnum(max(ph), 2, FALSE))) }, "")
+        models_tab <- data.frame(phi = rng, free = vapply(uk, function(u) sum(Qs[[match(u, keyq)]]), 0),
+                                 cross = vapply(uk, function(u) sum(Qs[[match(u, keyq)]]) - length(items), 0),
+                                 df = vapply(fits, function(f) if (is.null(f)) NA_real_ else f$df, 0), bic = bics,
+                                 chosen = ifelse(seq_along(uk) == best, "\u2713", ""), stringsAsFactors = FALSE)
+        phi_used <- phis[keyq == uk[best]]
+        extra_notes <- c(extra_notes, T(sprintf("\u03c6 elegido por BIC (%s; modelos de una rejilla de \u03c6 de ,01 a ,99).", rng[best]),
+                                        sprintf("\u03c6 chosen by BIC (%s; models from a grid of \u03c6 from .01 to .99).", rng[best])))
+      } else {
+        Q <- if (rule == "r2") ecfa_q_r2(cands, k, options$ecfa_phi)
+             else ecfa_q_sig(Le, P, options$ecfa_alpha, bonferroni = rule == "bonf")
+        chosen <- fit_q(Q)
+        if (is.null(chosen)) {
+          grp <- ecfa_groups(Q, Le)
+          if (any(lengths(grp) == 0)) return(results(error_message(T("Con esta regla, alg\u00fan factor se queda sin \u00edtems.",
+                                                                       "With this rule, some factor has no items."))))
+          r <- tryCatch(fit_lavaan(paste(fa_syntax("cfa", alias, k, grp, errors), collapse = "\n")), error = function(e) e)
+          if (inherits(r, "error")) return(lav_error(r))
+          chosen <- list(fit = r, groups = grp)
+        }
+        extra_notes <- c(extra_notes, if (rule == "r2") T(sprintf("\u03c6 = %s.", fnum(options$ecfa_phi, 2, FALSE)), sprintf("\u03c6 = %s.", fnum(options$ecfa_phi, 2, FALSE)))
+                                      else T(sprintf("Cargas significativas con \u03b1 = %s%s; cada \u00edtem conserva su carga mayor.", fnum(options$ecfa_alpha, 3, FALSE),
+                                                     if (rule == "bonf") paste0(" / ", length(Le), " (Bonferroni)") else ""),
+                                             sprintf("Significant loadings with \u03b1 = %s%s; each item keeps its largest loading.", fnum(options$ecfa_alpha, 3, FALSE),
+                                                     if (rule == "bonf") paste0(" / ", length(Le), " (Bonferroni)") else "")))
+      }
+      groups <- chosen$groups
+      fit <- chosen$fit$fit; fa_warnings <- chosen$fit$warnings
+      fx <- fa_extract(fit, inames, factor_names)
+      colnames(fx$L) <- colnames(fx$Lu) <- factor_names
+      fit_rows <- list(list(label = T("AFE (primer paso)", "EFA (first step)"), fm = fe$fm),
+                       list(label = T("AFC (ECFA)", "CFA (ECFA)"), fm = fx$fm))
+      extra_notes <- c(extra_notes, T("El AFC se estima con los mismos datos que el AFE, por lo que su ajuste es optimista.",
+                                      "The CFA is fitted to the same data as the EFA, so its fit is optimistic."))
+      if (isTRUE(options$ecfa_table)) {
+        et <- data.frame(item = fe$items, stringsAsFactors = FALSE)
+        for (j in seq_len(k)) et[[paste0("f", j)]] <- Le[, j]
+        et$h2 <- rowSums((Le %*% fe$Phi) * Le)
+        et$kept <- vapply(seq_len(nrow(Q)), function(j) paste(factor_names[Q[j, ]], collapse = ", "), "")
+        if (rule == "r2") et$pvaf <- vapply(seq_len(nrow(Q)), function(j) cands[[j]]$pvaf[sum(Q[j, ])], 0)
+        attr(et, "values") <- et
+        pre_out[[length(pre_out) + 1]] <- result_table(et, c(
+          list(res_col("item", T("\u00cdtem", "Item"), "text")),
+          lapply(seq_len(k), function(j) res_col(paste0("f", j), factor_names[j], "number_nolead", heat = isTRUE(options$color))),
+          list(res_col("h2", "*h*\u00b2", "number_nolead"), res_col("kept", T("Cargas retenidas", "Retained loadings"), "text")),
+          if (rule == "r2") list(res_col("pvaf", "PVAF", "number_nolead"))),
+          title = T("ECFA: cargas del AFE y cargas retenidas", "ECFA: EFA loadings and retained loadings"),
+          notes = c(T("Cargas estandarizadas del AFE (primer paso).", "Standardized EFA loadings (first step)."), rot_txt,
+                    if (rule == "r2") T("Cargas retenidas: el conjunto de factores m\u00e1s sencillo cuyo PVAF (proporci\u00f3n de la comunalidad explicada) alcanza \u03c6.",
+                                        "Retained loadings: the simplest set of factors whose PVAF (proportion of the communality explained) reaches \u03c6."),
+                    extra_notes[1]))
+        if (!is.null(models_tab)) {
+          attr(models_tab, "values") <- models_tab
+          pre_out[[length(pre_out) + 1]] <- result_table(models_tab, list(
+            res_col("phi", "\u03c6", "text"), res_col("free", T("Cargas", "Loadings"), "integer"),
+            res_col("cross", T("Cargas cruzadas", "Cross-loadings"), "integer"), res_col("df", T("gl", "df"), "integer"),
+            res_col("bic", "BIC", "number"), res_col("chosen", T("Elegido", "Chosen"), "text")),
+            title = T("ECFA: modelos evaluados", "ECFA: models evaluated"),
+            notes = if (!categorical && estimator %in% c("ML", "MLR")) NULL
+                    else T("Sin verosimilitud con este estimador: BIC = \u03c7\u00b2 + *q* ln *N* (comparable entre los modelos).",
+                           "No likelihood with this estimator: BIC = \u03c7\u00b2 + *q* ln *N* (comparable across models)."))
+        }
+      }
+    }
+  } else if (model == "cfa") {
+    use_syntax <- nzchar(trimws(options$syntax))
+    if (use_syntax) {
+      syntax <- options$syntax
+      lat <- tryCatch(lavaan::lavaanify(syntax), error = function(e) NULL)
+      if (is.null(lat)) return(results(error_message(T("La sintaxis de lavaan no es v\u00e1lida.", "The lavaan syntax is not valid."))))
+      used <- unique(lat$rhs[lat$op == "=~"])
+      missing_vars <- setdiff(used, c(items, unique(lat$lhs[lat$op == "=~"])))
+      if (length(missing_vars)) return(results(error_message(T(
+        paste0("La sintaxis usa variables que no est\u00e1n entre los \u00edtems: ", paste(missing_vars, collapse = ", "), "."),
+        paste0("The syntax uses variables that are not among the items: ", paste(missing_vars, collapse = ", "), ".")))))
+      names(Xf) <- items
+      alias <- stats::setNames(items, items)
+      inames <- stats::setNames(items, items)
+      if (length(ordered)) ordered <- ordinal
+      factor_names <- unique(lat$lhs[lat$op == "=~"])
+      syntax <- c(syntax, if (nrow(errors)) paste(items[errors[, 1]], "~~", items[errors[, 2]]))
+    } else {
+      if (!length(options$factors))
+        return(results(note(T("Define los factores y sus \u00edtems (o escribe la sintaxis de lavaan).",
+                              "Define the factors and their items (or write the lavaan syntax)."))))
+      sc <- check_subscales(options$factors, items, lang)
+      if (!is.null(sc$error)) return(results(error_message(sc$error)))
+      groups <- lapply(sc$subs, function(su) match(su$items, items))
+      factor_names <- vapply(sc$subs, `[[`, "", "name")
+      syntax <- fa_syntax("cfa", alias, length(groups), groups, errors)
+    }
+    ff <- tryCatch(fit_lavaan(paste(syntax, collapse = "\n")), error = function(e) e)
+    if (inherits(ff, "error")) return(lav_error(ff))
+    fit <- ff$fit; fa_warnings <- ff$warnings
+    fx <- fa_extract(fit, inames, factor_names)
+    if (!use_syntax) colnames(fx$L) <- colnames(fx$Lu) <- factor_names
+    fit_rows[[1]] <- list(label = T("AFC", "CFA"), fm = fx$fm)
   } else {
+    # Regularizado.
     if (!length(options$factors))
-      return(results(note(T("Define los factores y sus \u00edtems (o escribe la sintaxis de lavaan).",
-                            "Define the factors and their items (or write the lavaan syntax)."))))
+      return(results(note(T("Define los factores y sus \u00edtems: sus cargas no se penalizan; las cargas cruzadas, s\u00ed.",
+                            "Define the factors and their items: their loadings are not penalized; the cross-loadings are."))))
+    sc <- check_subscales(options$factors, items, lang)
     if (!is.null(sc$error)) return(results(error_message(sc$error)))
     groups <- lapply(sc$subs, function(su) match(su$items, items))
     factor_names <- vapply(sc$subs, `[[`, "", "name")
-    syntax <- fa_syntax("cfa", alias, length(groups), groups, errors)
+    k <- length(groups)
+    Xn <- as.matrix(Xf)
+    R <- if (categorical) dim_cor(Xn, "polychoric") else stats::cor(Xn)
+    n <- nrow(Xn)
+    gamma <- if (options$reg_penalty == "mcp") options$reg_gamma else 3
+    path <- tryCatch(cached("regfa", list(R, n, groups, errors, options$reg_penalty, gamma, options$reg_n_lambda, options$reg_ratio),
+                            reg_path(R, n, groups, errors, penalty = options$reg_penalty, gamma = gamma,
+                                     n_lambda = options$reg_n_lambda, ratio = options$reg_ratio,
+                                     progress = make_progress(T("trayectoria, \u03bb", "path, \u03bb"), T("de", "of")))),
+                     error = function(e) e)
+    if (inherits(path, "error")) return(results(error_message(paste(T("No se pudo estimar el modelo regularizado:", "The regularized model could not be fitted:"),
+                                                                     conditionMessage(path)))))
+    nl <- length(path$lambda)
+    bics <- vapply(path$solutions, `[[`, 0, "bic")
+    idx <- if (isTRUE(options$reg_bic)) which.min(bics) else nl - round(options$reg_position / 100 * (nl - 1))
+    pos_of <- function(i) round(100 * (nl - i) / (nl - 1))
+    sol <- path$solutions[[idx]]
+    std <- reg_standardize(sol)
+    fi <- reg_fit_indices(sol, R, n)
+    fm <- c(chisq = fi$chisq, df = fi$df, pvalue = fi$pvalue, cfi = fi$cfi, tli = fi$tli, rmsea = fi$rmsea,
+            rmsea.ci.lower = fi$rmsea_lo, rmsea.ci.upper = fi$rmsea_hi, srmr = fi$srmr, aic = fi$aic, bic = fi$bic)
+    Ls <- std$L; dimnames(Ls) <- list(items, factor_names)
+    fx <- list(L = Ls, Lu = sol$L, Phi = sol$Phi, Theta = std$Theta, Phi_u = sol$Phi, Theta_u = sol$Theta, sign = rep(1, k),
+               ov = alias, items = items, factors = factor_names, pe = NULL, fm = fm, n = n, S = R, implied = sol$Sigma,
+               converged = isTRUE(sol$converged), case_idx = seq_len(n))
+    fit_rows[[1]] <- list(label = T("Soluci\u00f3n elegida", "Chosen solution"), fm = fm)
+    pen_txt <- if (options$reg_penalty == "lasso") T("lazo", "lasso") else paste0("MCP, \u03b3 = ", fnum(gamma, 1))
+    extra_notes <- c(extra_notes,
+      T(sprintf("Estimaci\u00f3n: m\u00e1xima verosimilitud penalizada (%s) sobre la matriz de correlaciones%s.", pen_txt,
+                if (categorical) " polic\u00f3ricas" else ""),
+        sprintf("Estimation: penalized maximum likelihood (%s) on the %scorrelation matrix.", pen_txt, if (categorical) "polychoric " else "")),
+      T(sprintf("\u03bb = %s (posici\u00f3n %d de 0 a 100%s); %d cargas cruzadas distintas de 0.", fnum(path$lambda[idx], 4, FALSE), pos_of(idx),
+                if (isTRUE(options$reg_bic)) "; elegido por BIC" else "", sol$n_cross),
+        sprintf("\u03bb = %s (position %d from 0 to 100%s); %d nonzero cross-loadings.", fnum(path$lambda[idx], 4, FALSE), pos_of(idx),
+                if (isTRUE(options$reg_bic)) "; chosen by BIC" else "", sol$n_cross)),
+      T("Tras la regularizaci\u00f3n no se dan errores t\u00edpicos ni valores *p*: no son v\u00e1lidos con los m\u00e9todos habituales.",
+        "No standard errors or *p* values are given after regularization: the usual methods are not valid."))
+    if (isTRUE(options$reg_table)) {
+      nc <- vapply(path$solutions, `[[`, 0, "n_cross")
+      show <- sort(unique(c(which(c(TRUE, diff(nc) != 0)), idx)))
+      pt <- data.frame(pos = vapply(show, pos_of, 0), lambda = path$lambda[show], cross = nc[show],
+                       chisq = vapply(path$solutions[show], `[[`, 0, "chisq"), df = vapply(path$solutions[show], `[[`, 0, "df"),
+                       bic = bics[show], chosen = ifelse(show == idx, "\u2713", ""), stringsAsFactors = FALSE)
+      attr(pt, "values") <- pt
+      pt$lambda <- lapply(pt$lambda, function(v) fnum(v, 4, FALSE))
+      pre_out[[length(pre_out) + 1]] <- result_table(pt, list(
+        res_col("pos", T("Posici\u00f3n", "Position"), "integer"), res_col("lambda", "\u03bb", "text"),
+        res_col("cross", T("Cargas cruzadas", "Cross-loadings"), "integer"), res_col("chisq", "\u03c7\u00b2", "number"),
+        res_col("df", T("gl", "df"), "integer"), res_col("bic", "BIC", "number"), res_col("chosen", T("Elegida", "Chosen"), "text")),
+        title = T("Trayectoria de la penalizaci\u00f3n", "Penalty path"),
+        notes = T(sprintf(paste("Una fila por cada cambio en el n\u00famero de cargas cruzadas distintas de 0 (de %d valores de \u03bb).",
+                                "Posici\u00f3n: 0, la menor penalizaci\u00f3n (cerca del AFE); 100, el AFC. Los gl y el BIC cuentan las cargas distintas de 0 (Huang et al., 2017)."), nl),
+                  sprintf(paste("One row per change in the number of nonzero cross-loadings (out of %d \u03bb values).",
+                                "Position: 0, the smallest penalty (close to EFA); 100, CFA. The df and BIC count the nonzero loadings (Huang et al., 2017)."), nl)))
+    }
   }
-  syntax <- paste(syntax, collapse = "\n")
 
-  ff <- tryCatch(cached("lavaan", list(syntax, Xf, estimator, ordered, miss, rot, target),
-                        fa_fit(syntax, Xf, estimator, ordered, miss, rot, target)),
-                 error = function(e) e)
-  if (inherits(ff, "error")) return(results(error_message(paste(T("lavaan no pudo estimar el modelo:", "lavaan could not fit the model:"),
-                                                                 conditionMessage(ff)))))
-  fit <- ff$fit
-  fa_warnings <- ff$warnings
-  inames <- stats::setNames(items, alias)
-  fx <- fa_extract(fit, inames, factor_names)
-  if (!use_syntax || model == "efa") colnames(fx$L) <- colnames(fx$Lu) <- factor_names
   dimnames(fx$Phi) <- list(colnames(fx$L), colnames(fx$L))
   rownames(fx$L) <- rownames(fx$Lu) <- fx$items
   dimnames(fx$Theta) <- list(fx$items, fx$items)
   k <- ncol(fx$L)
   n <- fx$n
-  robust <- estimator %in% c("MLR", "ULSM", "ULSMV", "WLSM", "WLSMV")
-  est_txt <- paste0(T("Estimador: ", "Estimator: "), estimator, if (categorical) T(" (correlaciones polic\u00f3ricas)", " (polychoric correlations)"), ".")
-  rot_txt <- if (model == "efa" && k > 1) paste0(T("Rotaci\u00f3n: ", "Rotation: "),
-    (localize(list(es = c(oblimin = "oblimin (cuartim\u00edn)", geomin = "geom\u00edn", promax = "promax",
-                                         target = "target parcialmente especificada", procrustes = "Procrustes", varimax = "varimax",
-                                         quartimax = "cuartimax", geomin_orth = "geom\u00edn ortogonal", target_orth = "target ortogonal",
-                                         procrustes_orth = "Procrustes ortogonal", none = "sin rotar")[[options$rotation]],
-                                   en = c(oblimin = "oblimin (quartimin)", geomin = "geomin", promax = "promax",
-                                          target = "partially specified target", procrustes = "Procrustes", varimax = "varimax",
-                                          quartimax = "quartimax", geomin_orth = "orthogonal geomin", target_orth = "orthogonal target",
-                                          procrustes_orth = "orthogonal Procrustes", none = "unrotated")[[options$rotation]]), lang)), ".")
-  base_note <- c(T(sprintf("*N* = %d.", n), sprintf("*N* = %d.", n)), est_txt, rot_txt, notes_pre,
+  shape <- if (model %in% c("efa", "reg")) "matrix" else "long"
+  robust <- model != "reg" && estimator %in% c("MLR", "ULSM", "ULSMV", "WLSM", "WLSMV")
+  est_txt <- if (model == "reg") NULL else
+    paste0(T("Estimador: ", "Estimator: "), estimator, if (categorical) T(" (correlaciones polic\u00f3ricas)", " (polychoric correlations)"), ".")
+  base_note <- c(T(sprintf("*N* = %d.", n), sprintf("*N* = %d.", n)), est_txt, if (model == "efa") rot_txt, notes_pre,
+                 if (model == "reg") extra_notes[1:2],
+                 if (model == "ecfa") c(T("Primer paso: AFE.", "First step: EFA."), rot_txt, extra_notes),
                  if (!isTRUE(fx$converged)) T("El modelo no convergi\u00f3: interpreta los resultados con cautela.",
                                               "The model did not converge: interpret the results with caution."))
-  out <- list(); report <- character(0)
-  fm <- fx$fm
-  g <- function(nm) if (nm %in% names(fm)) unname(fm[[nm]]) else NA_real_
-  pick <- function(base) { v <- if (robust) g(paste0(base, ".robust")) else NA; if (is.na(v) && robust) v <- g(paste0(base, ".scaled")); if (is.na(v)) v <- g(base); v }
 
   # Adecuación de los datos (con la matriz de correlaciones muestral).
   R <- stats::cov2cor(fx$S); dimnames(R) <- list(fx$items, fx$items)
@@ -341,59 +589,13 @@ run_factor <- function(data, options, ctx) {
                 if (oblique) T("Con factores correlacionados, la varianza de cada factor (cargas de configuraci\u00f3n) no se suma.",
                                "With correlated factors, the variance of each factor (pattern loadings) does not add up.")))
   }
+  out <- c(out, pre_out)
 
-  # Ajuste.
+  # Ajuste: tabla ancha, una fila por modelo; los IC, en la celda del índice.
   if (isTRUE(options$fit) || isTRUE(options$usrmr) || isTRUE(options$fit_trad) || isTRUE(options$fit_info)) {
-    rows <- list()
-    add <- function(index, value, ci = "") rows[[length(rows) + 1]] <<- data.frame(index = index, value = value, ci = ci, stringsAsFactors = FALSE)
-    ci_txt <- function(lo, hi) if (is.na(lo) || is.na(hi)) "" else format_ci(lo, hi, s$decimals + 1, lang, leading_zero = FALSE)
-    chisq <- if (robust) g("chisq.scaled") else g("chisq"); df <- g("df"); pv <- if (robust) g("pvalue.scaled") else g("pvalue")
-    if (isTRUE(options$fit)) {
-      add(T(paste0("\u03c7\u00b2", if (robust) " (escalado)"), paste0("\u03c7\u00b2", if (robust) " (scaled)")), chisq)
-      add(T("gl", "df"), df)
-      add("*p*", pv)
-      add("CFI", pick("cfi")); add("TLI", pick("tli"))
-      rm_suffix <- if (robust && !is.na(g("rmsea.robust"))) ".robust" else if (robust) ".scaled" else ""
-      add("RMSEA", g(paste0("rmsea", rm_suffix)), ci_txt(g(paste0("rmsea.ci.lower", rm_suffix)), g(paste0("rmsea.ci.upper", rm_suffix))))
-      add("SRMR", g("srmr"))
-      report <- c(report, paste0("\u03c7\u00b2(", fnum(df, 0), ") = ", fnum(chisq), ", *p* ", p_text(pv, s), ", CFI = ", fnum(pick("cfi"), lead = FALSE),
-                                 ", TLI = ", fnum(pick("tli"), lead = FALSE), ", RMSEA = ", fnum(g(paste0("rmsea", rm_suffix)), s$decimals + 1, lead = FALSE),
-                                 ", SRMR = ", fnum(g("srmr"), s$decimals + 1, lead = FALSE), "."))
-    }
-    us <- NULL
-    if (isTRUE(options$usrmr)) {
-      us <- tryCatch(lavaan::lavResiduals(fit)$summary, error = function(e) NULL)
-      if (!is.null(us)) {
-        u <- us[, 1]; names(u) <- rownames(us)
-        add(T("SRMR insesgado", "Unbiased SRMR"), u[["usrmr"]], ci_txt(u[["usrmr.ci.lower"]], u[["usrmr.ci.upper"]]))
-      }
-    }
-    if (isTRUE(options$fit_trad)) {
-      add("GFI", g("gfi_lisrel")); add("AGFI", g("agfi_lisrel"))
-      for (ix in c("nfi", "ifi", "rfi", "pnfi")) add(toupper(ix), if (robust && !is.na(g(paste0(ix, ".scaled")))) g(paste0(ix, ".scaled")) else g(ix))
-      add("PGFI", g("pgfi"))
-    }
-    if (isTRUE(options$fit_info)) {
-      if (!is.na(g("aic"))) { add("AIC", g("aic")); add("BIC", g("bic")); add(T("BIC ajustado por el tama\u00f1o", "Sample-size adjusted BIC"), g("bic2")) }
-    }
-    ft <- do.call(rbind, rows)
-    ft$value_txt <- lapply(seq_len(nrow(ft)), function(i) {
-      v <- ft$value[i]; ix <- ft$index[i]
-      if (is.na(v)) "\u2014" else if (ix %in% c("gl", "df")) fnum(v, 0) else if (ix == "*p*") format_p(v, s$p_decimals, lang)
-      else if (grepl("^(AIC|BIC)", ix)) fnum(v) else if (grepl("\u03c7", ix)) fnum(v)
-      else fnum(v, if (grepl("RMSEA|SRMR", ix)) s$decimals + 1 else s$decimals, lead = FALSE)
-    })
-    attr(ft, "values") <- ft
-    out[[length(out) + 1]] <- result_table(ft, c(list(res_col("index", T("\u00cdndice", "Index"), "text"), res_col("value_txt", T("Valor", "Value"), "text")),
-                                                 if (any(nzchar(ft$ci))) list(res_col("ci", T("IC 90 %", "90% CI"), "text"))),
-      title = T("Ajuste del modelo", "Model fit"),
-      notes = c(if (robust) T("Con correcciones robustas (escaladas o robustas, seg\u00fan el \u00edndice).", "With robust corrections (scaled or robust, depending on the index)."),
-                if (isTRUE(options$usrmr) && !is.null(us)) T(sprintf("SRMR insesgado (Maydeu-Olivares, 2017), con IC 90 %%; contraste de ajuste aproximado (H~0~: SRMR \u2264 %s): *p* %s.", format_number(.05, 2, lang, leading_zero = FALSE),
-                                                                   p_text(us["usrmr.closefit.pvalue", 1], s)),
-                                                                 sprintf("Unbiased SRMR (Maydeu-Olivares, 2017), with 90%% CI; close-fit test (H~0~: SRMR \u2264 %s): *p* %s.", format_number(.05, 2, lang, leading_zero = FALSE),
-                                                                   p_text(us["usrmr.closefit.pvalue", 1], s))),
-                if (isTRUE(options$fit_trad)) T("GFI y AGFI como en LISREL.", "GFI and AGFI as in LISREL."),
-                if (isTRUE(options$fit_info) && is.na(g("aic"))) T("AIC y BIC solo con ML y MLR.", "AIC and BIC only with ML and MLR.")))
+    ft <- fa_fit_table(fit_rows, options, robust, model, fit, s, lang)
+    out[[length(out) + 1]] <- ft$table
+    report <- c(report, ft$report)
   }
 
   # Correlaciones residuales.
@@ -415,11 +617,13 @@ run_factor <- function(data, options, ctx) {
 
   # Cargas.
   h2 <- rowSums((fx$L %*% fx$Phi) * fx$L)
-  if (model == "efa") {
+  if (shape == "matrix") {
     lt <- data.frame(item = fx$items, stringsAsFactors = FALSE)
-    for (j in seq_len(k)) lt[[paste0("f", j)]] <- L[, j]
+    for (j in seq_len(k)) {
+      lt[[paste0("f", j)]] <- if (model == "reg") lapply(L[, j], function(v) if (v == 0) "0" else v) else L[, j]
+    }
     lt$h2 <- h2
-    attr(lt, "values") <- lt
+    attr(lt, "values") <- data.frame(item = fx$items, L, h2 = h2, check.names = FALSE)
     out[[length(out) + 1]] <- result_table(lt, c(list(res_col("item", T("\u00cdtem", "Item"), "text")),
                                                  lapply(seq_len(k), function(j) res_col(paste0("f", j), colnames(L)[j], if (isTRUE(options$unstd)) "number" else "number_nolead", heat = isTRUE(options$color))),
                                                  list(res_col("h2", "*h*\u00b2", "number_nolead"))),
@@ -427,7 +631,11 @@ run_factor <- function(data, options, ctx) {
       notes = c(base_note, if (isTRUE(options$unstd)) T("Cargas sin estandarizar; *h*\u00b2, con la soluci\u00f3n estandarizada.",
                                                         "Unstandardized loadings; *h*\u00b2 from the standardized solution.")
                            else T("Soluci\u00f3n estandarizada (cargas de configuraci\u00f3n).", "Standardized solution (pattern loadings)."),
+                if (model == "reg") T("0: carga cruzada anulada por la penalizaci\u00f3n.", "0: cross-loading set to zero by the penalty."),
+                if (model == "reg") extra_notes[3],
                 T("*h*\u00b2: comunalidad.", "*h*\u00b2: communality.")))
+    if (model == "reg") report <- c(report, T(sprintf("El modelo regularizado retuvo %d cargas cruzadas distintas de 0.", sum(fx$Lu[!path$layout$main] != 0)),
+                                              sprintf("The regularized model retained %d nonzero cross-loadings.", sum(fx$Lu[!path$layout$main] != 0))))
   } else {
     pe <- fx$pe[fx$pe$op == "=~", ]
     lab_f <- if (use_syntax) pe$lhs else factor_names[as.integer(sub("^F", "", pe$lhs))]
@@ -442,20 +650,28 @@ run_factor <- function(data, options, ctx) {
       res_col("z", "*z*", "number"), res_col("p", "*p*", "p"), res_col("r2", "*R*\u00b2", "number_nolead")),
       title = T("Cargas factoriales", "Factor loadings"),
       notes = c(base_note, T("\u03bb: carga estandarizada; *B*: sin estandarizar (la primera de cada factor, fijada en 1). *R*\u00b2: varianza del \u00edtem explicada.",
-                             "\u03bb: standardized loading; *B*: unstandardized (the first of each factor, fixed at 1). *R*\u00b2: item variance explained.")))
+                             "\u03bb: standardized loading; *B*: unstandardized (the first of each factor, fixed at 1). *R*\u00b2: item variance explained."),
+                if (model == "ecfa") T("Cargas retenidas del ECFA; las dem\u00e1s, fijadas en 0.", "Loadings retained by ECFA; the others are fixed at 0.")))
     report <- c(report, paste0(T("Cargas estandarizadas entre ", "Standardized loadings between "), fnum(min(pe$std.all), lead = FALSE),
                                T(" y ", " and "), fnum(max(pe$std.all), lead = FALSE), "."))
   }
   # Correlaciones entre errores estimadas.
   if (nrow(errors)) {
-    pe <- fx$pe[fx$pe$op == "~~" & fx$pe$lhs != fx$pe$rhs & fx$pe$lhs %in% fx$ov, ]
-    if (nrow(pe)) {
-      et <- data.frame(pair = paste(unname(inames[pe$lhs]), unname(inames[pe$rhs]), sep = " \u2013 "), r = pe$std.all, p = pe$pvalue)
-      if (use_syntax) et$pair <- paste(pe$lhs, pe$rhs, sep = " \u2013 ")
+    if (model == "reg") {
+      et <- data.frame(pair = paste(items[errors[, 1]], items[errors[, 2]], sep = " \u2013 "),
+                       r = fx$Theta[errors] / sqrt(diag(fx$Theta)[errors[, 1]] * diag(fx$Theta)[errors[, 2]]))
       attr(et, "values") <- et
-      out[[length(out) + 1]] <- result_table(et, list(res_col("pair", T("Errores", "Errors"), "text"), res_col("r", "*r*", "number_nolead"),
-                                                      res_col("p", "*p*", "p")),
+      out[[length(out) + 1]] <- result_table(et, list(res_col("pair", T("Errores", "Errors"), "text"), res_col("r", "*r*", "number_nolead")),
                                              title = T("Correlaciones entre errores", "Error correlations"))
+    } else {
+      pe <- fx$pe[fx$pe$op == "~~" & fx$pe$lhs != fx$pe$rhs & fx$pe$lhs %in% fx$ov, ]
+      if (nrow(pe)) {
+        et <- data.frame(pair = paste(unname(inames[pe$lhs]), unname(inames[pe$rhs]), sep = " \u2013 "), r = pe$std.all, p = pe$pvalue)
+        attr(et, "values") <- et
+        out[[length(out) + 1]] <- result_table(et, list(res_col("pair", T("Errores", "Errors"), "text"), res_col("r", "*r*", "number_nolead"),
+                                                        res_col("p", "*p*", "p")),
+                                               title = T("Correlaciones entre errores", "Error correlations"))
+      }
     }
   }
   # Correlaciones entre factores.
@@ -468,7 +684,7 @@ run_factor <- function(data, options, ctx) {
                                                   lapply(seq_len(k - 1), function(j) res_col(paste0("c", j), as.character(j), "number_nolead"))),
                                            title = T("Correlaciones entre factores", "Factor correlations"))
   }
-  if (isTRUE(options$simplicity) && model == "efa" && k > 1) {
+  if (isTRUE(options$simplicity) && shape == "matrix" && k > 1) {
     out[[length(out) + 1]] <- note(T(paste0("\u00cdndice de simplicidad de Bentler (1977): ", fnum(bentler_simplicity(fx$L), 3, FALSE),
                                             " (1 = estructura simple perfecta)."),
                                      paste0("Bentler's (1977) simplicity index: ", fnum(bentler_simplicity(fx$L), 3, FALSE),
@@ -477,10 +693,11 @@ run_factor <- function(data, options, ctx) {
 
   # Fiabilidad y calidad de las puntuaciones.
   rel_on <- any(vapply(c("rel_alpha", "rel_omega", "rel_h", "rel_fdi", "rel_sr", "rel_eptd"), function(o) isTRUE(options[[o]]), TRUE))
+  Xn <- as.matrix(Xf)[, fx$ov, drop = FALSE]; Xn <- Xn[stats::complete.cases(Xn), , drop = FALSE]
   if (rel_on) {
     fd <- tryCatch(fdi2(fx$L, fx$Phi, fx$Theta), error = function(e) rep(NA_real_, k))
-    Xn <- as.matrix(Xf)[, fx$ov, drop = FALSE]; Xn <- Xn[stats::complete.cases(Xn), , drop = FALSE]
-    item_groups <- if (model == "cfa") lapply(seq_len(k), function(j) which(abs(fx$L[, j]) > 1e-8)) else NULL
+    item_groups <- if (model == "reg") groups
+                   else if (model %in% c("cfa", "ecfa")) lapply(seq_len(k), function(j) which(abs(fx$L[, j]) > 1e-8)) else NULL
     rt <- data.frame(factor = colnames(fx$L), stringsAsFactors = FALSE)
     rt$alpha <- if (!is.null(item_groups)) vapply(item_groups, function(ix) if (length(ix) > 1) rel_alpha(stats::cov(Xn[, ix, drop = FALSE])) else NA, 0) else NA
     rt$omega <- if (!is.null(item_groups)) vapply(seq_len(k), function(j) {
@@ -504,6 +721,9 @@ run_factor <- function(data, options, ctx) {
       if (model == "efa" && (isTRUE(options$rel_alpha) || isTRUE(options$rel_omega)))
         T("En el AFE, \u03b1 y \u03c9 se dan para la puntuaci\u00f3n total (\u03c9 con el modelo estimado).",
           "In EFA, \u03b1 and \u03c9 are given for the total score (\u03c9 with the estimated model)."),
+      if (model == "reg" && (isTRUE(options$rel_alpha) || isTRUE(options$rel_omega)))
+        T("En el regularizado, \u03b1 y \u03c9 de cada factor se calculan con los \u00edtems asignados al factor.",
+          "In the regularized model, each factor's \u03b1 and \u03c9 are computed with the items assigned to it."),
       if (isTRUE(options$rel_omega)) T("\u03c9 de la puntuaci\u00f3n suma de los \u00edtems de cada factor (con las covarianzas entre sus errores) y de todos los \u00edtems (total).",
                                        "\u03c9 of the sum score of each factor's items (with the covariances among their errors) and of all items (total)."),
       if (isTRUE(options$rel_fdi)) T("FDI\u00b2: fiabilidad de las puntuaciones factoriales (Beauducel, 2011; Ferrando y Lorenzo-Seva, 2018); en el modelo lineal coincide con ORION.",
@@ -513,33 +733,30 @@ run_factor <- function(data, options, ctx) {
                          "With ordinal items, \u03c9, *H* and FDI\u00b2 refer to the latent response variables; \u03b1, to the codes.")))
   }
   if (isTRUE(options$haberman)) {
-    if (model != "cfa" || k < 2) {
-      out[[length(out) + 1]] <- note(T("El valor a\u00f1adido de las subpuntuaciones se calcula en el AFC con dos o m\u00e1s factores.",
-                                       "The added value of subscores is computed in CFA with two or more factors."))
+    grp <- if (model == "reg") groups else lapply(seq_len(k), function(j) which(abs(fx$L[, j]) > 1e-8))
+    if (model == "efa" || k < 2) {
+      out[[length(out) + 1]] <- note(T("El valor a\u00f1adido de las subpuntuaciones se calcula con dos o m\u00e1s factores.",
+                                       "The added value of subscores is computed with two or more factors."))
+    } else if (anyDuplicated(unlist(grp))) {
+      out[[length(out) + 1]] <- note(T("Haberman necesita que cada \u00edtem cargue en un solo factor.", "Haberman needs each item to load on a single factor."))
     } else {
-      grp <- lapply(seq_len(k), function(j) which(abs(fx$L[, j]) > 1e-8))
-      if (anyDuplicated(unlist(grp))) {
-        out[[length(out) + 1]] <- note(T("Haberman necesita que cada \u00edtem cargue en un solo factor.", "Haberman needs each item to load on a single factor."))
-      } else {
-        Xn <- as.matrix(Xf)[, fx$ov, drop = FALSE]; Xn <- Xn[stats::complete.cases(Xn), , drop = FALSE]
-        hb <- haberman(Xn, grp)
-        hb <- cbind(factor = colnames(fx$L), hb, added = ifelse(hb$prmse_s > hb$prmse_x, T("S\u00ed", "Yes"), "No"))
-        attr(hb, "values") <- hb
-        out[[length(out) + 1]] <- result_table(hb, list(
-          res_col("factor", T("Subpuntuaci\u00f3n", "Subscore"), "text"), res_col("prmse_s", "PRMSE~s~", "number_nolead"),
-          res_col("prmse_x", "PRMSE~x~", "number_nolead"), res_col("var", T("Cociente", "Ratio"), "number"),
-          res_col("added", T("Valor a\u00f1adido", "Added value"), "text")),
-          title = T("Valor a\u00f1adido de las subpuntuaciones (Haberman)", "Added value of subscores (Haberman)"),
-          notes = T(paste("Subpuntuaciones: sumas de los \u00edtems de cada factor. PRMSE~s~: fiabilidad (\u03b1) de la subpuntuaci\u00f3n;",
-                          "PRMSE~x~: de la puntuaci\u00f3n total como predictora de la subpuntuaci\u00f3n verdadera. Aporta valor si PRMSE~s~ > PRMSE~x~."),
-                    paste("Subscores: sums of the items of each factor. PRMSE~s~: reliability (\u03b1) of the subscore;",
-                          "PRMSE~x~: of the total score as a predictor of the true subscore. It adds value if PRMSE~s~ > PRMSE~x~.")))
-      }
+      hb <- haberman(Xn, grp)
+      hb <- cbind(factor = colnames(fx$L), hb, added = ifelse(hb$prmse_s > hb$prmse_x, T("S\u00ed", "Yes"), "No"))
+      attr(hb, "values") <- hb
+      out[[length(out) + 1]] <- result_table(hb, list(
+        res_col("factor", T("Subpuntuaci\u00f3n", "Subscore"), "text"), res_col("prmse_s", "PRMSE~s~", "number_nolead"),
+        res_col("prmse_x", "PRMSE~x~", "number_nolead"), res_col("var", T("Cociente", "Ratio"), "number"),
+        res_col("added", T("Valor a\u00f1adido", "Added value"), "text")),
+        title = T("Valor a\u00f1adido de las subpuntuaciones (Haberman)", "Added value of subscores (Haberman)"),
+        notes = T(paste("Subpuntuaciones: sumas de los \u00edtems de cada factor. PRMSE~s~: fiabilidad (\u03b1) de la subpuntuaci\u00f3n;",
+                        "PRMSE~x~: de la puntuaci\u00f3n total como predictora de la subpuntuaci\u00f3n verdadera. Aporta valor si PRMSE~s~ > PRMSE~x~."),
+                  paste("Subscores: sums of the items of each factor. PRMSE~s~: reliability (\u03b1) of the subscore;",
+                        "PRMSE~x~: of the total score as a predictor of the true subscore. It adds value if PRMSE~s~ > PRMSE~x~.")))
     }
   }
 
   # Índices de modificación.
-  if (isTRUE(options$mod_indices)) {
+  if (isTRUE(options$mod_indices) && !is.null(fit)) {
     mi <- tryCatch(lavaan::modindices(fit, sort. = TRUE), error = function(e) NULL)
     if (!is.null(mi) && nrow(mi)) {
       mi <- mi[mi$op %in% c("=~", "~~") & mi$lhs != mi$rhs, ]
@@ -557,24 +774,156 @@ run_factor <- function(data, options, ctx) {
       out[[length(out) + 1]] <- note(T("No hay \u00edndices de modificaci\u00f3n para este modelo.", "There are no modification indices for this model."))
     }
   }
+  if (isTRUE(options$plot_path) && model == "reg") out[[length(out) + 1]] <- reg_path_plot(path, idx, factor_names, items, lang)
   if (length(fa_warnings)) out[[length(out) + 1]] <- note(paste(T("Avisos de lavaan:", "lavaan warnings:"), paste(unique(fa_warnings), collapse = " ")))
   out[[length(out) + 1]] <- apa_report(report)
 
   # Puntuaciones factoriales.
   save <- NULL
   if (isTRUE(options$save_scores)) {
-    method <- if (categorical) (if (options$score_method == "bartlett") "ML" else "EBM") else (if (options$score_method == "bartlett") "Bartlett" else "regression")
-    sc_ <- tryCatch(lavaan::lavPredict(fit, method = method), error = function(e) NULL)
+    sc_ <- NULL; rows_used <- NULL
+    if (model == "reg") {
+      Z <- scale(as.matrix(Xf))
+      Ls <- fx$L; Th <- fx$Theta
+      W <- if (options$score_method == "bartlett") {
+        TiL <- solve(Th, Ls); TiL %*% solve(crossprod(Ls, TiL))
+      } else solve(stats::cov2cor(fx$implied), Ls %*% fx$Phi)
+      sc_ <- Z %*% W
+      rows_used <- which(keep)
+    } else {
+      method <- if (categorical) (if (options$score_method == "bartlett") "ML" else "EBM") else (if (options$score_method == "bartlett") "Bartlett" else "regression")
+      sc_ <- tryCatch(lavaan::lavPredict(fit, method = method), error = function(e) NULL)
+      if (!is.null(sc_)) {
+        sc_ <- sweep(as.matrix(sc_), 2, fx$sign, "*")
+        rows_used <- which(keep)[fx$case_idx]
+      }
+    }
     if (!is.null(sc_)) {
-      sc_ <- sweep(as.matrix(sc_), 2, fx$sign, "*")
-      rows_used <- which(keep)[fx$case_idx]
       for (j in seq_len(k)) {
         v <- rep(NA_real_, nrow(data)); v[rows_used] <- sc_[, j]
-        nm <- if (model == "efa") paste0("fac", j) else paste0("fac_", save_name(colnames(fx$L)[j]))
+        nm <- if (model %in% c("efa", "ecfa") && !options$rotation %in% c("target", "target_orth")) paste0("fac", j) else paste0("fac_", save_name(colnames(fx$L)[j]))
         save[[nm]] <- list(values = v, measure = "continuous",
                            label = paste0(T("Puntuaci\u00f3n factorial: ", "Factor score: "), colnames(fx$L)[j]))
       }
     }
   }
   do.call(results, c(out, list(save = save)))
+}
+
+# Tabla de ajuste ancha: una fila por modelo (p. ej., el AFE y el AFC del
+# ECFA) y una columna por índice; los IC, en la misma celda.
+fa_fit_table <- function(fit_rows, options, robust, model, fit, s, lang) {
+  T <- function(es, en) if (lang == "es") es else en
+  fnum <- function(x, d = s$decimals, lead = TRUE) if (is.na(x)) "\u2014" else format_number(x, d, lang, leading_zero = lead)
+  ci_txt <- function(lo, hi) if (is.na(lo) || is.na(hi)) "" else paste0(" ", format_ci(lo, hi, s$decimals + 1, lang, leading_zero = FALSE))
+  cols <- list(res_col("model", T("Modelo", "Model"), "text"))
+  add_col <- function(name, title, fmt = "text") cols[[length(cols) + 1]] <<- res_col(name, title, fmt)
+  rows <- list(); raw <- list(); report <- character(0); notes <- character(0)
+  us_truncated <- FALSE
+  for (r in seq_along(fit_rows)) {
+    fm <- fit_rows[[r]]$fm
+    g <- function(nm) if (nm %in% names(fm)) unname(fm[[nm]]) else NA_real_
+    pick <- function(base) { v <- if (robust) g(paste0(base, ".robust")) else NA; if (is.na(v) && robust) v <- g(paste0(base, ".scaled")); if (is.na(v)) v <- g(base); v }
+    row <- list(model = fit_rows[[r]]$label); rv <- list(model = fit_rows[[r]]$label)
+    chisq <- if (robust) g("chisq.scaled") else g("chisq"); df <- g("df"); pv <- if (robust) g("pvalue.scaled") else g("pvalue")
+    if (isTRUE(options$fit)) {
+      rm_suffix <- if (robust && !is.na(g("rmsea.robust"))) ".robust" else if (robust) ".scaled" else ""
+      rmsea <- g(paste0("rmsea", rm_suffix))
+      row <- c(row, list(chisq = fnum(chisq), df = fnum(df, 0), p = if (is.na(pv)) "\u2014" else format_p(pv, s$p_decimals, lang),
+                         cfi = fnum(pick("cfi"), lead = FALSE), tli = fnum(pick("tli"), lead = FALSE),
+                         rmsea = paste0(fnum(rmsea, s$decimals + 1, FALSE), ci_txt(g(paste0("rmsea.ci.lower", rm_suffix)), g(paste0("rmsea.ci.upper", rm_suffix)))),
+                         srmr = fnum(g("srmr"), s$decimals + 1, FALSE)))
+      rv <- c(rv, list(chisq = chisq, df = df, p = pv, cfi = pick("cfi"), tli = pick("tli"), rmsea = rmsea, srmr = g("srmr")))
+      if (r == length(fit_rows))
+        report <- c(report, paste0("\u03c7\u00b2(", format_number(df, 0, lang), ") = ", fnum(chisq), ", *p* ", p_text(pv, s), ", CFI = ", fnum(pick("cfi"), lead = FALSE),
+                                   ", TLI = ", fnum(pick("tli"), lead = FALSE), ", RMSEA = ", fnum(rmsea, s$decimals + 1, FALSE),
+                                   ", SRMR = ", fnum(g("srmr"), s$decimals + 1, FALSE), "."))
+    }
+    if (isTRUE(options$usrmr) && model != "reg") {
+      us <- NULL
+      if (r == length(fit_rows) && !is.null(fit)) us <- tryCatch(lavaan::lavResiduals(fit)$summary, error = function(e) NULL)
+      if (!is.null(us)) {
+        u <- us[, 1]; names(u) <- rownames(us)
+        est <- max(0, u[["usrmr"]]); lo <- u[["usrmr.ci.lower"]]; hi <- u[["usrmr.ci.upper"]]
+        if (u[["usrmr"]] <= 0 || (!is.na(lo) && lo < 0)) us_truncated <- TRUE
+        row$usrmr <- paste0(fnum(est, s$decimals + 1, FALSE), ci_txt(max(0, lo), max(0, hi)))
+        rv$usrmr <- est
+        notes <- c(notes, T(sprintf("SRMR insesgado (Maydeu-Olivares, 2017), con IC 90 %%; contraste de ajuste aproximado (H~0~: SRMR \u2264 %s): *p* %s.",
+                                    format_number(.05, 2, lang, leading_zero = FALSE), p_text(u[["usrmr.closefit.pvalue"]], s)),
+                            sprintf("Unbiased SRMR (Maydeu-Olivares, 2017), with 90%% CI; close-fit test (H~0~: SRMR \u2264 %s): *p* %s.",
+                                    format_number(.05, 2, lang, leading_zero = FALSE), p_text(u[["usrmr.closefit.pvalue"]], s))))
+      } else row$usrmr <- "\u2014"
+    }
+    if (isTRUE(options$fit_trad) && model != "reg") {
+      row$gfi <- fnum(g("gfi_lisrel"), lead = FALSE); row$agfi <- fnum(g("agfi_lisrel"), lead = FALSE)
+      for (ix in c("nfi", "ifi", "rfi", "pnfi")) row[[ix]] <- fnum(if (robust && !is.na(g(paste0(ix, ".scaled")))) g(paste0(ix, ".scaled")) else g(ix), lead = FALSE)
+      row$pgfi <- fnum(g("pgfi"), lead = FALSE)
+      rv$gfi <- g("gfi_lisrel")
+    }
+    if (isTRUE(options$fit_info)) {
+      row$aic <- fnum(g("aic")); row$bic <- fnum(g("bic"))
+      if (model != "reg") row$bic2 <- fnum(g("bic2"))
+      rv$aic <- g("aic"); rv$bic <- g("bic")
+    }
+    rows[[r]] <- row; raw[[r]] <- rv
+  }
+  if (isTRUE(options$fit)) {
+    add_col("chisq", if (robust) T("\u03c7\u00b2 (escalado)", "\u03c7\u00b2 (scaled)") else "\u03c7\u00b2"); add_col("df", T("gl", "df")); add_col("p", "*p*")
+    add_col("cfi", "CFI"); add_col("tli", "TLI"); add_col("rmsea", T("RMSEA [IC 90 %]", "RMSEA [90% CI]")); add_col("srmr", "SRMR")
+  }
+  if (isTRUE(options$usrmr) && model != "reg") add_col("usrmr", T("SRMR insesgado [IC 90 %]", "Unbiased SRMR [90% CI]"))
+  if (isTRUE(options$fit_trad) && model != "reg") for (ix in c("gfi", "agfi", "nfi", "ifi", "rfi", "pnfi", "pgfi")) add_col(ix, toupper(ix))
+  if (isTRUE(options$fit_info)) {
+    add_col("aic", "AIC"); add_col("bic", "BIC")
+    if (model != "reg") add_col("bic2", T("BIC ajustado", "Adjusted BIC"))
+  }
+  keys <- vapply(cols, `[[`, "", "name")
+  tab <- do.call(rbind, lapply(rows, function(r) {
+    as.data.frame(stats::setNames(lapply(keys, function(k) if (is.null(r[[k]])) "" else r[[k]]), keys), stringsAsFactors = FALSE)
+  }))
+  attr(tab, "values") <- do.call(rbind, lapply(raw, function(r) as.data.frame(r, stringsAsFactors = FALSE)))
+  if (length(fit_rows) == 1 && model != "ecfa") cols <- cols[-1]
+  notes <- c(if (robust) T("Con correcciones robustas (escaladas o robustas, seg\u00fan el \u00edndice).", "With robust corrections (scaled or robust, depending on the index)."),
+             notes,
+             if (us_truncated) T(paste("El SRMR insesgado no puede ser negativo: la estimaci\u00f3n y los l\u00edmites del IC se truncan en 0.",
+                                       "Un valor de 0 indica que los residuos no superan lo esperable por el error muestral."),
+                                 paste("The unbiased SRMR cannot be negative: the estimate and the CI limits are truncated at 0.",
+                                       "A value of 0 means that the residuals are no larger than expected from sampling error.")),
+             if (isTRUE(options$fit_trad) && model != "reg") T("GFI y AGFI como en LISREL.", "GFI and AGFI as in LISREL."),
+             if (isTRUE(options$fit_info) && model != "reg" && all(vapply(raw, function(r) is.na(if (is.null(r$aic)) NA else r$aic), TRUE)))
+               T("AIC y BIC solo con ML y MLR.", "AIC and BIC only with ML and MLR."),
+             if (model == "reg") T(paste("Ajuste de la soluci\u00f3n penalizada (\u03c7\u00b2 = *N* \u00d7 funci\u00f3n de ajuste ML); los gl cuentan solo las cargas cruzadas distintas de 0.",
+                                         "AIC = \u03c7\u00b2 + 2*q* y BIC = \u03c7\u00b2 + *q* ln *N* (difieren de los de lavaan en una constante)."),
+                                   paste("Fit of the penalized solution (\u03c7\u00b2 = *N* \u00d7 ML fit function); the df count only the nonzero cross-loadings.",
+                                         "AIC = \u03c7\u00b2 + 2*q* and BIC = \u03c7\u00b2 + *q* ln *N* (they differ from lavaan's by a constant).")))
+  list(table = result_table(tab, cols, title = T("Ajuste del modelo", "Model fit"), notes = notes), report = report)
+}
+
+# Trayectoria de las cargas cruzadas del regularizado, de la menor
+# penalización (posición 0) a la mayor (100, el AFC).
+reg_path_plot <- function(path, idx, factor_names, items, lang) {
+  T <- function(es, en) if (lang == "es") es else en
+  nl <- length(path$lambda)
+  pen <- which(!path$layout$main)
+  pos <- round(100 * (nl - seq_len(nl)) / (nl - 1))
+  vals <- vapply(path$solutions, function(sl) reg_standardize(sl)$L[pen], numeric(length(pen)))
+  vals <- matrix(vals, nrow = length(pen))
+  ever <- rowSums(vals != 0) > 0
+  if (!any(ever)) ever[] <- TRUE
+  p <- nrow(path$layout$main)
+  lab <- paste0(items[(pen - 1) %% p + 1], " \u2192 ", factor_names[(pen - 1) %/% p + 1])
+  d <- data.frame(pos = rep(pos, each = sum(ever)), value = as.vector(vals[ever, , drop = FALSE]),
+                  param = rep(lab[ever], times = nl))
+  pl <- ggplot2::ggplot(d, ggplot2::aes(x = .data$pos, y = .data$value, group = .data$param)) +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey70") +
+    ggplot2::geom_vline(xintercept = pos[idx], linetype = "dashed", colour = "grey35") +
+    ggplot2::geom_line(colour = "grey25", linewidth = .5) +
+    ggplot2::scale_x_continuous(breaks = c(0, 25, 50, 75, 100),
+                                labels = c(T("0 (AFE)", "0 (EFA)"), "25", "50", "75", T("100 (AFC)", "100 (CFA)"))) +
+    ggplot2::scale_y_continuous(labels = axis_labels(lang)) +
+    ggplot2::labs(x = T("Penalizaci\u00f3n (posici\u00f3n)", "Penalty (position)"), y = T("Carga cruzada estandarizada", "Standardized cross-loading")) +
+    theme_apa()
+  result_plot(pl, title = T("Trayectoria de las cargas cruzadas", "Cross-loading path"), width = 6, height = 4,
+              note = T("Cada l\u00ednea es una carga cruzada que llega a ser distinta de 0. L\u00ednea discontinua: soluci\u00f3n elegida.",
+                       "Each line is a cross-loading that becomes nonzero. Dashed line: chosen solution."))
 }

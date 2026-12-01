@@ -757,3 +757,22 @@
     });
   });
 })();
+
+/* Opciones que se muestran u ocultan según lo elegido -------------------------- */
+// El servidor calcula qué opciones, subgrupos y secciones no aplican (show_if)
+// y envía sus claves; aquí solo se aplican, sin redibujar el panel, de modo
+// que lo elegido en las opciones ocultas se conserva.
+(function () {
+  'use strict';
+  document.addEventListener('DOMContentLoaded', function () {
+    Shiny.addCustomMessageHandler('cm-visibility', function (msg) {
+      var body = document.querySelector('.cm-stack-item[data-id="' + msg.id + '"] .cm-options-body');
+      if (!body) return;
+      var hidden = {};
+      (msg.hidden || []).forEach(function (k) { hidden[k] = true; });
+      body.querySelectorAll('[data-cm-key]').forEach(function (el) {
+        el.classList.toggle('cm-cond-hidden', !!hidden[el.getAttribute('data-cm-key')]);
+      });
+    });
+  });
+})();

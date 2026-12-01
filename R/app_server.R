@@ -445,6 +445,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             updated <- resolve_options(a, updated, shiny::isolate(dataset()))
             if (!identical(updated, current)) {
               st$inst[[id]]$options <- updated
+              # Opciones que se muestran u ocultan según lo elegido: se
+              # aplica en el navegador, sin redibujar el panel.
+              hid_old <- option_visibility(a, current)
+              hid_new <- option_visibility(a, updated)
+              if (!identical(hid_old, hid_new))
+                session$sendCustomMessage("cm-visibility", list(id = id, hidden = as.list(hid_new)))
               if (opt$type == "variables") schedule_compute(id) else compute(id)
               # Los selectores que dependen de esta opción se actualizan en su
               # sitio (sin redibujar el panel, que cerraría el desplegable).
@@ -781,7 +787,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           ),
           if (open) htmltools::tags$div(
             class = "cm-options-body",
-            lapply(a$options, build_option_ui, instance = iid, values = inst$options, dataset = ds, lang = lang)
+            lapply(a$options, build_option_ui, instance = iid, values = inst$options, dataset = ds, lang = lang,
+                   hidden = option_visibility(a, inst$options))
           )
         )
       })

@@ -66,11 +66,13 @@ test_that("AFC: cargas, ajuste, uSRMR, ω (semTools), puntuaciones y sintaxis co
   expect_equal(ct$se, pe$se[pe$op == "=~"], tolerance = 1e-6)
   fm <- lavaan::fitMeasures(ref)
   ft <- fa_tab(r, "Ajuste del modelo")
-  expect_equal(ft$value[ft$index == "CFI"], unname(fm["cfi"]), tolerance = 1e-8)
-  expect_equal(ft$value[ft$index == "RMSEA"], unname(fm["rmsea"]), tolerance = 1e-8)
-  expect_equal(ft$value[ft$index == "GFI"], unname(fm["gfi_lisrel"]), tolerance = 1e-8)
+  expect_equal(ft$cfi, unname(fm["cfi"]), tolerance = 1e-8)
+  expect_equal(ft$rmsea, unname(fm["rmsea"]), tolerance = 1e-8)
+  expect_equal(ft$gfi, unname(fm["gfi_lisrel"]), tolerance = 1e-8)
   us <- lavaan::lavResiduals(ref)$summary
-  expect_equal(ft$value[ft$index == "SRMR insesgado"], us["usrmr", 1], tolerance = 1e-8)
+  expect_equal(ft$usrmr, max(0, us["usrmr", 1]), tolerance = 1e-8)
+  # Tabla ancha: el IC del RMSEA, en la misma celda.
+  expect_match(fa_tab(r, "Ajuste del modelo", values = FALSE)$rmsea, "\\[")
   rel <- fa_tab(r, "Fiabilidad y calidad de las puntuaciones")
   if (requireNamespace("semTools", quietly = TRUE)) {
     om <- semTools::compRelSEM(ref, obs.var = FALSE)
@@ -86,7 +88,7 @@ test_that("AFC: cargas, ajuste, uSRMR, ω (semTools), puntuaciones y sintaxis co
                                        error_cors = "x7 – x8"))
   ref2 <- lavaan::cfa("vis =~ x1 + x2 + x3\ntex =~ x4 + x5 + x6\nspe =~ x7 + x8 + x9\nx7 ~~ x8", d)
   ft2 <- fa_tab(r2, "Ajuste del modelo")
-  expect_equal(ft2$value[ft2$index == "CFI"], unname(lavaan::fitMeasures(ref2, "cfi")), tolerance = 1e-8)
+  expect_equal(ft2$cfi, unname(lavaan::fitMeasures(ref2, "cfi")), tolerance = 1e-8)
   expect_true(!is.null(fa_tab(r2, "Correlaciones entre errores")))
 })
 
@@ -118,7 +120,7 @@ test_that("AFE: rotaciones, KMO, Bartlett, target y MLR como lavaan y psych", {
   rm <- run_analysis("factor", ds, list(items = paste0("x", 1:9), n_factors = 2, estimator = "MLR"))
   ref <- lavaan::cfa('efa("e")*f1 + efa("e")*f2 =~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9', d, estimator = "MLR", rotation = "oblimin")
   ft <- fa_tab(rm, "Ajuste del modelo")
-  expect_equal(ft$value[ft$index == "CFI"], unname(lavaan::fitMeasures(ref, "cfi.robust")), tolerance = 1e-6)
+  expect_equal(ft$cfi, unname(lavaan::fitMeasures(ref, "cfi.robust")), tolerance = 1e-6)
 })
 
 test_that("AFE y AFC con ítems ordinales (ULSMV automático)", {
@@ -132,4 +134,49 @@ test_that("AFE y AFC con ítems ordinales (ULSMV automático)", {
     ref <- lavaan::cfa('efa("e")*f1 =~ item1 + item2 + item3 + item4 + item5 + item6', dd, ordered = names(dd), estimator = "ULSMV")
     expect_equal(abs(fa_tab(r, "Cargas factoriales")$f1), abs(unname(lavaan::lavInspect(ref, "std")$lambda[, 1])), tolerance = 1e-6)
   }
+})
+
+test_that("regularizado: con la penalizaci\u00f3n m\u00e1xima, el AFC de lavaan (ML sobre las correlaciones)", {
+  skip_if_not_installed("lavaan")
+  d <- lavaan::HolzingerSwineford1939[paste0("x", 1:9)]
+  R <- cor(d); n <- nrow(d)
+  pa <- reg_path(R, n, list(1:3, 4:6, 7:9), n_lambda = 10)
+  ref <- lavaan::cfa("f1 =~ x1 + x2 + x3\nf2 =~ x4 + x5 + x6\nf3 =~ x7 + x8 + x9", sample.cov = R, sample.nobs = n,
+                     sample.cov.rescale = FALSE, std.lv = TRUE)
+  Lr <- unclass(lavaan::lavInspect(ref, "std")$lambda)
+  expect_equal(unname(reg_standardize(pa$solutions[[1]])$L), unname(Lr), tolerance = 1e-4)
+  expect_equal(pa$solutions[[1]]$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
+  fi <- reg_fit_indices(pa$solutions[[1]], R, n)
+  fm <- lavaan::fitMeasures(ref)
+  expect_equal(fi$cfi, unname(fm["cfi"]), tolerance = 1e-4)
+  expect_equal(fi$tli, unname(fm["tli"]), tolerance = 1e-4)
+  expect_equal(fi$rmsea, unname(fm["rmsea"]), tolerance = 1e-4)
+  expect_equal(c(fi$rmsea_lo, fi$rmsea_hi), unname(fm[c("rmsea.ci.lower", "rmsea.ci.upper")]), tolerance = 1e-3)
+  expect_equal(fi$srmr, unname(fm["srmr"]), tolerance = 1e-4)
+})
+
+test_that("ECFA: el AFC final es el de lavaan con las cargas retenidas", {
+  skip_if_not_installed("lavaan")
+  skip_if_not_installed("GPArotation")
+  ds <- hs_dataset()
+  d <- lavaan::HolzingerSwineford1939[paste0("x", 1:9)]
+  for (rule in c("sig", "bonf", "r2")) {
+    r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "ecfa", n_factors = 3, rotation = "geomin",
+                                        ecfa_rule = rule, ecfa_bic = FALSE, ecfa_phi = .9))
+    et <- fa_tab(r, "ECFA: cargas del AFE y cargas retenidas")
+    expect_false(is.null(et), info = rule)
+    kept <- strsplit(et$kept, ", ")
+    syn <- vapply(paste("Factor", 1:3), function(f) {
+      it <- et$item[vapply(kept, function(k) f %in% k, TRUE)]
+      paste0(gsub(" ", "", f), " =~ ", paste(it, collapse = " + "))
+    }, "")
+    ref <- lavaan::cfa(paste(syn, collapse = "\n"), d)
+    ft <- fa_tab(r, "Ajuste del modelo")
+    expect_equal(ft$chisq[2], unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6, info = rule)
+    expect_equal(nrow(ft), 2)
+  }
+  # \u03c6 por BIC: se elige el modelo con menor BIC.
+  r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "ecfa", n_factors = 3, rotation = "geomin"))
+  mt <- fa_tab(r, "ECFA: modelos evaluados")
+  expect_equal(which(mt$chosen == "\u2713"), which.min(mt$bic))
 })

@@ -67,7 +67,16 @@ analysis_dimensionality <- function() {
         opt_checkbox("plot_hull", L("Gr\u00e1fico de Hull", "Hull plot"), FALSE),
         opt_checkbox("plot_network", L("Red de EGA", "EGA network"), FALSE))
     ),
-    run = run_dimensionality
+    run = run_dimensionality,
+    conditions = list(
+      seed = function(v) isTRUE(v$pa) || isTRUE(v$cd) || isTRUE(v$nest) || isTRUE(v$boot_ega),
+      pa_base = function(v) isTRUE(v$pa), pa_crit = function(v) isTRUE(v$pa),
+      pa_data = function(v) isTRUE(v$pa), pa_reps = function(v) isTRUE(v$pa),
+      hull_fit = function(v) isTRUE(v$hull),
+      ega_algorithm = function(v) isTRUE(v$ega) || isTRUE(v$boot_ega),
+      boot_type = function(v) isTRUE(v$boot_ega), boot_reps = function(v) isTRUE(v$boot_ega),
+      plot_hull = function(v) isTRUE(v$hull),
+      plot_network = function(v) isTRUE(v$ega))
   )
 }
 

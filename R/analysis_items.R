@@ -90,7 +90,19 @@ analysis_items <- function() {
         opt_checkbox("save_exam", L("Nota del examen (aciertos, errores, omisiones, puntuaci\u00f3n corregida y nota)",
                                     "Exam grade (correct, errors, omissions, corrected score and grade)"), FALSE))
     ),
-    run = run_items
+    run = run_items,
+    conditions = list(
+      key = function(v) v$type == "multiple",
+      reversed = function(v) v$type != "multiple",
+      scale_min = function(v) v$type == "likert",
+      scale_max = function(v) v$type == "likert",
+      distractors = function(v) v$type == "multiple",
+      kr20 = function(v) v$type != "likert",
+      alpha_ci = function(v) isTRUE(v$alpha),
+      exam = function(v) v$type == "multiple",
+      n_options = function(v) v$type == "multiple" && isTRUE(v$exam),
+      grade_max = function(v) v$type == "multiple" && isTRUE(v$exam),
+      save_exam = function(v) v$type == "multiple" && isTRUE(v$exam))
   )
 }
 

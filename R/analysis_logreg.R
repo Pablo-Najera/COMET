@@ -93,7 +93,11 @@ analysis_logreg <- function() {
         opt_checkbox("save_class", L("Categor\u00eda pronosticada", "Predicted category"), FALSE)
       )
     ),
-    run = run_logreg
+    run = run_logreg,
+    conditions = list(
+      block3 = function(v) length(v$block2) > 0 || length(v$block3) > 0,
+      cutoff = function(v) isTRUE(v$classification),
+      all_models = function(v) length(v$block2) > 0)
   )
 }
 

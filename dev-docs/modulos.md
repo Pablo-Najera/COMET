@@ -61,6 +61,27 @@ elementos de otra opción en subescalas con nombre; valor: lista de
 Se agrupan en `opt_section(kind, ...)`, con los tipos de sección comunes
 (`section_kinds()`) o `"custom"` con etiqueta, y `opt_group()` (subsección).
 
+`opt_slider()` es un deslizador con nombres en los extremos (p. ej., de "AFE"
+a "AFC").
+
+**Opciones que solo se ven cuando aplican.** Cualquier opción, `opt_group()` u
+`opt_section()` admite `show_if = function(v) ...`, con `v` los valores
+actuales de las opciones; también se pueden declarar todas juntas en
+`comet_analysis(conditions = list(id = function(v) ...))`. Reglas:
+
+- Lo oculto conserva su valor (reaparece igual), pero no se aplica:
+  `run_analysis()` le da su valor por defecto (`apply_visibility()`), y las
+  variables obligatorias ocultas no se exigen.
+- Un subgrupo o una sección sin opciones visibles se oculta; las secciones no
+  cambian de sitio.
+- El servidor calcula lo oculto (`option_visibility()`) y el navegador lo
+  aplica al momento (mensaje `cm-visibility`; clase `cm-cond-hidden`), sin
+  redibujar el panel. Cada elemento lleva su clave en `data-cm-key`.
+- Ante la duda, no se oculta: solo lo que seguro no aplica (p. ej., la
+  rotación en el AFC, la clave sin ítems de opción múltiple). Las condiciones
+  sobre variables solo ocultan cuando ya hay variables elegidas que lo
+  descartan.
+
 Etiquetas y textos admiten `*cursiva*`, `~subíndice~` y `^superíndice^`.
 
 Psicometría: `R/psychometrics.R` reúne lo común (puntuaciones de los ítems,
@@ -69,6 +90,14 @@ Dimensionalidad: `R/dimensionality.R` (métodos) y `src/glasso.c` (lazo
 gráfico en C, por velocidad; `glasso_fit_r()` es la misma versión en R para
 comprobarla). Valores de referencia con EFAtools y EGAnet:
 `dev-docs/validacion/referencia_dimensionalidad.R`.
+Análisis factorial: `R/analysis_factor.R` (con lavaan), `R/factor_indices.R`
+(FDI², *H*, ω…), `R/regularized.R` (regularizado: ML penalizada con lazo o MCP
+sobre las cargas cruzadas; paso de tipo Newton con la información de Fisher y
+descenso por coordenadas en `src/penalized.c`; trayectoria de λ con arranques
+en caliente) y `R/ecfa.R` (ECFA: reglas de R² y de significación). El
+regularizado se valida con las condiciones de optimalidad (KKT), con el AFC
+de lavaan en el extremo y con regsem en la integración continua
+(`dev-docs/ci/explorar.R`).
 
 Supuestos: `assumption_row()` y `assumption_table()` reúnen todos los
 contrastes de un análisis en una tabla con la nota común. El informe APA

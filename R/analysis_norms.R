@@ -49,7 +49,12 @@ analysis_norms <- function() {
       opt_section("save",
         opt_checkbox("save", L("Puntuaciones derivadas elegidas", "Chosen derived scores"), FALSE))
     ),
-    run = run_norms
+    run = run_norms,
+    conditions = list(
+      subscales = function(v) length(v$items) > 0 || !length(v$scores),
+      reversed = function(v) length(v$items) > 0 || !length(v$scores),
+      scale_min = function(v) length(v$items) > 0 || !length(v$scores),
+      scale_max = function(v) length(v$items) > 0 || !length(v$scores))
   )
 }
 

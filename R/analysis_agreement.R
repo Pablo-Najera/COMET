@@ -68,7 +68,13 @@ analysis_agreement <- function() {
                               "Single: reliability of one rater or occasion; average: of the mean of all.")),
           opt_checkbox("kendall", L("*W* de Kendall", "Kendall's *W*"), FALSE)))
     ),
-    run = run_agreement
+    run = run_agreement,
+    conditions = list(
+      level = function(v) isTRUE(v$kripp),
+      weights = function(v) isTRUE(v$cohen),
+      icc_model = function(v) isTRUE(v$icc),
+      icc_type = function(v) isTRUE(v$icc),
+      icc_unit = function(v) isTRUE(v$icc))
   )
 }
 

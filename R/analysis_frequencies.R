@@ -114,7 +114,8 @@ analysis_binomial <- function() {
       opt_section("plots",
         opt_checkbox("plot", L("Proporciones con IC", "Proportions with CI"), FALSE))
     ),
-    run = run_binomial
+    run = run_binomial,
+    conditions = list(es_ci = function(v) isTRUE(v$h))
   )
 }
 
@@ -225,7 +226,10 @@ analysis_chisq_gof <- function() {
       opt_section("plots",
         opt_checkbox("plot", L("Frecuencias observadas y esperadas", "Observed and expected frequencies"), FALSE))
     ),
-    run = run_chisq_gof
+    run = run_chisq_gof,
+    conditions = list(
+      proportions = function(v) v$expected == "custom",
+      es_ci = function(v) isTRUE(v$w))
   )
 }
 

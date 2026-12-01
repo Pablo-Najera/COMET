@@ -84,13 +84,3 @@ SEXP comet_glasso(SEXP S_, SEXP rho_, SEXP W_, SEXP B_, SEXP thr_, SEXP maxit_) 
   UNPROTECT(4);
   return out;
 }
-
-static const R_CallMethodDef CallEntries[] = {
-  {"comet_glasso", (DL_FUNC) &comet_glasso, 6},
-  {NULL, NULL, 0}
-};
-
-void R_init_comet(DllInfo *dll) {
-  R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
-  R_useDynamicSymbols(dll, FALSE);
-}

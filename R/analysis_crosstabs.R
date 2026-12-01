@@ -126,7 +126,11 @@ analysis_chisq_ind <- function() {
         opt_choice("plot_scale", L("Escala", "Scale"),
                    list(count = L("Recuentos", "Counts"), row = L("% de fila", "Row %"))))
     ),
-    run = run_chisq_ind
+    run = run_chisq_ind,
+    conditions = list(
+      mh = function(v) length(v$layers) > 0,
+      plot_scale = function(v) isTRUE(v$plot),
+      es_ci = function(v) any(vapply(c("phi", "v", "cc", "gamma", "taub", "tauc", "somers", "or", "rr", "rd"), function(o) isTRUE(v[[o]]), TRUE)))
   )
 }
 
@@ -354,7 +358,8 @@ analysis_mcnemar <- function() {
         opt_checkbox("or", L("OR de los pares discordantes", "Odds ratio of discordant pairs"), TRUE),
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE))
     ),
-    run = run_mcnemar
+    run = run_mcnemar,
+    conditions = list(es_ci = function(v) isTRUE(v$or))
   )
 }
 

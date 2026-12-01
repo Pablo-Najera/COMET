@@ -15,7 +15,8 @@ comet_analysis(
   menu_title = NULL,
   order = 100,
   module = "base",
-  status = "available"
+  status = "available",
+  conditions = NULL
 )
 }
 \arguments{
@@ -47,6 +48,10 @@ Visualización).}
 
 \item{status}{"available" o "planned" (aparece en el menú y en el buscador
 como "Próximamente").}
+
+\item{conditions}{Condiciones para mostrar opciones, como alternativa a
+escribir `show_if` en cada una: lista con nombres (identificadores de
+las opciones) de funciones `function(v)` (ver [option_visibility()]).}
 }
 \description{
 Define un análisis

@@ -72,6 +72,6 @@ jobs:
           use-public-rspm: true
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::lavaan, any::GPArotation, local::.
+          extra-packages: any::lavaan, any::GPArotation, any::regsem, local::.
       - name: Exploracion
         run: Rscript dev-docs/ci/explorar.R

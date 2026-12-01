@@ -37,19 +37,32 @@
 #' @param module Nombre del módulo al que pertenece.
 #' @param status "available" o "planned" (aparece en el menú y en el buscador
 #'   como "Próximamente").
+#' @param conditions Condiciones para mostrar opciones, como alternativa a
+#'   escribir `show_if` en cada una: lista con nombres (identificadores de
+#'   las opciones) de funciones `function(v)` (ver [option_visibility()]).
 #' @export
 comet_analysis <- function(id, title, menu, options = list(), run = NULL,
                            keywords = NULL, area = "analysis",
                            menu_title = NULL, order = 100, module = "base",
-                           status = "available") {
+                           status = "available", conditions = NULL) {
   stopifnot(grepl("^[A-Za-z][A-Za-z0-9_]*$", id), area %in% c("analysis", "visual"),
             status %in% c("available", "planned"))
   if (status == "available") stopifnot(is.function(run))
   ids <- vapply(flatten_options(options), `[[`, "", "id")
   if (anyDuplicated(ids)) stop("Opciones repetidas en el an\u00e1lisis ", id, call. = FALSE)
+  if (length(conditions)) {
+    unknown <- setdiff(names(conditions), ids)
+    if (length(unknown)) stop("Condiciones de opciones que no existen en ", id, ": ", paste(unknown, collapse = ", "), call. = FALSE)
+    set_cond <- function(opts) lapply(opts, function(o) {
+      if (o$type %in% c("section", "group")) o$options <- set_cond(o$options)
+      else if (!is.null(conditions[[o$id]])) o$show_if <- conditions[[o$id]]
+      o
+    })
+    options <- set_cond(options)
+  }
   structure(
     list(id = id, title = title, menu = menu, menu_title = menu_title,
-         options = options, run = run, keywords = keywords, area = area,
+         options = annotate_option_keys(options), run = run, keywords = keywords, area = area,
          order = order, module = module, status = status),
     class = "comet_analysis"
   )
@@ -169,6 +182,8 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   settings$lang <- lang
   opts <- resolve_options(a, options, ds)
   miss <- missing_required(a, opts, lang)
+  # Lo que no se ve (show_if) no se aplica: vuelve a su valor por defecto.
+  opts <- apply_visibility(a, opts)
   if (length(miss)) {
     return(results(note(tr("results.missing_required", lang, options = paste(miss, collapse = ", ")))))
   }
