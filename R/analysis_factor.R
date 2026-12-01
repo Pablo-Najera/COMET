@@ -43,7 +43,7 @@ analysis_factor <- function() {
       opt_section("custom", label = L("Especificaci\u00f3n del modelo", "Model specification"), open = TRUE,
         opt_choice("model", L("Tipo de an\u00e1lisis", "Type of analysis"),
                    list(efa = L("Exploratorio (AFE)", "Exploratory (EFA)"), cfa = L("Confirmatorio (AFC)", "Confirmatory (CFA)"),
-                        reg = L("Entre AFE y AFC (regularizado)", "Between EFA and CFA (regularized)"),
+                        reg = L("An\u00e1lisis factorial regularizado", "Regularized factor analysis"),
                         ecfa = L("Del AFE al AFC (ECFA)", "From EFA to CFA (ECFA)")),
                    help = L(paste("Regularizado: las cargas cruzadas se penalizan; de poca penalizaci\u00f3n (cerca del AFE) a mucha (el AFC).",
                                   "ECFA: se estima un AFE, se fijan en 0 las cargas que no son relevantes y se estima el AFC."),
@@ -635,6 +635,13 @@ run_factor <- function(data, options, ctx) {
                                                         "Unstandardized loadings; *h*\u00b2 from the standardized solution.")
                            else T("Soluci\u00f3n estandarizada (cargas de configuraci\u00f3n).", "Standardized solution (pattern loadings)."),
                 if (model == "reg") T("0: carga cruzada anulada por la penalizaci\u00f3n.", "0: cross-loading set to zero by the penalty."),
+                if (model == "reg" && k > 1 && sum(fx$Lu[!path$layout$main] == 0) <= k * (k - 1))
+                  T(sprintf(paste("Con tan poca penalizaci\u00f3n el ajuste es pr\u00e1cticamente el del AFE, que tiene infinitas rotaciones con el mismo ajuste;",
+                                  "las cargas cruzadas que siguen en 0 (hasta k(k \u2212 1) = %d) son las restricciones que fijan la rotaci\u00f3n,",
+                                  "la de menos cargas cruzadas."), k * (k - 1)),
+                    sprintf(paste("With so little penalty the fit is practically that of EFA, which has infinitely many rotations with the same fit;",
+                                  "the cross-loadings still at 0 (up to k(k \u2212 1) = %d) are the constraints that fix the rotation,",
+                                  "the one with the fewest cross-loadings."), k * (k - 1))),
                 if (model == "reg") extra_notes[3],
                 T("*h*\u00b2: comunalidad.", "*h*\u00b2: communality.")))
     if (model == "reg") report <- c(report, T(sprintf("El modelo regularizado retuvo %d cargas cruzadas distintas de 0.", sum(fx$Lu[!path$layout$main] != 0)),

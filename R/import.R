@@ -93,6 +93,10 @@ read_spss_file <- function(path, name) {
 #' Datos simulados de un estudio ficticio sobre ansiedad, con un grupo de
 #' tratamiento y uno de control, y una escala de seis ítems.
 #' @export
+# Datos de ejemplo: un estudio de intervención con dos cuestionarios, la
+# Escala de ansiedad (ans1-ans6; unidimensional) y el Cuestionario de
+# afrontamiento (apoyo social, apo1-apo4; resolución de problemas, pro1-pro4;
+# evitación, evi1-evi4), generado con dev-docs/datos/generar_afrontamiento.R.
 example_dataset <- function() {
   ds <- read_data(system.file("extdata", "ejemplo.csv", package = "comet"), name = "ejemplo")
   labels <- c(
@@ -104,12 +108,24 @@ example_dataset <- function() {
     ansiedad_post = "Ansiedad despu\u00e9s de la intervenci\u00f3n",
     ansiedad_seguimiento = "Ansiedad en el seguimiento",
     satisfaccion = "Satisfacci\u00f3n con la intervenci\u00f3n",
-    item1 = "Me preocupo por cosas sin importancia",
-    item2 = "Me cuesta relajarme",
-    item3 = "Me siento nervioso/a",
-    item4 = "Me cuesta dormir por las preocupaciones",
-    item5 = "Me siento tenso/a",
-    item6 = "Me inquieto con facilidad"
+    ans1 = "Escala de ansiedad: Me preocupo por cosas sin importancia",
+    ans2 = "Escala de ansiedad: Me cuesta relajarme",
+    ans3 = "Escala de ansiedad: Me siento nervioso/a",
+    ans4 = "Escala de ansiedad: Me cuesta dormir por las preocupaciones",
+    ans5 = "Escala de ansiedad: Me siento tenso/a",
+    ans6 = "Escala de ansiedad: Me inquieto con facilidad",
+    apo1 = "Afrontamiento, apoyo social: Pido consejo a alguien de confianza",
+    apo2 = "Afrontamiento, apoyo social: Hablo con alguien sobre c\u00f3mo me siento",
+    apo3 = "Afrontamiento, apoyo social: Busco el apoyo de amigos o familiares",
+    apo4 = "Afrontamiento, apoyo social: Pido ayuda a otras personas para resolverlo",
+    pro1 = "Afrontamiento, resoluci\u00f3n de problemas: Hago un plan para resolver el problema",
+    pro2 = "Afrontamiento, resoluci\u00f3n de problemas: Me concentro en lo que puedo hacer",
+    pro3 = "Afrontamiento, resoluci\u00f3n de problemas: Busco informaci\u00f3n sobre el problema",
+    pro4 = "Afrontamiento, resoluci\u00f3n de problemas: Analizo el problema paso a paso",
+    evi1 = "Afrontamiento, evitaci\u00f3n: Intento no pensar en el problema",
+    evi2 = "Afrontamiento, evitaci\u00f3n: Hago como si no hubiera pasado nada",
+    evi3 = "Afrontamiento, evitaci\u00f3n: Me distraigo con otras cosas para no pensar en ello",
+    evi4 = "Afrontamiento, evitaci\u00f3n: Evito las situaciones que me lo recuerdan"
   )
   for (v in names(labels)) ds <- set_variable_info(ds, v, label = labels[[v]])
   ds <- set_variable_info(ds, "sexo", values = data.frame(value = c("1", "2"), label = c("Mujer", "Hombre")))
@@ -117,6 +133,6 @@ example_dataset <- function() {
   ds <- set_variable_info(ds, "satisfaccion",
                           values = data.frame(value = c("Baja", "Media", "Alta"), label = c("Baja", "Media", "Alta")))
   ds <- set_measure(ds, "satisfaccion", "ordinal")
-  ds <- set_variable_info(ds, "item4", missing = "9")
+  ds <- set_variable_info(ds, "ans4", missing = "9")
   ds
 }

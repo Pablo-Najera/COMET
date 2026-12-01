@@ -1,5 +1,5 @@
 ds <- example_dataset()
-it <- paste0("item", 1:6)
+it <- paste0("ans", 1:6)
 X <- stats::na.omit(as.matrix(analysis_data(ds)[it]))
 
 test_that("la fiabilidad coincide con psych::alpha (alfa, IC de Feldt, ítem-resto, alfa si se elimina)", {
@@ -31,7 +31,7 @@ test_that("lambda 2 y 6 coinciden con psych::guttman con datos tipificados; omeg
 })
 
 test_that("con subescalas, los estadísticos se calculan dentro de cada una y el total da alfa estratificado", {
-  subs <- list(list(name = "A", items = c("item1", "item3", "item5")), list(name = "B", items = c("item2", "item4", "item6")))
+  subs <- list(list(name = "A", items = c("ans1", "ans3", "ans5")), list(name = "B", items = c("ans2", "ans4", "ans6")))
   r <- run_analysis("items", ds, list(items = it, subscales = subs))
   rt <- attr(r$items[[2]]$data, "values")
   a1 <- rel_alpha(cov(X[, c(1, 3, 5)])); a2 <- rel_alpha(cov(X[, c(2, 4, 6)]))
@@ -39,20 +39,20 @@ test_that("con subescalas, los estadísticos se calculan dentro de cada una y el
   v1 <- var(rowSums(X[, c(1, 3, 5)])); v2 <- var(rowSums(X[, c(2, 4, 6)]))
   expect_equal(rt$strat[3], 1 - (v1 * (1 - a1) + v2 * (1 - a2)) / var(rowSums(X)))
   st <- attr(r$items[[1]]$data, "values")
-  expect_equal(st$item[1:2], c("item1^a^", "item2^b^"))
-  expect_equal(st["item1", "rest"], cor(X[, 1], X[, 3] + X[, 5]))
+  expect_equal(st$item[1:2], c("ans1^a^", "ans2^b^"))
+  expect_equal(st["ans1", "rest"], cor(X[, 1], X[, 3] + X[, 5]))
   # Errores: ítems sin asignar o repetidos.
   bad <- run_analysis("items", ds, list(items = it, subscales = subs[1]))
   expect_equal(bad$items[[1]]$type, "error")
   # El JSON del navegador se normaliza igual.
-  json <- '[{"name":"A","items":["item1","item3","item5"]},{"name":"B","items":["item2","item4","item6"]},{"name":"","items":[]}]'
+  json <- '[{"name":"A","items":["ans1","ans3","ans5"]},{"name":"B","items":["ans2","ans4","ans6"]},{"name":"","items":[]}]'
   expect_equal(normalize_subscales(json, it), subs)
 })
 
 test_that("ítems inversos: mínimo + máximo − respuesta", {
-  r <- run_analysis("items", ds, list(items = it, reversed = "item2", scale_min = 1, scale_max = 5))
+  r <- run_analysis("items", ds, list(items = it, reversed = "ans2", scale_min = 1, scale_max = 5))
   st <- attr(r$items[[1]]$data, "values")
-  expect_equal(st["item2", "mean"], 6 - mean(X[, "item2"]))
+  expect_equal(st["ans2", "mean"], 6 - mean(X[, "ans2"]))
 })
 
 test_that("análisis de ítems: dificultad, D, distractores y guardar", {
@@ -117,7 +117,7 @@ test_that("acuerdo: Krippendorff (2011), Fleiss (1971), Cohen (psych), CCI (psyc
   expect_equal(mine$high, ic$`upper bound`, tolerance = 1e-6)
   Z <- matrix(c(1, 2, 3, 4, 5, 2, 1, 3, 5, 4, 1, 3, 2, 4, 5, 3, 3, 1, 5, 4), ncol = 4)
   expect_equal(kendall_w(Z)[["chisq"]], unname(stats::friedman.test(t(Z))$statistic))
-  r <- run_analysis("agreement", ds, list(raters = c("item1", "item2", "item3"), fleiss = TRUE, kripp = TRUE, icc = TRUE, kendall = TRUE))
+  r <- run_analysis("agreement", ds, list(raters = c("ans1", "ans2", "ans3"), fleiss = TRUE, kripp = TRUE, icc = TRUE, kendall = TRUE))
   expect_equal(vapply(r$items, `[[`, "", "type"), c("table", "table", "table"))
 })
 

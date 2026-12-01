@@ -127,11 +127,11 @@ test_that("AFE y AFC con ítems ordinales (ULSMV automático)", {
   skip_if_not_installed("lavaan")
   ds <- example_dataset()
   d <- analysis_data(ds)
-  r <- run_analysis("factor", ds, list(items = paste0("item", 1:6), n_factors = 1))
+  r <- run_analysis("factor", ds, list(items = paste0("ans", 1:6), n_factors = 1))
   expect_true(!is.null(fa_tab(r, "Cargas factoriales")))
-  dd <- d[paste0("item", 1:6)]
+  dd <- d[paste0("ans", 1:6)]
   if (all(vapply(dd, is.numeric, TRUE))) succeed() else {
-    ref <- lavaan::cfa('efa("e")*f1 =~ item1 + item2 + item3 + item4 + item5 + item6', dd, ordered = names(dd), estimator = "ULSMV")
+    ref <- lavaan::cfa('efa("e")*f1 =~ ans1 + ans2 + ans3 + ans4 + ans5 + ans6', dd, ordered = names(dd), estimator = "ULSMV")
     expect_equal(abs(fa_tab(r, "Cargas factoriales")$f1), abs(unname(lavaan::lavInspect(ref, "std")$lambda[, 1])), tolerance = 1e-6)
   }
 })

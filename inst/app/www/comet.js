@@ -178,9 +178,9 @@
       return;
     }
     if ((el = t.closest('.cm-ribbon-action'))) {
-      if (el.getAttribute('data-action') === 'open') {
-        var f = document.getElementById('file');
-        if (f) f.click();
+      if (el.getAttribute('data-action') === 'open' || el.getAttribute('data-action') === 'open_project') {
+        var f = document.getElementById(el.getAttribute('data-action') === 'open' ? 'file' : 'project_file');
+        if (f) { f.value = ''; f.click(); }
         return;
       }
       send('ribbon_action', { action: el.getAttribute('data-action'), nonce: nonce() });
@@ -774,5 +774,17 @@
         el.classList.toggle('cm-cond-hidden', !!hidden[el.getAttribute('data-cm-key')]);
       });
     });
+  });
+})();
+
+/* Panel lateral de opciones y manual ------------------------------------------ */
+(function () {
+  'use strict';
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-cm-drawer-tab]');
+    if (!b || !window.bootstrap) return;
+    var tab = document.getElementById('cm-drawer-tab-' + b.getAttribute('data-cm-drawer-tab'));
+    if (tab) bootstrap.Tab.getOrCreateInstance(tab).show();
+    bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('cm-drawer')).show();
   });
 })();

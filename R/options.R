@@ -101,10 +101,21 @@ normalize_subscales <- function(v, available = NULL) {
 #' Opción común: mostrar el informe APA
 #'
 #' Se incluye en las especificaciones iniciales de todos los análisis. Si no
-#' se marca, [run_analysis()] quita los informes APA de los resultados.
+#' se marca, [run_analysis()] quita los informes APA de los resultados. Añade
+#' también la casilla "Mostrar las referencias" (procedimientos y paquetes
+#' de R usados; ver [references_item()]).
 #' @export
 opt_report <- function() {
-  opt_checkbox("apa_report", list(es = "Mostrar el informe APA", en = "Show the APA report"), FALSE)
+  structure(list(
+    opt_checkbox("apa_report", list(es = "Mostrar el informe APA", en = "Show the APA report"), FALSE),
+    opt_checkbox("show_refs", list(es = "Mostrar las referencias (procedimientos y paquetes de R)",
+                                   en = "Show the references (procedures and R packages)"), FALSE)
+  ), class = "comet_option_list")
+}
+
+# Une las listas de opciones (p. ej., opt_report()) con el resto.
+splice_options <- function(opts) {
+  unlist(lapply(opts, function(o) if (inherits(o, "comet_option_list")) unclass(o) else list(o)), recursive = FALSE)
 }
 
 #' Casilla de verificación
@@ -192,7 +203,7 @@ opt_section <- function(kind, ..., label = NULL, open = FALSE, show_if = NULL) {
     if (kind == "custom") stop("Las secciones propias necesitan un t\u00edtulo", call. = FALSE)
     label <- paste0("sections.", kind)
   }
-  structure(list(type = "section", kind = kind, label = label, options = list(...),
+  structure(list(type = "section", kind = kind, label = label, options = splice_options(list(...)),
                  open = open || kind == "variables", show_if = show_if),
             class = "comet_option")
 }
@@ -212,7 +223,7 @@ section_kinds <- function() {
 #' @param show_if Condición para mostrar el subgrupo (como en las opciones).
 #' @export
 opt_group <- function(label, ..., columns = 2, show_if = NULL) {
-  structure(list(type = "group", label = label, options = list(...), columns = columns, show_if = show_if),
+  structure(list(type = "group", label = label, options = splice_options(list(...)), columns = columns, show_if = show_if),
             class = "comet_option")
 }
 

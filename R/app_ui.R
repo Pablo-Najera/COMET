@@ -54,6 +54,7 @@ app_ui <- function(lang = "es") {
         class = "cm-appbar",
         htmltools::tags$div(class = "cm-brand",
                             htmltools::tags$img(src = "comet-www/comet-logo.png", alt = "COMET")),
+        shiny::uiOutput("header_file", class = "cm-filemenu"),
         shiny::uiOutput("header_tabs", class = "cm-tabs"),
         shiny::uiOutput("header_actions", class = "cm-actions")
       ),
@@ -80,7 +81,11 @@ app_ui <- function(lang = "es") {
         ),
         work_area("analysis"),
         work_area("visual")
-      )
+      ),
+      # Panel lateral (a la derecha) con las opciones del programa y el manual.
+      htmltools::tags$div(class = "offcanvas offcanvas-end cm-drawer", tabindex = "-1", id = "cm-drawer",
+                          `aria-labelledby` = "cm-drawer-title",
+                          shiny::uiOutput("drawer_panel", class = "cm-drawer-inner"))
     )
   )
 }

@@ -31,12 +31,6 @@ catalog <- function() {
     analysis_correlation(),
     analysis_linreg(),
     analysis_logreg(),
-    planned("path", ttl("Path analysis", "Path analysis"), "regression", order = 4,
-            kw(c("mediacion", "moderacion", "mediacion moderada", "efecto indirecto", "efectos condicionales", "johnson-neyman",
-                 "process", "hayes", "lavaan", "analisis de rutas", "analisis de senderos", "bootstrap"),
-               c("mediation", "moderation", "moderated mediation", "indirect effect", "conditional effects", "johnson-neyman",
-                 "process", "hayes", "lavaan", "path model", "bootstrap"))),
-
     # Frecuencias
     analysis_binomial(),
     analysis_chisq_gof(),
@@ -49,6 +43,13 @@ catalog <- function() {
     analysis_factor(),
     analysis_norms(),
     analysis_agreement(),
+
+    # Modelos de ecuaciones estructurales (sustituye a Path analysis)
+    planned("sem", ttl("Modelos de ecuaciones estructurales (SEM)", "Structural equation modeling (SEM)"), "sem", order = 1,
+            kw(c("sem", "ecuaciones estructurales", "path analysis", "analisis de rutas", "mediacion", "moderacion",
+                 "efecto indirecto", "variables latentes", "modelo de medida", "modelo estructural", "lavaan", "bootstrap"),
+               c("sem", "structural equation", "path analysis", "mediation", "moderation", "indirect effect",
+                 "latent variables", "measurement model", "structural model", "lavaan", "bootstrap"))),
 
     # Visualización: distribución
     planned("viz_hist", ttl("Histograma", "Histogram"), "distribution", area = "visual", order = 1,

@@ -229,6 +229,7 @@ render_results <- function(res, settings = default_settings()) {
       note = htmltools::tags$p(class = "res-note", markup(localize(it$text, lang))),
       error = htmltools::tags$div(class = "res-error", role = "alert", localize(it$text, lang)),
       report = render_report(it, lang),
+      references = render_references(it, lang),
       plot = render_plot(it, lang, if (is.null(settings$ui_lang)) lang else settings$ui_lang),
       table = render_table(it, settings)
     )

@@ -115,7 +115,7 @@ list_analyses <- function(area = NULL, available_only = FALSE) {
 #' @export
 menu_groups <- function() {
   c(descriptives = "analysis", ttests = "analysis", anova = "analysis",
-    regression = "analysis", frequencies = "analysis", psychometrics = "analysis",
+    regression = "analysis", frequencies = "analysis", psychometrics = "analysis", sem = "analysis",
     distribution = "visual", relation = "visual", comparison = "visual",
     composition = "visual", evolution = "visual")
 }
@@ -123,7 +123,7 @@ menu_groups <- function() {
 # Icono (Bootstrap Icons) de cada grupo del menú.
 menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "distribute-horizontal", anova = "bar-chart-steps",
-             regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3",
+             regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3", sem = "diagram-2",
              distribution = "bar-chart", relation = "dot", comparison = "bar-chart-line",
              composition = "pie-chart", evolution = "activity")
   if (group %in% names(icons)) icons[[group]] else "puzzle"
@@ -217,6 +217,9 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   out$items <- Filter(function(it) it$type != "report", out$items)
   out$items <- lapply(out$items, function(it) { if (it$type == "table") it$report <- NULL; it })
   if (isTRUE(opts$apa_report) && length(texts)) out$items <- c(out$items, list(apa_report(texts)))
+  # Referencias de los procedimientos y paquetes (opcional), al final.
+  if (isTRUE(opts$show_refs) && !any(vapply(out$items, `[[`, "", "type") == "error"))
+    out$items <- c(out$items, list(references_item(a$id, opts)))
   out$analysis <- a$id
   out$options <- opts
   out

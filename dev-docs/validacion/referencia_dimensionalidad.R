@@ -22,7 +22,7 @@ datos <- list(
   simulados = as.matrix(read.csv(ruta)),
   ejemplo = {
     d <- comet:::analysis_data(comet::example_dataset())
-    as.matrix(na.omit(d[paste0("item", 1:6)]))
+    as.matrix(na.omit(d[paste0("ans", 1:6)]))
   }
 )
 

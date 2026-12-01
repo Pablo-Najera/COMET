@@ -68,18 +68,18 @@ test_that("exclusi\u00f3n por casos y disposici\u00f3n en columnas", {
 
 test_that("tablas de frecuencias, separadas y combinadas", {
   ds <- example_dataset()
-  r <- run_analysis("descriptives", ds, list(vars = c("item1", "item2", "item4"), freq = TRUE, n = FALSE,
+  r <- run_analysis("descriptives", ds, list(vars = c("ans1", "ans2", "ans4"), freq = TRUE, n = FALSE,
                                              missing_n = FALSE, mean = FALSE, median = FALSE, sd = FALSE,
                                              min = FALSE, max = FALSE))
   expect_length(r$items, 3)
   t1 <- r$items[[1]]$data
   expect_equal(t1$n[t1$value == "Total"], 120)
-  rc <- run_analysis("descriptives", ds, list(vars = c("item1", "item2", "item4"), freq = TRUE, freq_combine = TRUE))
+  rc <- run_analysis("descriptives", ds, list(vars = c("ans1", "ans2", "ans4"), freq = TRUE, freq_combine = TRUE))
   freq <- Filter(function(it) it$type == "table" && identical(localize(it$title), "Frecuencias"), rc$items)
   expect_length(freq, 1)
   tab <- freq[[1]]$data
-  expect_equal(tab$variable, c("item1", "item2", "item4"))
-  expect_equal(tab$missing[3], 2)          # los 9 de item4 son perdidos
+  expect_equal(tab$variable, c("ans1", "ans2", "ans4"))
+  expect_equal(tab$missing[3], 2)          # los 9 de ans4 son perdidos
   expect_equal(sum(sapply(tab$cat1, `[`, 1), na.rm = TRUE) > 0, TRUE)
 })
 

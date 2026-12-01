@@ -502,3 +502,25 @@ textarea.cm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
 .cm-opt-slider .irs--shiny .irs-single { background: #3f4650; }
 .cm-opt-slider .irs--shiny .irs-min, .cm-opt-slider .irs--shiny .irs-max { display: none; }
 .cm-slider-ends { display: flex; justify-content: space-between; font-size: .76rem; color: var(--cm-muted); margin: -8px 2px 8px; }
+
+/* Referencias al final de los resultados (sangría francesa, como APA) */
+.res-refs { margin-top: 14px; }
+.res-refs-sub { font-size: .85rem; font-weight: 650; margin: 10px 0 4px; }
+.res-ref { padding-left: 2em; text-indent: -2em; margin: 0 0 4px; font-size: .86rem; line-height: 1.45; }
+
+/* Menú Archivo (cabecera) */
+.cm-filemenu { display: flex; align-items: center; margin-right: 8px; }
+.cm-filebtn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: inherit;
+  padding: 6px 10px; border-radius: 6px; font-weight: 600; font-size: .9rem; }
+.cm-filebtn:hover, .cm-filebtn[aria-expanded="true"] { background: rgba(0, 0, 0, .06); }
+.cm-filemenu .dropdown-item { font-size: .86rem; display: flex; align-items: center; gap: 8px; }
+.cm-filemenu .dropdown-item .bi { color: var(--cm-muted); }
+
+/* Panel lateral derecho: opciones del programa y manual */
+.cm-drawer { --bs-offcanvas-width: 420px; }
+.cm-drawer-inner { display: flex; flex-direction: column; height: 100%; }
+.cm-drawer .offcanvas-header { border-bottom: 1px solid var(--cm-line); padding: 12px 18px; }
+.cm-drawer .offcanvas-title { font-weight: 700; }
+.cm-drawer-tabs { padding: 8px 18px 0; }
+.cm-drawer .offcanvas-body { padding: 16px 18px; overflow-y: auto; }
+.cm-drawer-actions { margin-top: 12px; display: flex; justify-content: flex-end; }

@@ -12,8 +12,8 @@ cat("\n===== AFC 3 factores\n")
 print(comet::run_analysis("factor", ds, c(list(items = paste0("x", 1:9), model = "cfa", factors = f, error_cors = "x7 – x8"), all_on)))
 cat("\n===== AFE 1 factor con los ítems ordinales del ejemplo (ULSMV)\n")
 ex <- comet::example_dataset()
-for (v in paste0("item", 1:6)) ex <- comet::set_measure(ex, v, "ordinal")
-print(comet::run_analysis("factor", ex, list(items = paste0("item", 1:6), n_factors = 1, rel_sr = TRUE, rel_eptd = TRUE)))
+for (v in paste0("ans", 1:6)) ex <- comet::set_measure(ex, v, "ordinal")
+print(comet::run_analysis("factor", ex, list(items = paste0("ans", 1:6), n_factors = 1, rel_sr = TRUE, rel_eptd = TRUE)))
 cat("\n===== AFC con MLR y FIML\n")
 d2 <- d; d2$x1[1:30] <- NA
 print(comet::run_analysis("factor", comet::comet_dataset(d2, "hs2"), list(items = paste0("x", 1:9), model = "cfa", factors = f,
@@ -55,3 +55,13 @@ if (requireNamespace("regsem", quietly = TRUE)) {
     }
   }
 }
+
+cat("\n===== Cuestionario de afrontamiento (12 ítems, 3 dimensiones): AFE, AFC, regularizado y ECFA\n")
+ej <- comet::example_dataset()
+af <- c(paste0("apo", 1:4), paste0("pro", 1:4), paste0("evi", 1:4))
+fa3 <- list(list(name = "Apoyo social", items = paste0("apo", 1:4)), list(name = "Resolución", items = paste0("pro", 1:4)),
+            list(name = "Evitación", items = paste0("evi", 1:4)))
+print(comet::run_analysis("factor", ej, list(items = af, n_factors = 3, rotation = "geomin")))
+print(comet::run_analysis("factor", ej, list(items = af, model = "cfa", factors = fa3, usrmr = TRUE, mod_indices = TRUE)))
+print(comet::run_analysis("factor", ej, list(items = af, model = "reg", factors = fa3, show_refs = TRUE)))
+print(comet::run_analysis("factor", ej, list(items = af, model = "ecfa", n_factors = 3, rotation = "geomin")))
