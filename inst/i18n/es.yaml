@@ -114,6 +114,8 @@ analysis:
   copied: "Copiado"
 results:
   rename: "Pulsa para cambiar el nombre del análisis"
+  computing: "Calculando…"
+  computing_step: "Calculando ({step})…"
   remove_title: "Eliminar el análisis"
   remove_body: "¿Seguro que quieres eliminar «{name}»? No se puede deshacer."
   remove_confirm: "Eliminar"

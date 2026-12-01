@@ -1,11 +1,11 @@
 # Comprobación automática de COMET en GitHub (Windows, macOS y Linux).
-# Se ejecuta en cada push a main o esqueleto, en cada pull request y a mano
+# Se ejecuta en cada push a main, en cada pull request y a mano
 # (pestaña Actions > R-CMD-check > Run workflow).
 name: R-CMD-check
 
 on:
   push:
-    branches: [main, esqueleto]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

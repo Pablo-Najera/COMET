@@ -478,3 +478,10 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-zoom-step:disabled { opacity: .4; }
 .cm-zoom-value { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
 .cm-zoom .control-label { display: block; margin-bottom: .35rem; }
+
+/* Calculando… */
+.cm-busy { display: none; align-items: center; gap: .4rem; margin-left: auto; margin-right: .6rem; font-size: .82rem; color: #5f6670; }
+.cm-busy.is-busy { display: inline-flex; }
+.cm-spinner { width: .85rem; height: .85rem; border: 2px solid #d6dade; border-top-color: #c9a227; border-radius: 50%;
+  animation: cm-spin .8s linear infinite; }
+@keyframes cm-spin { to { transform: rotate(360deg); } }

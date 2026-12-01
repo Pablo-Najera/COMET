@@ -5,7 +5,7 @@ X <- stats::na.omit(as.matrix(analysis_data(ds)[it]))
 test_that("la fiabilidad coincide con psych::alpha (alfa, IC de Feldt, ítem-resto, alfa si se elimina)", {
   r <- run_analysis("items", ds, list(items = it))
   ref <- suppressWarnings(psych::alpha(X))
-  rt <- attr(r$items[[3]]$data, "values")
+  rt <- attr(r$items[[2]]$data, "values")
   expect_equal(rt$alpha, ref$total$raw_alpha, tolerance = 1e-8)
   expect_equal(c(rt$low, rt$high), unlist(c(ref$feldt$lower.ci, ref$feldt$upper.ci)), tolerance = 1e-6, ignore_attr = TRUE)
   st <- attr(r$items[[1]]$data, "values")
@@ -33,7 +33,7 @@ test_that("lambda 2 y 6 coinciden con psych::guttman con datos tipificados; omeg
 test_that("con subescalas, los estadísticos se calculan dentro de cada una y el total da alfa estratificado", {
   subs <- list(list(name = "A", items = c("item1", "item3", "item5")), list(name = "B", items = c("item2", "item4", "item6")))
   r <- run_analysis("items", ds, list(items = it, subscales = subs))
-  rt <- attr(r$items[[3]]$data, "values")
+  rt <- attr(r$items[[2]]$data, "values")
   a1 <- rel_alpha(cov(X[, c(1, 3, 5)])); a2 <- rel_alpha(cov(X[, c(2, 4, 6)]))
   expect_equal(rt$alpha[1:2], c(a1, a2))
   v1 <- var(rowSums(X[, c(1, 3, 5)])); v2 <- var(rowSums(X[, c(2, 4, 6)]))

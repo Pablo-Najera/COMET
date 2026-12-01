@@ -726,3 +726,33 @@
     });
   });
 })();
+
+/* Indicador de "Calculando…" en la cabecera de cada análisis ------------------ */
+(function () {
+  'use strict';
+  var timers = {}, texts = {}, on = {};
+  function el(id) { return document.querySelector('.cm-busy[data-id="' + id + '"]'); }
+  function show(id) {
+    var e = el(id);
+    if (!e) return;
+    e.classList.add('is-busy');
+    if (texts[id]) e.querySelector('.cm-busy-text').textContent = texts[id];
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    Shiny.addCustomMessageHandler('cm-busy', function (msg) {
+      var id = msg.id;
+      if (msg.on) {
+        texts[id] = msg.text;
+        if (on[id]) { show(id); return; }
+        on[id] = true;
+        // Solo si tarda: así no parpadea en los cálculos rápidos.
+        timers[id] = setTimeout(function () { show(id); }, 400);
+      } else {
+        on[id] = false;
+        clearTimeout(timers[id]);
+        var e = el(id);
+        if (e) e.classList.remove('is-busy');
+      }
+    });
+  });
+})();

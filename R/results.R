@@ -105,15 +105,23 @@ result_table <- function(data, columns, title = NULL, notes = NULL, report = NUL
 result_plot <- function(plot, title = NULL, note = NULL, width = 6, height = 4) {
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
-  if (capabilities("cairo")) {
-    grDevices::png(file, width = width, height = height, units = "in", res = 144, type = "cairo")
-  } else {
-    grDevices::png(file, width = width, height = height, units = "in", res = 144)
-  }
+  open_png(file, width, height)
   tryCatch(print(plot), finally = grDevices::dev.off())
   img <- paste0("data:image/png;base64,", base64_file(file))
   structure(list(type = "plot", src = img, title = title, note = note, width = width),
             class = "comet_item")
+}
+
+# Dispositivo PNG que funcione en cada sistema: ragg si está instalado; en
+# macOS, Quartz (Cairo necesita XQuartz); si no, Cairo o el de serie.
+open_png <- function(file, width, height, res = 144) {
+  if (requireNamespace("ragg", quietly = TRUE)) {
+    return(ragg::agg_png(file, width = width, height = height, units = "in", res = res))
+  }
+  type <- if (Sys.info()[["sysname"]] == "Darwin" && capabilities("aqua")) "quartz"
+          else if (capabilities("cairo")) "cairo" else NULL
+  if (is.null(type)) grDevices::png(file, width = width, height = height, units = "in", res = res)
+  else grDevices::png(file, width = width, height = height, units = "in", res = res, type = type)
 }
 
 base64_file <- function(path) {

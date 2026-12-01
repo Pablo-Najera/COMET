@@ -29,7 +29,20 @@ Imports:
     utils,
     tools
 Suggests:
+    afex,
+    car,
+    EFAtools,
     effectsize,
+    EGAnet,
+    emmeans,
+    irr,
+    lmtest,
+    nnet,
+    parameters,
+    performance,
+    polycor,
+    ragg,
+    sandwich,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 RoxygenNote: 7.3.1

@@ -57,3 +57,16 @@ test_that("el análisis da el resumen y deja intacto el estado aleatorio", {
   r2 <- run_analysis("dimensionality", ds, list(items = colnames(X)))
   expect_identical(attr(r2$items[[1]]$data, "values"), st)
 })
+
+test_that("opciones: sin columna de detalles, gráfico de Hull y avance", {
+  ds <- comet_dataset(as.data.frame(X))
+  r <- run_analysis("dimensionality", ds, list(items = colnames(X), show_spec = FALSE, plot_hull = TRUE, pa = FALSE, plot_scree = FALSE))
+  expect_false("crit" %in% vapply(r$items[[1]]$columns, `[[`, "", "name"))
+  expect_equal(sum(vapply(r$items, `[[`, "", "type") == "plot"), 1)
+  msgs <- character(0)
+  op <- options(comet.progress = function(t) msgs <<- c(msgs, t))
+  on.exit(options(op))
+  parallel_analysis(X, R, reps = 40, progress = make_progress("PA"))
+  expect_equal(utils::tail(msgs, 1), "PA: 40 de 40")
+  expect_lte(length(msgs), 21)
+})

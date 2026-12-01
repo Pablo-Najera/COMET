@@ -18,6 +18,16 @@
 #   correlaciones (como EGAnet 2).
 # - bootEGA: Christensen y Golino (2021).
 
+# Avance de un cálculo largo: llama a la función de la opción comet.progress
+# (la pone la aplicación) unas 20 veces como mucho.
+make_progress <- function(label, of = "de") {
+  f <- getOption("comet.progress")
+  if (!is.function(f)) return(NULL)
+  function(i, total) {
+    if (i == 1 || i == total || i %% max(1, total %/% 20) == 0) f(sprintf("%s: %d %s %d", label, i, of, total))
+  }
+}
+
 dim_cor <- function(X, type) {
   if (type == "polychoric") {
     R <- tryCatch(suppressWarnings(suppressMessages(psych::polychoric(X, correct = 0, progress = FALSE)$rho)), error = function(e) NULL)
@@ -34,11 +44,13 @@ reduced_eigen <- function(R) {
 }
 
 # Análisis paralelo --------------------------------------------------------------------------
-parallel_analysis <- function(X, R, type = "pearson", base = "components", crit = "p95", reps = 500, data = "permutation") {
+parallel_analysis <- function(X, R, type = "pearson", base = "components", crit = "p95", reps = 500, data = "permutation",
+                              progress = NULL) {
   n <- nrow(X); p <- ncol(X)
   ev <- function(M) if (base == "components") eigen(M, symmetric = TRUE, only.values = TRUE)$values else reduced_eigen(M)
   obs <- ev(R)
   sims <- t(vapply(seq_len(reps), function(b) {
+    if (!is.null(progress)) progress(b, reps)
     Xb <- if (data == "permutation") apply(X, 2, sample) else matrix(stats::rnorm(n * p), n, p)
     ev(if (data == "permutation") dim_cor(Xb, type) else stats::cor(Xb))
   }, numeric(p)))
@@ -129,7 +141,7 @@ hull_method <- function(R, n, max_m, fit = "caf") {
   }
   tab$st[match(pts$m, tab$m)] <- pts$st
   n_h <- if (all(is.na(pts$st))) NA_integer_ else pts$m[which.max(pts$st)]
-  list(table = tab, n = n_h)
+  list(table = tab, n = n_h, front = pts[, c("m", "f", "df")])
 }
 
 # Comparison data (Ruscio y Roche, 2012) ------------------------------------------------------------
@@ -181,13 +193,14 @@ cd_gen_data <- function(X, nf, N, max_trials = 5, mult = 1) {
   build(best)
 }
 
-comparison_data <- function(X, max_f, n_pop = 10000, n_samples = 500, alpha = .30) {
+comparison_data <- function(X, max_f, n_pop = 10000, n_samples = 500, alpha = .30, progress = NULL) {
   n <- nrow(X); k <- ncol(X)
   eig <- eigen(stats::cor(X), symmetric = TRUE, only.values = TRUE)$values
   rmsr <- matrix(NA_real_, n_samples, max_f)
   p_val <- rep(NA_real_, max_f)
   f <- 1; sig <- TRUE
   while (f <= max_f && sig) {
+    if (!is.null(progress)) progress(f, max_f)
     pop <- cd_gen_data(X, f, n_pop)
     rmsr[, f] <- vapply(seq_len(n_samples), function(j) {
       e <- eigen(stats::cor(pop[sample.int(n_pop, n, replace = TRUE), ]), symmetric = TRUE, only.values = TRUE)$values
@@ -204,11 +217,12 @@ comparison_data <- function(X, max_f, n_pop = 10000, n_samples = 500, alpha = .3
 }
 
 # NEST (Achim, 2017) ------------------------------------------------------------------------------
-nest_method <- function(R, n, max_m, reps = 1000, alpha = .05) {
+nest_method <- function(R, n, max_m, reps = 1000, alpha = .05, progress = NULL) {
   p <- ncol(R)
   l <- eigen(R, symmetric = TRUE, only.values = TRUE)$values
   rows <- list()
   for (m in 0:max_m) {
+    if (!is.null(progress)) progress(m + 1, max_m + 1)
     if (efa_df(p, m) < 0) break
     S <- if (m == 0) diag(p) else {
       fa <- tryCatch(suppressWarnings(suppressMessages(psych::fa(R, nfactors = m, fm = "ml", rotate = "none", n.obs = n,
@@ -422,10 +436,11 @@ align_membership <- function(m, ref) {
   out
 }
 
-boot_ega <- function(X, R, type, ref_memb, reps = 500, boot = "parametric", algorithm = "walktrap") {
+boot_ega <- function(X, R, type, ref_memb, reps = 500, boot = "parametric", algorithm = "walktrap", progress = NULL) {
   n <- nrow(X); p <- ncol(X)
   Ch <- chol(R + diag(1e-10, p))
   res <- lapply(seq_len(reps), function(b) {
+    if (!is.null(progress)) progress(b, reps)
     Rb <- if (boot == "parametric") stats::cor(matrix(stats::rnorm(n * p), n, p) %*% Ch)
           else dim_cor(X[sample.int(n, n, replace = TRUE), , drop = FALSE], type)
     dimnames(Rb) <- dimnames(R)

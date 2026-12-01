@@ -72,6 +72,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   compute <- function(id) {
     inst <- st$inst[[id]]
     s <- shiny::isolate(settings())
+    # Indicador de "Calculando…" (y avance de los métodos largos) en la
+    # cabecera del análisis; los mensajes llegan al navegador al momento.
+    busy <- tr("results.computing", s$lang)
+    session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = busy))
+    old <- options(comet.progress = function(text) session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = tr("results.computing_step", s$lang, step = text))))
+    on.exit({ options(old); session$sendCustomMessage("cm-busy", list(id = id, on = FALSE)) }, add = TRUE)
     ds <- shiny::isolate(dataset())
     a <- get_analysis(inst$analysis)
     res <- if (is.null(ds) && a$status == "available") {
@@ -795,6 +801,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                                title = tr("results.rename", lang), `data-id` = id,
                                `data-original` = localize(a$title, rlang),
                                instance_title(st$inst[[id]], a, rlang)),
+            htmltools::tags$span(class = "cm-busy", `data-id` = id, role = "status", `aria-live` = "polite",
+                                 htmltools::tags$span(class = "cm-spinner", `aria-hidden` = "true"),
+                                 htmltools::tags$span(class = "cm-busy-text", tr("results.computing", lang))),
             htmltools::tags$span(
               class = "cm-result-actions",
               htmltools::tags$button(type = "button", class = "cm-collapse", `data-id` = id,

@@ -308,22 +308,21 @@ run_items <- function(data, options, ctx) {
                                               short = if (sc$multi) su$name else T("Total", "Total"), items = su$items))
   if (sc$multi) scales[[length(scales) + 1]] <- list(name = T("Total", "Total"), short = T("Total", "Total"), items = items, total = TRUE)
 
+  # Una sola tabla con los descriptivos de la puntuación y los coeficientes de
+  # fiabilidad de cada escala.
+  ts <- do.call(rbind, lapply(scales, function(sl) {
+    tot <- rowSums(X[, sl$items, drop = FALSE])
+    data.frame(scale = sl$name, k = length(sl$items), n = n, mean = mean(tot), sd = stats::sd(tot), min = min(tot), max = max(tot),
+               stringsAsFactors = FALSE)
+  }))
+  scale_cols <- list(); scale_notes <- character(0)
   if (isTRUE(options$scale_stats)) {
-    ts <- do.call(rbind, lapply(scales, function(sl) {
-      tot <- rowSums(X[, sl$items, drop = FALSE])
-      data.frame(scale = sl$name, k = length(sl$items), n = n, mean = mean(tot), sd = stats::sd(tot), min = min(tot), max = max(tot),
-                 stringsAsFactors = FALSE)
-    }))
-    attr(ts, "values") <- ts
     mm_fmt <- if (all(X == round(X))) "integer" else "number"
-    out[[length(out) + 1]] <- result_table(ts, list(
-      res_col("scale", T("Escala", "Scale"), "text"), res_col("k", T("\u00cdtems", "Items"), "integer"), res_col("n", "*N*", "integer"),
-      res_col("mean", "*M*", "number"), res_col("sd", T("*DT*", "*SD*"), "number"),
-      res_col("min", T("M\u00edn.", "Min."), mm_fmt), res_col("max", T("M\u00e1x.", "Max."), mm_fmt)),
-      title = T("Estad\u00edsticos de la escala", "Scale statistics"),
-      notes = c(T(paste0("Puntuaci\u00f3n: suma de los \u00edtems", if (type == "multiple") " (n\u00famero de aciertos)" else "", "."),
-                  paste0("Score: sum of the items", if (type == "multiple") " (number correct)" else "", ".")),
-                if (length(options$reversed) && type != "multiple") T("Con los \u00edtems inversos invertidos.", "With reversed items reversed.")))
+    scale_cols <- list(res_col("mean", "*M*", "number"), res_col("sd", T("*DT*", "*SD*"), "number"),
+                       res_col("min", T("M\u00edn.", "Min."), mm_fmt), res_col("max", T("M\u00e1x.", "Max."), mm_fmt))
+    scale_notes <- c(T(paste0("Puntuaci\u00f3n: suma de los \u00edtems", if (type == "multiple") " (n\u00famero de aciertos)" else "", "."),
+                       paste0("Score: sum of the items", if (type == "multiple") " (number correct)" else "", ".")),
+                     if (length(options$reversed) && type != "multiple") T("Con los \u00edtems inversos invertidos.", "With reversed items reversed."))
     report <- c(report, vapply(seq_len(nrow(ts)), function(i) paste0(
       if (nrow(ts) > 1) paste0(scales[[i]]$short, ": ") else "", "*M* = ", fnum(ts$mean[i]), T(", *DT* = ", ", *SD* = "), fnum(ts$sd[i]), "."), ""))
   }
@@ -362,8 +361,7 @@ run_items <- function(data, options, ctx) {
                     s$decimals, lang, leading_zero = FALSE))
     all01 <- all(X %in% c(0, 1))
     show_kr20 <- isTRUE(options$kr20) && all01
-    rcols <- c(list(res_col("scale", T("Escala", "Scale"), "text"), res_col("k", T("\u00cdtems", "Items"), "integer")),
-               if (isTRUE(options$alpha)) list(res_col("alpha_txt", if (isTRUE(options$alpha_ci)) T(sprintf("\u03b1 [IC %s %%]", lvl_txt), sprintf("\u03b1 [%s%% CI]", lvl_txt)) else "\u03b1", "number_nolead")),
+    rcols <- c(if (isTRUE(options$alpha)) list(res_col("alpha_txt", if (isTRUE(options$alpha_ci)) T(sprintf("\u03b1 [IC %s %%]", lvl_txt), sprintf("\u03b1 [%s%% CI]", lvl_txt)) else "\u03b1", "number_nolead")),
                if (sc$multi && isTRUE(options$alpha)) list(res_col("strat", T("\u03b1 estratificado", "Stratified \u03b1"), "number_nolead")),
                if (isTRUE(options$omega)) list(res_col("omega", "\u03c9", "number_nolead")),
                if (isTRUE(options$alpha_ord)) list(res_col("alpha_ord", T("\u03b1 ordinal", "Ordinal \u03b1"), "number_nolead")),
@@ -374,10 +372,10 @@ run_items <- function(data, options, ctx) {
                                                res_col("split_sb", "Spearman-Brown", "number_nolead"),
                                                res_col("split_g", "Guttman", "number_nolead")),
                if (isTRUE(options$mean_r)) list(res_col("mean_r", T("*r* media", "Mean *r*"), "number_nolead")))
-    attr(rt, "values") <- rt
     sub_k <- vapply(scales, function(sl) if (isTRUE(sl$total)) Inf else length(sl$items), 0)
-    out[[length(out) + 1]] <- result_table(rt, rcols, title = T("Fiabilidad de la escala", "Scale reliability"), notes = c(
-      sprintf("*N* = %d.", n),
+    scale_cols <- c(scale_cols, rcols)
+    ts <- cbind(ts, rt[setdiff(names(rt), c("scale", "k"))])
+    scale_notes <- c(scale_notes,
       if (isTRUE(options$alpha) && isTRUE(options$alpha_ci)) T("IC de Feldt.", "Feldt CI."),
       if (isTRUE(options$omega)) T("\u03c9 total de un modelo de un factor (minres).", "Total \u03c9 from a one-factor model (minres)."),
       if (isTRUE(options$omega) && any(sub_k < 3))
@@ -391,8 +389,7 @@ run_items <- function(data, options, ctx) {
       if (ord_fail) T("No se pudieron estimar las correlaciones polic\u00f3ricas en alguna escala.", "Polychoric correlations could not be estimated for some scale."),
       if (isTRUE(options$kr20) && !all01) T("KR-20 solo se calcula con \u00edtems dicot\u00f3micos (0/1).", "KR-20 is only computed with dichotomous (0/1) items."),
       if (show_kr20) T("Con \u00edtems dicot\u00f3micos, KR-20 coincide con \u03b1.", "With dichotomous items, KR-20 equals \u03b1."),
-      if (isTRUE(options$split)) T("Dos mitades: \u00edtems impares y pares.", "Split-half: odd and even items.")
-    ))
+      if (isTRUE(options$split)) T("Dos mitades: \u00edtems impares y pares.", "Split-half: odd and even items."))
     report <- c(report, vapply(seq_len(nrow(rt)), function(i) {
       parts <- c(if (isTRUE(options$alpha)) paste0("\u03b1 = ", fnum(rt$alpha[i], lead = FALSE),
                    if (isTRUE(options$alpha_ci)) paste0(", ", T(paste0("IC ", lvl_txt, " % "), paste0(lvl_txt, "% CI ")),
@@ -402,6 +399,13 @@ run_items <- function(data, options, ctx) {
       if (!length(parts)) return("")
       paste0(T("Fiabilidad", "Reliability"), if (sc$multi) paste0(" (", scales[[i]]$short, ")"), ": ", paste(parts, collapse = "; "), ".")
     }, ""))
+  }
+  if (length(scale_cols)) {
+    attr(ts, "values") <- ts
+    out[[length(out) + 1]] <- result_table(ts, c(list(res_col("scale", T("Escala", "Scale"), "text"),
+                                                      res_col("k", T("\u00cdtems", "Items"), "integer"),
+                                                      res_col("n", "*N*", "integer")), scale_cols),
+                                           title = T("Estad\u00edsticos de la escala", "Scale statistics"), notes = scale_notes)
   }
 
   # Nota de examen -------------------------------------------------------------------------

@@ -24,9 +24,10 @@ analysis_dimensionality <- function() {
                         polychoric = L("Polic\u00f3ricas", "Polychoric")),
                    help = L("Autom\u00e1ticas: polic\u00f3ricas si todos los \u00edtems tienen 7 categor\u00edas o menos; si no, Pearson.",
                             "Automatic: polychoric if every item has 7 or fewer categories; otherwise, Pearson.")),
-        opt_number("max_dims", L("M\u00e1ximo de dimensiones que se eval\u00faan", "Maximum number of dimensions evaluated"), NA, min = 1, max = 50, step = 1,
-                   help = L("En blanco: 8 (o menos, si el n\u00famero de \u00edtems no permite tantos factores).",
-                            "Blank: 8 (or fewer, if the number of items does not allow that many factors).")),
+        opt_number("max_dims", L("M\u00e1ximo de dimensiones que se eval\u00faan", "Maximum number of dimensions evaluated"), 6, min = 1, max = 50, step = 1,
+                   help = L("Si el n\u00famero de \u00edtems no permite tantos factores, se eval\u00faan menos.",
+                            "If the number of items does not allow that many factors, fewer are evaluated.")),
+        opt_checkbox("show_spec", L("Columna de detalles en la tabla de resumen", "Details column in the summary table"), TRUE),
         opt_number("seed", L("Semilla (m\u00e9todos con simulaci\u00f3n)", "Seed (simulation-based methods)"), 1234, min = 1, max = 1e9, step = 1),
         opt_report()),
       opt_section("custom", label = L("M\u00e9todos", "Methods"), open = TRUE,
@@ -63,6 +64,7 @@ analysis_dimensionality <- function() {
           opt_number("boot_reps", L("R\u00e9plicas de bootEGA", "bootEGA replications"), 500, min = 10, max = 10000, step = 10))),
       opt_section("plots",
         opt_checkbox("plot_scree", L("Gr\u00e1fico de sedimentaci\u00f3n (con el an\u00e1lisis paralelo)", "Scree plot (with parallel analysis)"), TRUE),
+        opt_checkbox("plot_hull", L("Gr\u00e1fico de Hull", "Hull plot"), FALSE),
         opt_checkbox("plot_network", L("Red de EGA", "EGA network"), FALSE))
     ),
     run = run_dimensionality
@@ -87,21 +89,23 @@ run_dimensionality <- function(data, options, ctx) {
   on.exit(if (is.null(old_seed)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", old_seed, envir = globalenv()), add = TRUE)
   set.seed(options$seed)
 
+  of <- T("de", "of")
   type <- options$cor_type
   if (type == "auto") type <- if (all(apply(X, 2, function(x) all(x == round(x)) && length(unique(x)) <= 7))) "polychoric" else "pearson"
   R <- dim_cor(X, type)
   dimnames(R) <- list(items, items)
   pd <- min(eigen(R, symmetric = TRUE, only.values = TRUE)$values) > 0
   if (!pd) R <- psych::cor.smooth(R)
-  max_m <- if (is.finite(options$max_dims)) options$max_dims else 8
+  max_m <- if (is.finite(options$max_dims)) options$max_dims else 6
   max_m <- min(max_m, max(which(efa_df(p, 0:p) >= 0)) - 1, p - 1)
-  type_txt <- if (type == "polychoric") T("polic\u00f3ricas", "polychoric") else "Pearson"
+  type_txt <- if (type == "polychoric") T("polic\u00f3ricas", "polychoric") else T("de Pearson", "Pearson")
   out <- list(); summ <- list(); report <- character(0); details <- list(); plots <- list()
   add <- function(method, k, crit) summ[[length(summ) + 1]] <<- data.frame(method = method, n = k, crit = crit, stringsAsFactors = FALSE)
 
   pa <- NULL
   if (isTRUE(options$pa) || isTRUE(options$hull) || isTRUE(options$plot_scree)) {
-    pa <- parallel_analysis(X, R, type, options$pa_base, options$pa_crit, options$pa_reps, options$pa_data)
+    pa <- parallel_analysis(X, R, type, options$pa_base, options$pa_crit, options$pa_reps, options$pa_data,
+                            progress = make_progress(T("an\u00e1lisis paralelo", "parallel analysis"), of))
   }
   if (isTRUE(options$pa)) {
     add(T("An\u00e1lisis paralelo", "Parallel analysis"), pa$n,
@@ -111,13 +115,11 @@ run_dimensionality <- function(data, options, ctx) {
                " (", options$pa_reps, T(" r\u00e9plicas)", " replications)")))
     if (isTRUE(options$details)) {
       k <- min(p, max_m + 2)
-      tb <- data.frame(dim = seq_len(k), obs = pa$obs[seq_len(k)], ref = pa$ref[seq_len(k)],
-                       keep = ifelse(seq_len(k) <= pa$n, "\u2713", ""))
+      tb <- data.frame(dim = seq_len(k), obs = pa$obs[seq_len(k)], ref = pa$ref[seq_len(k)])
       attr(tb, "values") <- tb
       details[[length(details) + 1]] <- result_table(tb, list(
         res_col("dim", T("Dimensi\u00f3n", "Dimension"), "integer"), res_col("obs", T("Autovalor observado", "Observed eigenvalue"), "number"),
-        res_col("ref", if (options$pa_crit == "p95") T("Percentil 95", "95th percentile") else T("Media", "Mean"), "number"),
-        res_col("keep", T("Se retiene", "Retained"), "text")),
+        res_col("ref", if (options$pa_crit == "p95") T("Percentil 95", "95th percentile") else T("Media", "Mean"), "number")),
         title = T("An\u00e1lisis paralelo", "Parallel analysis"),
         notes = T("Se retienen las dimensiones hasta la primera cuyo autovalor observado no supera al de referencia.",
                   "Dimensions are retained up to the first whose observed eigenvalue does not exceed the reference."))
@@ -144,15 +146,18 @@ run_dimensionality <- function(data, options, ctx) {
         T("Braeken y van Assen (2017)", "Braeken and van Assen (2017)"))
     if (isTRUE(options$details)) {
       k <- min(p, max_m + 2)
-      tb <- data.frame(dim = seq_len(k), obs = ek$obs[seq_len(k)], ref = ek$ref[seq_len(k)], keep = ifelse(seq_len(k) <= ek$n, "\u2713", ""))
+      tb <- data.frame(dim = seq_len(k), obs = ek$obs[seq_len(k)], ref = ek$ref[seq_len(k)])
       attr(tb, "values") <- tb
       details[[length(details) + 1]] <- result_table(tb, list(
         res_col("dim", T("Dimensi\u00f3n", "Dimension"), "integer"), res_col("obs", T("Autovalor", "Eigenvalue"), "number"),
-        res_col("ref", T("Referencia", "Reference"), "number"), res_col("keep", T("Se retiene", "Retained"), "text")),
-        title = "Empirical Kaiser criterion")
+        res_col("ref", T("Referencia", "Reference"), "number")),
+        title = "Empirical Kaiser criterion",
+        notes = T("Se retienen las dimensiones hasta la primera cuyo autovalor no supera su referencia.",
+                  "Dimensions are retained up to the first whose eigenvalue does not exceed its reference."))
     }
   }
-  if (isTRUE(options$hull)) {
+  hl <- NULL
+  if (isTRUE(options$hull) || isTRUE(options$plot_hull)) {
     # Límite superior: análisis paralelo con factores más uno (el ya hecho, si
     # es con factores; si no, uno rápido con datos normales).
     pa_f <- if (!is.null(pa) && options$pa_base == "factors") pa$n else parallel_analysis(X, R, "pearson", "factors", "p95", 200, "normal")$n
@@ -160,8 +165,8 @@ run_dimensionality <- function(data, options, ctx) {
     if (up < 2) up <- min(2, max_m)
     hl <- hull_method(R, n, up, options$hull_fit)
     fit_lab <- if (options$hull_fit == "caf") "CAF" else "CFI"
-    add("Hull", hl$n, paste0(fit_lab, T(" (Lorenzo-Seva et al., 2011)", " (Lorenzo-Seva et al., 2011)")))
-    if (isTRUE(options$details)) {
+    if (isTRUE(options$hull)) add("Hull", hl$n, paste0(fit_lab, T(" (Lorenzo-Seva et al., 2011)", " (Lorenzo-Seva et al., 2011)")))
+    if (isTRUE(options$details) && isTRUE(options$hull)) {
       tb <- hl$table
       attr(tb, "values") <- tb
       details[[length(details) + 1]] <- result_table(tb, list(
@@ -173,7 +178,7 @@ run_dimensionality <- function(data, options, ctx) {
     }
   }
   if (isTRUE(options$cd)) {
-    cd <- comparison_data(X, max_m)
+    cd <- comparison_data(X, max_m, progress = make_progress(T("comparison data, factores", "comparison data, factors"), of))
     add("Comparison data", cd$n, T("Ruscio y Roche (2012); \u03b1 = ,30", "Ruscio and Roche (2012); \u03b1 = .30"))
     if (isTRUE(options$details)) {
       tb <- cd$table
@@ -186,7 +191,7 @@ run_dimensionality <- function(data, options, ctx) {
     }
   }
   if (isTRUE(options$nest)) {
-    ne <- nest_method(R, n, max_m)
+    ne <- nest_method(R, n, max_m, progress = make_progress("NEST", of))
     add("NEST", ne$n, T("Achim (2017); percentil 95", "Achim (2017); 95th percentile"))
     if (isTRUE(options$details)) {
       tb <- ne$table; tb$dim <- tb$m + 1
@@ -207,7 +212,8 @@ run_dimensionality <- function(data, options, ctx) {
   }
   bt <- NULL
   if (isTRUE(options$boot_ega)) {
-    bt <- boot_ega(X, R, type, eg$membership, options$boot_reps, options$boot_type, options$ega_algorithm)
+    bt <- boot_ega(X, R, type, eg$membership, options$boot_reps, options$boot_type, options$ega_algorithm,
+                   progress = make_progress("bootEGA", of))
     add("bootEGA", stats::median(bt$dims), T(paste0("Mediana de ", bt$reps, " r\u00e9plicas ", if (options$boot_type == "parametric") "param\u00e9tricas" else "de los casos"),
                                              paste0("Median of ", bt$reps, if (options$boot_type == "parametric") " parametric" else " case", " replications")))
   }
@@ -215,9 +221,9 @@ run_dimensionality <- function(data, options, ctx) {
   if (length(summ)) {
     st <- do.call(rbind, summ)
     attr(st, "values") <- st
-    out[[length(out) + 1]] <- result_table(st, list(
-      res_col("method", T("M\u00e9todo", "Method"), "text"), res_col("n", T("Dimensiones", "Dimensions"), "integer"),
-      res_col("crit", T("Detalles", "Details"), "text")),
+    out[[length(out) + 1]] <- result_table(st, c(list(
+      res_col("method", T("M\u00e9todo", "Method"), "text"), res_col("n", T("Dimensiones", "Dimensions"), "integer")),
+      if (isTRUE(options$show_spec)) list(res_col("crit", T("Detalles", "Details"), "text"))),
       title = T("N\u00famero de dimensiones", "Number of dimensions"),
       notes = c(T(sprintf("*N* = %d; %d \u00edtems; correlaciones %s.", n, p, type_txt), sprintf("*N* = %d; %d items; %s correlations.", n, p, type_txt)),
                 if (any(!cc)) T(sprintf("Se excluyen %d casos con alg\u00fan valor perdido.", sum(!cc)), sprintf("%d cases with any missing value are excluded.", sum(!cc))),
@@ -276,6 +282,7 @@ run_dimensionality <- function(data, options, ctx) {
       theme_apa() + ggplot2::theme(legend.position = c(.98, .98), legend.justification = c(1, 1))
     plots[[length(plots) + 1]] <- result_plot(pl, title = T("Gr\u00e1fico de sedimentaci\u00f3n", "Scree plot"), width = 5.5, height = 3.8)
   }
+  if (isTRUE(options$plot_hull) && !is.null(hl)) plots[[length(plots) + 1]] <- hull_plot(hl, options$hull_fit, lang)
   if (isTRUE(options$plot_network) && !is.null(eg)) plots[[length(plots) + 1]] <- ega_plot(eg, items, lang)
   do.call(results, c(out, plots))
 }
@@ -323,4 +330,24 @@ ega_plot <- function(eg, items, lang) {
     ggplot2::coord_equal(clip = "off") + ggplot2::theme_void() +
     ggplot2::theme(legend.position = "right", plot.margin = ggplot2::margin(10, 10, 10, 10))
   result_plot(pl, title = T("Red de EGA", "EGA network"), width = 6, height = 5)
+}
+
+# Gráfico de Hull: ajuste frente a grados de libertad, con la frontera convexa
+# y la solución elegida.
+hull_plot <- function(hl, fit, lang) {
+  T <- function(es, en) if (lang == "es") es else en
+  tb <- hl$table[!is.na(hl$table$f), ]
+  front <- hl$front
+  tb$sel <- !is.na(hl$n) & tb$m == hl$n
+  fit_lab <- if (fit == "caf") "CAF" else "CFI"
+  pl <- ggplot2::ggplot(tb, ggplot2::aes(x = .data$df, y = .data$f)) +
+    ggplot2::geom_line(data = front, colour = "grey40", linetype = "dashed") +
+    ggplot2::geom_point(ggplot2::aes(shape = .data$sel), size = 2.6, fill = "white") +
+    ggplot2::scale_shape_manual(values = c(`FALSE` = 21, `TRUE` = 16), guide = "none") +
+    ggplot2::geom_text(ggplot2::aes(label = .data$m), vjust = -1, size = 3.2) +
+    ggplot2::scale_x_reverse() + ggplot2::scale_y_continuous(labels = axis_labels(lang), expand = ggplot2::expansion(mult = c(.05, .12))) +
+    ggplot2::labs(x = T("Grados de libertad", "Degrees of freedom"), y = fit_lab) + theme_apa()
+  result_plot(pl, title = T("Gr\u00e1fico de Hull", "Hull plot"), width = 5.5, height = 3.8,
+              note = T("Cada punto es una soluci\u00f3n con el n\u00famero de factores indicado; en negro, la elegida. L\u00ednea discontinua: frontera convexa.",
+                       "Each point is a solution with the number of factors shown; in black, the chosen one. Dashed line: convex hull."))
 }
