@@ -39,17 +39,19 @@ if (requireNamespace("regsem", quietly = TRUE)) {
                       do.fit = FALSE)
   pa <- comet:::reg_path(R, n, grp, n_lambda = 30)
   print(data.frame(lambda = pa$lambda, cross = sapply(pa$solutions, `[[`, "n_cross")))
-  for (l in c(.02, .05, .1, .2)) {
-    rs <- tryCatch(regsem::regsem(base, lambda = l, type = "lasso", pars_pen = paste0("c", 1:18)), error = function(e) e)
+  pen_idx <- which(!pa$layout$main)
+  for (l in c(.1, .2, .3)) {
+    rs <- tryCatch(regsem::regsem(base, lambda = l, type = "lasso", pars_pen = paste0("c", 1:18), gradFun = "ram",
+                                  optMethod = "rsolnp"), error = function(e) e)
     if (inherits(rs, "error")) { cat("regsem error:", conditionMessage(rs), "\n"); next }
-    cat("\n-- lambda regsem =", l, "\n")
-    print(round(unlist(rs$out$pars), 4))
-    for (mult in c(.5, 1, 2)) {
+    cat("\n-- lambda regsem =", l, " fit:", rs$fit, " value:", unlist(rs$out$value)[length(unlist(rs$out$value))], "\n")
+    pr <- unlist(rs$out$pars)
+    cat("regsem cruzadas:", round(pr[grepl("->", names(pr))][!as.vector(pa$layout$main)], 4), "\n")
+    for (mult in c(1, 2)) {
       lay <- pa$layout
       x <- comet:::reg_fit_one(pa$solutions[[1]]$x, R, lay, l * mult)$x
       m <- comet:::reg_unpack(x, lay)
       cat("COMET lambda =", l * mult, " cruzadas:", round(m$L[!lay$main], 4), "\n")
-      cat("   principales:", round(m$L[lay$main], 4), "\n")
     }
   }
 }

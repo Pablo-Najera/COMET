@@ -623,7 +623,10 @@ run_factor <- function(data, options, ctx) {
       lt[[paste0("f", j)]] <- if (model == "reg") lapply(L[, j], function(v) if (v == 0) "0" else v) else L[, j]
     }
     lt$h2 <- h2
-    attr(lt, "values") <- data.frame(item = fx$items, L, h2 = h2, check.names = FALSE)
+    lv <- data.frame(item = fx$items, stringsAsFactors = FALSE)
+    for (j in seq_len(k)) lv[[paste0("f", j)]] <- L[, j]
+    lv$h2 <- h2
+    attr(lt, "values") <- lv
     out[[length(out) + 1]] <- result_table(lt, c(list(res_col("item", T("\u00cdtem", "Item"), "text")),
                                                  lapply(seq_len(k), function(j) res_col(paste0("f", j), colnames(L)[j], if (isTRUE(options$unstd)) "number" else "number_nolead", heat = isTRUE(options$color))),
                                                  list(res_col("h2", "*h*\u00b2", "number_nolead"))),
