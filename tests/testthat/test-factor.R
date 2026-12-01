@@ -192,7 +192,7 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
   syn <- "A =~ apo1 + apo2 + apo3 + apo4\nP =~ pro1 + pro2 + pro3 + pro4\nE =~ evi1 + evi2 + evi3 + evi4"
   run_cfa_end <- function(est, data = ds) run_analysis("factor", data, list(items = af, model = "reg", factors = fa3, estimator = est,
                                                                            reg_bic = FALSE, reg_position = 100))
-  std_L <- function(r) as.matrix(attr(fa_tab(r, "Cargas factoriales"), "values")[, 2:4])
+  std_L <- function(r) as.matrix(fa_tab(r, "Cargas factoriales")[, 2:4])
   ref_L <- function(f) unclass(lavaan::lavInspect(f, "std")$lambda)
   for (est in c("ULS", "MLR", "ULSMV", "WLSMV")) {
     r <- run_cfa_end(est)
@@ -232,8 +232,8 @@ test_that("regularizado: la posici\u00f3n 0 con rotaci\u00f3n target es el AFE c
               list(name = "E", items = paste0("evi", 1:4)))
   r <- run_analysis("factor", ds, list(items = af, model = "reg", factors = fa3, reg_bic = FALSE, reg_position = 0))
   e <- run_analysis("factor", ds, list(items = af, model = "efa", rotation = "target", factors = fa3))
-  Lr <- as.matrix(attr(fa_tab(r, "Cargas factoriales"), "values")[, 2:4])
-  Le <- as.matrix(attr(fa_tab(e, "Cargas factoriales"), "values")[, 2:4])
+  Lr <- as.matrix(fa_tab(r, "Cargas factoriales")[, 2:4])
+  Le <- as.matrix(fa_tab(e, "Cargas factoriales")[, 2:4])
   expect_equal(unname(Lr), unname(Le), tolerance = 5e-3)
   expect_equal(fa_tab(r, "Ajuste del modelo")$chisq, fa_tab(e, "Ajuste del modelo")$chisq, tolerance = 1e-3)
   expect_equal(fa_tab(r, "Ajuste del modelo")$df, fa_tab(e, "Ajuste del modelo")$df)
