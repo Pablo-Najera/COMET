@@ -161,8 +161,9 @@ fa_extract <- function(fit, item_names, factor_names) {
   sgn <- ifelse(colSums(Ls) < 0, -1, 1)
   Ls <- sweep(Ls, 2, sgn, "*"); Lu <- sweep(Lu, 2, sgn, "*")
   Phi <- Phi * outer(sgn, sgn)
+  Phi_u <- unclass(est$psi) * outer(sgn, sgn); Theta_u <- unclass(est$theta)
   pe <- lavaan::parameterEstimates(fit, standardized = TRUE)
-  list(L = Ls, Lu = Lu, Phi = Phi, Theta = Theta, sign = sgn, ov = ov, items = item_names[match(ov, names(item_names))],
+  list(L = Ls, Lu = Lu, Phi = Phi, Theta = Theta, Phi_u = Phi_u, Theta_u = Theta_u, sign = sgn, ov = ov, items = item_names[match(ov, names(item_names))],
        factors = factor_names, pe = pe, fm = lavaan::fitMeasures(fit), n = lavaan::lavInspect(fit, "nobs"),
        S = unclass(lavaan::lavInspect(fit, "sampstat")$cov), implied = unclass(lavaan::lavInspect(fit, "implied")$cov),
        converged = lavaan::lavInspect(fit, "converged"), case_idx = lavaan::lavInspect(fit, "case.idx"))
@@ -282,7 +283,7 @@ run_factor <- function(data, options, ctx) {
   robust <- estimator %in% c("MLR", "ULSM", "ULSMV", "WLSM", "WLSMV")
   est_txt <- paste0(T("Estimador: ", "Estimator: "), estimator, if (categorical) T(" (correlaciones polic\u00f3ricas)", " (polychoric correlations)"), ".")
   rot_txt <- if (model == "efa" && k > 1) paste0(T("Rotaci\u00f3n: ", "Rotation: "),
-    gsub("[()]", "", localize(list(es = c(oblimin = "oblimin (cuartim\u00edn)", geomin = "geom\u00edn", promax = "promax",
+    (localize(list(es = c(oblimin = "oblimin (cuartim\u00edn)", geomin = "geom\u00edn", promax = "promax",
                                          target = "target parcialmente especificada", procrustes = "Procrustes", varimax = "varimax",
                                          quartimax = "cuartimax", geomin_orth = "geom\u00edn ortogonal", target_orth = "target ortogonal",
                                          procrustes_orth = "Procrustes ortogonal", none = "sin rotar")[[options$rotation]],
@@ -309,6 +310,7 @@ run_factor <- function(data, options, ctx) {
                                                                                        value = bt$chisq, df = bt$df, p = bt$p.value)
     if (length(rows)) {
       ad <- do.call(rbind, rows); attr(ad, "values") <- ad
+      ad$value <- lapply(seq_len(nrow(ad)), function(i) if (grepl("KMO", ad$test[i])) fnum(ad$value[i], lead = FALSE) else ad$value[i])
       out[[length(out) + 1]] <- result_table(ad, list(res_col("test", T("Prueba", "Test"), "text"), res_col("value", T("Valor", "Value"), "number"),
                                                       res_col("df", T("gl", "df"), "integer"), res_col("p", "*p*", "p")),
         title = T("Adecuaci\u00f3n de los datos", "Data adequacy"),
@@ -386,9 +388,9 @@ run_factor <- function(data, options, ctx) {
                                                  if (any(nzchar(ft$ci))) list(res_col("ci", T("IC 90 %", "90% CI"), "text"))),
       title = T("Ajuste del modelo", "Model fit"),
       notes = c(if (robust) T("Con correcciones robustas (escaladas o robustas, seg\u00fan el \u00edndice).", "With robust corrections (scaled or robust, depending on the index)."),
-                if (isTRUE(options$usrmr) && !is.null(us)) T(sprintf("SRMR insesgado (Maydeu-Olivares, 2017), con IC 90 %%; contraste de ajuste aproximado (H~0~: SRMR \u2264 ,05): *p* %s.",
+                if (isTRUE(options$usrmr) && !is.null(us)) T(sprintf("SRMR insesgado (Maydeu-Olivares, 2017), con IC 90 %%; contraste de ajuste aproximado (H~0~: SRMR \u2264 %s): *p* %s.", format_number(.05, 2, lang, leading_zero = FALSE),
                                                                    p_text(us["usrmr.closefit.pvalue", 1], s)),
-                                                                 sprintf("Unbiased SRMR (Maydeu-Olivares, 2017), with 90%% CI; close-fit test (H~0~: SRMR \u2264 .05): *p* %s.",
+                                                                 sprintf("Unbiased SRMR (Maydeu-Olivares, 2017), with 90%% CI; close-fit test (H~0~: SRMR \u2264 %s): *p* %s.", format_number(.05, 2, lang, leading_zero = FALSE),
                                                                    p_text(us["usrmr.closefit.pvalue", 1], s))),
                 if (isTRUE(options$fit_trad)) T("GFI y AGFI como en LISREL.", "GFI and AGFI as in LISREL."),
                 if (isTRUE(options$fit_info) && is.na(g("aic"))) T("AIC y BIC solo con ML y MLR.", "AIC and BIC only with ML and MLR.")))
@@ -419,7 +421,7 @@ run_factor <- function(data, options, ctx) {
     lt$h2 <- h2
     attr(lt, "values") <- lt
     out[[length(out) + 1]] <- result_table(lt, c(list(res_col("item", T("\u00cdtem", "Item"), "text")),
-                                                 lapply(seq_len(k), function(j) res_col(paste0("f", j), colnames(L)[j], "number", heat = isTRUE(options$color))),
+                                                 lapply(seq_len(k), function(j) res_col(paste0("f", j), colnames(L)[j], if (isTRUE(options$unstd)) "number" else "number_nolead", heat = isTRUE(options$color))),
                                                  list(res_col("h2", "*h*\u00b2", "number_nolead"))),
       title = T("Cargas factoriales", "Factor loadings"),
       notes = c(base_note, if (isTRUE(options$unstd)) T("Cargas sin estandarizar; *h*\u00b2, con la soluci\u00f3n estandarizada.",
@@ -436,7 +438,7 @@ run_factor <- function(data, options, ctx) {
     ct$factor[c(FALSE, ct$factor[-1] == ct$factor[-nrow(ct)])] <- ""
     out[[length(out) + 1]] <- result_table(ct, list(
       res_col("factor", T("Factor", "Factor"), "text"), res_col("item", T("\u00cdtem", "Item"), "text"),
-      res_col("std", "\u03bb", "number", heat = isTRUE(options$color)), res_col("est", "*B*", "number"), res_col("se", T("*ET*", "*SE*"), "number"),
+      res_col("std", "\u03bb", "number_nolead", heat = isTRUE(options$color)), res_col("est", "*B*", "number"), res_col("se", T("*ET*", "*SE*"), "number"),
       res_col("z", "*z*", "number"), res_col("p", "*p*", "p"), res_col("r2", "*R*\u00b2", "number_nolead")),
       title = T("Cargas factoriales", "Factor loadings"),
       notes = c(base_note, T("\u03bb: carga estandarizada; *B*: sin estandarizar (la primera de cada factor, fijada en 1). *R*\u00b2: varianza del \u00edtem explicada.",
@@ -481,10 +483,13 @@ run_factor <- function(data, options, ctx) {
     item_groups <- if (model == "cfa") lapply(seq_len(k), function(j) which(abs(fx$L[, j]) > 1e-8)) else NULL
     rt <- data.frame(factor = colnames(fx$L), stringsAsFactors = FALSE)
     rt$alpha <- if (!is.null(item_groups)) vapply(item_groups, function(ix) if (length(ix) > 1) rel_alpha(stats::cov(Xn[, ix, drop = FALSE])) else NA, 0) else NA
-    rt$omega <- if (!is.null(item_groups)) vapply(seq_len(k), function(j) { ix <- item_groups[[j]]; omega_factor(fx$L[ix, j], fx$Theta[ix, ix, drop = FALSE]) }, 0) else NA
+    rt$omega <- if (!is.null(item_groups)) vapply(seq_len(k), function(j) {
+      ix <- item_groups[[j]]
+      omega_factor(fx$Lu[ix, j], fx$Theta_u[ix, ix, drop = FALSE], fx$Phi_u[j, j])
+    }, 0) else NA
     rt$h <- vapply(seq_len(k), function(j) hancock_h(fx$L[abs(fx$L[, j]) > 1e-8, j]), 0)
     rt$fdi <- fd; rt$sr <- score_sr(fd); rt$eptd <- score_eptd(fd)
-    total <- data.frame(factor = T("Total", "Total"), alpha = rel_alpha(stats::cov(Xn)), omega = omega_total(fx$L, fx$Phi, fx$Theta),
+    total <- data.frame(factor = T("Total", "Total"), alpha = rel_alpha(stats::cov(Xn)), omega = omega_total(fx$Lu, fx$Phi_u, fx$Theta_u),
                         h = NA, fdi = NA, sr = NA, eptd = NA)
     rt <- rbind(rt, total)
     attr(rt, "values") <- rt
@@ -499,8 +504,8 @@ run_factor <- function(data, options, ctx) {
       if (model == "efa" && (isTRUE(options$rel_alpha) || isTRUE(options$rel_omega)))
         T("En el AFE, \u03b1 y \u03c9 se dan para la puntuaci\u00f3n total (\u03c9 con el modelo estimado).",
           "In EFA, \u03b1 and \u03c9 are given for the total score (\u03c9 with the estimated model)."),
-      if (isTRUE(options$rel_omega)) T("\u03c9 de cada factor con sus \u00edtems y las covarianzas entre sus errores; \u03c9 total: puntuaci\u00f3n suma de todos los \u00edtems.",
-                                       "\u03c9 of each factor with its items and the covariances among their errors; total \u03c9: sum score of all items."),
+      if (isTRUE(options$rel_omega)) T("\u03c9 de la puntuaci\u00f3n suma de los \u00edtems de cada factor (con las covarianzas entre sus errores) y de todos los \u00edtems (total).",
+                                       "\u03c9 of the sum score of each factor's items (with the covariances among their errors) and of all items (total)."),
       if (isTRUE(options$rel_fdi)) T("FDI\u00b2: fiabilidad de las puntuaciones factoriales (Beauducel, 2011; Ferrando y Lorenzo-Seva, 2018); en el modelo lineal coincide con ORION.",
                                      "FDI\u00b2: reliability of the factor scores (Beauducel, 2011; Ferrando and Lorenzo-Seva, 2018); in the linear model it equals ORION."),
       if (isTRUE(options$rel_sr) || isTRUE(options$rel_eptd)) T("SR y EPTD, a partir de FDI\u00b2 (Ferrando y Lorenzo-Seva, 2018).", "SR and EPTD, from FDI\u00b2 (Ferrando and Lorenzo-Seva, 2018)."),

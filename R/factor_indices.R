@@ -14,9 +14,10 @@
 #   (Ferrando y Lorenzo-Seva, 2018).
 # - H (Hancock y Mueller, 2001): Σ(λ²/(1−λ²)) / (1 + Σ(λ²/(1−λ²))) con las
 #   cargas del factor.
-# - ω de cada factor (McDonald, 1999): (Σλ)² / ((Σλ)² + Σθ), con las
-#   covarianzas entre errores de sus ítems; ω de la puntuación total:
-#   1'ΛΦΛ'1 / 1'Σ1.
+# - ω de cada factor (McDonald, 1999): (Σλ)² ψ / ((Σλ)² ψ + Σθ), con la
+#   solución sin estandarizar (puntuación suma de los ítems) y las
+#   covarianzas entre errores de sus ítems (como semTools::compRelSEM con
+#   obs.var = FALSE); ω de la puntuación total: 1'ΛΦΛ'1 / 1'Σ1.
 # - Índice de simplicidad de Bentler (1977): |M| / |diag(M)|, M = (Λ²)'(Λ²).
 # - Haberman (2008): una subpuntuación aporta valor si su PRMSE (fiabilidad,
 #   α) es mayor que la PRMSE de la puntuación total como predictora de la
@@ -38,7 +39,7 @@ hancock_h <- function(l) {
   a / (1 + a)
 }
 
-omega_factor <- function(l, Theta_sub) (sum(l))^2 / ((sum(l))^2 + sum(Theta_sub))
+omega_factor <- function(l, Theta_sub, psi = 1) (sum(l))^2 * psi / ((sum(l))^2 * psi + sum(Theta_sub))
 
 omega_total <- function(L, Phi, Theta) {
   one <- rep(1, nrow(L))
