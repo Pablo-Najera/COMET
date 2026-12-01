@@ -140,7 +140,9 @@ hull_method <- function(R, n, max_m, fit = "caf") {
     pts <- pts[-(i[bad[1]]), ]
   }
   tab$st[match(pts$m, tab$m)] <- pts$st
-  n_h <- if (all(is.na(pts$st))) NA_integer_ else pts$m[which.max(pts$st)]
+  # Sin puntos interiores en la frontera (solo dos soluciones), la más compleja
+  # de ellas (como EFAtools).
+  n_h <- if (!nrow(pts)) NA_integer_ else if (all(is.na(pts$st))) pts$m[nrow(pts)] else pts$m[which.max(pts$st)]
   list(table = tab, n = n_h, front = pts[, c("m", "f", "df")])
 }
 

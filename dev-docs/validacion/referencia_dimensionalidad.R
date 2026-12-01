@@ -47,7 +47,7 @@ for (nm in names(datos)) {
   h1 <- comet:::hull_method(R, n, 5, "caf")
   h1r <- tryCatch(EFAtools::HULL(R, N = n, method = "ULS", gof = "CAF", n_fac_max = 5), error = function(e) NULL)
   res <- c(res, seguro(nm, "?", list(fila(nm, "Hull CAF (n)", h1$n, h1r$n_fac_CAF))))
-  res <- c(res, seguro(nm, "?", list(fila(nm, "Hull CAF (ajuste)", round(h1$table$f, 4), round(h1r$solutions_CAF[, "CAF"], 4)))))
+  res <- c(res, seguro(nm, "?", list(fila(nm, "Hull CAF (ajuste)", round(h1$table$f, 4), round(num(h1r$solutions_CAF[, "CAF"]), 4)))))
   h2 <- comet:::hull_method(R, n, 5, "cfi")
   h2r <- tryCatch(EFAtools::HULL(R, N = n, method = "ML", gof = "CFI", n_fac_max = 5), error = function(e) NULL)
   res <- c(res, seguro(nm, "?", list(fila(nm, "Hull CFI (n)", h2$n, h2r$n_fac_CFI))))
@@ -64,7 +64,7 @@ for (nm in names(datos)) {
   pa_c <- comet:::parallel_analysis(X, R, "pearson", "components", "mean", 1000, "normal")
   pa_r <- tryCatch(EFAtools::PARALLEL(X, eigen_type = "PCA", n_datasets = 1000, decision_rule = "means"), error = function(e) NULL)
   res <- c(res, seguro(nm, "?", list(fila(nm, "PA componentes, media (n)", pa_c$n, pa_r$n_fac_PCA, "aleatorio"))))
-  res <- c(res, seguro(nm, "?", list(fila(nm, "PA componentes, media (ref.)", round(pa_c$ref[1:3], 3), round(pa_r$eigenvalues_PCA[1:3, "Means"], 3), "aleatorio"))))
+  res <- c(res, seguro(nm, "?", list(fila(nm, "PA componentes, media (ref.)", round(pa_c$ref[1:3], 3), round(num(pa_r$eigenvalues_PCA[1:3, 2]), 3), "aleatorio"))))
 
   # EGA: red (lazo gráfico con EBIC) y dimensiones
   net_c <- comet:::ebic_glasso(R, n)$network

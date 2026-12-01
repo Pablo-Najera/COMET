@@ -101,6 +101,10 @@ test_that("acuerdo: Krippendorff (2011), Fleiss (1971), Cohen (psych), CCI (psyc
   cnt <- matrix(c(0,0,0,0,14, 0,2,6,4,2, 0,0,3,5,6, 0,3,9,2,0, 2,2,8,1,1, 7,7,0,0,0, 3,2,6,3,0, 2,5,3,2,2, 6,5,2,1,0, 0,2,2,3,7),
                 ncol = 5, byrow = TRUE)
   expect_equal(round(kappa_fleiss(cnt)[["kappa"]], 3), .210)
+  # Con dos jueces y datos completos: 1 − (n − 1)(1 − po) / (n (1 − pe)) (Krippendorff, 2004).
+  set.seed(1); a2 <- sample(1:4, 80, TRUE); b2 <- ifelse(runif(80) < .6, a2, sample(1:4, 80, TRUE))
+  po <- mean(a2 == b2); pe <- sum((table(c(a2, b2)) / 160)^2)
+  expect_equal(kripp_alpha(cbind(a2, b2), "nominal"), 1 - 159 * (1 - po) / (160 * (1 - pe)))
   set.seed(1); a <- sample(1:4, 80, TRUE); b <- ifelse(runif(80) < .6, a, sample(1:4, 80, TRUE))
   ck <- psych::cohen.kappa(cbind(a, b))$confid
   expect_equal(unname(kappa_cohen(a, b, as.character(1:4))[c("low", "kappa", "high")]), unname(ck[1, ]), tolerance = 1e-8)
