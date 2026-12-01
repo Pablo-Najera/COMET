@@ -135,3 +135,15 @@ de R*.
 - Los marcadores de las traducciones (`{n}`, `{name}`...) no pueden llamarse
   `k`, `ke`, `l`, `la`... porque R los confundiría con los argumentos `key` y
   `lang` de `tr()`.
+
+Caché: `cached(tag, key, expr)` (`R/cache.R`) guarda los cálculos costosos
+con una huella (`rlang::hash`) de todo aquello de lo que dependen; cada método
+con azar fija su semilla dentro de la expresión, para que el resultado no
+dependa de lo que haya en la caché. En la aplicación, los cambios en las cajas
+de variables esperan 2,5 s antes de calcular (`schedule_compute()`).
+
+Análisis factorial: `R/analysis_factor.R` (lavaan, en Suggests mientras se
+desarrolla) e índices en `R/factor_indices.R`. lavaan no está en el entorno de
+Claude: las pruebas con lavaan se ejecutan en GitHub Actions, y el trabajo
+"exploracion" imprime la salida de ejemplo (`dev-docs/ci/explorar.R`).
+
