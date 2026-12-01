@@ -65,3 +65,9 @@ print(comet::run_analysis("factor", ej, list(items = af, n_factors = 3, rotation
 print(comet::run_analysis("factor", ej, list(items = af, model = "cfa", factors = fa3, usrmr = TRUE, mod_indices = TRUE)))
 print(comet::run_analysis("factor", ej, list(items = af, model = "reg", factors = fa3, show_refs = TRUE)))
 print(comet::run_analysis("factor", ej, list(items = af, model = "ecfa", n_factors = 3, rotation = "geomin")))
+
+cat("\n===== Regularizado: extremos (posiciones 100 y 0) y estimadores\n")
+for (est in c("ML", "ULS", "MLR", "ULSMV")) for (pos in c(100, 0)) {
+  r <- comet::run_analysis("factor", ej, list(items = af, model = "reg", factors = fa3, estimator = est, reg_bic = FALSE, reg_position = pos))
+  cat("--", est, pos, ":", paste(vapply(r$items, function(it) paste(it$type, if (it$type %in% c("error", "note")) paste(unlist(it$text), collapse = " ") else ""), ""), collapse = " | "), "\n")
+}
