@@ -507,7 +507,8 @@ run_factor <- function(data, options, ctx) {
       R <- os$R; Gamma <- os$Gamma
     } else {
       R <- if (categorical) dim_cor(Xn, "polychoric") else stats::cor(Xn)
-      if (!categorical && (family == "DWLS" || !is.null(robust_type))) Gamma <- reg_gamma_continuous(Xn)
+      if (!categorical && (family == "DWLS" || !is.null(robust_type)))
+        Gamma <- reg_gamma_continuous(Xn, if (family == "ML") "N" else "N-1")
     }
     if (categorical && family == "ML" && !is.null(robust_type)) {
       robust_type <- NULL
@@ -536,6 +537,9 @@ run_factor <- function(data, options, ctx) {
     std <- reg_standardize(sol)
     fi <- reg_fit_indices(sol, R, n, loss, robust = if (!is.null(robust_type) && !is.null(Gamma)) list(Gamma = Gamma, type = robust_type),
                           lay = path$layout)
+    if (isTRUE(fi$browne))
+      extra_notes <- c(extra_notes, T("\u03c7\u00b2: estad\u00edstico de los residuos de Browne (1984) con teor\u00eda normal, como lavaan con ULS y DWLS.",
+                                      "\u03c7\u00b2: Browne's (1984) residual-based statistic under normal theory, as in lavaan with ULS and DWLS."))
     fm <- c(chisq = fi$chisq, df = fi$df, pvalue = fi$pvalue, cfi = fi$cfi, tli = fi$tli, rmsea = fi$rmsea,
             rmsea.ci.lower = fi$rmsea_lo, rmsea.ci.upper = fi$rmsea_hi, srmr = fi$srmr, aic = fi$aic, bic = fi$bic)
     if (!is.null(fi$chisq.scaled))

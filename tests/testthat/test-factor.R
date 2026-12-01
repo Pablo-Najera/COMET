@@ -189,15 +189,16 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
               list(name = "E", items = paste0("evi", 1:4)))
   d <- na.omit(analysis_data(ds)[af])
   z <- as.data.frame(lapply(d, function(x) (x - mean(x)) / sqrt(mean((x - mean(x))^2))))
+  z1 <- as.data.frame(scale(d))
   syn <- "A =~ apo1 + apo2 + apo3 + apo4\nP =~ pro1 + pro2 + pro3 + pro4\nE =~ evi1 + evi2 + evi3 + evi4"
   run_cfa_end <- function(est, data = ds) run_analysis("factor", data, list(items = af, model = "reg", factors = fa3, estimator = est,
                                                                            reg_bic = FALSE, reg_position = 100))
   std_L <- function(r) as.matrix(fa_tab(r, "Cargas factoriales")[, 2:4])
   ref_L <- function(f) unclass(lavaan::lavInspect(f, "std")$lambda)
-  for (est in c("ULS", "MLR", "ULSMV", "WLSMV")) {
+  for (est in c("ULS", "MLR", "ULSMV")) {
     r <- run_cfa_end(est)
     lav_est <- if (est == "MLR") "MLM" else est
-    ref <- lavaan::cfa(syn, z, estimator = lav_est, std.lv = TRUE)
+    ref <- lavaan::cfa(syn, if (est == "MLR") z else z1, estimator = lav_est, std.lv = TRUE)
     fm <- lavaan::fitMeasures(ref)
     ft <- fa_tab(r, "Ajuste del modelo")
     expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3, info = est)
@@ -209,6 +210,14 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
       expect_equal(ft$rmsea, unname(fm["rmsea.scaled"]), tolerance = 1e-3, info = est)
     }
   }
+  # DWLS con datos cuantitativos (WLSMV en lavaan, con ordered = FALSE).
+  r <- run_cfa_end("WLSMV")
+  ref <- lavaan::cfa(syn, z1, estimator = "WLSMV", ordered = FALSE, std.lv = TRUE)
+  fm <- lavaan::fitMeasures(ref)
+  ft <- fa_tab(r, "Ajuste del modelo")
+  expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3)
+  expect_equal(ft$chisq, unname(fm["chisq.scaled"]), tolerance = 1e-3)
+  expect_equal(ft$rmsea, unname(fm["rmsea.scaled"]), tolerance = 1e-3)
   # \u00cdtems ordinales: polic\u00f3ricas y Gamma de lavaan.
   ds2 <- ds
   for (v in af) ds2 <- set_variable_info(ds2, v, measure = "ordinal")
@@ -220,6 +229,7 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
     expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3, info = paste("ordinal", est))
     expect_equal(ft$chisq, unname(fm["chisq.scaled"]), tolerance = 1e-3, info = paste("ordinal", est))
     expect_equal(ft$cfi, unname(fm["cfi.scaled"]), tolerance = 1e-3, info = paste("ordinal", est))
+    expect_equal(ft$rmsea, unname(fm["rmsea.scaled"]), tolerance = 1e-3, info = paste("ordinal", est))
   }
 })
 

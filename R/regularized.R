@@ -109,7 +109,9 @@ reg_loss_value <- function(m, loss) {
 
 # Estadístico de contraste: N veces la función de ajuste ML, o N veces la suma
 # ponderada de los residuos al cuadrado (como lavaan con ULS y DWLS).
-reg_stat <- function(value, loss, n) if (loss$type == "ML") n * value else 2 * n * value
+# Como lavaan: N con ML y con ULS/DWLS sobre datos cuantitativos; N - 1 con
+# correlaciones policóricas.
+reg_stat <- function(value, loss, n) if (loss$type == "ML") n * value else 2 * (if (loss$diag) n else n - 1) * value
 
 # Gradiente y matriz de información (Fisher con ML; Gauss-Newton con mínimos
 # cuadrados).
@@ -285,12 +287,21 @@ reg_fit_indices <- function(sol, R, n, loss = NULL, robust = NULL, lay = NULL) {
   df0 <- p * (p - 1) / 2
   off <- which(lower.tri(R))
   chi0 <- if (loss$type == "ML") -n * as.numeric(determinant(R)$modulus)
-          else n * sum((loss$w * loss$s^2)[match(off, loss$idx)], na.rm = TRUE)
+          else reg_stat(sum((loss$w * loss$s^2)[match(off, loss$idx)], na.rm = TRUE) / 2, loss, n)
+  # Con ULS y DWLS sobre datos cuantitativos y sin corrección robusta, el
+  # estadístico de los residuos de Browne con teoría normal (como lavaan).
+  browne <- loss$type == "LS" && loss$diag && is.null(robust) && !is.null(lay)
+  if (browne) {
+    b <- reg_browne(sol, R, n, lay)
+    chisq <- b$T; chi0 <- b$T0
+  }
+  # RMSEA: N con ML; N - 1 con ULS y DWLS (como lavaan).
+  n_rmsea <- if (loss$type == "ML") n else n - 1
   idx <- function(T, T0, d, d0) {
     pv <- if (d > 0) stats::pchisq(T, d, lower.tail = FALSE) else NA
     cfi <- 1 - max(T - d, 0) / max(T - d, T0 - d0, 0)
     tli <- if (d > 0) ((T0 / d0) - (T / d)) / ((T0 / d0) - 1) else NA
-    rmsea <- if (d > 0) sqrt(max(T - d, 0) / (d * n)) else NA
+    rmsea <- if (d > 0) sqrt(max(T - d, 0) / (d * n_rmsea)) else NA
     ci <- c(NA, NA)
     if (d > 0) {
       ncp_at <- function(prob) {
@@ -300,7 +311,7 @@ reg_fit_indices <- function(sol, R, n, loss = NULL, robust = NULL, lay = NULL) {
         while (f(hi) > 0) hi <- hi * 2
         stats::uniroot(f, c(0, hi), tol = 1e-8)$root
       }
-      ci <- sqrt(c(ncp_at(.95), ncp_at(.05)) / (d * n))
+      ci <- sqrt(c(ncp_at(.95), ncp_at(.05)) / (d * n_rmsea))
     }
     list(chisq = T, pvalue = pv, cfi = cfi, tli = tli, rmsea = rmsea, rmsea_lo = ci[1], rmsea_hi = ci[2])
   }
@@ -308,7 +319,7 @@ reg_fit_indices <- function(sol, R, n, loss = NULL, robust = NULL, lay = NULL) {
   Rimp <- stats::cov2cor(sol$Sigma)
   res <- (R - Rimp)[lower.tri(R, diag = loss$diag)]
   out$srmr <- sqrt(mean(res^2))
-  out$df <- df; out$aic <- sol$aic; out$bic <- sol$bic; out$chisq0 <- chi0
+  out$df <- df; out$aic <- sol$aic; out$bic <- sol$bic; out$chisq0 <- chi0; out$browne <- browne
   if (!is.null(robust) && !is.null(lay) && df > 0) {
     sc <- reg_scaling(sol, loss, lay, robust)
     if (!is.null(sc)) {
@@ -360,6 +371,24 @@ reg_scaling <- function(sol, loss, lay, robust) {
   }
 }
 
+# Estadístico de los residuos de Browne (1984) con teoría normal, con la
+# matriz de pesos en la muestra: T = N e' U e, U = W - W D (D' W D)^- D' W, y
+# el del modelo nulo (solo las varianzas).
+reg_browne <- function(sol, R, n, lay) {
+  ml <- reg_make_loss(R)
+  W <- reg_weight(ml, R)
+  m <- reg_unpack(sol$x, lay)
+  m$L <- sol$L; m$Phi <- sol$Phi; m$Theta <- sol$Theta; m$Sigma <- sol$Sigma
+  D <- reg_dsigma(m, lay)[ml$idx, , drop = FALSE]
+  D <- D[, !lay$pen | sol$x != 0, drop = FALSE]
+  Uf <- function(D) if (ncol(D)) W - W %*% D %*% MASS::ginv(crossprod(D, W %*% D)) %*% t(D) %*% W else W
+  e <- (R - sol$Sigma)[ml$idx]
+  dpos <- which(ml$idx %in% ((seq_len(lay$p) - 1) * lay$p + seq_len(lay$p)))
+  e0 <- R[ml$idx]; e0[dpos] <- 0
+  D0 <- diag(length(ml$idx))[, dpos, drop = FALSE]
+  list(T = n * sum(e * (Uf(D) %*% e)), T0 = n * sum(e0 * (Uf(D0) %*% e0)))
+}
+
 # Matriz de pesos de la función de ajuste, en los estadísticos usados.
 reg_weight <- function(loss, Sigma) {
   if (loss$type == "LS") return(diag(loss$w, length(loss$w)))
@@ -380,12 +409,14 @@ reg_standardize <- function(sol) {
   list(L = sol$L / d, Phi = sol$Phi, Theta = sol$Theta / outer(d, d))
 }
 
-# Matriz Gamma (N x ACOV) de las covarianzas de los datos tipificados (con la
-# DT de N), sin suponer normalidad, en el orden de lower.tri(diag = TRUE),
-# como lavaan con los datos tipificados.
-reg_gamma_continuous <- function(X) {
+# Matriz Gamma (N x ACOV) de las covarianzas de los datos tipificados, sin
+# suponer normalidad, en el orden de lower.tri(diag = TRUE), como lavaan con
+# los datos tipificados: con ML (que reescala la matriz a N), con la DT de N;
+# con ULS y DWLS (matriz con N - 1), con la DT de N - 1.
+reg_gamma_continuous <- function(X, divisor = c("N", "N-1")) {
+  divisor <- match.arg(divisor)
   Z <- scale(as.matrix(X), scale = FALSE)
-  Z <- sweep(Z, 2, sqrt(colMeans(Z^2)), "/")
+  Z <- sweep(Z, 2, sqrt(colSums(Z^2) / (nrow(Z) - (divisor == "N-1"))), "/")
   ij <- which(lower.tri(diag(ncol(Z)), diag = TRUE), arr.ind = TRUE)
   Dm <- Z[, ij[, 1], drop = FALSE] * Z[, ij[, 2], drop = FALSE]
   Dc <- sweep(Dm, 2, colMeans(Dm))
