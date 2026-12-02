@@ -25,7 +25,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   titles_rev <- shiny::reactiveVal(0)
   st <- new.env(parent = emptyenv())
   st$inst <- list(); st$res <- list(); st$observers <- list(analysis = list(), visual = list())
-  st$counter <- 0L; st$pending <- NULL
+  st$counter <- 0L; st$pending <- NULL  # datos que esperan confirmación
 
   L <- function(key, ...) tr(key, settings()$lang, ...)
   view_of <- function(area) if (area == "analysis") "analyses" else "visual"
@@ -70,46 +70,101 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   }
 
   # Ejecución de análisis ---------------------------------------------------------
-  # Cálculo diferido: tras un cambio en las variables se espera 2,5 s (por si
-  # se siguen eligiendo); cualquier cálculo posterior anula el pendiente.
-  st$pending <- list()
+  # Los análisis se calculan en segundo plano (comet_worker()), salvo con
+  # options(comet.background = FALSE) o si el proceso no se puede iniciar.
+  # Tras un cambio en las variables se espera 2,5 s (por si se siguen
+  # eligiendo); cualquier cálculo posterior anula el pendiente.
+  worker <- if (isTRUE(getOption("comet.background", TRUE))) tryCatch(comet_worker(), error = function(e) NULL)
+  session$onSessionEnded(function() if (!is.null(worker)) worker$close())
+  st$tok <- list(); st$sent <- NULL; st$data_key <- 0L
   var_delay <- 2.5
+  bump <- function(id) st$tok[[id]] <- (if (is.null(st$tok[[id]])) 0 else st$tok[[id]]) + 1
+  busy_msg <- function(id, text, cancel = FALSE)
+    session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = text,
+                                              cancel = if (cancel) tr("results.cancel", shiny::isolate(settings())$lang)))
   schedule_compute <- function(id) {
-    tok <- (if (is.null(st$pending[[id]])) 0 else st$pending[[id]]) + 1
-    st$pending[[id]] <- tok
-    session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = tr("results.waiting", shiny::isolate(settings())$lang)))
+    tok <- bump(id)
+    busy_msg(id, tr("results.waiting", shiny::isolate(settings())$lang))
     later::later(function() {
-      if (identical(st$pending[[id]], tok) && !is.null(st$inst[[id]])) shiny::withReactiveDomain(session, shiny::isolate(compute(id)))
+      if (identical(st$tok[[id]], tok) && !is.null(st$inst[[id]])) shiny::withReactiveDomain(session, shiny::isolate(compute(id)))
     }, var_delay)
   }
+  # Huella de los datos: cambia cuando cambian, para enviarlos al proceso
+  # solo entonces.
+  data_key <- function(ds) {
+    if (!identical(ds, st$sent)) { st$sent <- ds; st$data_key <- st$data_key + 1L }
+    st$data_key
+  }
   compute <- function(id) {
-    st$pending[[id]] <- (if (is.null(st$pending[[id]])) 0 else st$pending[[id]]) + 1
+    tok <- bump(id)
+    inst <- st$inst[[id]]
+    s <- shiny::isolate(settings())
+    ds <- shiny::isolate(dataset())
+    a <- get_analysis(inst$analysis)
+    rs <- results_settings(s)
+    if (is.null(ds) && a$status == "available") {
+      if (!is.null(worker)) worker$drop(id)
+      session$sendCustomMessage("cm-busy", list(id = id, on = FALSE))
+      return(finish(id, results(note(tr("results.no_data", rs$lang)))))
+    }
+    if (!is.null(worker) && worker$ok()) {
+      busy_msg(id, tr("results.computing", s$lang), cancel = TRUE)
+      current <- function() identical(st$tok[[id]], tok) && !is.null(st$inst[[id]])
+      in_session <- function(expr) shiny::withReactiveDomain(session, shiny::isolate(expr))
+      worker$submit(
+        id, "worker_run_analysis",
+        args = list(analysis = inst$analysis, options = inst$options, lang = rs$lang, settings = rs),
+        data = ds, data_key = data_key(ds),
+        on_done = function(res) if (current()) in_session({
+          session$sendCustomMessage("cm-busy", list(id = id, on = FALSE))
+          finish(id, res)
+        }),
+        on_progress = function(text) if (current())
+          busy_msg(id, tr("results.computing_step", s$lang, step = text), cancel = TRUE),
+        on_cancel = function() if (current()) in_session({
+          session$sendCustomMessage("cm-busy", list(id = id, on = FALSE))
+          finish(id, cancelled_results(rs$lang))
+        }),
+        # Si falla el proceso, se calcula aquí.
+        on_error = function(msg) if (current()) in_session(compute_here(id))
+      )
+      return(invisible())
+    }
+    compute_here(id)
+  }
+  # Cálculo en el proceso principal (sin segundo plano).
+  compute_here <- function(id) {
     inst <- st$inst[[id]]
     s <- shiny::isolate(settings())
     # Indicador de "Calculando…" (y avance de los métodos largos) en la
     # cabecera del análisis; los mensajes llegan al navegador al momento.
-    busy <- tr("results.computing", s$lang)
-    session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = busy))
+    session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = tr("results.computing", s$lang)))
     old <- options(comet.progress = function(text) session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = tr("results.computing_step", s$lang, step = text))))
     on.exit({ options(old); session$sendCustomMessage("cm-busy", list(id = id, on = FALSE)) }, add = TRUE)
-    ds <- shiny::isolate(dataset())
-    a <- get_analysis(inst$analysis)
-    res <- if (is.null(ds) && a$status == "available") {
-      results(note(tr("results.no_data", results_settings(s)$lang)))
-    } else {
-      rs <- results_settings(s)
-      run_analysis(inst$analysis, ds, inst$options, lang = rs$lang, settings = rs)
-    }
+    rs <- results_settings(s)
+    finish(id, run_analysis(inst$analysis, shiny::isolate(dataset()), inst$options, lang = rs$lang, settings = rs))
+  }
+  finish <- function(id, res) {
+    if (is.null(st$res[[id]])) return(invisible())
     st$res[[id]](res)
+    ds <- shiny::isolate(dataset())
     if (length(res$save) && !is.null(ds)) {
       saved <- apply_saves(ds, res$save)
       if (length(saved$changed)) {
         commit(saved$ds, structural = TRUE)
-        shiny::showNotification(tr("results.saved", s$lang, vars = paste(saved$changed, collapse = ", ")),
+        shiny::showNotification(tr("results.saved", shiny::isolate(settings())$lang, vars = paste(saved$changed, collapse = ", ")),
                                 type = "message", duration = 4)
       }
     }
   }
+  shiny::observeEvent(input$cm_cancel, {
+    id <- input$cm_cancel$id
+    if (!is.null(worker) && !is.null(id)) worker$cancel(id)
+  })
+  shiny::observeEvent(input$cm_rerun, {
+    id <- input$cm_rerun$id
+    if (!is.null(id) && !is.null(st$inst[[id]])) compute(id)
+  })
   rerun_all <- function() for (id in names(st$inst)) compute(id)
 
   add_analysis <- function(analysis_id, options = NULL, after = NULL, title = NULL, result = NULL, collapsed = NULL) {
@@ -141,7 +196,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             htmltools::tags$pre(htmltools::HTML(paste0("<code>", htmltools::htmlEscape(code), "</code>")))
           )
         }
-        htmltools::tagList(syntax, render_results(r, results_settings(s)))
+        rerun <- if (isTRUE(r$cancelled))
+          htmltools::tags$button(type = "button", class = "btn btn-outline-primary btn-sm cm-rerun", `data-id` = iid,
+                                 htmltools::tags$i(class = "bi bi-arrow-clockwise"), tr("results.rerun", s$lang))
+        htmltools::tagList(syntax, render_results(r, results_settings(s)), rerun)
       })
     })
     # Con un resultado guardado (proyecto abierto), no se recalcula.
@@ -157,6 +215,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     inst <- st$inst[[id]]
     if (is.null(inst)) return()
     area <- inst$area
+    if (!is.null(worker)) worker$drop(id)
     st$inst[[id]] <- NULL; st$res[[id]] <- NULL
     ids[[area]] <- setdiff(ids[[area]], id)
     if (identical(active[[area]], id)) active[[area]] <- if (length(ids[[area]])) utils::tail(ids[[area]], 1) else NULL
@@ -946,7 +1005,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                                instance_title(st$inst[[id]], a, rlang)),
             htmltools::tags$span(class = "cm-busy", `data-id` = id, role = "status", `aria-live` = "polite",
                                  htmltools::tags$span(class = "cm-spinner", `aria-hidden` = "true"),
-                                 htmltools::tags$span(class = "cm-busy-text", tr("results.computing", lang))),
+                                 htmltools::tags$span(class = "cm-busy-text", tr("results.computing", lang)),
+                                 htmltools::tags$button(type = "button", class = "cm-cancel", `data-id` = id, hidden = NA,
+                                                        tr("results.cancel", lang))),
             htmltools::tags$span(
               class = "cm-result-actions",
               htmltools::tags$button(type = "button", class = "cm-collapse", `data-id` = id,
