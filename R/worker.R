@@ -38,11 +38,15 @@ worker_init <- function(path) {
   invisible(TRUE)
 }
 
+# Datos que guarda el proceso entre cálculos.
+worker_store <- new.env(parent = emptyenv())
+
 worker_job <- function(fun, args, data, set_data, progress_file) {
-  if (set_data) assign(".comet_data", data, envir = globalenv())
+  store <- get("worker_store", envir = asNamespace("comet"))
+  if (set_data) store$data <- data
   options(comet.progress = function(text) try(writeLines(text, progress_file), silent = TRUE))
   on.exit(options(comet.progress = NULL), add = TRUE)
-  args$data <- get0(".comet_data", envir = globalenv())
+  args$data <- store$data
   do.call(get(fun, envir = asNamespace("comet")), args)
 }
 
