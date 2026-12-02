@@ -88,7 +88,7 @@ run_norms <- function(data, options, ctx) {
     X <- item_matrix(data, items, ctx$dataset)
     range_txt <- range_notes(X[stats::complete.cases(X), , drop = FALSE], options$scale_min, options$scale_max, options$reversed, lang)
     rng <- scale_range(X, options$scale_min, options$scale_max)
-    if (length(options$reversed)) X <- reverse_items(X, options$reversed, rng[1], rng[2])
+    if (length(options$reversed)) X <- reverse_matrix(X, options$reversed, rng[1], rng[2])
     if (sc$multi) for (su in sc$subs) scores[[length(scores) + 1]] <- list(name = su$name, x = rowSums(X[, su$items, drop = FALSE]),
                                                                           save = save_name(su$name))
     scores[[length(scores) + 1]] <- list(name = T("Total", "Total"), x = rowSums(X), save = "total")

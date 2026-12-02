@@ -37,12 +37,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     list(
       n = nrow(ds$data),
       columns = unname(Map(function(v, f) list(
-        field = f, name = v$name, label = v$label, measure = v$measure, type = v$type,
+        field = f, name = v$name, label = v$label, measure = v$measure, type = v$type, derived = !is.null(v$derive),
         decimals = if (is.null(v$decimals) || is.na(v$decimals)) NULL else v$decimals,
         labels = if (nrow(v$values)) as.list(stats::setNames(v$values$label, v$values$value)) else NULL,
         missing = I(as.character(v$missing))
       ), vars, fields)),
       data = stats::setNames(lapply(ds$data, function(x) I(x)), fields),
+      excluded = I(excluded_rows(ds)),
       texts = lapply(stats::setNames(nm = c("insert_variable", "delete_variable", "insert_case", "delete_case",
                                             "edit_variable", "new_column")),
                      function(k) tr(paste0("data.", k), lang))
@@ -55,12 +56,15 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Guarda los cambios en los datos. Con structural = TRUE se avisa a los
   # paneles que dependen de las variables y se vuelve a enviar la hoja.
   commit <- function(ds, structural = FALSE) {
+    # Las variables calculadas se actualizan con cada cambio en los datos.
+    if (!is.null(ds) && length(derived_variables(ds))) ds <- update_derived(ds)
     dataset(ds)
     if (structural) {
       meta_rev(shiny::isolate(meta_rev()) + 1)
       push_grid(ds)
       clean_options(ds)
     }
+    invisible(ds)
   }
   clean_options <- function(ds) {
     for (id in names(st$inst)) {
@@ -274,6 +278,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         select_and_focus(utils::tail(names(ds$vars), 1))
       },
       new_case = if (!is.null(ds)) commit(add_rows(ds, 1), structural = TRUE),
+      compute = tfs$compute(),
+      recode = tfs$transform(),
+      filter = tfs$filter(),
       assistant = show_assistant(),
       assistant_analysis = shiny::showModal(shiny::modalDialog(
         title = htmltools::tagList(htmltools::tags$i(class = "bi bi-signpost-2"), " ", L("toolbar.assistant_analysis")),
@@ -291,6 +298,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     session$onFlushed(function() session$sendCustomMessage("focus-var-name", list()), once = TRUE)
   }
 
+  # Datos: calcular, transformar y filtrar (R/app_transform.R).
+  tfs <- transform_server(input, output, session, dataset,
+                          apply_ds = function(ds) commit(ds, structural = TRUE), L = L,
+                          select = function(v) selected_var(v), lang = function() shiny::isolate(settings())$lang)
+
   # Datos: edición en la hoja -------------------------------------------------------
   shiny::observeEvent(input$grid_edits, {
     ds <- dataset()
@@ -305,18 +317,29 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       new <- tryCatch(set_cell(ds, row, var, e$value), comet_not_numeric = function(err) {
         shiny::showNotification(L("data.cell_error", var = var, value = e$value), type = "error")
         NULL
-      })
+      }, comet_derived_variable = function(err) NULL)
       if (!is.null(new)) ds <- new
       field <- paste0("f", match(var, names(ds$vars)))
       value <- if (row <= nrow(ds$data)) ds$data[[var]][row] else NA
       cells[[length(cells) + 1]] <- list(row = row, field = field, value = if (is.na(value)) NULL else value)
     }
+    old <- dataset()
+    ds <- commit(ds)
+    # Celdas de las variables calculadas que han cambiado y casos que cumplen
+    # el filtro.
+    for (d in derived_variables(ds)) {
+      a <- ds$data[[d]]; b <- old$data[[d]]
+      n <- length(a)
+      if (length(b) < n) b <- c(b, rep(NA, n - length(b)))
+      changed <- which(xor(is.na(a), is.na(b[seq_len(n)])) | (!is.na(a) & !is.na(b[seq_len(n)]) & a != b[seq_len(n)]))
+      field <- paste0("f", match(d, names(ds$vars)))
+      for (row in changed) cells[[length(cells) + 1]] <- list(row = row, field = field, value = if (is.na(a[row])) NULL else a[row])
+    }
     types_after <- vapply(ds$vars, `[[`, "", "type")
     if (!identical(types_before, types_after)) {
       commit(ds, structural = TRUE)
     } else {
-      commit(ds)
-      session$sendCustomMessage("grid-update", list(cells = cells, n = nrow(ds$data)))
+      session$sendCustomMessage("grid-update", list(cells = cells, n = nrow(ds$data), excluded = I(excluded_rows(ds))))
       if (nrow(ds$data) != n_before) meta_rev(meta_rev() + 1)
     }
   })
@@ -382,6 +405,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         },
         missing = set_variable_info(ds, e$var, missing = strsplit(e$value, "[;[:space:]]+")[[1]]),
         decimals = set_decimals(ds, e$var, if (nzchar(trimws(e$value))) e$value else NA),
+        freeze = freeze_variable(ds, e$var),
+        edit_derived = { tfs$edit(e$var); NULL },
         fill_values = {
           v <- ds$vars[[e$var]]
           x <- ds$data[[e$var]]
@@ -823,9 +848,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                                htmltools::tags$i(class = "bi bi-tags"), htmltools::tags$span(L("toolbar.value_labels")))
       ),
       rgroup(
-        rbtn("calculator", L("toolbar.compute"), disabled = TRUE, title = soon),
-        rbtn("arrow-left-right", L("toolbar.recode"), disabled = TRUE, title = soon),
-        rbtn("funnel", L("toolbar.filter"), disabled = TRUE, title = soon)
+        rbtn("calculator", L("toolbar.compute"), "compute", disabled = !has_data),
+        rbtn("arrow-left-right", L("toolbar.recode"), "recode", disabled = !has_data),
+        rbtn("funnel", L("toolbar.filter"), "filter", disabled = !has_data,
+             class = if (has_data && filter_active(dataset())) "is-on")
       )
     )
   })
@@ -910,7 +936,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     htmltools::tagList(
       htmltools::tags$span(htmltools::tags$i(class = "bi bi-database"), ds$name),
       htmltools::tags$span(L("data.cases", n = nrow(ds$data))),
-      htmltools::tags$span(L("data.variables_count", n = ncol(ds$data)))
+      htmltools::tags$span(L("data.variables_count", n = ncol(ds$data))),
+      if (!is.null(ds$filter)) htmltools::tags$button(
+        type = "button", class = paste("cm-status-filter cm-ribbon-action", if (filter_active(ds)) "is-on"), `data-action` = "filter",
+        title = ds$filter$condition, htmltools::tags$i(class = "bi bi-funnel"),
+        if (filter_active(ds)) L("filter.status", n = nrow(ds$data) - length(excluded_rows(ds)), total = nrow(ds$data))
+        else L("filter.status_off"))
     )
   })
 
@@ -1105,8 +1136,23 @@ variable_editor <- function(ds, var, lang) {
       )
     )
   }
+  derived <- if (!is.null(v$derive)) htmltools::tags$div(
+    class = paste("cm-derived", if (!is.null(v$derive$error)) "is-error"),
+    htmltools::tags$div(class = "cm-derived-head", htmltools::tags$i(class = "bi bi-calculator"),
+                        tr(paste0("transform.kind_", v$derive$type), lang)),
+    htmltools::tags$code(derive_description(ds, var, lang)),
+    if (!is.null(v$derive$error)) htmltools::tags$div(class = "cm-derived-error", v$derive$error),
+    htmltools::tags$div(class = "cm-help", tr("transform.live_help", lang)),
+    htmltools::tags$div(
+      class = "cm-derived-actions",
+      htmltools::tags$button(type = "button", class = "btn btn-sm btn-outline-primary", `data-var-action` = "edit_derived",
+                             htmltools::tags$i(class = "bi bi-pencil"), " ", tr("transform.edit_button", lang)),
+      htmltools::tags$button(type = "button", class = "btn btn-sm btn-link", `data-var-action` = "freeze",
+                             title = tr("transform.freeze_help", lang), tr("transform.freeze", lang)))
+  )
   htmltools::tags$div(
     class = "cm-var-editor", `data-var` = var,
+    derived,
     field(tr("variable.name", lang),
           htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "name", value = v$name)),
     field(tr("variable.display", lang),
@@ -1169,7 +1215,8 @@ variable_editor <- function(ds, var, lang) {
 
 # Código de R para cargar los datos, para la sintaxis que se muestra.
 dataset_code <- function(ds) {
-  if (identical(ds$name, "ejemplo") && is.null(ds$source)) return("datos <- comet::example_dataset()")
-  file <- if (is.null(ds$source)) paste0(ds$name, ".csv") else ds$source
-  paste0("datos <- comet::read_data(\"", file, "\")")
+  read <- if (identical(ds$name, "ejemplo") && is.null(ds$source)) "datos <- comet::example_dataset()"
+    else paste0("datos <- comet::read_data(\"", if (is.null(ds$source)) paste0(ds$name, ".csv") else ds$source, "\")")
+  # Variables calculadas, transformaciones y filtro.
+  c(read, transform_code(ds))
 }

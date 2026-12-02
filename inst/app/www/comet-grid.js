@@ -19,6 +19,7 @@
   var flushTimer = null;
   var lastColumnsKey = '';
   var NEW_FIELD = '__new__';
+  var excluded = {};        // casos que no cumplen el filtro (fila -> true)
 
   function send(name, value) {
     if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(name, value, { priority: 'event' });
@@ -62,7 +63,17 @@
   }
 
   function headerTitle(m) {
-    return '<span class="cm-measure cm-measure-' + m.measure + '"></span>' + escapeHtml(m.name);
+    return '<span class="cm-measure cm-measure-' + m.measure + '"></span>' + escapeHtml(m.name) +
+      (m.derived ? ' <i class="bi bi-calculator cm-derived-icon"></i>' : '');
+  }
+
+  function setExcluded(rows) {
+    excluded = {};
+    (rows || []).forEach(function (r) { excluded[r] = true; });
+  }
+  function rowFormatter(row) {
+    var d = row.getData();
+    row.getElement().classList.toggle('cm-row-excluded', !d.__blank && !!excluded[row.getPosition()]);
   }
 
   function columnDefs(columns) {
@@ -71,6 +82,8 @@
       meta[c.field] = c;
       return {
         title: headerTitle(c), field: c.field, formatter: formatter,
+        // Las variables calculadas no se editan.
+        editor: c.derived ? false : 'input', cssClass: c.derived ? 'cm-col-derived' : '',
         hozAlign: c.type === 'numeric' ? 'right' : 'left',
         headerTooltip: c.label || c.name,
         headerClick: function () { send('grid_selected', c.name); },
@@ -136,6 +149,7 @@
       renderVertical: 'virtual',
       renderHorizontal: 'virtual',
       index: '__row',
+      rowFormatter: rowFormatter,
       data: [],
       columns: [],
       selectableRange: 1,
@@ -164,7 +178,7 @@
       rows.forEach(function (row) {
         var d = row.getData();
         Object.keys(rowData[0] || {}).forEach(function (field) {
-          if (field === '__row' || field === NEW_FIELD || !meta[field]) return;
+          if (field === '__row' || field === NEW_FIELD || !meta[field] || meta[field].derived) return;
           queueEdit(row.getPosition(), meta[field].name, d[field]);
         });
       });
@@ -195,6 +209,8 @@
       if (!mod || !edit || edit.currentCell) return;
       var cell = mod.getActiveCell && mod.getActiveCell();
       if (!cell) return;
+      var cm = meta[cell.getField()];
+      if (cm && cm.derived) return;
       e.preventDefault();
       e.stopPropagation();
       typed = e.key;
@@ -224,6 +240,7 @@
   function load(payload) {
     texts = payload.texts || texts;
     nRows = payload.n;
+    setExcluded(payload.excluded);
     var el = document.getElementById('cm-grid');
     if (!el) return;
     if (!table) create(el);
@@ -260,6 +277,7 @@
       table.addRow({ __row: msg.n + 1, __blank: true }, false);
       nRows = msg.n;
     }
+    if (msg.excluded !== undefined) setExcluded(msg.excluded);
     table.getRows().forEach(function (r) { r.reformat(); });
   }
 

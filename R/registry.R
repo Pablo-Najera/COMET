@@ -187,6 +187,16 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   if (length(miss)) {
     return(results(note(tr("results.missing_required", lang, options = paste(miss, collapse = ", ")))))
   }
+  # Filtro: los análisis usan solo los casos que lo cumplen; se indica en una
+  # nota al principio de los resultados.
+  kept <- NULL
+  if (filter_active(ds)) {
+    kept <- tryCatch(filter_rows(ds), error = function(e) e)
+    if (inherits(kept, "error"))
+      return(results(error_message(tr("results.filter_error", lang, error = conditionMessage(kept)))))
+    ds$data <- ds$data[kept, , drop = FALSE]
+    rownames(ds$data) <- NULL
+  }
   # Los análisis se ejecutan sobre una vista en la que las variables se llaman
   # con su nombre para los resultados, de modo que este aparece siempre en las
   # tablas, figuras e informes; en las opciones se sigue usando el nombre.
@@ -221,6 +231,20 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   if (isTRUE(opts$apa_report) && !any(vapply(out$items, `[[`, "", "type") == "error"))
     out$items <- c(out$items, list(references_item(a$id, opts)))
   out$items <- lapply(out$items, singular_notes)
+  if (!is.null(kept)) {
+    out$items <- c(list(note(tr("results.filter_note", lang, condition = gsub("*", "\\*", ds$filter$condition, fixed = TRUE),
+                                n = sum(kept), total = length(kept)))), out$items)
+    # Las variables que se guardan tienen un valor por caso de la base
+    # completa (los excluidos por el filtro, sin valor).
+    out$save <- lapply(out$save, function(sv) {
+      if (length(sv$values) == sum(kept)) {
+        full <- if (is.numeric(sv$values)) rep(NA_real_, length(kept)) else rep(NA_character_, length(kept))
+        full[kept] <- sv$values
+        sv$values <- full
+      }
+      sv
+    })
+  }
   out$analysis <- a$id
   out$options <- opts
   out

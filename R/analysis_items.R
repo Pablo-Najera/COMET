@@ -196,7 +196,7 @@ run_items <- function(data, options, ctx) {
                                      "Dichotomous items must be coded 0 (incorrect) and 1 (correct)."))))
     if (type == "likert") notes_n <- c(notes_n, range_notes(X, options$scale_min, options$scale_max, options$reversed, lang))
     rng <- if (type == "dichotomous") c(0, 1) else scale_range(X, options$scale_min, options$scale_max)
-    if (length(options$reversed)) X <- reverse_items(X, options$reversed, rng[1], rng[2])
+    if (length(options$reversed)) X <- reverse_matrix(X, options$reversed, rng[1], rng[2])
   }
   n <- nrow(X)
   if (n < 3) return(results(error_message(T("No hay suficientes casos.", "There are not enough cases."))))

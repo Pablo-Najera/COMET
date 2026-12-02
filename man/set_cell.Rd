@@ -19,6 +19,7 @@ set_cell(ds, row, variable, value)
 El texto se interpreta según el tipo de la variable: en las numéricas se
 admite coma decimal. Si se escribe texto en una variable numérica que no
 es continua, la variable pasa a guardarse como texto; si es continua, se
-produce un error de clase "comet_not_numeric". Una fila mayor que el
+produce un error de clase "comet_not_numeric"; en una variable calculada,
+de clase "comet_derived_variable". Una fila mayor que el
 número de casos añade los casos necesarios.
 }

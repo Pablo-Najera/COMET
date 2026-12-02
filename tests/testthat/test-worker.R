@@ -32,7 +32,7 @@ test_that("el proceso en segundo plano calcula lo mismo que el principal", {
   expect_false(isTRUE(all.equal(got2$items, got$items)))
 })
 
-test_that("un cálculo se puede cancelar y otro lo sustituye", {
+test_that("un c\u00e1lculo se puede cancelar y otro lo sustituye", {
   skip_on_cran()
   ds <- example_dataset()
   w <- comet_worker(kill_after = 2)
@@ -58,7 +58,7 @@ test_that("un cálculo se puede cancelar y otro lo sustituye", {
   expect_true(w$ok())
 })
 
-test_that("se interrumpe un cálculo largo y el proceso sigue sirviendo", {
+test_that("se interrumpe un c\u00e1lculo largo y el proceso sigue sirviendo", {
   skip_on_cran()
   ds <- example_dataset()
   w <- comet_worker(kill_after = 2)
@@ -94,7 +94,7 @@ test_that("el avance llega desde el proceso", {
   expect_true(all(steps %in% c("uno", "dos")) && "dos" %in% steps)
 })
 
-test_that("un cálculo largo sustituido por otro del mismo análisis se interrumpe", {
+test_that("un c\u00e1lculo largo sustituido por otro del mismo an\u00e1lisis se interrumpe", {
   skip_on_cran()
   w <- comet_worker()
   on.exit(w$close())

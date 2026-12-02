@@ -819,3 +819,31 @@
     bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('cm-drawer')).show();
   });
 })();
+
+/* Calcular, transformar y filtrar -------------------------------------------------- */
+// Los botones con data-insert escriben su texto en el cuadro data-target, en
+// la posición del cursor; el botón de quitar una regla avisa al servidor.
+(function () {
+  'use strict';
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.cm-insert');
+    if (b) {
+      var box = document.getElementById(b.getAttribute('data-target'));
+      if (!box) return;
+      var text = b.getAttribute('data-insert');
+      var start = box.selectionStart !== undefined ? box.selectionStart : box.value.length;
+      var end = box.selectionEnd !== undefined ? box.selectionEnd : box.value.length;
+      // Con un paréntesis abierto, se cierra y el cursor queda dentro.
+      var close = /\($/.test(text) && !/^ /.test(text) ? ')' : '';
+      box.value = box.value.slice(0, start) + text + close + box.value.slice(end);
+      var pos = start + text.length;
+      box.focus();
+      box.setSelectionRange(pos, pos);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    var r = ev.target.closest('.cm-tf-remove-rule');
+    if (r) Shiny.setInputValue('tf_remove_rule', { id: r.getAttribute('data-rule'), t: Date.now() }, { priority: 'event' });
+  });
+})();

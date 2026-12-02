@@ -279,6 +279,16 @@ rename_variable <- function(ds, variable, new_name) {
   names(ds$data)[i] <- new_name
   names(ds$vars)[i] <- new_name
   ds$vars[[i]]$name <- new_name
+  # Las variables calculadas y el filtro que la usan pasan a usar el nombre
+  # nuevo.
+  for (v in names(ds$vars)) {
+    d <- ds$vars[[v]]$derive
+    if (is.null(d)) next
+    if (identical(d$type, "compute")) d$formula <- rename_in_formula(d$formula, variable, new_name)
+    else if (identical(d$source, variable)) d$source <- new_name
+    ds$vars[[v]]$derive <- d
+  }
+  if (!is.null(ds$filter)) ds$filter$condition <- rename_in_formula(ds$filter$condition, variable, new_name)
   ds
 }
 
@@ -399,7 +409,8 @@ remove_rows <- function(ds, rows) {
 #' El texto se interpreta según el tipo de la variable: en las numéricas se
 #' admite coma decimal. Si se escribe texto en una variable numérica que no
 #' es continua, la variable pasa a guardarse como texto; si es continua, se
-#' produce un error de clase "comet_not_numeric". Una fila mayor que el
+#' produce un error de clase "comet_not_numeric"; en una variable calculada,
+#' de clase "comet_derived_variable". Una fila mayor que el
 #' número de casos añade los casos necesarios.
 #'
 #' @inheritParams set_measure
@@ -408,6 +419,8 @@ remove_rows <- function(ds, rows) {
 #' @export
 set_cell <- function(ds, row, variable, value) {
   check_var(ds, variable)
+  if (!is.null(ds$vars[[variable]]$derive))
+    stop(errorCondition(paste0("La variable '", variable, "' se calcula: no se puede editar"), class = "comet_derived_variable"))
   if (row > nrow(ds$data)) ds <- add_rows(ds, row - nrow(ds$data))
   v <- ds$vars[[variable]]
   value <- if (is.null(value) || is.na(value)) "" else trimws(as.character(value))

@@ -83,7 +83,7 @@ subscale_note <- function(sc, lang) {
 }
 
 # Invierte los ítems elegidos: mínimo + máximo − x.
-reverse_items <- function(X, reversed, lo, hi) {
+reverse_matrix <- function(X, reversed, lo, hi) {
   for (v in intersect(reversed, colnames(X))) X[, v] <- lo + hi - X[, v]
   X
 }

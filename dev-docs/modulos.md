@@ -184,7 +184,33 @@ del análisis; tras cancelar queda una nota con **Calcular de nuevo**).
 - Con `options(comet.background = FALSE)` (así se hace en las pruebas) o si el
   proceso no se puede iniciar, se calcula en el proceso principal.
 
-## 6. Convenciones
+## 6. Variables calculadas, transformaciones y filtro
+
+En `R/transform.R` (motor) y `R/app_transform.R` (ventanas de la pestaña
+Datos):
+
+- **Calcular** (`compute_variable()`), **Recodificar** (`recode_variable()`),
+  **Invertir ítems** (`reverse_items()`) y **Agrupar en intervalos**
+  (`cut_variable()`) crean variables *vivas*: guardan su definición en
+  `ds$vars[[v]]$derive` y `update_derived()` las recalcula cada vez que
+  cambian los datos (la aplicación lo hace en `commit()`). Sus celdas no se
+  editan. «Convertir en valores fijos» (`freeze_variable()`) quita la
+  definición.
+- Recodificar o invertir «en la misma variable» cambia los datos una vez
+  (como en SPSS) y queda anotado en `ds$steps`.
+- Las fórmulas y la condición del filtro son código de R, pero solo se
+  aceptan las variables, constantes y las funciones de
+  `formula_functions()` (`check_formula()`): abrir un proyecto ajeno no puede
+  ejecutar código arbitrario.
+- **Filtro** (`set_filter()`): `run_analysis()` pasa a los análisis solo los
+  casos que lo cumplen, antepone una nota con la condición y el número de
+  casos, y devuelve las variables que se guardan con un valor por caso de la
+  base completa (vacío en los excluidos). Los análisis no tienen que hacer
+  nada.
+- La sintaxis que se muestra con cada análisis (`dataset_code()`) repite las
+  transformaciones y el filtro (`transform_code()`).
+
+## 7. Convenciones
 
 - Los textos que ve el usuario siempre en los dos idiomas: lista
   `list(es = ..., en = ...)` o clave de `inst/i18n/*.yaml`.
