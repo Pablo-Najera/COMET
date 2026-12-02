@@ -1,0 +1,7 @@
+# Paquetes de CRAN que el entorno de desarrollo de Claude no tiene (sin acceso
+# a CRAN). La integración continua descarga sus fuentes de CRAN, con sus
+# dependencias, y las deja como artefacto "fuentes-cran" (cran-fuentes.yaml).
+lavaan
+GPArotation
+officer
+flextable
