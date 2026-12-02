@@ -749,7 +749,7 @@ formula_catalog <- function() {
       f("center", "center( )", "center(", "center(edad)"),
       f("rank", "rank( )", "rank(", "rank(tiempo)")),
     math = list(
-      f("plus", "+ − * /", " + ", "(ans1 + ans2) / 2"),
+      f("plus", "+ \u2212 * /", " + ", "(ans1 + ans2) / 2"),
       f("power", "^", "^", "edad^2"),
       f("log", "log( )", "log(", "log(tiempo)"),
       f("log10", "log10( )", "log10(", "log10(ingresos)"),
