@@ -434,6 +434,22 @@ run_anova <- function(data, options, ctx) {
   items <- c(items, anova_alternatives(options, d, frame, between, covariates, within, Y, T, lang))
 
   # Comparaciones múltiples: contrastes planificados ------------------------------
+  items <- c(items, anova_contrasts(options, m, level, ci_title, T, lang))
+
+  # Post hoc ------------------------------------------------------------------------------
+  items <- c(items, anova_posthoc(options, m, d, frame, between, covariates, within, Y, level, ci_title, T, lang))
+
+  # Efectos simples ---------------------------------------------------------------------
+  items <- c(items, anova_simple_effects(options, m, level, ci_title, T, lang))
+
+  # Gráficos -------------------------------------------------------------------------------
+  items <- c(items, anova_plots(options, m, factors, level, resid, T, lang))
+
+  do.call(results, items)
+}
+
+# Contrastes planificados sobre las medias marginales estimadas.
+anova_contrasts <- function(options, m, level, ci_title, T, lang) {
   if (length(options$contrast_factors)) {
     rows <- list()
     for (f in options$contrast_factors) {
@@ -450,21 +466,11 @@ run_anova <- function(data, options, ctx) {
                  res_col("est", T("Estimaci\u00f3n", "Estimate")), res_col("se", T("*ET*", "*SE*")), res_col("t", "*t*"),
                  res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p"),
                  res_col("ci", ci_title("ci"), "ci"))
-    items[[length(items) + 1]] <- result_table(tab, cols, title = T("Contrastes planificados", "Planned contrasts"),
+    return(list(result_table(tab, cols, title = T("Contrastes planificados", "Planned contrasts"),
       notes = c(if (options$contrast_type == "polynomial") T("Coeficientes polin\u00f3micos ortonormales.", "Orthonormal polynomial coefficients."),
-                T("Sobre las medias marginales estimadas; *p* sin corregir.", "On estimated marginal means; uncorrected *p*.")))
+                T("Sobre las medias marginales estimadas; *p* sin corregir.", "On estimated marginal means; uncorrected *p*.")))))
   }
-
-  # Post hoc ------------------------------------------------------------------------------
-  items <- c(items, anova_posthoc(options, m, d, frame, between, covariates, within, Y, level, ci_title, T, lang))
-
-  # Efectos simples ---------------------------------------------------------------------
-  items <- c(items, anova_simple_effects(options, m, level, ci_title, T, lang))
-
-  # Gráficos -------------------------------------------------------------------------------
-  items <- c(items, anova_plots(options, m, factors, level, resid, T, lang))
-
-  do.call(results, items)
+  list()
 }
 
 anova_sentence <- function(effect, F, df1, df2, p, s) {

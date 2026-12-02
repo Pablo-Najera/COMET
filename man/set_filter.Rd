@@ -4,7 +4,7 @@
 \alias{set_filter}
 \title{Filtra los casos}
 \usage{
-set_filter(ds, condition = NULL, active = TRUE)
+set_filter(ds, condition = NULL, active = TRUE, rows = NULL)
 }
 \arguments{
 \item{ds}{Conjunto de datos de COMET.}
@@ -13,6 +13,11 @@ set_filter(ds, condition = NULL, active = TRUE)
 quita el filtro.}
 
 \item{active}{Si el filtro se aplica.}
+
+\item{rows}{En lugar de `condition`, condiciones por filas, como en la
+ventana Filtrar: lista de `list(conn, var, op, value)`; `conn` ("and",
+"or" o "not") une cada fila con las anteriores, de arriba abajo; `op` es
+"==", "!=", ">", ">=", "<", "<=", "in", "na" o "not_na".}
 }
 \description{
 Los análisis usan solo los casos que cumplen la condición (los que dan

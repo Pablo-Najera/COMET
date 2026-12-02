@@ -41,6 +41,7 @@ Suggests:
     effectsize,
     EGAnet,
     emmeans,
+    heplots,
     irr,
     lmtest,
     nnet,

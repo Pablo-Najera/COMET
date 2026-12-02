@@ -23,9 +23,7 @@ catalog <- function() {
     # ANOVA (un único análisis para diseños entre grupos, de medidas repetidas,
     # mixtos y con covariables)
     analysis_anova(),
-    planned("manova", ttl("MANOVA", "MANOVA"), "anova", order = 2,
-            kw(c("multivariado", "varias variables dependientes", "pillai", "lambda de wilks", "hotelling", "roy", "m de box"),
-               c("multivariate", "several dependent variables", "pillai", "wilks' lambda", "hotelling", "roy", "box's m"))),
+    analysis_manova(),
 
     # Regresión
     analysis_correlation(),
