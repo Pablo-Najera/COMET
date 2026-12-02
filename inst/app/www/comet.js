@@ -740,21 +740,28 @@
 })();
 
 /* Indicador de "Calculando…" en la cabecera de cada análisis ------------------ */
+// Con el cálculo en segundo plano llega también el texto del botón Cancelar.
 (function () {
   'use strict';
-  var timers = {}, texts = {}, on = {};
+  var timers = {}, texts = {}, cancels = {}, on = {};
   function el(id) { return document.querySelector('.cm-busy[data-id="' + id + '"]'); }
   function show(id) {
     var e = el(id);
     if (!e) return;
     e.classList.add('is-busy');
     if (texts[id]) e.querySelector('.cm-busy-text').textContent = texts[id];
+    var b = e.querySelector('.cm-cancel');
+    if (b) {
+      if (cancels[id]) { b.textContent = cancels[id]; b.hidden = false; b.disabled = false; }
+      else b.hidden = true;
+    }
   }
   document.addEventListener('DOMContentLoaded', function () {
     Shiny.addCustomMessageHandler('cm-busy', function (msg) {
       var id = msg.id;
       if (msg.on) {
         texts[id] = msg.text;
+        cancels[id] = msg.cancel || null;
         if (on[id]) { show(id); return; }
         on[id] = true;
         // Solo si tarda: así no parpadea en los cálculos rápidos.
@@ -766,6 +773,19 @@
         if (e) e.classList.remove('is-busy');
       }
     });
+  });
+  document.addEventListener('click', function (ev) {
+    var c = ev.target.closest('.cm-cancel');
+    if (c) {
+      c.disabled = true;
+      Shiny.setInputValue('cm_cancel', { id: c.getAttribute('data-id'), t: Date.now() }, { priority: 'event' });
+      return;
+    }
+    var r = ev.target.closest('.cm-rerun');
+    if (r) {
+      r.disabled = true;
+      Shiny.setInputValue('cm_rerun', { id: r.getAttribute('data-id'), t: Date.now() }, { priority: 'event' });
+    }
   });
 })();
 

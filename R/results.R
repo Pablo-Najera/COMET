@@ -22,6 +22,14 @@ results <- function(..., save = NULL) {
   structure(list(items = items, save = save), class = "comet_results")
 }
 
+# Resultado de un cálculo cancelado: una nota; la aplicación añade el botón
+# para calcular de nuevo.
+cancelled_results <- function(lang = "es") {
+  r <- results(note(tr("results.cancelled", lang)))
+  r$cancelled <- TRUE
+  r
+}
+
 #' Título de sección dentro de los resultados
 #' @param text Texto (por idioma o clave de traducción).
 #' @export

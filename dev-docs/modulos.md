@@ -161,7 +161,30 @@ comet::run_analysis("descriptives", datos, list(vars = c("edad", "ansiedad_pre")
 La interfaz muestra este código si se activa *Opciones → Mostrar la sintaxis
 de R*.
 
-## 5. Convenciones
+## 5. Cálculo en segundo plano
+
+La aplicación calcula los análisis en un proceso de R aparte y persistente
+(`comet_worker()`, en `R/worker.R`, con callr), de modo que la interfaz no se
+bloquea y cada cálculo se puede cancelar (botón **Cancelar** en la cabecera
+del análisis; tras cancelar queda una nota con **Calcular de nuevo**).
+
+- Hay un proceso por sesión y, como mucho, un trabajo por análisis en la
+  cola. Si se vuelve a pedir un análisis que se está calculando, el cálculo
+  anterior se interrumpe y lo sustituye el nuevo.
+- La función `run` de un análisis se ejecuta en ese proceso: ha de depender
+  solo de sus argumentos (datos, opciones, idioma, ajustes), no del estado de
+  la sesión de Shiny. El resultado vuelve al proceso principal, que es quien
+  guarda las variables nuevas (`save`).
+- El avance de los métodos largos se comunica igual que antes, con
+  `make_progress()`; llega desde el proceso a la cabecera del análisis.
+- La cancelación interrumpe el código de R al momento. Las llamadas a C
+  actuales (`src/`) son cortas y se interrumpe entre ellas; una rutina en C
+  larga debería llamar a `R_CheckUserInterrupt()` de vez en cuando. Si un
+  cálculo no se detiene en 3 s, se cierra el proceso y se abre otro.
+- Con `options(comet.background = FALSE)` (así se hace en las pruebas) o si el
+  proceso no se puede iniciar, se calcula en el proceso principal.
+
+## 6. Convenciones
 
 - Los textos que ve el usuario siempre en los dos idiomas: lista
   `list(es = ..., en = ...)` o clave de `inst/i18n/*.yaml`.
