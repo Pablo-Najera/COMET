@@ -1,6 +1,6 @@
 # La aplicación con el cálculo en segundo plano
 
-test_that("la aplicación calcula en segundo plano, cancela y vuelve a calcular", {
+test_that("la aplicaci\u00f3n calcula en segundo plano, cancela y vuelve a calcular", {
   skip_on_cran()
   old <- options(comet.background = TRUE)
   on.exit(options(old), add = TRUE)

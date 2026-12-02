@@ -206,7 +206,6 @@ reg_solution <- function(x, loss, lay, n, npar = NULL, converged = TRUE) {
 # y principales libres. Se estima el AFE (lambda = 0, desde la solución con
 # menos penalización) y se rota con GPArotation desde esa solución.
 reg_target_solution <- function(x, loss, lay, n) {
-  if (!requireNamespace("GPArotation", quietly = TRUE)) return(NULL)
   fit <- reg_fit_one(x, loss, lay, lambda = 0)
   m <- reg_unpack(fit$x, lay)
   k <- lay$k

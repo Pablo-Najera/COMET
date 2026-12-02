@@ -531,3 +531,32 @@ textarea.cm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
 .cm-input-narrow { max-width: 110px; }
 /* Ítem en varias subescalas o factores */
 .cm-subscales .selectize-control.multi .selectize-input > div.item.cm-shared { background: #fff4d6; border-color: #e5c66a; }
+
+/* Calcular, transformar y filtrar ------------------------------------------------ */
+.cm-row-excluded .tabulator-cell:not(.cm-row-header) { color: #a5abb3; background: repeating-linear-gradient(135deg, #fafbfc, #fafbfc 6px, #f2f4f6 6px, #f2f4f6 12px); }
+.cm-col-derived { background: #f6f8fb; }
+.cm-derived-icon { font-size: .75em; color: #6b7a90; }
+.cm-tf .cm-tf-row { display: flex; gap: .75rem; flex-wrap: wrap; }
+.cm-tf .cm-tf-row > * { flex: 1 1 180px; }
+.cm-tf textarea { font-family: var(--bs-font-monospace, monospace); font-size: .9rem; }
+.cm-tf-section { margin: .5rem 0; }
+.cm-tf-section > summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-bottom: .35rem; }
+.cm-insert-list { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 9rem; overflow-y: auto; }
+.cm-insert { border: 1px solid #c8ccd2; background: #fff; border-radius: .25rem; padding: .05rem .45rem; font-size: .8rem; font-family: var(--bs-font-monospace, monospace); }
+.cm-insert:hover { background: #eef2f7; border-color: #9aa1aa; }
+.cm-tf-preview { margin: .4rem 0 .6rem; padding: .35rem .6rem; border-radius: .25rem; background: #eef6ee; color: #2d5a2d; font-size: .85rem; }
+.cm-tf-preview.is-error { background: #fbeaea; color: #8a1f1f; }
+.cm-tf-rules td { padding: 0 .3rem .3rem 0; vertical-align: middle; }
+.cm-tf-rules .form-group { margin-bottom: 0; }
+.cm-tf-rules input { width: 9rem; }
+.cm-tf-arrow { color: #6b7280; }
+.cm-derived { border: 1px solid #d6dde8; background: #f6f8fb; border-radius: .35rem; padding: .5rem .6rem; margin-bottom: .8rem; }
+.cm-derived.is-error { border-color: #e2a8a8; background: #fdf3f3; }
+.cm-derived-head { font-weight: 600; font-size: .85rem; margin-bottom: .25rem; }
+.cm-derived-head .bi { margin-right: .3rem; }
+.cm-derived code { display: block; white-space: pre-wrap; word-break: break-word; font-size: .82rem; margin-bottom: .3rem; }
+.cm-derived-error { color: #8a1f1f; font-size: .82rem; margin-bottom: .3rem; }
+.cm-derived-actions { display: flex; gap: .4rem; align-items: center; margin-top: .3rem; }
+.cm-status-filter { border: 0; background: transparent; padding: 0 .3rem; color: inherit; font: inherit; }
+.cm-status-filter.is-on { color: #9a5b00; font-weight: 600; }
+.cm-rbtn.is-on { color: #9a5b00; }

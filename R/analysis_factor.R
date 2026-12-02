@@ -260,9 +260,6 @@ run_factor <- function(data, options, ctx) {
   T <- function(es, en) if (lang == "es") es else en
   fnum <- function(x, d = s$decimals, lead = TRUE) format_number(x, d, lang, leading_zero = lead)
   model <- options$model
-  if (model != "reg" && !requireNamespace("lavaan", quietly = TRUE))
-    return(results(error_message(T("El an\u00e1lisis factorial necesita el paquete lavaan: install.packages(\"lavaan\").",
-                                   "Factor analysis needs the lavaan package: install.packages(\"lavaan\")."))))
   items <- options$items
   if (length(items) < 3) return(results(error_message(T("Elige al menos tres \u00edtems.", "Choose at least three items."))))
   ds <- ctx$dataset
@@ -523,9 +520,6 @@ run_factor <- function(data, options, ctx) {
                                   "WLS with the full weight matrix is not available in the regularized model: DWLS is used."))
     Gamma <- NULL
     if (categorical && family != "ML") {
-      if (!requireNamespace("lavaan", quietly = TRUE))
-        return(results(error_message(T("Con \u00edtems ordinales, ULS y DWLS necesitan el paquete lavaan (correlaciones polic\u00f3ricas).",
-                                       "With ordinal items, ULS and DWLS need the lavaan package (polychoric correlations)."))))
       os <- tryCatch(cached("regpoly", Xf, reg_ordinal_stats(Xf)), error = function(e) e)
       if (inherits(os, "error")) return(lav_error(os))
       R <- os$R; Gamma <- os$Gamma
