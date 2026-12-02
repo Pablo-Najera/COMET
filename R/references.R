@@ -146,6 +146,16 @@ ref_db <- function() c(
   satorra1994 = "Satorra, A., & Bentler, P. M. (1994). Corrections to test statistics and standard errors in covariance structure analysis. In A. von Eye & C. C. Clogg (Eds.), *Latent variables analysis: Applications for developmental research* (pp. 399\u2013419). Sage.",
   asparouhov2010 = "Asparouhov, T., & Muth\u00e9n, B. (2010). *Simple second order chi-square correction* [Technical appendix]. Muth\u00e9n & Muth\u00e9n.",
   najera2025 = "N\u00e1jera, P., Abad, F. J., & Sorrel, M. A. (2025). Is exploratory factor analysis always to be preferred? A systematic comparison of factor analytic techniques throughout the confirmatory\u2013exploratory continuum. *Psychological Methods, 30*(1), 16\u201339. https://doi.org/10.1037/met0000579",
+  pillai1955 = "Pillai, K. C. S. (1955). Some new test criteria in multivariate analysis. *The Annals of Mathematical Statistics, 26*(1), 117\u2013121.",
+  wilks1932 = "Wilks, S. S. (1932). Certain generalizations in the analysis of variance. *Biometrika, 24*(3/4), 471\u2013494.",
+  rao1951 = "Rao, C. R. (1951). An asymptotic expansion of the distribution of Wilks' criterion. *Bulletin of the International Statistical Institute, 33*(2), 177\u2013180.",
+  lawley1938 = "Lawley, D. N. (1938). A generalization of Fisher's z test. *Biometrika, 30*(1/2), 180\u2013187.",
+  hotelling1951 = "Hotelling, H. (1951). A generalized T test and measure of multivariate dispersion. In J. Neyman (Ed.), *Proceedings of the Second Berkeley Symposium on Mathematical Statistics and Probability* (pp. 23\u201341). University of California Press.",
+  roy1953 = "Roy, S. N. (1953). On a heuristic method of test construction and its use in multivariate analysis. *The Annals of Mathematical Statistics, 24*(2), 220\u2013238.",
+  hotelling1931 = "Hotelling, H. (1931). The generalization of Student's ratio. *The Annals of Mathematical Statistics, 2*(3), 360\u2013378.",
+  box1949 = "Box, G. E. P. (1949). A general distribution theory for a class of likelihood criteria. *Biometrika, 36*(3/4), 317\u2013346.",
+  bartlett1954 = "Bartlett, M. S. (1954). A note on the multiplying factors for various \u03c7\u00b2 approximations. *Journal of the Royal Statistical Society: Series B, 16*(2), 296\u2013298.",
+  tabachnick2019 = "Tabachnick, B. G., & Fidell, L. S. (2019). *Using multivariate statistics* (7th ed.). Pearson.",
   delatorre2016 = "de la Torre, J., & Chiu, C.-Y. (2016). A general method of empirical Q-matrix validation. *Psychometrika, 81*(2), 253\u2013273."
 )
 
@@ -178,6 +188,29 @@ analysis_references <- function(id, o) {
       add(on("es_g"), "hedges1981")
       add(on("es_rb") && on("mann_whitney", "wilcoxon", "sign"), "kerby2014")
       add(on("es_ci") && on("es_d", "es_g"), "steiger2004")
+    },
+    manova = {
+      add(TRUE, "tabachnick2019")
+      add(on("mv_pillai"), "pillai1955")
+      add(on("mv_wilks"), c("wilks1932", "rao1951"))
+      add(on("mv_hotelling"), c("lawley1938", "hotelling1951"))
+      add(on("mv_roy"), "roy1953")
+      add(on("box_m"), "box1949")
+      add(on("levene"), if (identical(o$levene_center, "median")) c("levene1960", "brown1974a") else "levene1960")
+      add(on("mardia"), "mardia1970")
+      add(on("normality"), "shapiro1965")
+      add(on("dv_corr"), "bartlett1954")
+      add(on("univariate") && identical(o$univariate_sph, "gg") && nzchar(o$within %||% ""), "greenhouse1959")
+      add(on("univariate") && identical(o$univariate_sph, "hf") && nzchar(o$within %||% ""), c("huynh1976", "lecoutre1991"))
+      add(on("univariate") && identical(o$univariate_adjust, "holm"), "holm1979")
+      add(on("es_omegap"), "olejnik2003")
+      add(on("es_ci"), "steiger2004")
+      ph <- length(o$posthoc_terms) > 0
+      add(ph && on("ph_multivariate"), "hotelling1931")
+      add(ph && on("ph_tukey"), c("tukey1949", "kramer1956"))
+      add(ph && (on("ph_holm") || identical(o$ph_mv_adjust, "holm")), "holm1979")
+      add(ph && on("ph_scheffe"), "scheffe1953")
+      add(ph && on("ph_games"), "games1976")
     },
     anova = {
       add(on("normality"), "shapiro1965")

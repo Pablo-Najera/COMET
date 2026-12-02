@@ -13,7 +13,7 @@ test_that("la aplicaci\u00f3n se construye y responde a los flujos b\u00e1sicos"
       expect_equal(active$analysis, "a1")
 
       # Un análisis previsto no se abre.
-      session$setInputs(new_analysis = list(id = "manova", nonce = 2))
+      session$setInputs(new_analysis = list(id = "irt_models", nonce = 2))
       expect_length(ids$analysis, 1)
 
       # Edición de una celda y de una variable.

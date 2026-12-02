@@ -539,6 +539,14 @@
     tip = document.createElement('div');
     tip.className = 'cm-tooltip';
     tip.textContent = el.getAttribute('data-tip');
+    // Ejemplo opcional, en una línea aparte con letra de código.
+    var ex = el.getAttribute('data-tip-example');
+    if (ex) {
+      var code = document.createElement('div');
+      code.className = 'cm-tooltip-example';
+      code.textContent = ex;
+      tip.appendChild(code);
+    }
     document.body.appendChild(tip);
     var r = el.getBoundingClientRect();
     var w = tip.offsetWidth, h = tip.offsetHeight;
@@ -549,11 +557,11 @@
   }
   function hide() { if (tip) { tip.remove(); tip = null; } }
   document.addEventListener('mouseover', function (ev) {
-    var el = ev.target.closest && ev.target.closest('.cm-help-tip');
+    var el = ev.target.closest && ev.target.closest('.cm-help-tip, [data-tip]');
     if (el) show(el);
   });
   document.addEventListener('mouseout', function (ev) {
-    var el = ev.target.closest && ev.target.closest('.cm-help-tip');
+    var el = ev.target.closest && ev.target.closest('.cm-help-tip, [data-tip]');
     if (el && !el.contains(ev.relatedTarget)) hide();
   });
   document.addEventListener('focusin', function (ev) {
@@ -786,6 +794,18 @@
       r.disabled = true;
       Shiny.setInputValue('cm_rerun', { id: r.getAttribute('data-id'), t: Date.now() }, { priority: 'event' });
     }
+    var u = ev.target.closest('.cm-update');
+    if (u) Shiny.setInputValue('cm_update', { id: u.getAttribute('data-id'), t: Date.now() }, { priority: 'event' });
+  });
+  // Resultados pendientes de actualizar (actualización automática desactivada).
+  document.addEventListener('DOMContentLoaded', function () {
+    Shiny.addCustomMessageHandler('cm-stale', function (msg) {
+      document.querySelectorAll('.cm-result[data-id="' + msg.id + '"]').forEach(function (el) {
+        el.classList.toggle('is-stale', !!msg.on);
+        var b = el.querySelector('.cm-update');
+        if (b) b.hidden = !msg.on;
+      });
+    });
   });
 })();
 
@@ -845,5 +865,29 @@
     }
     var r = ev.target.closest('.cm-tf-remove-rule');
     if (r) Shiny.setInputValue('tf_remove_rule', { id: r.getAttribute('data-rule'), t: Date.now() }, { priority: 'event' });
+    var f = ev.target.closest('.cm-frow-remove');
+    if (f) Shiny.setInputValue('tf_remove_frow', { id: f.getAttribute('data-row'), t: Date.now() }, { priority: 'event' });
+  });
+
+  // Filas del filtro: etiquetas de valores de la variable elegida y, con
+  // "es un valor perdido", sin caja de valor.
+  function refreshRow(row) {
+    if (!row) return;
+    var box = row.closest('.cm-tf');
+    var hints = {};
+    try { hints = JSON.parse(box.getAttribute('data-hints') || '{}'); } catch (e) { hints = {}; }
+    var v = row.querySelector('.cm-frow-var'), op = row.querySelector('.cm-frow-op');
+    var val = row.querySelector('.cm-frow-value'), hint = row.querySelector('.cm-frow-hint');
+    var noValue = op && (op.value === 'na' || op.value === 'not_na');
+    if (val) { val.disabled = noValue; val.classList.toggle('is-disabled', noValue); }
+    if (hint) hint.textContent = (!noValue && v && hints[v.value]) ? hints[v.value] : '';
+  }
+  document.addEventListener('change', function (ev) {
+    if (ev.target.closest && (ev.target.closest('.cm-frow-var') || ev.target.closest('.cm-frow-op')))
+      refreshRow(ev.target.closest('.cm-frow'));
+  });
+  $(document).on('shiny:value', function (ev) {
+    if (ev.name !== 'tf_frows') return;
+    setTimeout(function () { document.querySelectorAll('.cm-frow').forEach(refreshRow); }, 0);
   });
 })();

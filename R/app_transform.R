@@ -22,7 +22,20 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
   insert_buttons <- function(target, items, class = "") {
     htmltools::tags$div(class = paste("cm-insert-list", class), lapply(names(items), function(lbl)
       htmltools::tags$button(type = "button", class = "cm-insert", `data-target` = target,
-                             `data-insert` = items[[lbl]], title = items[[lbl]], lbl)))
+                             `data-insert` = items[[lbl]], lbl)))
+  }
+  # Funciones de la ventana Calcular, por grupos, con su descripción y un
+  # ejemplo al pasar el ratón.
+  function_buttons <- function(target) {
+    cat <- formula_catalog()
+    htmltools::tagList(lapply(names(cat), function(g) htmltools::tags$div(
+      class = "cm-fn-group",
+      htmltools::tags$div(class = "cm-fn-group-title", L(paste0("formula_fn.group_", g))),
+      htmltools::tags$div(class = "cm-insert-list", lapply(cat[[g]], function(f)
+        htmltools::tags$button(type = "button", class = "cm-insert", `data-target` = target, `data-insert` = f$insert,
+                               `data-tip` = L(paste0("formula_fn.", f$key)),
+                               `data-tip-example` = paste0(L("formula_fn.example"), ": ", f$example), f$label)))
+    )))
   }
   var_buttons <- function(ds, target) {
     v <- names(ds$vars)
@@ -47,7 +60,11 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
     paste(c(parts, paste0(L("transform.missing_count"), ": ", sum(is.na(x)))), collapse = " \u00b7 ")
   }
   notify_error <- function(e) shiny::showNotification(conditionMessage(e), type = "error", duration = 6)
-  name_error <- function(e) shiny::showNotification(L("variable.name_error"), type = "error")
+  name_error <- function(e) {
+    taken <- e$data$names
+    shiny::showNotification(if (length(taken)) L("transform.names_taken", names = paste(taken, collapse = ", "))
+                            else L("variable.name_error"), type = "error", duration = 6)
+  }
 
   # Calcular ------------------------------------------------------------------------------------
   open_compute <- function(edit = NULL) {
@@ -55,10 +72,6 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
     if (is.null(ds)) return()
     tf$edit <- edit
     v <- if (!is.null(edit)) ds$vars[[edit]]
-    functions <- list("row_mean( )" = "row_mean(", "row_sum( )" = "row_sum(", "row_n( )" = "row_n(",
-                      "min = " = ", min = ", "mean( )" = "mean(", "sd( )" = "sd(", "z( )" = "z(", "center( )" = "center(",
-                      "log( )" = "log(", "sqrt( )" = "sqrt(", "abs( )" = "abs(", "round( )" = "round(",
-                      "ifelse( )" = "ifelse(", "is.na( )" = "is.na(", "==" = " == ", "&" = " & ", "|" = " | ")
     shiny::showModal(shiny::modalDialog(
       title = htmltools::tagList(htmltools::tags$i(class = "bi bi-calculator"), " ",
                                  if (is.null(edit)) L("transform.compute_title") else L("transform.compute_edit", var = edit)),
@@ -78,7 +91,7 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
         htmltools::tags$details(class = "cm-tf-section", open = NA,
           htmltools::tags$summary(L("transform.variables")), var_buttons(ds, "tf_formula")),
         htmltools::tags$details(class = "cm-tf-section",
-          htmltools::tags$summary(L("transform.functions")), insert_buttons("tf_formula", functions),
+          htmltools::tags$summary(L("transform.functions")), function_buttons("tf_formula"),
           htmltools::tags$div(class = "cm-help", L("transform.functions_help"))),
         htmltools::tags$details(class = "cm-tf-section",
           htmltools::tags$summary(L("transform.scale_title")),
@@ -149,6 +162,19 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
     })
   }
 
+  # Con una variable de origen, el nombre de la nueva; con varias, un sufijo
+  # común (pro1_r, pro2_r...).
+  name_or_suffix <- function(source, name_id, suffix_id, suffix) {
+    many <- sprintf("input.%s && input.%s.length > 1", source, source)
+    htmltools::tags$div(
+      shiny::conditionalPanel(sprintf("!(%s)", many), shiny::textInput(name_id, L("transform.name"), width = "100%")),
+      shiny::conditionalPanel(many, shiny::textInput(suffix_id, L("transform.suffix"), value = suffix, width = "100%")))
+  }
+  # Nombre o sufijo, según cuántas variables de origen haya.
+  target_args <- function(sources, name_id, suffix_id) {
+    if (length(sources) > 1) list(suffix = input[[suffix_id]] %||% "") else list(name = input[[name_id]] %||% "")
+  }
+
   open_transform <- function(kind = "recode", edit = NULL) {
     ds <- dataset()
     if (is.null(ds)) return()
@@ -174,8 +200,8 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
         shiny::conditionalPanel(
           "input.tf_kind == 'recode'",
           htmltools::tags$div(class = "cm-tf-row",
-            shiny::selectInput("tf_source", L("transform.source"), choices = all_vars,
-                               selected = s$source %||% character(0), width = "100%")),
+            shiny::selectizeInput("tf_source", L("transform.sources"), choices = all_vars, multiple = is.null(edit),
+                                  selected = s$source %||% character(0), width = "100%")),
           htmltools::tags$label(class = "control-label", L("transform.rules")),
           shiny::uiOutput("tf_rules"),
           shiny::actionButton("tf_add_rule", htmltools::tagList(htmltools::tags$i(class = "bi bi-plus-lg"), " ", L("transform.add_rule")),
@@ -192,7 +218,7 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
             choices = stats::setNames(c("new", "same"), c(L("transform.dest_new"), L("transform.dest_same")))),
           shiny::conditionalPanel("input.tf_dest != 'same'",
             htmltools::tags$div(class = "cm-tf-row",
-              if (is.null(edit)) shiny::textInput("tf_recode_name", L("transform.name"), width = "100%"),
+              if (is.null(edit)) name_or_suffix("tf_source", "tf_recode_name", "tf_recode_suffix", "_r"),
               shiny::selectInput("tf_recode_measure", L("variable.measure"), choices = measure_choices(),
                                  selected = if (is.null(v)) "auto" else v$measure, width = "100%"))),
           shiny::uiOutput("tf_recode_preview")
@@ -217,8 +243,9 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
         shiny::conditionalPanel(
           "input.tf_kind == 'cut'",
           htmltools::tags$div(class = "cm-tf-row",
-            shiny::selectInput("tf_cut_source", L("transform.source"), choices = nums, selected = s$source %||% character(0), width = "100%"),
-            if (is.null(edit)) shiny::textInput("tf_cut_name", L("transform.name"), width = "100%")),
+            shiny::selectizeInput("tf_cut_source", L("transform.sources"), choices = nums, multiple = is.null(edit),
+                                  selected = s$source %||% character(0), width = "100%"),
+            if (is.null(edit)) name_or_suffix("tf_cut_source", "tf_cut_name", "tf_cut_suffix", "_g")),
           shiny::radioButtons("tf_cut_method", L("transform.cut_method"), inline = TRUE,
                               selected = if (!is.null(s$groups)) "groups" else "breaks",
                               choices = stats::setNames(c("breaks", "groups"), c(L("transform.cut_breaks"), L("transform.cut_groups")))),
@@ -270,13 +297,13 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
     ds <- dataset()
     rules_rev()
     src <- input$tf_source
-    if (is.null(ds) || is.null(src) || !src %in% names(ds$vars)) return(NULL)
+    if (is.null(ds) || !length(src) || !all(src %in% names(ds$vars))) return(NULL)
     # Dependencias de las reglas (los cuadros de cada fila).
     for (r in tf$rules) { input[[paste0("tf_old_", r$id)]]; input[[paste0("tf_new_", r$id)]] }
     rules <- current_rules()
-    r <- tryCatch(recode_values(ds, src, rules, otherwise_value()), error = function(e) e)
+    r <- tryCatch(recode_values(ds, src[1], rules, otherwise_value()), error = function(e) e)
     if (inherits(r, "error")) return(preview_box(FALSE, conditionMessage(r)))
-    preview_box(TRUE, paste0(L("transform.result"), ": ", counts_text(r)))
+    preview_box(TRUE, paste0(L("transform.result"), if (length(src) > 1) paste0(" (", src[1], ")"), ": ", counts_text(r)))
   })
 
   shiny::observeEvent(input$tf_rev_items, {
@@ -305,12 +332,13 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
   output$tf_cut_preview <- shiny::renderUI({
     ds <- dataset()
     src <- input$tf_cut_source
-    if (is.null(ds) || is.null(src) || !src %in% names(ds$vars)) return(NULL)
+    if (is.null(ds) || !length(src) || !all(src %in% names(ds$vars))) return(NULL)
     a <- cut_args()
     if (!is.null(a$breaks) && !length(a$breaks)) return(NULL)
-    r <- tryCatch(cut_values(ds, src, a$breaks, a$groups, lang = shiny::isolate(lang())), error = function(e) e)
+    r <- tryCatch(cut_values(ds, src[1], a$breaks, a$groups, lang = shiny::isolate(lang())), error = function(e) e)
     if (inherits(r, "error")) return(preview_box(FALSE, conditionMessage(r)))
-    preview_box(TRUE, paste0(L("transform.result"), ": ", counts_text(r$values, r$labels)))
+    preview_box(TRUE, paste0(L("transform.result"), if (length(src) > 1) paste0(" (", src[1], ")"), ": ",
+                             counts_text(r$values, r$labels)))
   })
 
   shiny::observeEvent(input$tf_transform_ok, {
@@ -330,7 +358,8 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
         } else if (identical(input$tf_dest, "same")) {
           recode_variable(ds, input$tf_source, rules, otherwise_value())
         } else {
-          recode_variable(ds, input$tf_source, rules, otherwise_value(), name = input$tf_recode_name, measure = measure)
+          do.call(recode_variable, c(list(ds = ds, variable = input$tf_source, rules = rules, otherwise = otherwise_value(),
+                                          measure = measure), target_args(input$tf_source, "tf_recode_name", "tf_recode_suffix")))
         }
       },
       reverse = {
@@ -350,7 +379,8 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
         if (!is.null(edit)) {
           define_derived(ds, edit, c(list(type = "cut", source = input$tf_cut_source), a, list(lang = lang)), measure = "ordinal")
         } else {
-          do.call(cut_variable, c(list(ds = ds, variable = input$tf_cut_source, name = input$tf_cut_name, lang = lang), a))
+          do.call(cut_variable, c(list(ds = ds, variable = input$tf_cut_source, lang = lang), a,
+                                  target_args(input$tf_cut_source, "tf_cut_name", "tf_cut_suffix")))
         }
       }),
       comet_bad_name = name_error, comet_bad_formula = notify_error, comet_no_variable = notify_error)
@@ -362,25 +392,64 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
   })
 
   # Filtrar ---------------------------------------------------------------------------------------
+  # Filas del filtro: list(id, conn, var, op, value).
+  frows_rev <- shiny::reactiveVal(0)
+  tf$frows <- list()
+  new_frow <- function(r = list()) {
+    tf$next_rule <- tf$next_rule + 1L
+    list(id = tf$next_rule, conn = r$conn %||% "and", var = r$var %||% "", op = r$op %||% "==", value = r$value %||% "")
+  }
+  sync_frows <- function() {
+    tf$frows <- lapply(tf$frows, function(r) {
+      for (f in c("conn", "var", "op", "value")) {
+        x <- input[[paste0("tf_f", f, "_", r$id)]]
+        if (!is.null(x)) r[[f]] <- x
+      }
+      r
+    })
+  }
+  current_frows <- function() {
+    sync_frows()
+    lapply(tf$frows, function(r) r[c("conn", "var", "op", "value")])
+  }
+  filter_ops <- function() stats::setNames(c("==", "!=", ">", ">=", "<", "<=", "in", "na", "not_na"),
+    vapply(c("eq", "ne", "gt", "ge", "lt", "le", "in", "na", "not_na"), function(k) L(paste0("filter.op_", k)), ""))
+  # Etiquetas de valores de cada variable, para la ayuda bajo cada fila.
+  value_hints <- function(ds) {
+    h <- lapply(ds$vars, function(v) if (nrow(v$values)) paste(paste(v$values$value, "=", v$values$label), collapse = " \u00b7 ") else "")
+    jsonlite::toJSON(h[nzchar(unlist(h))], auto_unbox = TRUE)
+  }
+
   open_filter <- function() {
     ds <- dataset()
     if (is.null(ds)) return()
     f <- ds$filter
     ops <- list("==" = " == ", "!=" = " != ", ">" = " > ", ">=" = " >= ", "<" = " < ", "<=" = " <= ",
                 "&" = " & ", "|" = " | ", "!" = "!", "%in% c( )" = " %in% c(", "is.na( )" = "is.na(", "( )" = "(")
+    mode <- if (!is.null(f) && is.null(f$rows)) "text" else "builder"
+    tf$frows <- if (!is.null(f$rows)) lapply(f$rows, new_frow) else list(new_frow())
+    frows_rev(frows_rev() + 1)
     shiny::showModal(shiny::modalDialog(
       title = htmltools::tagList(htmltools::tags$i(class = "bi bi-funnel"), " ", L("filter.title")),
       size = "l", easyClose = FALSE,
       htmltools::tags$div(
-        class = "cm-tf",
-        shiny::textAreaInput("tf_condition", L("filter.condition"), rows = 2, width = "100%",
-                             value = if (is.null(f)) "" else f$condition, placeholder = "edad >= 18 & sexo == 1"),
-        htmltools::tags$div(class = "cm-help", L("filter.help")),
+        class = "cm-tf", `data-hints` = value_hints(ds),
+        shiny::radioButtons("tf_filter_mode", NULL, inline = TRUE, selected = mode,
+                            choices = stats::setNames(c("builder", "text"), c(L("filter.mode_builder"), L("filter.mode_text")))),
+        shiny::conditionalPanel("input.tf_filter_mode == 'builder'",
+          shiny::uiOutput("tf_frows"),
+          shiny::actionButton("tf_add_frow", htmltools::tagList(htmltools::tags$i(class = "bi bi-plus-lg"), " ", L("filter.add_row")),
+                              class = "btn-sm btn-outline-secondary"),
+          htmltools::tags$div(class = "cm-help", L("filter.builder_help"))),
+        shiny::conditionalPanel("input.tf_filter_mode == 'text'",
+          shiny::textAreaInput("tf_condition", L("filter.condition"), rows = 2, width = "100%",
+                               value = if (is.null(f)) "" else f$condition, placeholder = "edad >= 18 & sexo == 1"),
+          htmltools::tags$div(class = "cm-help", L("filter.help")),
+          htmltools::tags$details(class = "cm-tf-section", open = NA,
+            htmltools::tags$summary(L("transform.variables")), var_buttons(ds, "tf_condition")),
+          htmltools::tags$details(class = "cm-tf-section", open = NA,
+            htmltools::tags$summary(L("filter.operators")), insert_buttons("tf_condition", ops))),
         shiny::uiOutput("tf_filter_preview"),
-        htmltools::tags$details(class = "cm-tf-section", open = NA,
-          htmltools::tags$summary(L("transform.variables")), var_buttons(ds, "tf_condition")),
-        htmltools::tags$details(class = "cm-tf-section", open = NA,
-          htmltools::tags$summary(L("filter.operators")), insert_buttons("tf_condition", ops)),
         shiny::checkboxInput("tf_filter_active", L("filter.active"), value = is.null(f) || isTRUE(f$active))
       ),
       footer = htmltools::tagList(
@@ -389,19 +458,71 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
         shiny::actionButton("tf_filter_ok", L("filter.apply"), class = "btn-primary"))
     ))
   }
+  output$tf_frows <- shiny::renderUI({
+    frows_rev()
+    ds <- shiny::isolate(dataset())
+    if (is.null(ds)) return(NULL)
+    vars <- c(stats::setNames("", L("filter.choose_var")), stats::setNames(names(ds$vars), names(ds$vars)))
+    conns <- stats::setNames(c("and", "or", "not"), c("AND", "OR", "NOT"))
+    htmltools::tags$div(class = "cm-frows", lapply(seq_along(tf$frows), function(i) {
+      r <- tf$frows[[i]]
+      id <- function(f) paste0("tf_f", f, "_", r$id)
+      sel <- function(f, choices, value, cls) htmltools::tags$select(
+        id = id(f), class = paste("form-select form-select-sm", cls),
+        lapply(seq_along(choices), function(j) htmltools::tags$option(value = choices[[j]], selected = if (identical(choices[[j]], value)) NA,
+                                                                       names(choices)[j])))
+      htmltools::tags$div(
+        class = "cm-frow", `data-row` = r$id,
+        if (i == 1) htmltools::tags$span(class = "cm-frow-conn cm-frow-first", "") else sel("conn", conns, r$conn, "cm-frow-conn"),
+        sel("var", vars, r$var, "cm-frow-var"),
+        sel("op", filter_ops(), r$op, "cm-frow-op"),
+        htmltools::tags$input(id = id("value"), type = "text", class = "form-control form-control-sm cm-frow-value",
+                              value = r$value, placeholder = L("filter.value")),
+        htmltools::tags$button(type = "button", class = "cm-mini cm-frow-remove", `data-row` = r$id, title = L("variable.remove"),
+                               htmltools::tags$i(class = "bi bi-x-lg")),
+        htmltools::tags$div(class = "cm-frow-hint", `data-row` = r$id)
+      )
+    }))
+  })
+  shiny::observeEvent(input$tf_add_frow, {
+    sync_frows()
+    tf$frows[[length(tf$frows) + 1]] <- new_frow()
+    frows_rev(frows_rev() + 1)
+  })
+  shiny::observeEvent(input$tf_remove_frow, {
+    sync_frows()
+    id <- as.integer(input$tf_remove_frow$id)
+    tf$frows <- Filter(function(r) r$id != id, tf$frows)
+    if (!length(tf$frows)) tf$frows <- list(new_frow())
+    frows_rev(frows_rev() + 1)
+  })
+  # Condición de la ventana: la de las filas o la escrita.
+  filter_input <- function(ds) {
+    if (identical(input$tf_filter_mode, "text")) list(condition = input$tf_condition)
+    else list(rows = current_frows())
+  }
   output$tf_filter_preview <- shiny::renderUI({
     ds <- dataset()
-    cond <- input$tf_condition
-    if (is.null(ds) || is.null(cond) || !nzchar(trimws(cond))) return(NULL)
-    r <- tryCatch(filter_rows(set_filter(ds, cond)), error = function(e) e)
+    frows_rev()
+    for (r in tf$frows) for (f in c("conn", "var", "op", "value")) input[[paste0("tf_f", f, "_", r$id)]]
+    input$tf_condition; input$tf_filter_mode
+    if (is.null(ds)) return(NULL)
+    a <- filter_input(ds)
+    if (!is.null(a$rows) && !any(vapply(a$rows, function(r) nzchar(r$var %||% ""), TRUE))) return(NULL)
+    if (is.null(a$rows) && (is.null(a$condition) || !nzchar(trimws(a$condition)))) return(NULL)
+    f <- tryCatch(do.call(set_filter, c(list(ds = ds), a)), error = function(e) e)
+    if (inherits(f, "error")) return(preview_box(FALSE, conditionMessage(f)))
+    r <- tryCatch(filter_rows(f), error = function(e) e)
     if (inherits(r, "error")) return(preview_box(FALSE, conditionMessage(r)))
-    preview_box(TRUE, L("filter.preview", n = sum(r), total = length(r)))
+    htmltools::tagList(
+      if (!is.null(a$rows)) htmltools::tags$div(class = "cm-filter-code", htmltools::tags$code(f$filter$condition)),
+      preview_box(TRUE, L("filter.preview", n = sum(r), total = length(r))))
   })
   shiny::observeEvent(input$tf_filter_ok, {
     ds <- dataset()
     shiny::req(ds)
-    new <- tryCatch(set_filter(ds, input$tf_condition, active = isTRUE(input$tf_filter_active)),
-                    comet_bad_formula = notify_error)
+    new <- tryCatch(do.call(set_filter, c(list(ds = ds, active = isTRUE(input$tf_filter_active)), filter_input(ds))),
+                    comet_bad_formula = notify_error, comet_no_variable = notify_error)
     if (!inherits(new, "comet_dataset")) return()
     shiny::removeModal()
     apply_ds(new)
@@ -414,6 +535,7 @@ transform_server <- function(input, output, session, dataset, apply_ds, L, selec
   })
 
   list(
+    state = tf,
     compute = function(edit = NULL) open_compute(edit),
     transform = function(kind = "recode", edit = NULL) open_transform(kind, edit),
     filter = open_filter,

@@ -23,9 +23,7 @@ catalog <- function() {
     # ANOVA (un único análisis para diseños entre grupos, de medidas repetidas,
     # mixtos y con covariables)
     analysis_anova(),
-    planned("manova", ttl("MANOVA", "MANOVA"), "anova", order = 2,
-            kw(c("multivariado", "varias variables dependientes", "pillai", "lambda de wilks", "hotelling", "roy", "m de box"),
-               c("multivariate", "several dependent variables", "pillai", "wilks' lambda", "hotelling", "roy", "box's m"))),
+    analysis_manova(),
 
     # Regresión
     analysis_correlation(),
@@ -50,6 +48,33 @@ catalog <- function() {
                  "efecto indirecto", "variables latentes", "modelo de medida", "modelo estructural", "lavaan", "bootstrap"),
                c("sem", "structural equation", "path analysis", "mediation", "moderation", "indirect effect",
                  "latent variables", "measurement model", "structural model", "lavaan", "bootstrap"))),
+
+    # Teoría de respuesta al ítem (módulo previsto)
+    planned("irt_models", ttl("Modelos de TRI", "IRT models"), "irt", order = 1,
+            kw(c("teoria de respuesta al item", "tri", "rasch", "1pl", "2pl", "3pl", "4pl", "respuesta graduada", "samejima",
+                 "credito parcial", "escalas de calificacion", "modelo nominal", "multidimensional", "curva caracteristica",
+                 "funcion de informacion", "theta", "ajuste de items", "mirt"),
+               c("item response theory", "irt", "rasch", "1pl", "2pl", "3pl", "4pl", "graded response", "samejima",
+                 "partial credit", "rating scale", "nominal model", "multidimensional", "item characteristic curve",
+                 "information function", "theta", "item fit", "mirt"))),
+    planned("irt_dif", ttl("Funcionamiento diferencial de los \u00edtems (DIF)", "Differential item functioning (DIF)"), "irt",
+            order = 2, kw(c("dif", "sesgo", "invarianza", "mantel-haenszel", "lord", "raju"),
+                          c("dif", "bias", "invariance", "mantel-haenszel", "lord", "raju"))),
+    planned("irt_linking", ttl("Equiparaci\u00f3n", "Linking and equating"), "irt", order = 3,
+            kw(c("equiparacion", "anclaje", "formas paralelas"), c("equating", "linking", "anchor items", "parallel forms"))),
+    planned("irt_cat", ttl("Tests adaptativos (simulaci\u00f3n)", "Computerized adaptive testing (simulation)"), "irt", order = 4,
+            kw(c("tai", "cat", "test adaptativo informatizado", "banco de items"), c("cat", "adaptive testing", "item bank"))),
+
+    # Modelos de diagnóstico cognitivo (módulo previsto)
+    planned("cdm_models", ttl("Modelos de diagn\u00f3stico cognitivo", "Cognitive diagnosis models"), "cdm", order = 1,
+            kw(c("cdm", "diagnostico cognitivo", "dina", "dino", "g-dina", "lcdm", "matriz q", "atributos", "perfiles",
+                 "clases latentes"),
+               c("cdm", "cognitive diagnosis", "dina", "dino", "g-dina", "lcdm", "q-matrix", "attributes", "profiles",
+                 "latent classes"))),
+    planned("cdm_q", ttl("Validaci\u00f3n de la matriz Q", "Q-matrix validation"), "cdm", order = 2,
+            kw(c("matriz q", "validacion empirica", "especificacion"), c("q-matrix", "empirical validation", "specification"))),
+    planned("cdm_dif", ttl("DIF en modelos de diagn\u00f3stico cognitivo", "DIF in cognitive diagnosis models"), "cdm", order = 3,
+            kw(c("dif", "sesgo", "invarianza"), c("dif", "bias", "invariance"))),
 
     # Visualización: distribución
     planned("viz_hist", ttl("Histograma", "Histogram"), "distribution", area = "visual", order = 1,

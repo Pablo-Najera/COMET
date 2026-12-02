@@ -288,7 +288,10 @@ rename_variable <- function(ds, variable, new_name) {
     else if (identical(d$source, variable)) d$source <- new_name
     ds$vars[[v]]$derive <- d
   }
-  if (!is.null(ds$filter)) ds$filter$condition <- rename_in_formula(ds$filter$condition, variable, new_name)
+  if (!is.null(ds$filter)) {
+    ds$filter$condition <- rename_in_formula(ds$filter$condition, variable, new_name)
+    ds$filter$rows <- lapply(ds$filter$rows, function(r) { if (identical(r$var, variable)) r$var <- new_name; r })
+  }
   ds
 }
 

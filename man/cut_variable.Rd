@@ -7,19 +7,20 @@
 cut_variable(
   ds,
   variable,
-  name,
+  name = NULL,
   breaks = NULL,
   groups = NULL,
   label = NULL,
-  lang = "es"
+  lang = "es",
+  suffix = NULL
 )
 }
 \arguments{
 \item{ds}{Conjunto de datos de COMET.}
 
-\item{variable}{Variable de origen (numérica).}
+\item{variable}{Variable o variables de origen (numéricas).}
 
-\item{name}{Nombre de la variable nueva.}
+\item{name}{Nombre de la variable nueva (con una sola de origen).}
 
 \item{breaks}{Puntos de corte.}
 
@@ -29,6 +30,8 @@ lugar de `breaks`.}
 \item{label}{Descripción.}
 
 \item{lang}{Idioma de las etiquetas.}
+
+\item{suffix}{Con varias variables, sufijo de las nuevas (`"_g"`).}
 }
 \description{
 Crea una variable ordinal (viva) con un código por intervalo (1, 2...) y

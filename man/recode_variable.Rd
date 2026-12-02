@@ -10,6 +10,7 @@ recode_variable(
   rules,
   otherwise = "copy",
   name = NULL,
+  suffix = NULL,
   measure = NULL,
   label = NULL
 )
@@ -17,7 +18,7 @@ recode_variable(
 \arguments{
 \item{ds}{Conjunto de datos de COMET.}
 
-\item{variable}{Variable de origen.}
+\item{variable}{Variable o variables de origen.}
 
 \item{rules}{Vector con nombres: el nombre es el valor antiguo (`"3"`), un
 rango (`"1:3"`, `"lo:17"`, `"18:hi"`, con los extremos incluidos) o
@@ -27,8 +28,12 @@ Se aplica la primera regla que cumple cada caso.}
 \item{otherwise}{Qué hacer con el resto de valores: `"copy"` (copiarlos;
 los perdidos quedan perdidos), `"NA"` o un valor.}
 
-\item{name}{Nombre de la variable nueva (viva). Con `NULL`, se cambia la
-propia variable, una sola vez.}
+\item{name}{Nombre de la variable nueva (viva), con una sola variable de
+origen.}
+
+\item{suffix}{Con varias variables de origen (o en lugar de `name`), sufijo
+de las nuevas: `"_r"` crea `pro1_r`, `pro2_r`... Sin `name` ni `suffix`,
+se cambian las propias variables, una sola vez.}
 
 \item{measure}{Nivel de medida de la variable nueva (por defecto, el de la
 de origen).}

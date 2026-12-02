@@ -153,3 +153,55 @@ test_that("la sintaxis reproduce las transformaciones", {
   for (v in c("ansiedad", "apo1_inv", "ans_g", "pro1_b")) expect_equal(datos$data[[v]], ds$data[[v]], info = v)
   expect_equal(filter_rows(datos), filter_rows(ds))
 })
+
+test_that("varias variables de origen con un sufijo común", {
+  ds <- example_dataset()
+  r <- recode_variable(ds, c("pro1", "pro2"), c("1:2" = "0", "3:hi" = "1"), suffix = "_r")
+  expect_equal(r$data$pro1_r, ifelse(ds$data$pro1 <= 2, 0, 1))
+  expect_equal(r$data$pro2_r, ifelse(ds$data$pro2 <= 2, 0, 1))
+  expect_equal(match("pro2_r", names(r$vars)), match("pro2", names(r$vars)) + 1)
+  # Los nombres que ya existen se avisan antes de crear nada.
+  e <- tryCatch(recode_variable(r, c("pro1", "pro3"), c("1" = "0"), suffix = "_r"), error = function(e) e)
+  expect_s3_class(e, "comet_bad_name")
+  expect_equal(e$data$names, "pro1_r")
+  expect_error(recode_variable(ds, c("pro1", "pro2"), c("1" = "0"), name = "x"), class = "comet_bad_formula")
+  # En las mismas variables.
+  same <- recode_variable(ds, c("pro1", "pro2"), c("1:2" = "0", "3:hi" = "1"))
+  expect_equal(same$data$pro2, ifelse(ds$data$pro2 <= 2, 0, 1))
+  # Intervalos: cuantiles de cada variable por separado.
+  g <- cut_variable(ds, c("ans1", "apo1"), groups = 2, suffix = "_g")
+  for (v in c("ans1", "apo1")) {
+    med <- stats::quantile(ds$data[[v]], 0.5, type = 6, na.rm = TRUE)
+    expect_equal(g$data[[paste0(v, "_g")]], ifelse(is.na(ds$data[[v]]), NA, ifelse(ds$data[[v]] <= med, 1, 2)))
+  }
+  expect_error(reverse_items(r, "pro1", suffix = "_r"), class = "comet_bad_name")
+})
+
+test_that("filtro por filas: AND, OR y NOT de arriba abajo", {
+  ds <- example_dataset()
+  rows <- list(list(var = "ans1", op = ">=", value = "3"),
+               list(conn = "and", var = "ans2", op = "<", value = "4"),
+               list(conn = "or", var = "apo1", op = "in", value = "1, 5"),
+               list(conn = "not", var = "pro1", op = "na"))
+  cond <- filter_condition(ds, rows)
+  expect_equal(cond, "((ans1 >= 3 & ans2 < 4) | apo1 %in% c(1, 5)) & !(is.na(pro1))")
+  d <- ds$data
+  ref <- ((d$ans1 >= 3 & d$ans2 < 4) | d$apo1 %in% c(1, 5)) & !is.na(d$pro1)
+  expect_equal(filter_rows(set_filter(ds, rows = rows)), !is.na(ref) & ref)
+  # OR seguido de AND: se agrupa lo anterior.
+  expect_equal(filter_condition(ds, list(list(var = "ans1", op = "==", value = "1"),
+                                         list(conn = "or", var = "ans1", op = "==", value = "2"),
+                                         list(conn = "and", var = "ans2", op = "not_na"))),
+               "(ans1 == 1 | ans1 == 2) & !is.na(ans2)")
+  # Etiquetas de valores y textos.
+  t <- comet_dataset(data.frame(sexo = c(1, 2, 1), nombre = c("Ana", "Luis", "O'Neil"), stringsAsFactors = FALSE))
+  t <- set_variable_info(t, "sexo", values = data.frame(value = c("1", "2"), label = c("Mujer", "Hombre")))
+  expect_equal(filter_condition(t, list(list(var = "sexo", op = "==", value = "mujer"))), "sexo == 1")
+  expect_equal(filter_rows(set_filter(t, rows = list(list(var = "nombre", op = "==", value = "O'Neil")))), c(FALSE, FALSE, TRUE))
+  expect_error(filter_condition(t, list(list(var = "sexo", op = "==", value = "otro"))), class = "comet_bad_formula")
+  expect_error(filter_condition(t, list(list(var = "sexo", op = ">", value = ""))), class = "comet_bad_formula")
+  # Se guardan las filas y siguen a la variable al renombrarla.
+  f <- set_filter(ds, rows = rows[1:2])
+  expect_length(f$filter$rows, 2)
+  expect_equal(rename_variable(f, "ans1", "a1")$filter$rows[[1]]$var, "a1")
+})

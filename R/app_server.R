@@ -100,6 +100,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$data_key
   }
   compute <- function(id) {
+    clear_stale(id)
+    st$started[[id]] <- Sys.time()
     tok <- bump(id)
     inst <- st$inst[[id]]
     s <- shiny::isolate(settings())
@@ -151,6 +153,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   finish <- function(id, res) {
     if (is.null(st$res[[id]])) return(invisible())
     st$res[[id]](res)
+    # Si un análisis tarda, se sugiere (una vez) desactivar la actualización
+    # automática.
+    secs <- if (is.null(st$started[[id]])) 0 else as.numeric(difftime(Sys.time(), st$started[[id]], units = "secs"))
+    if (secs > 10 && auto_update() && !isTRUE(st$suggested)) {
+      st$suggested <- TRUE
+      shiny::showNotification(tr("results.suggest_manual", shiny::isolate(settings())$lang, secs = round(secs)),
+                              type = "message", duration = 12)
+    }
     ds <- shiny::isolate(dataset())
     if (length(res$save) && !is.null(ds)) {
       saved <- apply_saves(ds, res$save)
@@ -169,7 +179,31 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     id <- input$cm_rerun$id
     if (!is.null(id) && !is.null(st$inst[[id]])) compute(id)
   })
-  rerun_all <- function() for (id in names(st$inst)) compute(id)
+  # Petición de cálculo tras un cambio: con "Actualizar los resultados
+  # automáticamente" desactivado, el análisis queda pendiente (botón
+  # Actualizar); si no, se calcula (con espera tras cambiar las variables).
+  auto_update <- function() !isFALSE(shiny::isolate(settings())$auto_update)
+  request <- function(id, delay = FALSE) {
+    if (!auto_update()) return(mark_stale(id))
+    if (delay) schedule_compute(id) else compute(id)
+  }
+  mark_stale <- function(id) {
+    st$stale[[id]] <- TRUE
+    bump(id)
+    if (!is.null(worker)) worker$drop(id)
+    session$sendCustomMessage("cm-busy", list(id = id, on = FALSE))
+    session$sendCustomMessage("cm-stale", list(id = id, on = TRUE))
+  }
+  clear_stale <- function(id) {
+    if (!isTRUE(st$stale[[id]])) return()
+    st$stale[[id]] <- NULL
+    session$sendCustomMessage("cm-stale", list(id = id, on = FALSE))
+  }
+  shiny::observeEvent(input$cm_update, {
+    id <- input$cm_update$id
+    if (!is.null(id) && !is.null(st$inst[[id]])) compute(id)
+  })
+  rerun_all <- function() for (id in names(st$inst)) request(id)
 
   add_analysis <- function(analysis_id, options = NULL, after = NULL, title = NULL, result = NULL, collapsed = NULL) {
     a <- get_analysis(analysis_id)
@@ -554,7 +588,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
               hid_new <- option_visibility(a, updated)
               if (!identical(hid_old, hid_new))
                 session$sendCustomMessage("cm-visibility", list(id = id, hidden = as.list(hid_new)))
-              if (opt$type == "variables") schedule_compute(id) else compute(id)
+              request(id, delay = opt$type == "variables")
               # Los selectores que dependen de esta opción se actualizan en su
               # sitio (sin redibujar el panel, que cerraría el desplegable).
               dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
@@ -593,7 +627,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 
   # Los informes APA llevan los números ya formateados: al cambiar el idioma o
   # los decimales, se recalcula todo.
-  shiny::observeEvent(settings(), ignoreInit = TRUE, rerun_all())
+  shiny::observeEvent(settings()[c("lang", "results_lang", "decimal", "decimals", "p_decimals")], ignoreInit = TRUE, rerun_all())
+  shiny::observeEvent(settings()$auto_update, ignoreInit = TRUE, {
+    if (auto_update()) for (id in names(st$inst)) if (isTRUE(st$stale[[id]])) compute(id)
+  })
   shiny::observeEvent(settings()$lang, ignoreInit = TRUE, push_grid())
   # Ajustes recordados entre sesiones (en el navegador). Solo se guardan
   # después de haber leído los anteriores, para no sobrescribirlos.
@@ -687,6 +724,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
           shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1),
           shiny::checkboxInput("set_syntax", L("settings.show_syntax"), isTRUE(s$show_syntax)),
+          shiny::checkboxInput("set_auto_update", htmltools::tagList(L("settings.auto_update"),
+            htmltools::tags$span(class = "cm-help-tip", tabindex = "0", `data-tip` = L("settings.auto_update_help"),
+                                 htmltools::tags$i(class = "bi bi-question-circle"))), !isFALSE(s$auto_update)),
           htmltools::tags$div(class = "cm-drawer-actions",
                               shiny::actionButton("apply_settings", L("settings.apply"), class = "btn-primary"))),
         htmltools::tags$div(class = "tab-pane fade", id = "cm-drawer-manual", role = "tabpanel",
@@ -705,7 +745,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       decimal = if (isTRUE(input$set_decimal %in% c(".", ","))) input$set_decimal else s$decimal,
       decimals = clamp(input$set_decimals, 0, 6, s$decimals),
       p_decimals = clamp(input$set_p_decimals, 2, 6, s$p_decimals),
-      show_syntax = isTRUE(input$set_syntax)
+      show_syntax = isTRUE(input$set_syntax),
+      auto_update = !isFALSE(input$set_auto_update)
     )))
   })
 
@@ -1027,7 +1068,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         a <- get_analysis(st$inst[[id]]$analysis)
         collapsed <- isTRUE(st$inst[[id]]$collapsed)
         htmltools::tags$article(
-          class = paste("cm-result", if (collapsed) "is-collapsed"), `data-id` = id, `data-area` = ar,
+          class = paste("cm-result", if (collapsed) "is-collapsed", if (isTRUE(st$stale[[id]])) "is-stale"), `data-id` = id, `data-area` = ar,
           htmltools::tags$header(
             class = "cm-result-head",
             htmltools::tags$h2(class = "cm-result-title", contenteditable = "true", spellcheck = "false",
@@ -1039,6 +1080,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                                  htmltools::tags$span(class = "cm-busy-text", tr("results.computing", lang)),
                                  htmltools::tags$button(type = "button", class = "cm-cancel", `data-id` = id, hidden = NA,
                                                         tr("results.cancel", lang))),
+            # Con "Actualizar los resultados automáticamente" desactivado.
+            htmltools::tags$button(type = "button", class = "cm-update", `data-id` = id,
+                                   hidden = if (!isTRUE(st$stale[[id]])) NA,
+                                   htmltools::tags$i(class = "bi bi-arrow-repeat"), tr("results.update", lang)),
             htmltools::tags$span(
               class = "cm-result-actions",
               htmltools::tags$button(type = "button", class = "cm-collapse", `data-id` = id,
@@ -1068,7 +1113,7 @@ instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title e
 # Ajustes que se recuerdan entre sesiones y comprobación de los leídos del
 # navegador (se descarta lo que no sea válido).
 stored_settings <- function(s) {
-  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "show_syntax"), names(s))]
+  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "show_syntax", "auto_update"), names(s))]
 }
 
 clean_settings <- function(x) {
@@ -1081,6 +1126,7 @@ clean_settings <- function(x) {
   out$decimals <- int(x$decimals, 0, 6)
   out$p_decimals <- int(x$p_decimals, 2, 6)
   if (is.logical(x$show_syntax) && length(x$show_syntax) == 1 && !is.na(x$show_syntax)) out$show_syntax <- x$show_syntax
+  if (is.logical(x$auto_update) && length(x$auto_update) == 1 && !is.na(x$auto_update)) out$auto_update <- x$auto_update
   Filter(Negate(is.null), out)
 }
 

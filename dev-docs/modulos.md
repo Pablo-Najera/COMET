@@ -209,6 +209,21 @@ Datos):
   nada.
 - La sintaxis que se muestra con cada análisis (`dataset_code()`) repite las
   transformaciones y el filtro (`transform_code()`).
+- Transformar admite varias variables de origen: con una, el nombre de la
+  nueva; con varias, un sufijo común (`suffix`). `check_new_names()` avisa
+  de los nombres que ya existen antes de crear ninguna.
+- El filtro de la ventana se guarda por filas (`ds$filter$rows`: variable,
+  operador, valor y AND/OR/NOT); `filter_condition()` las convierte en la
+  condición de R, combinándolas de arriba abajo.
+- Las descripciones y ejemplos de las funciones de Calcular están en
+  `formula_catalog()` (código) y en las traducciones (`formula_fn.*`).
+
+## Actualización automática
+
+Con la opción «Actualizar los resultados automáticamente» desactivada,
+`request()` (app_server.R) no calcula: marca el análisis como pendiente y
+muestra el botón «Actualizar». Los cálculos que pide el usuario (Actualizar,
+Calcular de nuevo, un análisis nuevo) se hacen siempre.
 
 ## 7. Convenciones
 
