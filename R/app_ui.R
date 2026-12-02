@@ -54,6 +54,7 @@ app_ui <- function(lang = "es") {
         class = "cm-appbar",
         htmltools::tags$div(class = "cm-brand",
                             htmltools::tags$img(src = "comet-www/comet-logo.png", alt = "COMET")),
+        shiny::uiOutput("header_file", class = "cm-filemenu"),
         shiny::uiOutput("header_tabs", class = "cm-tabs"),
         shiny::uiOutput("header_actions", class = "cm-actions")
       ),
@@ -80,7 +81,11 @@ app_ui <- function(lang = "es") {
         ),
         work_area("analysis"),
         work_area("visual")
-      )
+      ),
+      # Panel lateral (a la derecha) con las opciones del programa y el manual.
+      htmltools::tags$div(class = "offcanvas offcanvas-end cm-drawer", tabindex = "-1", id = "cm-drawer",
+                          `aria-labelledby` = "cm-drawer-title",
+                          shiny::uiOutput("drawer_panel", class = "cm-drawer-inner"))
     )
   )
 }
@@ -89,9 +94,20 @@ app_ui <- function(lang = "es") {
 
 option_input_id <- function(instance, option) paste0("opt_", instance, "_", option)
 
-build_option_ui <- function(o, instance, values, dataset, lang) {
+# Cada opción, subgrupo y sección lleva su clave (data-cm-key) para que el
+# navegador la muestre u oculte según las condiciones show_if (ver
+# option_visibility()); `hidden` son las claves ocultas al dibujar el panel.
+build_option_ui <- function(o, instance, values, dataset, lang, hidden = character(0)) {
+  tag <- build_option_tag(o, instance, values, dataset, lang, hidden)
+  if (is.null(o$key)) return(tag)
+  tag <- htmltools::tagAppendAttributes(tag, `data-cm-key` = o$key)
+  if (o$key %in% hidden) tag <- htmltools::tagAppendAttributes(tag, class = "cm-cond-hidden")
+  tag
+}
+
+build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
   children <- function(opts) lapply(opts, build_option_ui, instance = instance, values = values,
-                                    dataset = dataset, lang = lang)
+                                    dataset = dataset, lang = lang, hidden = hidden)
   if (identical(o$type, "section")) {
     if (identical(o$kind, "variables")) {
       return(htmltools::tags$div(class = "cm-opt-variables-block", children(o$options)))
@@ -125,6 +141,10 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
       vars <- if (is.null(dataset)) character(0) else variables_by_measure(dataset, o$measures)
       measure_of <- if (is.null(dataset)) character(0)
         else vapply(dataset$vars, `[[`, "", "measure")
+      # Las elegidas van primero y en su orden: selectize muestra las
+      # seleccionadas en el orden de las opciones (y el orden importa, p. ej.,
+      # en las parejas de la prueba t relacionada).
+      vars <- c(intersect(value, vars), setdiff(vars, value))
       choices <- stats::setNames(vars, vars)
       if (!o$multiple) choices <- c(stats::setNames("", ""), choices)
       htmltools::tags$div(
@@ -159,12 +179,33 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
     },
     pick = {
       ch <- o$choices(values)
+      ch <- c(intersect(value, ch), setdiff(ch, value))
       wrap(paste("cm-opt-full cm-opt-pick", if (!length(ch)) "is-empty"), shiny::selectizeInput(
         id, label, choices = ch, selected = value, multiple = TRUE,
         options = list(maxItems = if (is.finite(o$max)) o$max else NULL, plugins = list("remove_button"),
                        placeholder = if (is.null(o$placeholder)) tr("analysis.select_pick_placeholder", lang)
                                      else localize(o$placeholder, lang))
       ))
+    },
+    # Subescalas: filas con nombre y elementos; las maneja comet.js y envían
+    # su valor como JSON.
+    subscales = {
+      avail <- as.character(values[[o$of]])
+      htmltools::tags$div(
+        class = "cm-opt cm-opt-full cm-opt-subscales",
+        htmltools::tags$label(class = "control-label", label),
+        htmltools::tags$div(
+          class = "cm-subscales", `data-input` = id,
+          `data-choices` = subscale_json(avail),
+          `data-value` = subscale_json(lapply(if (is.null(value)) list() else value, function(s) list(name = s$name, items = I(s$items)))),
+          `data-name-ph` = tr("analysis.subscale_name", lang),
+          `data-items-ph` = tr("analysis.subscale_items", lang),
+          `data-remove` = tr("analysis.subscale_remove", lang),
+          htmltools::tags$div(class = "cm-subscale-rows"),
+          htmltools::tags$button(type = "button", class = "cm-subscale-add",
+                                 htmltools::tags$i(class = "bi bi-plus-lg"), " ", if (is.null(o$add_label)) tr("analysis.subscale_add", lang) else localize(o$add_label, lang))
+        )
+      )
     },
     checkbox = wrap("cm-opt-half cm-opt-check", shiny::checkboxInput(id, label, value = isTRUE(value))),
     choice = wrap(
@@ -183,20 +224,42 @@ build_option_ui <- function(o, instance, values, dataset, lang) {
     text = wrap("cm-opt-full cm-opt-text", htmltools::tags$div(
       class = "form-group shiny-input-container",
       htmltools::tags$label(class = "control-label", `for` = id, label),
-      htmltools::tags$input(id = paste0(id, "__box"), type = "text", class = "form-control cm-deferred-text",
-                            `data-input` = id, value = if (is.null(value)) "" else value,
-                            placeholder = if (is.null(o$placeholder)) NULL else localize(o$placeholder, lang),
-                            autocomplete = "off", spellcheck = "false")
+      if (is.null(o$rows)) {
+        htmltools::tags$input(id = paste0(id, "__box"), type = "text", class = "form-control cm-deferred-text",
+                              `data-input` = id, value = if (is.null(value)) "" else value,
+                              placeholder = if (is.null(o$placeholder)) NULL else localize(o$placeholder, lang),
+                              autocomplete = "off", spellcheck = "false")
+      } else {
+        # Varias líneas: Intro escribe una línea nueva; se aplica al salir o
+        # con Ctrl/Cmd + Intro.
+        htmltools::tags$textarea(id = paste0(id, "__box"), class = "form-control cm-deferred-text cm-code", rows = o$rows,
+                                 `data-input` = id, placeholder = if (is.null(o$placeholder)) NULL else localize(o$placeholder, lang),
+                                 autocomplete = "off", spellcheck = "false", if (is.null(value)) "" else value)
+      }
     )),
     number = wrap("cm-opt-half cm-opt-number", shiny::numericInput(
       id, label, value = value,
       min = if (is.finite(o$min)) o$min else NA,
       max = if (is.finite(o$max)) o$max else NA,
       step = o$step
+    )),
+    # Deslizador con los nombres de los extremos debajo.
+    slider = wrap("cm-opt-full cm-opt-slider", htmltools::tagList(
+      shiny::sliderInput(id, label, min = o$min, max = o$max, value = value, step = o$step, ticks = FALSE, width = "100%"),
+      if (!is.null(o$left) || !is.null(o$right)) htmltools::tags$div(
+        class = "cm-slider-ends",
+        htmltools::tags$span(if (!is.null(o$left)) localize(o$left, lang)),
+        htmltools::tags$span(if (!is.null(o$right)) localize(o$right, lang)))
     ))
   )
 }
 
+
+# JSON de las subescalas y de los ítems disponibles para el navegador.
+subscale_json <- function(x) {
+  if (!length(x)) return("[]")
+  as.character(jsonlite::toJSON(if (is.list(x)) x else as.list(x), auto_unbox = TRUE))
+}
 
 # JSON mínimo para pasar un objeto {nombre: medida} al navegador (evita una
 # dependencia solo para esto).

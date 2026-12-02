@@ -50,9 +50,9 @@ test_that("bloques: cambio en R\u00b2 como anova(m1, m2); parcial, semiparcial, 
   V <- XtXi %*% crossprod(X * (e^2 / (1 - h)^2), X) %*% XtXi
   expect_equal(ct$se, unname(sqrt(diag(V))))
   # VIF como performance::check_collinearity (modelo sin factores ni interacciones).
-  r2 <- run_analysis("linreg", ds, list(dv = "ansiedad_post", block1 = c("ansiedad_pre", "edad", "item1")))
+  r2 <- run_analysis("linreg", ds, list(dv = "ansiedad_post", block1 = c("ansiedad_pre", "edad", "ans1")))
   vt <- vals(r2, "Colinealidad")
-  ref <- performance::check_collinearity(lm(ansiedad_post ~ ansiedad_pre + edad + item1, analysis_data(ds)))
+  ref <- performance::check_collinearity(lm(ansiedad_post ~ ansiedad_pre + edad + ans1, analysis_data(ds)))
   expect_equal(vt$vif, ref$VIF, tolerance = 1e-6)
 })
 
@@ -75,5 +75,5 @@ test_that("supuestos, guardar y nombres para los resultados", {
   html <- as.character(render_results(r))
   expect_match(html, "Ansiedad (pre) \u00d7 grupo: Tratamiento", fixed = TRUE)
   expect_equal(sum(vapply(r$items, function(it) it$type == "plot", TRUE)), 3)
-  expect_equal(utils::tail(r$items, 1)[[1]]$type, "report")
+  expect_equal(report_item(r)$type, "report")
 })

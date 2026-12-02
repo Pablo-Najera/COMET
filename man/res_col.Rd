@@ -4,7 +4,7 @@
 \alias{res_col}
 \title{Columna de una tabla de resultados}
 \usage{
-res_col(name, title = name, format = "number")
+res_col(name, title = name, format = "number", heat = FALSE, markup = FALSE)
 }
 \arguments{
 \item{name}{Nombre de la columna en el data.frame.}
@@ -27,6 +27,13 @@ res_col(name, title = name, format = "number")
 
   En una columna de tipo lista cada celda puede ser un número (que se
   formatea) o un texto (que se muestra tal cual).}
+
+\item{heat}{Colorear el fondo de las celdas según el valor (de −1, azul,
+a 1, rojo; p. ej., cargas factoriales).}
+
+\item{markup}{Aplicar el formato de texto (`**negrita**`, `*cursiva*`) también
+en una columna numérica: las celdas que son texto (p. ej., un valor ya
+formateado con asteriscos) lo admiten.}
 }
 \description{
 Columna de una tabla de resultados

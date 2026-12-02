@@ -8,5 +8,7 @@ opt_report()
 }
 \description{
 Se incluye en las especificaciones iniciales de todos los análisis. Si no
-se marca, [run_analysis()] quita los informes APA de los resultados.
+se marca, [run_analysis()] quita los informes APA de los resultados. Añade
+también la casilla "Mostrar las referencias" (procedimientos y paquetes
+de R usados; ver [references_item()]).
 }

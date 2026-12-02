@@ -7,13 +7,13 @@ test_that("el conjunto de ejemplo se carga con medidas, etiquetas y perdidos", {
   expect_equal(measure_of(ds, "id"), "id")
   expect_equal(measure_of(ds, "sexo"), "nominal")
   expect_equal(measure_of(ds, "satisfaccion"), "ordinal")
-  expect_equal(ds$vars$item4$missing, "9")
+  expect_equal(ds$vars$ans4$missing, "9")
   a <- analysis_data(ds)
   expect_equal(levels(a$sexo), c("Mujer", "Hombre"))
   expect_equal(levels(a$satisfaccion), c("Baja", "Media", "Alta"))
   expect_true(is.ordered(a$satisfaccion))
-  expect_equal(sum(is.na(a$item4)), 2)          # los 9 pasan a NA
-  expect_true(all(ds$data$item4[is.na(a$item4)] == 9))  # pero se conservan en los datos
+  expect_equal(sum(is.na(a$ans4)), 2)          # los 9 pasan a NA
+  expect_true(all(ds$data$ans4[is.na(a$ans4)] == 9))  # pero se conservan en los datos
 })
 
 test_that("CSV con punto y coma y coma decimal (Excel en espa\u00f1ol)", {

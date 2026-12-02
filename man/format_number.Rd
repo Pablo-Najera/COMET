@@ -2,7 +2,7 @@
 % Please edit documentation in R/settings.R
 \name{format_number}
 \alias{format_number}
-\title{Formatea números según el idioma y los decimales elegidos}
+\title{Formatea números con los decimales elegidos}
 \usage{
 format_number(x, digits = 2, lang = "es", leading_zero = TRUE)
 }
@@ -17,6 +17,6 @@ format_number(x, digits = 2, lang = "es", leading_zero = TRUE)
 para valores que no pueden ser mayores que 1, como p o r).}
 }
 \description{
-En español se usa la coma decimal. Los valores no finitos se muestran con
-una raya.
+El separador decimal es el de los ajustes (punto por defecto; véase
+`default_settings()`). Los valores no finitos se muestran con una raya.
 }

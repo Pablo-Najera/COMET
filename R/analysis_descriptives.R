@@ -140,7 +140,19 @@ analysis_descriptives <- function() {
                                  "Standard scores (z) of the continuous variables"), FALSE)
       )
     ),
-    run = run_descriptives
+    run = run_descriptives,
+    conditions = list(
+      total = function(v) length(v$split_by) > 0,
+      trim_pct = function(v) isTRUE(v$trimmed),
+      ci_level = function(v) isTRUE(v$ci),
+      percentiles = function(v) isTRUE(v$percentiles_on),
+      shape_se = function(v) isTRUE(v$skew) || isTRUE(v$kurt),
+      extremes_n = function(v) isTRUE(v$extremes),
+      outlier_rule = function(v) isTRUE(v$extremes),
+      id_var = function(v) isTRUE(v$extremes),
+      plot_hist_normal = function(v) isTRUE(v$plot_hist),
+      plot_hist_density = function(v) isTRUE(v$plot_hist),
+      plot_y0 = function(v) isTRUE(v$plot_box))
   )
 }
 

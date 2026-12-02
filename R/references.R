@@ -1,0 +1,376 @@
+# Referencias de los análisis ------------------------------------------------------------
+#
+# Con el informe APA, cada análisis muestra al final las referencias de los
+# procedimientos que se han calculado y las de los paquetes de R que ha usado.
+#
+# - ref_db(): referencias de los procedimientos (formato APA; *cursiva*).
+# - analysis_references(id, options): claves de los procedimientos y paquetes
+#   de un análisis, según lo que se haya pedido.
+# - package_reference(pkg): cita de un paquete (citation()), con su versión.
+
+ref_db <- function() c(
+  # Generales y descriptivos
+  cohen1988 = "Cohen, J. (1988). *Statistical power analysis for the behavioral sciences* (2nd ed.). Erlbaum.",
+  hyndman1996 = "Hyndman, R. J., & Fan, Y. (1996). Sample quantiles in statistical packages. *The American Statistician, 50*(4), 361\u2013365.",
+  joanes1998 = "Joanes, D. N., & Gill, C. A. (1998). Comparing measures of sample skewness and kurtosis. *Journal of the Royal Statistical Society: Series D, 47*(1), 183\u2013189.",
+  shapiro1965 = "Shapiro, S. S., & Wilk, M. B. (1965). An analysis of variance test for normality (complete samples). *Biometrika, 52*(3\u20134), 591\u2013611.",
+  lilliefors1967 = "Lilliefors, H. W. (1967). On the Kolmogorov-Smirnov test for normality with mean and variance unknown. *Journal of the American Statistical Association, 62*(318), 399\u2013402.",
+  tukey1977 = "Tukey, J. W. (1977). *Exploratory data analysis*. Addison-Wesley.",
+  steiger2004 = "Steiger, J. H. (2004). Beyond the F test: Effect size confidence intervals and tests of close fit in the analysis of variance and contrast analysis. *Psychological Methods, 9*(2), 164\u2013182.",
+  # Pruebas t
+  student1908 = "Student. (1908). The probable error of a mean. *Biometrika, 6*(1), 1\u201325.",
+  welch1947 = "Welch, B. L. (1947). The generalization of \u2018Student\u2019s\u2019 problem when several different population variances are involved. *Biometrika, 34*(1\u20132), 28\u201335.",
+  levene1960 = "Levene, H. (1960). Robust tests for equality of variances. In I. Olkin (Ed.), *Contributions to probability and statistics* (pp. 278\u2013292). Stanford University Press.",
+  brown1974a = "Brown, M. B., & Forsythe, A. B. (1974). Robust tests for the equality of variances. *Journal of the American Statistical Association, 69*(346), 364\u2013367.",
+  mann1947 = "Mann, H. B., & Whitney, D. R. (1947). On a test of whether one of two random variables is stochastically larger than the other. *The Annals of Mathematical Statistics, 18*(1), 50\u201360.",
+  wilcoxon1945 = "Wilcoxon, F. (1945). Individual comparisons by ranking methods. *Biometrics Bulletin, 1*(6), 80\u201383.",
+  dixon1946 = "Dixon, W. J., & Mood, A. M. (1946). The statistical sign test. *Journal of the American Statistical Association, 41*(236), 557\u2013566.",
+  hedges1981 = "Hedges, L. V. (1981). Distribution theory for Glass\u2019s estimator of effect size and related estimators. *Journal of Educational Statistics, 6*(2), 107\u2013128.",
+  kerby2014 = "Kerby, D. S. (2014). The simple difference formula: An approach to teaching nonparametric correlation. *Comprehensive Psychology, 3*, Article 11.IT.3.1.",
+  # ANOVA
+  mauchly1940 = "Mauchly, J. W. (1940). Significance test for sphericity of a normal n-variate distribution. *The Annals of Mathematical Statistics, 11*(2), 204\u2013209.",
+  greenhouse1959 = "Greenhouse, S. W., & Geisser, S. (1959). On methods in the analysis of profile data. *Psychometrika, 24*(2), 95\u2013112.",
+  huynh1976 = "Huynh, H., & Feldt, L. S. (1976). Estimation of the Box correction for degrees of freedom from sample data in randomized block and split-plot designs. *Journal of Educational Statistics, 1*(1), 69\u201382.",
+  lecoutre1991 = "Lecoutre, B. (1991). A correction for the \u03b5\u0303 approximate test in repeated measures designs with two or more independent groups. *Journal of Educational Statistics, 16*(4), 371\u2013372.",
+  welch1951 = "Welch, B. L. (1951). On the comparison of several mean values: An alternative approach. *Biometrika, 38*(3\u20134), 330\u2013336.",
+  brown1974b = "Brown, M. B., & Forsythe, A. B. (1974). The small sample behavior of some statistics which test the equality of several means. *Technometrics, 16*(1), 129\u2013132.",
+  kruskal1952 = "Kruskal, W. H., & Wallis, W. A. (1952). Use of ranks in one-criterion variance analysis. *Journal of the American Statistical Association, 47*(260), 583\u2013621.",
+  friedman1937 = "Friedman, M. (1937). The use of ranks to avoid the assumption of normality implicit in the analysis of variance. *Journal of the American Statistical Association, 32*(200), 675\u2013701.",
+  olejnik2003 = "Olejnik, S., & Algina, J. (2003). Generalized eta and omega squared statistics: Measures of effect size for some common research designs. *Psychological Methods, 8*(4), 434\u2013447.",
+  bakeman2005 = "Bakeman, R. (2005). Recommended effect size statistics for repeated measures designs. *Behavior Research Methods, 37*(3), 379\u2013384.",
+  tukey1949 = "Tukey, J. W. (1949). Comparing individual means in the analysis of variance. *Biometrics, 5*(2), 99\u2013114.",
+  kramer1956 = "Kramer, C. Y. (1956). Extension of multiple range tests to group means with unequal numbers of replications. *Biometrics, 12*(3), 307\u2013310.",
+  holm1979 = "Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics, 6*(2), 65\u201370.",
+  scheffe1953 = "Scheff\u00e9, H. (1953). A method for judging all contrasts in the analysis of variance. *Biometrika, 40*(1\u20132), 87\u2013110.",
+  games1976 = "Games, P. A., & Howell, J. F. (1976). Pairwise multiple comparison procedures with unequal n\u2019s and/or variances: A Monte Carlo study. *Journal of Educational Statistics, 1*(2), 113\u2013125.",
+  dunn1961 = "Dunn, O. J. (1961). Multiple comparisons among means. *Journal of the American Statistical Association, 56*(293), 52\u201364.",
+  dunn1964 = "Dunn, O. J. (1964). Multiple comparisons using rank sums. *Technometrics, 6*(3), 241\u2013252.",
+  conover1999 = "Conover, W. J. (1999). *Practical nonparametric statistics* (3rd ed.). Wiley.",
+  # Correlación
+  spearman1904 = "Spearman, C. (1904). The proof and measurement of association between two things. *The American Journal of Psychology, 15*(1), 72\u2013101.",
+  kendall1938 = "Kendall, M. G. (1938). A new measure of rank correlation. *Biometrika, 30*(1\u20132), 81\u201393.",
+  fisher1921 = "Fisher, R. A. (1921). On the \u201cprobable error\u201d of a coefficient of correlation deduced from a small sample. *Metron, 1*, 3\u201332.",
+  fieller1957 = "Fieller, E. C., Hartley, H. O., & Pearson, E. S. (1957). Tests for rank correlation coefficients. I. *Biometrika, 44*(3\u20134), 470\u2013481.",
+  olsson1979 = "Olsson, U. (1979). Maximum likelihood estimation of the polychoric correlation coefficient. *Psychometrika, 44*(4), 443\u2013460.",
+  olsson1982 = "Olsson, U., Drasgow, F., & Dorans, N. J. (1982). The polyserial correlation coefficient. *Psychometrika, 47*(3), 337\u2013347.",
+  mardia1970 = "Mardia, K. V. (1970). Measures of multivariate skewness and kurtosis with applications. *Biometrika, 57*(3), 519\u2013530.",
+  steiger1980 = "Steiger, J. H. (1980). Tests for comparing elements of a correlation matrix. *Psychological Bulletin, 87*(2), 245\u2013251.",
+  williams1959 = "Williams, E. J. (1959). The comparison of regression variables. *Journal of the Royal Statistical Society: Series B, 21*(2), 396\u2013399.",
+  # Regresión
+  breusch1979 = "Breusch, T. S., & Pagan, A. R. (1979). A simple test for heteroscedasticity and random coefficient variation. *Econometrica, 47*(5), 1287\u20131294.",
+  koenker1981 = "Koenker, R. (1981). A note on studentizing a test for heteroscedasticity. *Journal of Econometrics, 17*(1), 107\u2013112.",
+  durbin1950 = "Durbin, J., & Watson, G. S. (1950). Testing for serial correlation in least squares regression: I. *Biometrika, 37*(3\u20134), 409\u2013428.",
+  mackinnon1985 = "MacKinnon, J. G., & White, H. (1985). Some heteroskedasticity-consistent covariance matrix estimators with improved finite sample properties. *Journal of Econometrics, 29*(3), 305\u2013325.",
+  long2000 = "Long, J. S., & Ervin, L. H. (2000). Using heteroscedasticity consistent standard errors in the linear regression model. *The American Statistician, 54*(3), 217\u2013224.",
+  cook1977 = "Cook, R. D. (1977). Detection of influential observation in linear regression. *Technometrics, 19*(1), 15\u201318.",
+  hosmer1980 = "Hosmer, D. W., & Lemeshow, S. (1980). Goodness of fit tests for the multiple logistic regression model. *Communications in Statistics: Theory and Methods, 9*(10), 1043\u20131069.",
+  brant1990 = "Brant, R. (1990). Assessing proportionality in the proportional odds model for ordinal logistic regression. *Biometrics, 46*(4), 1171\u20131178.",
+  mccullagh1980 = "McCullagh, P. (1980). Regression models for ordinal data. *Journal of the Royal Statistical Society: Series B, 42*(2), 109\u2013142.",
+  mcfadden1974 = "McFadden, D. (1974). Conditional logit analysis of qualitative choice behavior. In P. Zarembka (Ed.), *Frontiers in econometrics* (pp. 105\u2013142). Academic Press.",
+  cox1989 = "Cox, D. R., & Snell, E. J. (1989). *Analysis of binary data* (2nd ed.). Chapman & Hall.",
+  nagelkerke1991 = "Nagelkerke, N. J. D. (1991). A note on a general definition of the coefficient of determination. *Biometrika, 78*(3), 691\u2013692.",
+  tjur2009 = "Tjur, T. (2009). Coefficients of determination in logistic regression models\u2014A new proposal: The coefficient of discrimination. *The American Statistician, 63*(4), 366\u2013372.",
+  hanley1982 = "Hanley, J. A., & McNeil, B. J. (1982). The meaning and use of the area under a receiver operating characteristic (ROC) curve. *Radiology, 143*(1), 29\u201336.",
+  agresti2013 = "Agresti, A. (2013). *Categorical data analysis* (3rd ed.). Wiley.",
+  # Frecuencias
+  clopper1934 = "Clopper, C. J., & Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika, 26*(4), 404\u2013413.",
+  wilson1927 = "Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association, 22*(158), 209\u2013212.",
+  pearson1900 = "Pearson, K. (1900). On the criterion that a given system of deviations from the probable in the case of a correlated system of variables is such that it can be reasonably supposed to have arisen from random sampling. *The London, Edinburgh, and Dublin Philosophical Magazine and Journal of Science, 50*(302), 157\u2013175.",
+  yates1934 = "Yates, F. (1934). Contingency tables involving small numbers and the \u03c7\u00b2 test. *Supplement to the Journal of the Royal Statistical Society, 1*(2), 217\u2013235.",
+  fisher1922 = "Fisher, R. A. (1922). On the interpretation of \u03c7\u00b2 from contingency tables, and the calculation of P. *Journal of the Royal Statistical Society, 85*(1), 87\u201394.",
+  mantel1959 = "Mantel, N., & Haenszel, W. (1959). Statistical aspects of the analysis of data from retrospective studies of disease. *Journal of the National Cancer Institute, 22*(4), 719\u2013748.",
+  cramer1946 = "Cram\u00e9r, H. (1946). *Mathematical methods of statistics*. Princeton University Press.",
+  goodman1954 = "Goodman, L. A., & Kruskal, W. H. (1954). Measures of association for cross classifications. *Journal of the American Statistical Association, 49*(268), 732\u2013764.",
+  somers1962 = "Somers, R. H. (1962). A new asymmetric measure of association for ordinal variables. *American Sociological Review, 27*(6), 799\u2013811.",
+  mcnemar1947 = "McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages. *Psychometrika, 12*(2), 153\u2013157.",
+  bowker1948 = "Bowker, A. H. (1948). A test for symmetry in contingency tables. *Journal of the American Statistical Association, 43*(244), 572\u2013574.",
+  cochran1950 = "Cochran, W. G. (1950). The comparison of percentages in matched samples. *Biometrika, 37*(3\u20134), 256\u2013266.",
+  # Psicometría
+  cronbach1951 = "Cronbach, L. J. (1951). Coefficient alpha and the internal structure of tests. *Psychometrika, 16*(3), 297\u2013334.",
+  feldt1965 = "Feldt, L. S. (1965). The approximate sampling distribution of Kuder-Richardson reliability coefficient twenty. *Psychometrika, 30*(3), 357\u2013370.",
+  mcdonald1999 = "McDonald, R. P. (1999). *Test theory: A unified treatment*. Erlbaum.",
+  zumbo2007 = "Zumbo, B. D., Gadermann, A. M., & Zeisser, C. (2007). Ordinal versions of coefficients alpha and theta for Likert rating scales. *Journal of Modern Applied Statistical Methods, 6*(1), 21\u201329.",
+  kuder1937 = "Kuder, G. F., & Richardson, M. W. (1937). The theory of the estimation of test reliability. *Psychometrika, 2*(3), 151\u2013160.",
+  guttman1945 = "Guttman, L. (1945). A basis for analyzing test-retest reliability. *Psychometrika, 10*(4), 255\u2013282.",
+  spearman1910 = "Spearman, C. (1910). Correlation calculated from faulty data. *British Journal of Psychology, 3*(3), 271\u2013295.",
+  brown1910 = "Brown, W. (1910). Some experimental results in the correlation of mental abilities. *British Journal of Psychology, 3*(3), 296\u2013322.",
+  kelley1939 = "Kelley, T. L. (1939). The selection of upper and lower groups for the validation of test items. *Journal of Educational Psychology, 30*(1), 17\u201324.",
+  cohen1960 = "Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement, 20*(1), 37\u201346.",
+  cohen1968 = "Cohen, J. (1968). Weighted kappa: Nominal scale agreement provision for scaled disagreement or partial credit. *Psychological Bulletin, 70*(4), 213\u2013220.",
+  light1971 = "Light, R. J. (1971). Measures of response agreement for qualitative data: Some generalizations and alternatives. *Psychological Bulletin, 76*(5), 365\u2013377.",
+  fleiss1971 = "Fleiss, J. L. (1971). Measuring nominal scale agreement among many raters. *Psychological Bulletin, 76*(5), 378\u2013382.",
+  krippendorff2004 = "Krippendorff, K. (2004). *Content analysis: An introduction to its methodology* (2nd ed.). Sage.",
+  shrout1979 = "Shrout, P. E., & Fleiss, J. L. (1979). Intraclass correlations: Uses in assessing rater reliability. *Psychological Bulletin, 86*(2), 420\u2013428.",
+  mcgraw1996 = "McGraw, K. O., & Wong, S. P. (1996). Forming inferences about some intraclass correlation coefficients. *Psychological Methods, 1*(1), 30\u201346.",
+  kendall1939 = "Kendall, M. G., & Babington Smith, B. (1939). The problem of m rankings. *The Annals of Mathematical Statistics, 10*(3), 275\u2013287.",
+  # Dimensionalidad
+  horn1965 = "Horn, J. L. (1965). A rationale and test for the number of factors in factor analysis. *Psychometrika, 30*(2), 179\u2013185.",
+  velicer1976 = "Velicer, W. F. (1976). Determining the number of components from the matrix of partial correlations. *Psychometrika, 41*(3), 321\u2013327.",
+  braeken2017 = "Braeken, J., & van Assen, M. A. L. M. (2017). An empirical Kaiser criterion. *Psychological Methods, 22*(3), 450\u2013466.",
+  lorenzo2011 = "Lorenzo-Seva, U., Timmerman, M. E., & Kiers, H. A. L. (2011). The Hull method for selecting the number of common factors. *Multivariate Behavioral Research, 46*(2), 340\u2013364.",
+  ruscio2012 = "Ruscio, J., & Roche, B. (2012). Determining the number of factors to retain in an exploratory factor analysis using comparison data of known factorial structure. *Psychological Assessment, 24*(2), 282\u2013292.",
+  achim2017 = "Achim, A. (2017). Testing the number of required dimensions in exploratory factor analysis. *The Quantitative Methods for Psychology, 13*(1), 64\u201374.",
+  golino2017 = "Golino, H. F., & Epskamp, S. (2017). Exploratory graph analysis: A new approach for estimating the number of dimensions in psychological research. *PLoS ONE, 12*(6), Article e0174035.",
+  golino2020 = "Golino, H., Shi, D., Christensen, A. P., Garrido, L. E., Nieto, M. D., Sadana, R., Thiyagarajan, J. A., & Martinez-Molina, A. (2020). Investigating the performance of exploratory graph analysis and traditional techniques to identify the number of latent factors: A simulation and tutorial. *Psychological Methods, 25*(3), 292\u2013320.",
+  christensen2021 = "Christensen, A. P., & Golino, H. (2021). Estimating the stability of psychological dimensions via bootstrap exploratory graph analysis: A Monte Carlo simulation and tutorial. *Psych, 3*(3), 479\u2013500.",
+  friedman2008 = "Friedman, J., Hastie, T., & Tibshirani, R. (2008). Sparse inverse covariance estimation with the graphical lasso. *Biostatistics, 9*(3), 432\u2013441.",
+  pons2006 = "Pons, P., & Latapy, M. (2006). Computing communities in large networks using random walks. *Journal of Graph Algorithms and Applications, 10*(2), 191\u2013218.",
+  blondel2008 = "Blondel, V. D., Guillaume, J.-L., Lambiotte, R., & Lefebvre, E. (2008). Fast unfolding of communities in large networks. *Journal of Statistical Mechanics: Theory and Experiment, 2008*(10), Article P10008.",
+  # Análisis factorial
+  kaiser1974 = "Kaiser, H. F. (1974). An index of factorial simplicity. *Psychometrika, 39*(1), 31\u201336.",
+  bartlett1950 = "Bartlett, M. S. (1950). Tests of significance in factor analysis. *British Journal of Statistical Psychology, 3*(2), 77\u201385.",
+  browne2001 = "Browne, M. W. (2001). An overview of analytic rotation in exploratory factor analysis. *Multivariate Behavioral Research, 36*(1), 111\u2013150.",
+  carroll1953 = "Carroll, J. B. (1953). An analytical solution for approximating simple structure in factor analysis. *Psychometrika, 18*(1), 23\u201338.",
+  yates1987 = "Yates, A. (1987). *Multivariate exploratory data analysis: A perspective on exploratory factor analysis*. State University of New York Press.",
+  hendrickson1964 = "Hendrickson, A. E., & White, P. O. (1964). Promax: A quick method for rotation to oblique simple structure. *British Journal of Statistical Psychology, 17*(1), 65\u201370.",
+  kaiser1958 = "Kaiser, H. F. (1958). The varimax criterion for analytic rotation in factor analysis. *Psychometrika, 23*(3), 187\u2013200.",
+  asparouhov2009 = "Asparouhov, T., & Muth\u00e9n, B. (2009). Exploratory structural equation modeling. *Structural Equation Modeling, 16*(3), 397\u2013438.",
+  kline2016 = "Kline, R. B. (2016). *Principles and practice of structural equation modeling* (4th ed.). Guilford Press.",
+  maydeu2017 = "Maydeu-Olivares, A. (2017). Assessing the size of model misfit in structural equation models. *Psychometrika, 82*(3), 533\u2013558.",
+  schwarz1978 = "Schwarz, G. (1978). Estimating the dimension of a model. *The Annals of Statistics, 6*(2), 461\u2013464.",
+  grice2001 = "Grice, J. W. (2001). Computing and evaluating factor scores. *Psychological Methods, 6*(4), 430\u2013450.",
+  beauducel2011 = "Beauducel, A. (2011). Indeterminacy of factor score estimates in slightly misspecified confirmatory factor models. *Journal of Modern Applied Statistical Methods, 10*(2), 583\u2013598.",
+  ferrando2018 = "Ferrando, P. J., & Lorenzo-Seva, U. (2018). Assessing the quality and appropriateness of factor solutions and factor score estimates in exploratory item factor analysis. *Educational and Psychological Measurement, 78*(5), 762\u2013780.",
+  hancock2001 = "Hancock, G. R., & Mueller, R. O. (2001). Rethinking construct reliability within latent variable systems. In R. Cudeck, S. du Toit, & D. S\u00f6rbom (Eds.), *Structural equation modeling: Present and future* (pp. 195\u2013216). Scientific Software International.",
+  bentler1977 = "Bentler, P. M. (1977). Factor simplicity index and transformations. *Psychometrika, 42*(2), 277\u2013295.",
+  haberman2008 = "Haberman, S. J. (2008). When can subscores have value? *Journal of Educational and Behavioral Statistics, 33*(2), 204\u2013229.",
+  tibshirani1996 = "Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B, 58*(1), 267\u2013288.",
+  zhang2010 = "Zhang, C.-H. (2010). Nearly unbiased variable selection under minimax concave penalty. *The Annals of Statistics, 38*(2), 894\u2013942.",
+  jacobucci2016 = "Jacobucci, R., Grimm, K. J., & McArdle, J. J. (2016). Regularized structural equation modeling. *Structural Equation Modeling, 23*(4), 555\u2013566.",
+  huang2017 = "Huang, P.-H., Chen, H., & Weng, L.-J. (2017). A penalized likelihood method for structural equation modeling. *Psychometrika, 82*(2), 329\u2013354.",
+  huang2020 = "Huang, P.-H. (2020). lslx: Semi-confirmatory structural equation modeling via penalized likelihood. *Journal of Statistical Software, 93*(7), 1\u201337.",
+  scharf2019 = "Scharf, F., & Nestler, S. (2019). Should regularization replace simple structure rotation in exploratory factor analysis? *Structural Equation Modeling, 26*(4), 576\u2013590.",
+  tseng2009 = "Tseng, P., & Yun, S. (2009). A coordinate gradient descent method for nonsmooth separable minimization. *Mathematical Programming, 117*(1\u20132), 387\u2013423.",
+  zou2005 = "Zou, H., & Hastie, T. (2005). Regularization and variable selection via the elastic net. *Journal of the Royal Statistical Society: Series B, 67*(2), 301\u2013320.",
+  browne1984 = "Browne, M. W. (1984). Asymptotically distribution-free methods for the analysis of covariance structures. *British Journal of Mathematical and Statistical Psychology, 37*(1), 62\u201383.",
+  satorra1994 = "Satorra, A., & Bentler, P. M. (1994). Corrections to test statistics and standard errors in covariance structure analysis. In A. von Eye & C. C. Clogg (Eds.), *Latent variables analysis: Applications for developmental research* (pp. 399\u2013419). Sage.",
+  asparouhov2010 = "Asparouhov, T., & Muth\u00e9n, B. (2010). *Simple second order chi-square correction* [Technical appendix]. Muth\u00e9n & Muth\u00e9n.",
+  najera2025 = "N\u00e1jera, P., Abad, F. J., & Sorrel, M. A. (2025). Is exploratory factor analysis always to be preferred? A systematic comparison of factor analytic techniques throughout the confirmatory\u2013exploratory continuum. *Psychological Methods, 30*(1), 16\u201339. https://doi.org/10.1037/met0000579",
+  delatorre2016 = "de la Torre, J., & Chiu, C.-Y. (2016). A general method of empirical Q-matrix validation. *Psychometrika, 81*(2), 253\u2013273."
+)
+
+# Claves de los procedimientos y paquetes de un análisis, según sus opciones
+# (ya con lo oculto en su valor por defecto). R (stats) y COMET se añaden
+# siempre.
+analysis_references <- function(id, o) {
+  on <- function(...) any(vapply(c(...), function(x) isTRUE(o[[x]]), TRUE))
+  k <- character(0); pk <- character(0)
+  add <- function(cond, keys, pkgs = NULL) if (isTRUE(cond)) { k <<- c(k, keys); pk <<- c(pk, pkgs) }
+  plots <- any(vapply(names(o), function(x) startsWith(x, "plot") && isTRUE(o[[x]]), TRUE))
+  add(plots, NULL, "ggplot2")
+  switch(id,
+    descriptives = {
+      add(on("skew", "kurt"), "joanes1998")
+      add(on("median", "quartiles", "percentiles_on", "iqr"), "hyndman1996")
+      add(on("shapiro"), "shapiro1965")
+      add(on("lilliefors"), "lilliefors1967", "nortest")
+      add(on("plot_box"), "tukey1977")
+    },
+    ttest_one = , ttest_ind = , ttest_paired = {
+      add(on("student"), "student1908")
+      add(on("welch"), "welch1947")
+      add(on("shapiro"), "shapiro1965")
+      add(on("levene"), if (identical(o$levene_center, "median")) c("levene1960", "brown1974a") else "levene1960")
+      add(on("mann_whitney"), "mann1947")
+      add(on("wilcoxon"), "wilcoxon1945")
+      add(on("sign"), "dixon1946")
+      add(on("es_d"), "cohen1988")
+      add(on("es_g"), "hedges1981")
+      add(on("es_rb") && on("mann_whitney", "wilcoxon", "sign"), "kerby2014")
+      add(on("es_ci") && on("es_d", "es_g"), "steiger2004")
+    },
+    anova = {
+      add(on("normality"), "shapiro1965")
+      add(on("levene"), if (identical(o$levene_center, "median")) c("levene1960", "brown1974a") else "levene1960")
+      add(on("sphericity"), "mauchly1940")
+      add(on("sph_gg"), "greenhouse1959")
+      add(on("sph_hf"), c("huynh1976", "lecoutre1991"))
+      add(on("welch"), "welch1951")
+      add(on("brown_forsythe"), "brown1974b")
+      add(on("kruskal"), "kruskal1952")
+      add(on("friedman"), "friedman1937")
+      add(on("es_omegap", "es_omega", "es_etag"), "olejnik2003")
+      add(on("es_etag"), "bakeman2005")
+      add(on("es_ci"), "steiger2004")
+      ph <- length(o$posthoc_terms) > 0
+      add(ph && on("ph_tukey"), c("tukey1949", "kramer1956"))
+      add(ph && on("ph_holm") || (length(o$se_factors) && identical(o$se_adjust, "holm")), "holm1979")
+      add(ph && on("ph_scheffe"), "scheffe1953")
+      add(ph && on("ph_games"), "games1976")
+      add(ph && on("ph_dunn"), "dunn1964")
+      add(ph && on("ph_conover"), "conover1999")
+      add(ph && on("ph_d"), "cohen1988")
+    },
+    correlation = {
+      add(on("normality"), "shapiro1965")
+      add(on("mardia"), "mardia1970", "psych")
+      add(on("pearson") && on("es_ci"), "fisher1921")
+      add(on("spearman"), c("spearman1904", if (on("es_ci")) "fieller1957"))
+      add(on("kendall"), c("kendall1938", if (on("es_ci")) "fieller1957"))
+      add(on("polychoric"), c("olsson1979", "olsson1982"), "psych")
+      add(length(o$compare_group) > 0, "fisher1921")
+      add(length(o$compare_pairs) > 0, c("steiger1980", "williams1959"), "psych")
+    },
+    linreg = {
+      add(on("normality"), "shapiro1965")
+      add(on("homosced"), c("breusch1979", "koenker1981"))
+      add(on("dw"), "durbin1950")
+      add(on("hc3"), c("mackinnon1985", "long2000"))
+      add(on("influence", "plot_cook", "save_cook"), "cook1977")
+      add(on("f2"), "cohen1988")
+      add(on("es_ci"), "steiger2004")
+    },
+    logreg = {
+      add(TRUE, "agresti2013", "MASS")
+      add(on("hosmer"), "hosmer1980")
+      add(on("brant"), c("brant1990", "mccullagh1980"))
+      add(on("pseudo"), c("mcfadden1974", "cox1989", "nagelkerke1991", "tjur2009"))
+      add(on("classification", "plot_roc"), "hanley1982")
+    },
+    binomial = {
+      add(identical(o$ci_method, "wilson"), "wilson1927")
+      add(!identical(o$ci_method, "wilson"), "clopper1934")
+      add(on("h"), "cohen1988")
+    },
+    chisq_gof = {
+      add(TRUE, "pearson1900")
+      add(on("w"), c("cohen1988", if (on("es_ci")) "steiger2004"))
+    },
+    chisq_ind = {
+      add(TRUE, "pearson1900")
+      add(on("yates"), "yates1934")
+      add(on("fisher"), "fisher1922")
+      add(on("mh"), "mantel1959")
+      add(on("v"), "cramer1946")
+      add(on("gamma", "taub", "tauc"), "goodman1954")
+      add(on("taub", "tauc"), "kendall1938")
+      add(on("somers"), "somers1962")
+      add(on("linear", "or", "rr", "rd"), "agresti2013")
+    },
+    mcnemar = {
+      add(TRUE, c("mcnemar1947", "bowker1948", "cochran1950"))
+    },
+    items = {
+      add(on("alpha", "alpha_drop"), "cronbach1951")
+      add(on("alpha_ci"), "feldt1965")
+      add(on("omega", "omega_drop"), "mcdonald1999", "psych")
+      add(on("alpha_ord"), c("zumbo2007", "olsson1979"), "psych")
+      add(on("kr20"), "kuder1937")
+      add(on("lambda2", "lambda6", "split"), "guttman1945")
+      add(on("split"), c("spearman1910", "brown1910"))
+      add(on("d_index", "distractors"), "kelley1939")
+    },
+    dimensionality = {
+      add(identical(o$cor_type, "polychoric") || identical(o$cor_type, "auto"), "olsson1979", "psych")
+      add(on("pa"), "horn1965")
+      add(on("map"), "velicer1976", "psych")
+      add(on("ekc"), "braeken2017")
+      add(on("hull"), "lorenzo2011", "psych")
+      add(on("cd"), "ruscio2012")
+      add(on("nest"), "achim2017", "psych")
+      add(on("ega"), c("golino2017", "golino2020", "friedman2008",
+                        if (identical(o$ega_algorithm, "louvain")) "blondel2008" else "pons2006"))
+      add(on("boot_ega"), "christensen2021")
+    },
+    factor = {
+      add(TRUE, NULL, "psych")
+      if (!identical(o$model, "reg")) add(TRUE, NULL, "lavaan")
+      add(on("kmo", "kmo_items"), "kaiser1974")
+      add(on("bartlett"), "bartlett1950")
+      if (o$model %in% c("efa", "ecfa")) {
+        add(TRUE, "browne2001", "GPArotation")
+        add(identical(o$rotation, "oblimin"), "carroll1953")
+        add(o$rotation %in% c("geomin", "geomin_orth"), "yates1987")
+        add(identical(o$rotation, "promax"), "hendrickson1964")
+        add(identical(o$rotation, "varimax"), "kaiser1958")
+        add(o$model == "efa", "asparouhov2009")
+      }
+      if (identical(o$model, "reg")) {
+        est <- o$estimator
+        add(TRUE, c("jacobucci2016", "huang2017", "huang2020", "scharf2019", "tseng2009", "schwarz1978",
+                    if (identical(o$reg_penalty, "mcp")) "zhang2010" else "tibshirani1996",
+                    if (isTRUE(o$reg_smooth) && identical(o$reg_penalty, "lasso")) "zou2005",
+                    if (identical(o$reg_min, "target")) "browne2001",
+                    if (est %in% c("ULS", "WLS", "WLSM", "ULSM", "ULSMV", "WLSMV")) "browne1984",
+                    if (est %in% c("MLR", "ULSM", "WLSM")) "satorra1994",
+                    if (est %in% c("ULSMV", "WLSMV")) "asparouhov2010"))
+      }
+      if (identical(o$model, "ecfa"))
+        add(TRUE, c("najera2025", if (identical(o$ecfa_rule, "r2")) "delatorre2016",
+                    if (identical(o$ecfa_rule, "bonf")) "dunn1961",
+                    if (identical(o$ecfa_rule, "r2") && on("ecfa_bic")) c("schwarz1978", "huang2017")))
+      add(on("usrmr"), "maydeu2017")
+      add(on("residuals"), "kline2016")
+      add(on("rel_alpha"), "cronbach1951")
+      add(on("rel_omega"), "mcdonald1999")
+      add(on("rel_h"), "hancock2001")
+      add(on("rel_fdi"), c("grice2001", "beauducel2011", "ferrando2018"))
+      add(on("rel_sr", "rel_eptd"), "ferrando2018")
+      add(on("simplicity"), "bentler1977")
+      add(on("haberman"), "haberman2008")
+      add(on("save_scores"), "grice2001")
+    },
+    agreement = {
+      add(on("cohen"), c("cohen1960", if (!identical(o$weights, "none")) "cohen1968", "light1971"))
+      add(on("fleiss"), "fleiss1971")
+      add(on("kripp"), "krippendorff2004")
+      add(on("icc"), c("shrout1979", "mcgraw1996"))
+      add(on("kendall"), "kendall1939")
+    },
+    NULL
+  )
+  list(methods = unique(k), packages = unique(pk))
+}
+
+# Cita de un paquete con su versión instalada (citation(); *cursiva*).
+package_reference <- function(pkg) {
+  if (pkg == "comet") {
+    ver <- tryCatch(as.character(utils::packageVersion("comet")), error = function(e) "")
+    year <- tryCatch(format(utils::packageDate("comet"), "%Y"), error = function(e) NA)
+    if (is.na(year)) year <- format(Sys.Date(), "%Y")
+    return(paste0("N\u00e1jera, P. (", year, "). *COMET: Statistical analysis for psychology built on R* (version ", ver,
+                  ") [Computer software]. https://github.com/Pablo-Najera/Comet"))
+  }
+  cit <- tryCatch(suppressWarnings(utils::citation(pkg)), error = function(e) NULL)
+  ver <- tryCatch(as.character(utils::packageVersion(pkg)), error = function(e) NULL)
+  if (is.null(cit) || !length(cit)) return(paste0(pkg, if (!is.null(ver)) paste0(" (", ver, ")"), "."))
+  txt <- paste(format(cit[1], style = "text"), collapse = " ")
+  txt <- gsub("\\s+", " ", txt)
+  txt <- gsub("_([^_]+)_", "*\\1*", txt)
+  txt <- gsub("<(https?://[^>]+)>", "\\1", txt)
+  txt <- gsub("<[^>]+>", "", txt)
+  if (pkg == "base") txt <- sub("Computing\\*\\.", paste0("Computing* (version ", ver, ")."), txt)
+  else if (!is.null(ver) && !grepl(ver, txt, fixed = TRUE)) txt <- paste0(txt, " (", pkg, " ", ver, ")")
+  trimws(txt)
+}
+
+#' Referencias de un análisis
+#'
+#' Procedimientos y paquetes de R de un análisis con sus opciones, como
+#' elemento de resultados.
+#' @param id Identificador del análisis.
+#' @param options Opciones completas.
+#' @return Elemento de resultados de tipo "references".
+#' @export
+references_item <- function(id, options) {
+  r <- analysis_references(id, options)
+  db <- ref_db()
+  methods <- unname(db[intersect(r$methods, names(db))])
+  methods <- methods[order(tolower(gsub("[^A-Za-z ]", "", methods)))]
+  pkgs <- c("comet", "base", sort(setdiff(r$packages, c("comet", "base", "stats"))))
+  structure(list(type = "references", methods = methods,
+                 packages = vapply(pkgs, package_reference, "", USE.NAMES = FALSE)),
+            class = "comet_item")
+}
+
+render_references <- function(it, lang) {
+  T <- function(es, en) if (lang == "es") es else en
+  part <- function(title, refs) if (length(refs)) htmltools::tagList(
+    htmltools::tags$h4(class = "res-refs-sub", title),
+    lapply(refs, function(r) htmltools::tags$p(class = "res-ref", markup(r))))
+  htmltools::tags$section(
+    class = "res-refs res-copyable",
+    htmltools::tags$h3(class = "res-heading", T("Referencias", "References")),
+    part(T("Procedimientos", "Procedures"), it$methods),
+    part(T("Paquetes de R", "R packages"), it$packages))
+}

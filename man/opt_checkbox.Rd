@@ -4,7 +4,7 @@
 \alias{opt_checkbox}
 \title{Casilla de verificación}
 \usage{
-opt_checkbox(id, label, default = FALSE, help = NULL)
+opt_checkbox(id, label, default = FALSE, help = NULL, show_if = NULL)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
@@ -14,6 +14,11 @@ opt_checkbox(id, label, default = FALSE, help = NULL)
 \item{default}{Valor por defecto.}
 
 \item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
+
+\item{show_if}{Condición para mostrar la opción: función de los valores
+actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
+Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
+siempre visible. Ver [option_visibility()].}
 }
 \description{
 Casilla de verificación

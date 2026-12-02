@@ -95,7 +95,10 @@ analysis_linreg <- function() {
         opt_checkbox("save_cook", L("Distancia de Cook", "Cook's distance"), FALSE)
       )
     ),
-    run = run_linreg
+    run = run_linreg,
+    conditions = list(
+      block3 = function(v) length(v$block2) > 0 || length(v$block3) > 0,
+      all_models = function(v) length(v$block2) > 0)
   )
 }
 

@@ -6,6 +6,7 @@ builtin_analyses <- function() catalog()
 }
 
 #' @importFrom ggplot2 .data
+#' @useDynLib comet, .registration = TRUE
 NULL
 
 # Variables calculadas por ggplot2 (after_stat).

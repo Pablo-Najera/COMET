@@ -4,7 +4,7 @@
 \alias{opt_group}
 \title{Subgrupo de opciones con título dentro de una sección}
 \usage{
-opt_group(label, ..., columns = 2)
+opt_group(label, ..., columns = 2, show_if = NULL)
 }
 \arguments{
 \item{label}{Título del subgrupo.}
@@ -12,6 +12,8 @@ opt_group(label, ..., columns = 2)
 \item{...}{Opciones.}
 
 \item{columns}{Número de columnas en que se reparten las opciones.}
+
+\item{show_if}{Condición para mostrar el subgrupo (como en las opciones).}
 }
 \description{
 Útil para agrupar casillas relacionadas (p. ej., "Tendencia central").

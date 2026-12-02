@@ -37,19 +37,32 @@
 #' @param module Nombre del módulo al que pertenece.
 #' @param status "available" o "planned" (aparece en el menú y en el buscador
 #'   como "Próximamente").
+#' @param conditions Condiciones para mostrar opciones, como alternativa a
+#'   escribir `show_if` en cada una: lista con nombres (identificadores de
+#'   las opciones) de funciones `function(v)` (ver [option_visibility()]).
 #' @export
 comet_analysis <- function(id, title, menu, options = list(), run = NULL,
                            keywords = NULL, area = "analysis",
                            menu_title = NULL, order = 100, module = "base",
-                           status = "available") {
+                           status = "available", conditions = NULL) {
   stopifnot(grepl("^[A-Za-z][A-Za-z0-9_]*$", id), area %in% c("analysis", "visual"),
             status %in% c("available", "planned"))
   if (status == "available") stopifnot(is.function(run))
   ids <- vapply(flatten_options(options), `[[`, "", "id")
   if (anyDuplicated(ids)) stop("Opciones repetidas en el an\u00e1lisis ", id, call. = FALSE)
+  if (length(conditions)) {
+    unknown <- setdiff(names(conditions), ids)
+    if (length(unknown)) stop("Condiciones de opciones que no existen en ", id, ": ", paste(unknown, collapse = ", "), call. = FALSE)
+    set_cond <- function(opts) lapply(opts, function(o) {
+      if (o$type %in% c("section", "group")) o$options <- set_cond(o$options)
+      else if (!is.null(conditions[[o$id]])) o$show_if <- conditions[[o$id]]
+      o
+    })
+    options <- set_cond(options)
+  }
   structure(
     list(id = id, title = title, menu = menu, menu_title = menu_title,
-         options = options, run = run, keywords = keywords, area = area,
+         options = annotate_option_keys(options), run = run, keywords = keywords, area = area,
          order = order, module = module, status = status),
     class = "comet_analysis"
   )
@@ -102,7 +115,7 @@ list_analyses <- function(area = NULL, available_only = FALSE) {
 #' @export
 menu_groups <- function() {
   c(descriptives = "analysis", ttests = "analysis", anova = "analysis",
-    regression = "analysis", frequencies = "analysis", psychometrics = "analysis",
+    regression = "analysis", frequencies = "analysis", psychometrics = "analysis", sem = "analysis",
     distribution = "visual", relation = "visual", comparison = "visual",
     composition = "visual", evolution = "visual")
 }
@@ -110,7 +123,7 @@ menu_groups <- function() {
 # Icono (Bootstrap Icons) de cada grupo del menú.
 menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "distribute-horizontal", anova = "bar-chart-steps",
-             regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3",
+             regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3", sem = "diagram-2",
              distribution = "bar-chart", relation = "dot", comparison = "bar-chart-line",
              composition = "pie-chart", evolution = "activity")
   if (group %in% names(icons)) icons[[group]] else "puzzle"
@@ -169,12 +182,16 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   settings$lang <- lang
   opts <- resolve_options(a, options, ds)
   miss <- missing_required(a, opts, lang)
+  # Lo que no se ve (show_if) no se aplica: vuelve a su valor por defecto.
+  opts <- apply_visibility(a, opts)
   if (length(miss)) {
     return(results(note(tr("results.missing_required", lang, options = paste(miss, collapse = ", ")))))
   }
   # Los análisis se ejecutan sobre una vista en la que las variables se llaman
   # con su nombre para los resultados, de modo que este aparece siempre en las
   # tablas, figuras e informes; en las opciones se sigue usando el nombre.
+  old <- options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal)
+  on.exit(options(old), add = TRUE)
   view <- display_view(ds)
   vopts <- display_options(a, opts, view$map)
   ctx <- list(dataset = view$ds, lang = lang, settings = settings)
@@ -200,9 +217,28 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   out$items <- Filter(function(it) it$type != "report", out$items)
   out$items <- lapply(out$items, function(it) { if (it$type == "table") it$report <- NULL; it })
   if (isTRUE(opts$apa_report) && length(texts)) out$items <- c(out$items, list(apa_report(texts)))
+  # Con el informe APA, sus referencias (procedimientos y paquetes), al final.
+  if (isTRUE(opts$apa_report) && !any(vapply(out$items, `[[`, "", "type") == "error"))
+    out$items <- c(out$items, list(references_item(a$id, opts)))
+  out$items <- lapply(out$items, singular_notes)
   out$analysis <- a$id
   out$options <- opts
   out
+}
+
+# Concordancia en singular de las notas de casos excluidos ("Se excluyen 1
+# casos" -> "Se excluye 1 caso"; "1 cases ... are excluded" -> "1 case ... is
+# excluded").
+singular_text <- function(x) {
+  if (!is.character(x)) return(x)
+  x <- gsub("Se excluyen 1 casos que no pertenecen a los grupos comparados o tienen", "Se excluye 1 caso que no pertenece a los grupos comparados o tiene", x, fixed = TRUE)
+  x <- gsub("Se excluyen 1 casos", "Se excluye 1 caso", x, fixed = TRUE)
+  gsub("(^|[^0-9.,])1 cases([^.]*?) are excluded", "\\11 case\\2 is excluded", x, perl = TRUE)
+}
+singular_notes <- function(it) {
+  if (!is.null(it$notes)) it$notes <- lapply(it$notes, function(n) if (is.list(n)) lapply(n, singular_text) else singular_text(n))
+  if (it$type == "note" && !is.null(it$text)) it$text <- if (is.list(it$text)) lapply(it$text, singular_text) else singular_text(it$text)
+  it
 }
 
 # Traduce a nombres para los resultados los valores de las opciones que son
@@ -211,13 +247,24 @@ display_options <- function(a, opts, map) {
   if (all(names(map) == map)) return(opts)
   for (o in flatten_options(a$options)) {
     if (o$type %in% c("variables", "pick") && length(opts[[o$id]])) {
-      # También los componentes de las interacciones ("a \u00d7 b").
+      # También los componentes de las interacciones ("a \u00d7 b") y de las
+      # parejas de variables ("a \u2013 b").
       opts[[o$id]] <- vapply(as.character(opts[[o$id]]), function(x) {
-        parts <- strsplit(x, " \u00d7 ", fixed = TRUE)[[1]]
-        hit <- parts %in% names(map)
-        parts[hit] <- map[parts[hit]]
-        paste(parts, collapse = " \u00d7 ")
+        pairs <- strsplit(x, " \u2013 ", fixed = TRUE)[[1]]
+        pairs <- vapply(pairs, function(y) {
+          parts <- strsplit(y, " \u00d7 ", fixed = TRUE)[[1]]
+          hit <- parts %in% names(map)
+          parts[hit] <- map[parts[hit]]
+          paste(parts, collapse = " \u00d7 ")
+        }, "", USE.NAMES = FALSE)
+        paste(pairs, collapse = " \u2013 ")
       }, "", USE.NAMES = FALSE)
+    } else if (o$type == "subscales" && length(opts[[o$id]])) {
+      opts[[o$id]] <- lapply(opts[[o$id]], function(s) {
+        hit <- s$items %in% names(map)
+        s$items[hit] <- map[s$items[hit]]
+        s
+      })
     }
   }
   opts

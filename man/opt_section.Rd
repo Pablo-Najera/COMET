@@ -4,7 +4,7 @@
 \alias{opt_section}
 \title{Secciones de opciones}
 \usage{
-opt_section(kind, ..., label = NULL, open = FALSE)
+opt_section(kind, ..., label = NULL, open = FALSE, show_if = NULL)
 }
 \arguments{
 \item{kind}{Tipo de sección (ver arriba) o "custom".}
@@ -14,6 +14,9 @@ opt_section(kind, ..., label = NULL, open = FALSE)
 \item{label}{Título; por defecto, el de la sección estándar.}
 
 \item{open}{Si aparece desplegada al abrir el análisis.}
+
+\item{show_if}{Condición para mostrar la sección (como en las opciones).
+Una sección cuyas opciones están todas ocultas también se oculta.}
 }
 \description{
 Todos los análisis organizan sus opciones en secciones plegables, en este

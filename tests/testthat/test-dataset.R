@@ -1,0 +1,16 @@
+
+test_that("decimales por variable: observados al crear, editables, 5 en las variables guardadas", {
+  ds <- comet_dataset(data.frame(a = c(1.25, 2.5, NA), b = c(1, 2, 3), t = c("x", "y", "z")))
+  expect_equal(ds$vars$a$decimals, 2L)
+  expect_equal(ds$vars$b$decimals, 0L)
+  expect_true(is.na(ds$vars$t$decimals))
+  ds <- set_decimals(ds, "a", 4)
+  expect_equal(ds$vars$a$decimals, 4L)
+  expect_true(is.na(set_decimals(ds, "a", NA)$vars$a$decimals))
+  expect_error(set_decimals(ds, "a", 11), class = "comet_bad_decimals")
+  expect_equal(observed_decimals(c(1 / 3, 2)), 6L)
+  sv <- apply_saves(ds, list(z_a = list(values = c(0.123456789, -1, NA)), n_b = list(values = c(1, 2, 3))))
+  expect_equal(sv$ds$vars$z_a$decimals, 5L)
+  expect_true(is.na(sv$ds$vars$n_b$decimals))
+  expect_equal(sv$ds$data$z_a[1], 0.123456789)
+})

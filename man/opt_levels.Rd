@@ -4,7 +4,7 @@
 \alias{opt_levels}
 \title{Selector de categorías de otra variable}
 \usage{
-opt_levels(id, label, of, max = 2, help = NULL)
+opt_levels(id, label, of, max = 2, help = NULL, show_if = NULL)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
@@ -17,6 +17,11 @@ categorías.}
 \item{max}{Número máximo de categorías que se pueden elegir.}
 
 \item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
+
+\item{show_if}{Condición para mostrar la opción: función de los valores
+actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
+Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
+siempre visible. Ver [option_visibility()].}
 }
 \description{
 Muestra las categorías de la variable elegida en otra opción (p. ej.,

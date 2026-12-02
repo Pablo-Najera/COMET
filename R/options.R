@@ -21,13 +21,17 @@ new_option <- function(type, id, label, ...) {
 #' @param id Identificador de la opción (letras, números y guion bajo).
 #' @param label Etiqueta (por idioma o clave de traducción).
 #' @param help Texto de ayuda opcional, que se muestra bajo la opción.
+#' @param show_if Condición para mostrar la opción: función de los valores
+#'   actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
+#'   Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
+#'   siempre visible. Ver [option_visibility()].
 #' @export
 opt_variables <- function(id, label, measures = c("continuous", "ordinal", "nominal"),
-                          multiple = TRUE, required = TRUE, help = NULL) {
+                          multiple = TRUE, required = TRUE, help = NULL, show_if = NULL) {
   stopifnot(all(measures %in% measure_types()))
   new_option("variables", id, label, measures = measures,
              multiple = multiple, required = required,
-             default = character(0), help = help)
+             default = character(0), help = help, show_if = show_if)
 }
 
 #' Selector de categorías de otra variable
@@ -39,8 +43,8 @@ opt_variables <- function(id, label, measures = c("continuous", "ordinal", "nomi
 #'   categorías.
 #' @param max Número máximo de categorías que se pueden elegir.
 #' @export
-opt_levels <- function(id, label, of, max = 2, help = NULL) {
-  new_option("levels", id, label, of = of, max = max, default = character(0), help = help)
+opt_levels <- function(id, label, of, max = 2, help = NULL, show_if = NULL) {
+  new_option("levels", id, label, of = of, max = max, default = character(0), help = help, show_if = show_if)
 }
 
 #' Selector de elementos que dependen de otras opciones
@@ -55,26 +59,70 @@ opt_levels <- function(id, label, of, max = 2, help = NULL) {
 #' @param max Número máximo de elementos que se pueden elegir.
 #' @param placeholder Texto cuando no hay nada elegido.
 #' @export
-opt_pick <- function(id, label, of, choices, max = Inf, placeholder = NULL, help = NULL) {
+opt_pick <- function(id, label, of, choices, max = Inf, placeholder = NULL, help = NULL, show_if = NULL) {
   new_option("pick", id, label, of = of, choices = choices, max = max, default = character(0),
-             placeholder = placeholder, help = help)
+             placeholder = placeholder, help = help, show_if = show_if)
+}
+
+#' Subescalas de una escala
+#'
+#' Permite agrupar los elementos elegidos en otra opción (p. ej., los ítems)
+#' en subescalas con nombre. El valor es una lista de subescalas, cada una con
+#' `name` (texto) e `items` (vector de texto). Vacía: una sola escala.
+#' @inheritParams opt_variables
+#' @param of Identificador de la opción de variables cuyos elementos se
+#'   reparten.
+#' @param add_label Texto del botón para añadir una fila (por defecto,
+#'   "Añadir subescala").
+#' @export
+opt_subscales <- function(id, label, of, help = NULL, add_label = NULL, show_if = NULL) {
+  new_option("subscales", id, label, of = of, default = list(), help = help, add_label = add_label, show_if = show_if)
+}
+
+# Normaliza el valor de unas subescalas (lista o JSON enviado por el
+# navegador): lista de list(name, items), sin las filas vacías y solo con
+# elementos disponibles.
+normalize_subscales <- function(v, available = NULL) {
+  if (is.character(v)) {
+    v <- if (length(v) && nzchar(v[1])) tryCatch(jsonlite::fromJSON(v[1], simplifyVector = FALSE), error = function(e) list())
+         else list()
+  }
+  if (!is.list(v)) return(list())
+  out <- lapply(v, function(s) {
+    name <- trimws(as.character(if (is.null(s$name)) "" else s$name)[1])
+    items <- as.character(unlist(s$items))
+    items <- items[nzchar(items)]
+    if (!is.null(available)) items <- items[items %in% available]
+    list(name = if (is.na(name)) "" else name, items = unique(items))
+  })
+  Filter(function(s) nzchar(s$name) || length(s$items), out)
 }
 
 #' Opción común: mostrar el informe APA
 #'
 #' Se incluye en las especificaciones iniciales de todos los análisis. Si no
-#' se marca, [run_analysis()] quita los informes APA de los resultados.
+#' se marca, [run_analysis()] quita los informes APA de los resultados. Añade
+#' también la casilla "Mostrar las referencias" (procedimientos y paquetes
+#' de R usados; ver [references_item()]).
 #' @export
 opt_report <- function() {
-  opt_checkbox("apa_report", list(es = "Mostrar el informe APA", en = "Show the APA report"), FALSE)
+  opt_checkbox("apa_report", list(es = "Mostrar el informe APA (con las referencias)",
+                                  en = "Show the APA report (with the references)"), FALSE,
+               help = list(es = "Al final de los resultados: el informe y las referencias de los procedimientos y de los paquetes de R usados.",
+                           en = "At the end of the results: the report and the references of the procedures and R packages used."))
+}
+
+# Une las listas de opciones (p. ej., opt_report()) con el resto.
+splice_options <- function(opts) {
+  unlist(lapply(opts, function(o) if (inherits(o, "comet_option_list")) unclass(o) else list(o)), recursive = FALSE)
 }
 
 #' Casilla de verificación
 #' @inheritParams opt_variables
 #' @param default Valor por defecto.
 #' @export
-opt_checkbox <- function(id, label, default = FALSE, help = NULL) {
-  new_option("checkbox", id, label, default = isTRUE(default), help = help)
+opt_checkbox <- function(id, label, default = FALSE, help = NULL, show_if = NULL) {
+  new_option("checkbox", id, label, default = isTRUE(default), help = help, show_if = show_if)
 }
 
 #' Elección entre varias alternativas
@@ -84,9 +132,9 @@ opt_checkbox <- function(id, label, default = FALSE, help = NULL) {
 #' @inheritParams opt_variables
 #' @param default Valor por defecto (uno de los nombres de `choices`).
 #' @export
-opt_choice <- function(id, label, choices, default = names(choices)[1], help = NULL) {
+opt_choice <- function(id, label, choices, default = names(choices)[1], help = NULL, show_if = NULL) {
   stopifnot(!is.null(names(choices)), default %in% names(choices))
-  new_option("choice", id, label, choices = choices, default = default, help = help)
+  new_option("choice", id, label, choices = choices, default = default, help = help, show_if = show_if)
 }
 
 #' Valor numérico
@@ -95,17 +143,33 @@ opt_choice <- function(id, label, choices, default = names(choices)[1], help = N
 #' @param min,max Límites admitidos.
 #' @param step Incremento de las flechas del control.
 #' @export
-opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA, help = NULL) {
-  new_option("number", id, label, default = default, min = min, max = max, step = step, help = help)
+opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA, help = NULL, show_if = NULL) {
+  new_option("number", id, label, default = default, min = min, max = max, step = step, help = help, show_if = show_if)
+}
+
+#' Deslizador
+#'
+#' Un valor numérico que se elige deslizando entre dos extremos con nombre
+#' (p. ej., de "AFE" a "AFC").
+#' @inheritParams opt_number
+#' @param left,right Etiquetas de los extremos (opcionales).
+#' @export
+opt_slider <- function(id, label, default, min = 0, max = 100, step = 1, left = NULL, right = NULL,
+                       help = NULL, show_if = NULL) {
+  new_option("slider", id, label, default = default, min = min, max = max, step = step, left = left, right = right,
+             help = help, show_if = show_if)
 }
 
 #' Campo de texto
 #' @inheritParams opt_variables
 #' @param default Valor por defecto.
 #' @param placeholder Texto de ayuda dentro del campo.
+#' @param rows Si se indica, un cuadro de varias líneas con ese número de
+#'   filas (p. ej., para sintaxis).
 #' @export
-opt_text <- function(id, label, default = "", placeholder = NULL, help = NULL) {
-  new_option("text", id, label, default = as.character(default), placeholder = placeholder, help = help)
+opt_text <- function(id, label, default = "", placeholder = NULL, help = NULL, rows = NULL, show_if = NULL) {
+  new_option("text", id, label, default = as.character(default), placeholder = placeholder, help = help, rows = rows,
+             show_if = show_if)
 }
 
 #' Secciones de opciones
@@ -129,15 +193,17 @@ opt_text <- function(id, label, default = "", placeholder = NULL, help = NULL) {
 #' @param ... Opciones de la sección.
 #' @param label Título; por defecto, el de la sección estándar.
 #' @param open Si aparece desplegada al abrir el análisis.
+#' @param show_if Condición para mostrar la sección (como en las opciones).
+#'   Una sección cuyas opciones están todas ocultas también se oculta.
 #' @export
-opt_section <- function(kind, ..., label = NULL, open = FALSE) {
+opt_section <- function(kind, ..., label = NULL, open = FALSE, show_if = NULL) {
   stopifnot(kind %in% c(section_kinds(), "custom"))
   if (is.null(label)) {
     if (kind == "custom") stop("Las secciones propias necesitan un t\u00edtulo", call. = FALSE)
     label <- paste0("sections.", kind)
   }
-  structure(list(type = "section", kind = kind, label = label, options = list(...),
-                 open = open || kind == "variables"),
+  structure(list(type = "section", kind = kind, label = label, options = splice_options(list(...)),
+                 open = open || kind == "variables", show_if = show_if),
             class = "comet_option")
 }
 
@@ -153,9 +219,10 @@ section_kinds <- function() {
 #' @param label Título del subgrupo.
 #' @param ... Opciones.
 #' @param columns Número de columnas en que se reparten las opciones.
+#' @param show_if Condición para mostrar el subgrupo (como en las opciones).
 #' @export
-opt_group <- function(label, ..., columns = 2) {
-  structure(list(type = "group", label = label, options = list(...), columns = columns),
+opt_group <- function(label, ..., columns = 2, show_if = NULL) {
+  structure(list(type = "group", label = label, options = splice_options(list(...)), columns = columns, show_if = show_if),
             class = "comet_option")
 }
 
@@ -191,7 +258,7 @@ resolve_options <- function(analysis, values, dataset = NULL) {
       if (!o$multiple) v <- utils::head(v, 1)
     } else if (o$type == "checkbox") {
       v <- isTRUE(v)
-    } else if (o$type == "number") {
+    } else if (o$type %in% c("number", "slider")) {
       v <- suppressWarnings(as.numeric(v))
       if (length(v) != 1 || is.na(v)) v <- o$default
       v <- min(max(v, o$min), o$max)
@@ -208,6 +275,8 @@ resolve_options <- function(analysis, values, dataset = NULL) {
         v <- intersect(v, lv)
       }
       v <- utils::head(v, o$max)
+    } else if (o$type == "subscales") {
+      v <- normalize_subscales(v, if (!is.null(dataset)) out[[o$of]])
     } else if (o$type == "pick") {
       v <- as.character(v)
       v <- utils::head(intersect(v[nzchar(v)], o$choices(out)), o$max)
@@ -220,8 +289,74 @@ resolve_options <- function(analysis, values, dataset = NULL) {
 # Opciones obligatorias sin completar (devuelve sus etiquetas).
 missing_required <- function(analysis, values, lang = "es") {
   opts <- flatten_options(analysis$options)
+  hid <- option_visibility(analysis, values)
+  opts <- Filter(function(o) !o$id %in% hid, opts)
   miss <- vapply(opts, function(o) {
     identical(o$type, "variables") && isTRUE(o$required) && length(values[[o$id]]) == 0
   }, logical(1))
   vapply(opts[miss], function(o) localize(o$label, lang), character(1))
+}
+
+# Claves de las opciones, subgrupos y secciones (para mostrarlas u ocultarlas
+# en el navegador): las opciones usan su identificador; los subgrupos y las
+# secciones, su posición ("grp1", "sec2"...).
+annotate_option_keys <- function(options) {
+  n <- c(group = 0, section = 0)
+  walk <- function(opts) {
+    lapply(opts, function(o) {
+      if (o$type %in% c("section", "group")) {
+        n[[o$type]] <<- n[[o$type]] + 1
+        o$key <- paste0(if (o$type == "group") "grp" else "sec", n[[o$type]])
+        o$options <- walk(o$options)
+      } else {
+        o$key <- o$id
+      }
+      o
+    })
+  }
+  walk(options)
+}
+
+#' Opciones visibles según los valores actuales
+#'
+#' Evalúa las condiciones `show_if` de las opciones, subgrupos y secciones
+#' de un análisis. Un subgrupo o una sección sin ninguna opción visible
+#' también se oculta. Las opciones ocultas conservan su valor.
+#' @param analysis Análisis (objeto o identificador).
+#' @param values Valores de las opciones (completos, p. ej., de
+#'   [default_options()]).
+#' @return Vector de texto con las claves de lo que está oculto.
+#' @export
+option_visibility <- function(analysis, values) {
+  if (is.character(analysis)) analysis <- get_analysis(analysis)
+  hidden <- character(0)
+  check <- function(o) {
+    if (is.null(o$show_if)) return(TRUE)
+    isTRUE(tryCatch(o$show_if(values), error = function(e) TRUE))
+  }
+  # Lo que está dentro de un subgrupo o sección oculta también cuenta como
+  # oculto (p. ej., para no aplicar su valor al calcular).
+  walk <- function(o, parent_visible = TRUE) {
+    if (o$type %in% c("section", "group")) {
+      own <- check(o)
+      kids <- vapply(o$options, walk, TRUE, parent_visible = parent_visible && own)
+      vis <- own && (!length(kids) || any(kids))
+      if (parent_visible && own && !vis) hidden <<- c(hidden, unlist(lapply(o$options, `[[`, "key")))
+    } else {
+      vis <- check(o)
+    }
+    if ((!vis || !parent_visible) && !is.null(o$key)) hidden <<- c(hidden, o$key)
+    vis
+  }
+  for (o in analysis$options) walk(o)
+  unique(hidden)
+}
+
+# Opciones con los valores por defecto en lo que está oculto (no aplica).
+apply_visibility <- function(analysis, values) {
+  hid <- option_visibility(analysis, values)
+  if (!length(hid)) return(values)
+  defs <- default_options(analysis)
+  for (k in intersect(hid, names(defs))) values[k] <- list(defs[[k]])
+  values
 }

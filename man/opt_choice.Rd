@@ -4,7 +4,14 @@
 \alias{opt_choice}
 \title{Elección entre varias alternativas}
 \usage{
-opt_choice(id, label, choices, default = names(choices)[1], help = NULL)
+opt_choice(
+  id,
+  label,
+  choices,
+  default = names(choices)[1],
+  help = NULL,
+  show_if = NULL
+)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
@@ -17,6 +24,11 @@ contenido, la etiqueta (por idioma o clave de traducción).}
 \item{default}{Valor por defecto (uno de los nombres de `choices`).}
 
 \item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
+
+\item{show_if}{Condición para mostrar la opción: función de los valores
+actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
+Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
+siempre visible. Ver [option_visibility()].}
 }
 \description{
 Elección entre varias alternativas

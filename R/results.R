@@ -6,7 +6,8 @@
 # exportarse a otros formatos.
 #
 # En los textos (notas, informes) se admite *cursiva* con asteriscos, como en
-# APA para los símbolos estadísticos (*M*, *DT*, *t*, *p*...).
+# APA para los símbolos estadísticos (*M*, *DT*, *t*, *p*...), ~subíndices~ y
+# ^superíndices^.
 
 #' Contenedor de resultados
 #'
@@ -67,10 +68,25 @@ apa_report <- function(text) {
 #'
 #'   En una columna de tipo lista cada celda puede ser un número (que se
 #'   formatea) o un texto (que se muestra tal cual).
+#' @param markup Aplicar el formato de texto (`**negrita**`, `*cursiva*`) también
+#'   en una columna numérica: las celdas que son texto (p. ej., un valor ya
+#'   formateado con asteriscos) lo admiten.
+#' @param heat Colorear el fondo de las celdas según el valor (de −1, azul,
+#'   a 1, rojo; p. ej., cargas factoriales).
 #' @export
-res_col <- function(name, title = name, format = "number") {
+res_col <- function(name, title = name, format = "number", heat = FALSE, markup = FALSE) {
   stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead", "percent", "n_pct", "ci"))
-  list(name = name, title = title, format = format)
+  list(name = name, title = title, format = format, heat = heat, markup = markup)
+}
+
+# Color de fondo de una celda según su valor entre −1 (azul), 0 (blanco) y 1
+# (rojo), p. ej., para las cargas factoriales.
+heat_color <- function(v) {
+  if (!is.numeric(v) || is.na(v)) return(NULL)
+  v <- max(-1, min(1, v))
+  mix <- function(a, b, t) round(a + (b - a) * t)
+  col <- if (v >= 0) c(mix(255, 214, v), mix(255, 96, v), mix(255, 77, v)) else c(mix(255, 59, -v), mix(255, 110, -v), mix(255, 165, -v))
+  sprintf("background-color: rgb(%d, %d, %d)%s", col[1], col[2], col[3], if (abs(v) > .6) "; color: #fff" else "")
 }
 
 #' Tabla de resultados
@@ -104,15 +120,23 @@ result_table <- function(data, columns, title = NULL, notes = NULL, report = NUL
 result_plot <- function(plot, title = NULL, note = NULL, width = 6, height = 4) {
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
-  if (capabilities("cairo")) {
-    grDevices::png(file, width = width, height = height, units = "in", res = 144, type = "cairo")
-  } else {
-    grDevices::png(file, width = width, height = height, units = "in", res = 144)
-  }
+  open_png(file, width, height)
   tryCatch(print(plot), finally = grDevices::dev.off())
   img <- paste0("data:image/png;base64,", base64_file(file))
   structure(list(type = "plot", src = img, title = title, note = note, width = width),
             class = "comet_item")
+}
+
+# Dispositivo PNG que funcione en cada sistema: ragg si está instalado; en
+# macOS, Quartz (Cairo necesita XQuartz); si no, Cairo o el de serie.
+open_png <- function(file, width, height, res = 144) {
+  if (requireNamespace("ragg", quietly = TRUE)) {
+    return(ragg::agg_png(file, width = width, height = height, units = "in", res = res))
+  }
+  type <- if (Sys.info()[["sysname"]] == "Darwin" && capabilities("aqua")) "quartz"
+          else if (capabilities("cairo")) "cairo" else NULL
+  if (is.null(type)) grDevices::png(file, width = width, height = height, units = "in", res = res)
+  else grDevices::png(file, width = width, height = height, units = "in", res = res, type = type)
 }
 
 base64_file <- function(path) {
@@ -181,13 +205,15 @@ format_column <- function(x, format, settings) {
   )
 }
 
-# Convierte *cursiva* en HTML (tras escapar el texto).
+# Convierte **negrita** y *cursiva* en HTML (tras escapar el texto).
 # "\\*" escribe un asterisco literal (p. ej., en las notas de significación).
 markup <- function(text) {
   html <- htmltools::htmlEscape(text)
   html <- gsub("\\*", "\u0001", html, fixed = TRUE)
+  html <- gsub("\\*\\*([^*]+)\\*\\*", "<strong>\\1</strong>", html)
   html <- gsub("\\*([^*]+)\\*", "<em>\\1</em>", html)
   html <- gsub("\u0001", "*", html, fixed = TRUE)
+  html <- gsub("\\^([^^]+)\\^", "<sup>\\1</sup>", html)
   htmltools::HTML(gsub("~([^~]+)~", "<sub>\\1</sub>", html))
 }
 
@@ -199,13 +225,16 @@ markup <- function(text) {
 #' @export
 render_results <- function(res, settings = default_settings()) {
   lang <- settings$lang
+  old <- options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal)
+  on.exit(options(old))
   items <- lapply(res$items, function(it) {
     switch(it$type,
       heading = htmltools::tags$h3(class = "res-heading", localize(it$text, lang)),
       note = htmltools::tags$p(class = "res-note", markup(localize(it$text, lang))),
       error = htmltools::tags$div(class = "res-error", role = "alert", localize(it$text, lang)),
       report = render_report(it, lang),
-      plot = render_plot(it, lang),
+      references = render_references(it, lang),
+      plot = render_plot(it, lang, if (is.null(settings$ui_lang)) lang else settings$ui_lang),
       table = render_table(it, settings)
     )
   })
@@ -232,10 +261,10 @@ copy_button <- function(lang) {
                          htmltools::tags$i(class = "bi bi-clipboard"), htmltools::tags$span(tr("analysis.copy", lang)))
 }
 
-render_plot <- function(it, lang) {
+render_plot <- function(it, lang, ui_lang = lang) {
   htmltools::tags$figure(
     class = "res-figure res-copyable",
-    copy_button(lang),
+    copy_button(ui_lang),
     if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
     htmltools::tags$img(src = it$src, alt = localize(if (is.null(it$title)) "" else it$title, lang),
                         style = paste0("max-width:", it$width * 96, "px")),
@@ -256,7 +285,14 @@ render_table <- function(it, settings) {
   body <- lapply(seq_len(nrow(it$data)), function(i) {
     htmltools::tags$tr(lapply(seq_along(cols), function(j) {
       v <- formatted[[j]][i]
-      htmltools::tags$td(class = align(cols[[j]]), if (cols[[j]]$format == "text") markup(v) else v)
+      raw <- if (isTRUE(cols[[j]]$heat)) {
+        r <- it$data[[cols[[j]]$name]][[i]]
+        vv <- attr(it$data, "values")
+        if (!is.numeric(r) && is.data.frame(vv) && !is.null(vv[[cols[[j]]$name]])) r <- vv[[cols[[j]]$name]][[i]]
+        r
+      }
+      htmltools::tags$td(class = align(cols[[j]]), style = if (isTRUE(cols[[j]]$heat)) heat_color(raw),
+                         if (cols[[j]]$format == "text" || isTRUE(cols[[j]]$markup)) markup(v) else v)
     }))
   })
   notes <- if (length(it$notes)) {
@@ -267,7 +303,7 @@ render_table <- function(it, settings) {
   htmltools::tagList(
     htmltools::tags$figure(
       class = "res-table res-copyable",
-      copy_button(lang),
+      copy_button(if (is.null(settings$ui_lang)) lang else settings$ui_lang),
       if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
       htmltools::tags$div(class = "res-table-scroll",
                           htmltools::tags$table(htmltools::tags$thead(header), htmltools::tags$tbody(body))),
@@ -282,7 +318,7 @@ render_table <- function(it, settings) {
 #' @export
 print.comet_results <- function(x, ...) {
   s <- default_settings()
-  plain <- function(t) gsub("\\*", "", t)
+  plain <- function(t) gsub("[*^~]", "", t)
   for (it in x$items) {
     if (it$type == "table") {
       if (!is.null(it$title)) cat("\n", plain(localize(it$title)), "\n", sep = "")
@@ -308,6 +344,6 @@ axis_labels <- function(lang = "es") {
   function(x) {
     out <- format(x, trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
     out <- sub("^-", "\u2212", out)
-    if (lang == "es") chartr(".", ",", out) else out
+    if (decimal_mark() == ",") chartr(".", ",", out) else out
   }
 }

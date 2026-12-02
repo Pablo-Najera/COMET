@@ -39,7 +39,7 @@ lookup_key <- function(dict, key) {
 #'
 #' @param key Clave con puntos, p. ej. "menu.data".
 #' @param lang Código de idioma ("es" o "en").
-#' @param ... Valores para sustituir marcadores `{nombre}` en el texto. Los
+#' @param ... Valores para sustituir marcadores `\{nombre\}` en el texto. Los
 #'   marcadores no deben llamarse como el principio de `key` o `lang` (p. ej.,
 #'   `k` o `l`), porque R los confundiría con esos argumentos.
 #' @return Texto traducido. Si la clave no existe en el idioma pedido se usa

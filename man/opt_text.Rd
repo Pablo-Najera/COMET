@@ -4,7 +4,15 @@
 \alias{opt_text}
 \title{Campo de texto}
 \usage{
-opt_text(id, label, default = "", placeholder = NULL, help = NULL)
+opt_text(
+  id,
+  label,
+  default = "",
+  placeholder = NULL,
+  help = NULL,
+  rows = NULL,
+  show_if = NULL
+)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
@@ -16,6 +24,14 @@ opt_text(id, label, default = "", placeholder = NULL, help = NULL)
 \item{placeholder}{Texto de ayuda dentro del campo.}
 
 \item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
+
+\item{rows}{Si se indica, un cuadro de varias líneas con ese número de
+filas (p. ej., para sintaxis).}
+
+\item{show_if}{Condición para mostrar la opción: función de los valores
+actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
+Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
+siempre visible. Ver [option_visibility()].}
 }
 \description{
 Campo de texto

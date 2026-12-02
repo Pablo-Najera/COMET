@@ -23,11 +23,31 @@ Imports:
     readxl,
     yaml,
     htmltools,
+    jsonlite,
+    later,
+    rlang,
+    MASS,
     stats,
     utils,
     tools
 Suggests:
+    afex,
+    car,
+    EFAtools,
     effectsize,
+    EGAnet,
+    emmeans,
+    GPArotation,
+    irr,
+    lavaan,
+    lmtest,
+    nnet,
+    parameters,
+    performance,
+    polycor,
+    ragg,
+    sandwich,
+    semTools,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 RoxygenNote: 7.3.1

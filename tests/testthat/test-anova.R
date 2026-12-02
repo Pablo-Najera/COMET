@@ -189,7 +189,7 @@ test_that("errores de dise\u00f1o y gr\u00e1ficos", {
                                       plot_x = "tiempo", plot_lines = "g", plot_panels = "tarea", plot_qq = TRUE,
                                       apa_report = TRUE), lang = "en")
   expect_equal(sum(vapply(r$items, function(it) it$type == "plot", TRUE)), 2)
-  expect_equal(utils::tail(r$items, 1)[[1]]$type, "report")
+  expect_equal(report_item(r)$type, "report")
   html <- as.character(render_results(r, modifyList(default_settings(), list(lang = "en"))))
   expect_match(html, "Within-subjects effects")
 })

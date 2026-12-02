@@ -55,11 +55,56 @@ analysis_ejemplo <- function() {
 Tipos de opción: `opt_variables()`, `opt_checkbox()`, `opt_choice()`,
 `opt_number()`, `opt_text()`, `opt_levels()` (categorías de una variable
 elegida en otra opción), `opt_pick()` (elementos calculados a partir de otras
-opciones, p. ej. los factores de un ANOVA) y `opt_report()` (informe APA).
+opciones, p. ej. los factores de un ANOVA), `opt_subscales()` (reparte los
+elementos de otra opción en subescalas con nombre; valor: lista de
+`list(name, items)`) y `opt_report()` (informe APA).
 Se agrupan en `opt_section(kind, ...)`, con los tipos de sección comunes
 (`section_kinds()`) o `"custom"` con etiqueta, y `opt_group()` (subsección).
 
-Etiquetas y textos admiten `*cursiva*` y `~subíndice~`.
+`opt_slider()` es un deslizador con nombres en los extremos (p. ej., de "AFE"
+a "AFC").
+
+**Opciones que solo se ven cuando aplican.** Cualquier opción, `opt_group()` u
+`opt_section()` admite `show_if = function(v) ...`, con `v` los valores
+actuales de las opciones; también se pueden declarar todas juntas en
+`comet_analysis(conditions = list(id = function(v) ...))`. Reglas:
+
+- Lo oculto conserva su valor (reaparece igual), pero no se aplica:
+  `run_analysis()` le da su valor por defecto (`apply_visibility()`), y las
+  variables obligatorias ocultas no se exigen.
+- Un subgrupo o una sección sin opciones visibles se oculta; las secciones no
+  cambian de sitio.
+- El servidor calcula lo oculto (`option_visibility()`) y el navegador lo
+  aplica al momento (mensaje `cm-visibility`; clase `cm-cond-hidden`), sin
+  redibujar el panel. Cada elemento lleva su clave en `data-cm-key`.
+- Ante la duda, no se oculta: solo lo que seguro no aplica (p. ej., la
+  rotación en el AFC, la clave sin ítems de opción múltiple). Las condiciones
+  sobre variables solo ocultan cuando ya hay variables elegidas que lo
+  descartan.
+
+Etiquetas y textos admiten `*cursiva*`, `~subíndice~` y `^superíndice^`.
+
+Psicometría: `R/psychometrics.R` reúne lo común (puntuaciones de los ítems,
+inversos, `check_subscales()`, coeficientes de fiabilidad).
+Dimensionalidad: `R/dimensionality.R` (métodos) y `src/glasso.c` (lazo
+gráfico en C, por velocidad; `glasso_fit_r()` es la misma versión en R para
+comprobarla). Valores de referencia con EFAtools y EGAnet:
+`dev-docs/validacion/referencia_dimensionalidad.R`.
+Análisis factorial: `R/analysis_factor.R` (con lavaan), `R/factor_indices.R`
+(FDI², *H*, ω…), `R/regularized.R` (regularizado: ML penalizada con lazo o MCP
+sobre las cargas cruzadas; paso de tipo Newton con la información de Fisher y
+descenso por coordenadas en `src/penalized.c`; trayectoria de λ con arranques
+en caliente) y `R/ecfa.R` (ECFA: reglas de R² y de significación). El
+regularizado admite ML, ULS y DWLS (policóricas y su Gamma con lavaan), con
+el χ² corregido de Satorra-Bentler o escalado y desplazado (`reg_scaling()`),
+el de Browne con ULS/DWLS sin corrección (`reg_browne()`), la red elástica
+con α = posición / 100 (transición suave) y la rotación target del extremo
+de mínima penalización (`reg_target_solution()`, con GPArotation). Se valida
+con las condiciones de optimalidad (KKT) y, en la integración continua, con
+lavaan: el AFC en el extremo de máxima penalización (cargas, χ² corregidos,
+CFI y RMSEA con ML, MLR, ULS, ULSMV y WLSMV, también con ítems ordinales) y
+el AFE con target en el de mínima. Convenciones de lavaan: N con ML; N − 1
+con ULS y DWLS y en su RMSEA.
 
 Supuestos: `assumption_row()` y `assumption_table()` reúnen todos los
 contrastes de un análisis en una tabla con la nota común. El informe APA
@@ -126,3 +171,15 @@ de R*.
 - Los marcadores de las traducciones (`{n}`, `{name}`...) no pueden llamarse
   `k`, `ke`, `l`, `la`... porque R los confundiría con los argumentos `key` y
   `lang` de `tr()`.
+
+Caché: `cached(tag, key, expr)` (`R/cache.R`) guarda los cálculos costosos
+con una huella (`rlang::hash`) de todo aquello de lo que dependen; cada método
+con azar fija su semilla dentro de la expresión, para que el resultado no
+dependa de lo que haya en la caché. En la aplicación, los cambios en las cajas
+de variables esperan 2,5 s antes de calcular (`schedule_compute()`).
+
+Análisis factorial: `R/analysis_factor.R` (lavaan, en Suggests mientras se
+desarrolla) e índices en `R/factor_indices.R`. lavaan no está en el entorno de
+Claude: las pruebas con lavaan se ejecutan en GitHub Actions, y el trabajo
+"exploracion" imprime la salida de ejemplo (`dev-docs/ci/explorar.R`).
+

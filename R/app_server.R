@@ -38,6 +38,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       n = nrow(ds$data),
       columns = unname(Map(function(v, f) list(
         field = f, name = v$name, label = v$label, measure = v$measure, type = v$type,
+        decimals = if (is.null(v$decimals) || is.na(v$decimals)) NULL else v$decimals,
         labels = if (nrow(v$values)) as.list(stats::setNames(v$values$label, v$values$value)) else NULL,
         missing = I(as.character(v$missing))
       ), vars, fields)),
@@ -69,15 +70,35 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   }
 
   # Ejecución de análisis ---------------------------------------------------------
+  # Cálculo diferido: tras un cambio en las variables se espera 2,5 s (por si
+  # se siguen eligiendo); cualquier cálculo posterior anula el pendiente.
+  st$pending <- list()
+  var_delay <- 2.5
+  schedule_compute <- function(id) {
+    tok <- (if (is.null(st$pending[[id]])) 0 else st$pending[[id]]) + 1
+    st$pending[[id]] <- tok
+    session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = tr("results.waiting", shiny::isolate(settings())$lang)))
+    later::later(function() {
+      if (identical(st$pending[[id]], tok) && !is.null(st$inst[[id]])) shiny::withReactiveDomain(session, shiny::isolate(compute(id)))
+    }, var_delay)
+  }
   compute <- function(id) {
+    st$pending[[id]] <- (if (is.null(st$pending[[id]])) 0 else st$pending[[id]]) + 1
     inst <- st$inst[[id]]
     s <- shiny::isolate(settings())
+    # Indicador de "Calculando…" (y avance de los métodos largos) en la
+    # cabecera del análisis; los mensajes llegan al navegador al momento.
+    busy <- tr("results.computing", s$lang)
+    session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = busy))
+    old <- options(comet.progress = function(text) session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = tr("results.computing_step", s$lang, step = text))))
+    on.exit({ options(old); session$sendCustomMessage("cm-busy", list(id = id, on = FALSE)) }, add = TRUE)
     ds <- shiny::isolate(dataset())
     a <- get_analysis(inst$analysis)
     res <- if (is.null(ds) && a$status == "available") {
-      results(note(tr("results.no_data", s$lang)))
+      results(note(tr("results.no_data", results_settings(s)$lang)))
     } else {
-      run_analysis(inst$analysis, ds, inst$options, lang = s$lang, settings = s)
+      rs <- results_settings(s)
+      run_analysis(inst$analysis, ds, inst$options, lang = rs$lang, settings = rs)
     }
     st$res[[id]](res)
     if (length(res$save) && !is.null(ds)) {
@@ -91,13 +112,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   }
   rerun_all <- function() for (id in names(st$inst)) compute(id)
 
-  add_analysis <- function(analysis_id, options = NULL, after = NULL, title = NULL) {
+  add_analysis <- function(analysis_id, options = NULL, after = NULL, title = NULL, result = NULL, collapsed = NULL) {
     a <- get_analysis(analysis_id)
     area <- a$area
     st$counter <- st$counter + 1L
     id <- paste0("a", st$counter)
     st$inst[[id]] <- list(id = id, analysis = analysis_id, area = area,
-                          options = if (is.null(options)) default_options(a) else options, title = title)
+                          options = if (is.null(options)) default_options(a) else options, title = title,
+                          collapsed = collapsed)
     st$res[[id]] <- shiny::reactiveVal(NULL)
     local({
       iid <- id
@@ -119,10 +141,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             htmltools::tags$pre(htmltools::HTML(paste0("<code>", htmltools::htmlEscape(code), "</code>")))
           )
         }
-        htmltools::tagList(syntax, render_results(r, s))
+        htmltools::tagList(syntax, render_results(r, results_settings(s)))
       })
     })
-    compute(id)
+    # Con un resultado guardado (proyecto abierto), no se recalcula.
+    if (!is.null(result)) st$res[[id]](result) else compute(id)
     current <- ids[[area]]
     pos <- if (!is.null(after) && after %in% current) match(after, current) else length(current)
     ids[[area]] <- append(current, id, after = pos)
@@ -192,7 +215,15 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         select_and_focus(utils::tail(names(ds$vars), 1))
       },
       new_case = if (!is.null(ds)) commit(add_rows(ds, 1), structural = TRUE),
-      assistant = show_assistant()
+      assistant = show_assistant(),
+      assistant_analysis = shiny::showModal(shiny::modalDialog(
+        title = htmltools::tagList(htmltools::tags$i(class = "bi bi-signpost-2"), " ", L("toolbar.assistant_analysis")),
+        easyClose = TRUE, htmltools::tags$p(L("toolbar.assistant_analysis_soon")),
+        footer = shiny::modalButton(L("common.close")))),
+      new_project = if (is.null(ds) && !length(st$inst)) new_project() else shiny::showModal(shiny::modalDialog(
+        title = L("project.new_title"), L("project.new_text"), easyClose = TRUE,
+        footer = htmltools::tagList(shiny::modalButton(L("common.cancel")),
+                                    shiny::actionButton("confirm_new_project", L("common.continue"), class = "btn-primary"))))
     )
   })
 
@@ -291,6 +322,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           set_variable_info(ds, e$var, values = values)
         },
         missing = set_variable_info(ds, e$var, missing = strsplit(e$value, "[;[:space:]]+")[[1]]),
+        decimals = set_decimals(ds, e$var, if (nzchar(trimws(e$value))) e$value else NA),
         fill_values = {
           v <- ds$vars[[e$var]]
           x <- ds$data[[e$var]]
@@ -303,7 +335,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         NULL
       ),
       comet_bad_name = function(err) fail("variable.name_error"),
-      comet_not_numeric = function(err) fail(if (e$field == "measure") "data.measure_error" else "variable.numeric_error")
+      comet_not_numeric = function(err) fail(if (e$field == "measure") "data.measure_error" else "variable.numeric_error"),
+      comet_bad_decimals = function(err) fail("variable.decimals_error")
     )
     if (is.null(new)) return()
     if (e$field == "name") {
@@ -316,13 +349,19 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       }
       selected_var(new_name)
     }
+    # Los decimales solo cambian la presentación: no se recalculan los análisis.
+    if (e$field == "decimals") st$skip_rerun <- TRUE
     commit(new, structural = TRUE)
   })
 
   # Los análisis se recalculan cuando cambian los datos (con una pequeña espera
   # para no recalcular con cada pulsación al editar).
   data_changed <- shiny::debounce(shiny::reactive({ dataset(); meta_rev() }), 400)
-  shiny::observeEvent(data_changed(), ignoreInit = TRUE, rerun_all())
+  shiny::observeEvent(data_changed(), ignoreInit = TRUE, {
+    # Al abrir un proyecto con sus resultados guardados, no se recalcula.
+    if (isTRUE(st$skip_rerun)) { st$skip_rerun <- FALSE; return() }
+    rerun_all()
+  })
 
   # Análisis: alta, selección y opciones ----------------------------------------------
   shiny::observeEvent(input$new_analysis, {
@@ -356,12 +395,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$pending_remove <- id
     shiny::showModal(shiny::modalDialog(
       title = tr("results.remove_title", lang),
-      htmltools::tags$p(tr("results.remove_body", lang, name = instance_title(inst, get_analysis(inst$analysis), lang))),
+      htmltools::tags$p(class = "cm-confirm", tr("results.remove_body", lang, name = instance_title(inst, get_analysis(inst$analysis), lang))),
       footer = htmltools::tagList(
         shiny::modalButton(tr("common.cancel", lang)),
-        shiny::actionButton("confirm_remove", tr("results.remove_confirm", lang), class = "btn-danger")
+        shiny::actionButton("confirm_remove", tr("results.remove_confirm", lang), class = "cm-btn-remove")
       ),
-      easyClose = TRUE, size = "s"
+      easyClose = TRUE, size = "m"
     ))
   })
   shiny::observeEvent(input$confirm_remove, {
@@ -425,18 +464,30 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             updated <- resolve_options(a, updated, shiny::isolate(dataset()))
             if (!identical(updated, current)) {
               st$inst[[id]]$options <- updated
-              compute(id)
+              # Opciones que se muestran u ocultan según lo elegido: se
+              # aplica en el navegador, sin redibujar el panel.
+              hid_old <- option_visibility(a, current)
+              hid_new <- option_visibility(a, updated)
+              if (!identical(hid_old, hid_new))
+                session$sendCustomMessage("cm-visibility", list(id = id, hidden = as.list(hid_new)))
+              if (opt$type == "variables") schedule_compute(id) else compute(id)
               # Los selectores que dependen de esta opción se actualizan en su
               # sitio (sin redibujar el panel, que cerraría el desplegable).
               dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
               for (dep in dependents) {
+                if (dep$type == "subscales") {
+                  session$sendCustomMessage("subscales-choices", list(
+                    id = option_input_id(id, dep$id), choices = as.list(as.character(updated[[oid]]))))
+                  next
+                }
                 ch <- if (dep$type == "pick") dep$choices(updated) else {
                   of <- updated[[dep$of]]
                   ds <- shiny::isolate(dataset())
                   if (length(of) == 1 && of %in% names(ds$vars)) variable_levels(ds, of) else character(0)
                 }
-                shiny::updateSelectizeInput(session, option_input_id(id, dep$id), choices = ch,
-                                            selected = updated[[dep$id]])
+                sel <- updated[[dep$id]]
+                ch <- c(intersect(sel, ch), setdiff(ch, sel))
+                shiny::updateSelectizeInput(session, option_input_id(id, dep$id), choices = ch, selected = sel)
               }
             }
           }
@@ -460,6 +511,17 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # los decimales, se recalcula todo.
   shiny::observeEvent(settings(), ignoreInit = TRUE, rerun_all())
   shiny::observeEvent(settings()$lang, ignoreInit = TRUE, push_grid())
+  # Ajustes recordados entre sesiones (en el navegador). Solo se guardan
+  # después de haber leído los anteriores, para no sobrescribirlos.
+  restored <- FALSE
+  shiny::observeEvent(input$stored_settings, once = TRUE, ignoreNULL = FALSE, {
+    restored <<- TRUE
+    saved <- clean_settings(input$stored_settings)
+    if (length(saved)) settings(utils::modifyList(shiny::isolate(settings()), saved))
+  })
+  shiny::observeEvent(settings(), {
+    if (restored) session$sendCustomMessage("store-settings", stored_settings(settings()))
+  })
 
   # Asistente "¿Qué gráfico uso?" ------------------------------------------------------
   show_assistant <- function() {
@@ -499,32 +561,68 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
 
   # Ajustes ---------------------------------------------------------------------------
-  shiny::observeEvent(input$open_settings, {
+  # Panel lateral: opciones del programa y manual (se abre con la rueda dentada
+  # o con el libro de la cabecera).
+  output$drawer_panel <- shiny::renderUI({
     s <- settings()
-    shiny::showModal(shiny::modalDialog(
-      title = L("settings.title"), easyClose = TRUE,
-      shiny::radioButtons("set_lang", L("settings.language"),
-                          choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
-                          selected = s$lang, inline = TRUE),
-      shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
-      shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1),
-      shiny::checkboxInput("set_syntax", L("settings.show_syntax"), isTRUE(s$show_syntax)),
-      footer = htmltools::tagList(
-        shiny::modalButton(L("common.cancel")),
-        shiny::actionButton("apply_settings", L("settings.apply"), class = "btn-primary")
+    tab <- function(id, label, active = FALSE) htmltools::tags$li(class = "nav-item", role = "presentation",
+      htmltools::tags$button(class = paste("nav-link", if (active) "active"), id = paste0("cm-drawer-tab-", id), type = "button",
+                             `data-bs-toggle` = "tab", `data-bs-target` = paste0("#cm-drawer-", id), role = "tab", label))
+    htmltools::tagList(
+      htmltools::tags$div(class = "offcanvas-header",
+        htmltools::tags$h5(class = "offcanvas-title", id = "cm-drawer-title", "COMET"),
+        htmltools::tags$button(type = "button", class = "btn-close", `data-bs-dismiss` = "offcanvas", `aria-label` = L("settings.close"))),
+      htmltools::tags$ul(class = "nav nav-tabs cm-drawer-tabs", role = "tablist",
+                         tab("options", L("settings.options_tab"), TRUE), tab("manual", L("settings.manual_tab"))),
+      htmltools::tags$div(class = "offcanvas-body tab-content",
+        htmltools::tags$div(class = "tab-pane fade show active", id = "cm-drawer-options", role = "tabpanel",
+          htmltools::tags$div(class = "cm-settings-grid",
+            shiny::radioButtons("set_lang", L("settings.language"),
+                                choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
+                                selected = s$lang, inline = TRUE),
+            shiny::radioButtons("set_results_lang", L("settings.results_language"),
+                                choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
+                                selected = if (is.null(s$results_lang)) s$lang else s$results_lang, inline = TRUE),
+            shiny::radioButtons("set_decimal", L("settings.decimal_mark"),
+                                choiceNames = c(L("settings.decimal_point"), L("settings.decimal_comma")), choiceValues = c(".", ","),
+                                selected = if (is.null(s$decimal)) "." else s$decimal, inline = TRUE),
+            # Zoom de toda la interfaz: lo aplica el navegador al momento (comet.js).
+            htmltools::tags$div(
+              class = "form-group cm-zoom",
+              htmltools::tags$label(class = "control-label", L("settings.zoom")),
+              htmltools::tags$div(
+                class = "cm-zoom-control",
+                htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "-10", title = L("settings.zoom_out"),
+                                       htmltools::tags$i(class = "bi bi-dash-lg")),
+                htmltools::tags$span(class = "cm-zoom-value", "100\u00a0%"),
+                htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "10", title = L("settings.zoom_in"),
+                                       htmltools::tags$i(class = "bi bi-plus-lg"))
+              )
+            )
+          ),
+          shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
+          shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1),
+          shiny::checkboxInput("set_syntax", L("settings.show_syntax"), isTRUE(s$show_syntax)),
+          htmltools::tags$div(class = "cm-drawer-actions",
+                              shiny::actionButton("apply_settings", L("settings.apply"), class = "btn-primary"))),
+        htmltools::tags$div(class = "tab-pane fade", id = "cm-drawer-manual", role = "tabpanel",
+          htmltools::tags$h6(htmltools::tags$i(class = "bi bi-book"), " ", L("settings.manual_title")),
+          htmltools::tags$p(class = "cm-muted", L("settings.manual_soon")))
       )
-    ))
+    )
   })
+  shiny::outputOptions(output, "drawer_panel", suspendWhenHidden = FALSE)
   shiny::observeEvent(input$apply_settings, {
     clamp <- function(x, lo, hi, def) { x <- suppressWarnings(as.integer(x)); if (is.na(x)) def else min(max(x, lo), hi) }
     s <- settings()
     settings(utils::modifyList(s, list(
       lang = if (isTRUE(input$set_lang %in% comet_languages())) input$set_lang else s$lang,
+      results_lang = if (isTRUE(input$set_results_lang %in% comet_languages())) input$set_results_lang else s$results_lang,
+      decimal = if (isTRUE(input$set_decimal %in% c(".", ","))) input$set_decimal else s$decimal,
       decimals = clamp(input$set_decimals, 0, 6, s$decimals),
       p_decimals = clamp(input$set_p_decimals, 2, 6, s$p_decimals),
       show_syntax = isTRUE(input$set_syntax)
     )))
-    shiny::removeModal()
   })
 
   # Salidas: cabecera y cintas -----------------------------------------------------------
@@ -540,12 +638,99 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
 
   output$header_actions <- shiny::renderUI({
-    htmltools::tags$button(
-      id = "open_settings", type = "button", class = "btn action-button cm-iconbtn",
-      title = L("toolbar.settings"), `aria-label` = L("toolbar.settings"),
-      htmltools::tags$i(class = "bi bi-gear")
+    htmltools::tagList(
+      htmltools::tags$button(
+        type = "button", class = "btn cm-iconbtn", `data-cm-drawer-tab` = "manual",
+        title = L("settings.manual_title"), `aria-label` = L("settings.manual_title"),
+        htmltools::tags$i(class = "bi bi-book")),
+      htmltools::tags$button(
+        type = "button", class = "btn cm-iconbtn", `data-cm-drawer-tab` = "options",
+        title = L("toolbar.settings"), `aria-label` = L("toolbar.settings"),
+        htmltools::tags$i(class = "bi bi-gear"))
     )
   })
+
+  # Menú Archivo: proyectos (.comet), importar datos y exportar resultados.
+  output$header_file <- shiny::renderUI({
+    item <- function(icon, label, action) htmltools::tags$li(htmltools::tags$button(
+      type = "button", class = "dropdown-item cm-ribbon-action", `data-action` = action,
+      htmltools::tags$i(class = paste0("bi bi-", icon)), " ", label))
+    dl <- function(id, icon, label) htmltools::tags$li(htmltools::tags$a(
+      id = id, class = "dropdown-item shiny-download-link", href = "", target = "_blank", download = NA,
+      htmltools::tags$i(class = paste0("bi bi-", icon)), " ", label))
+    htmltools::tags$div(
+      class = "dropdown",
+      htmltools::tags$button(type = "button", class = "cm-filebtn", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+                             htmltools::tags$i(class = "bi bi-list"), htmltools::tags$span(L("toolbar.file"))),
+      htmltools::tags$ul(class = "dropdown-menu",
+        item("file-earmark", L("toolbar.new_project"), "new_project"),
+        item("folder2-open", L("toolbar.open_project"), "open_project"),
+        dl("save_project", "save", L("toolbar.save_project")),
+        htmltools::tags$li(htmltools::tags$hr(class = "dropdown-divider")),
+        item("box-arrow-in-down", L("toolbar.import_data"), "open"),
+        dl("export_results", "box-arrow-up-right", L("toolbar.export_results"))),
+      htmltools::tags$input(id = "project_file", type = "file", class = "cm-file-input", accept = ".comet")
+    )
+  })
+
+  # Proyectos ---------------------------------------------------------------------------
+  project_name <- function() {
+    ds <- shiny::isolate(dataset())
+    nm <- if (!is.null(ds) && nzchar(ds$name %||% "")) ds$name else L("project.untitled")
+    gsub("[^[:alnum:]_ .-]+", "_", nm)
+  }
+  ordered_instances <- function() {
+    all_ids <- c(shiny::isolate(ids$analysis), shiny::isolate(ids$visual))
+    Filter(Negate(is.null), lapply(all_ids, function(id) st$inst[[id]]))
+  }
+  output$save_project <- shiny::downloadHandler(
+    filename = function() paste0(project_name(), ".comet"),
+    content = function(file) {
+      an <- lapply(ordered_instances(), function(inst) {
+        list(analysis = inst$analysis, options = inst$options, title = inst$title, collapsed = inst$collapsed,
+             result = shiny::isolate(st$res[[inst$id]]()))
+      })
+      save_project(file, shiny::isolate(dataset()), an)
+    }
+  )
+  output$export_results <- shiny::downloadHandler(
+    filename = function() paste0(project_name(), ".html"),
+    content = function(file) {
+      s <- results_settings(shiny::isolate(settings()))
+      items <- Filter(function(x) !is.null(x$result), lapply(ordered_instances(), function(inst) {
+        list(title = instance_title(inst, get_analysis(inst$analysis), s$lang), result = shiny::isolate(st$res[[inst$id]]()))
+      }))
+      writeLines(enc2utf8(export_results_html(items, s, project_name())), file, useBytes = TRUE)
+    }
+  )
+  shiny::observeEvent(input$project_file, {
+    f <- input$project_file
+    p <- tryCatch(read_project(f$datapath), error = function(e) NULL)
+    if (is.null(p)) { shiny::showNotification(L("project.bad"), type = "error"); return() }
+    for (id in names(st$inst)) remove_analysis(id)
+    selected_var(NULL)
+    st$skip_rerun <- length(p$analyses) > 0 && all(vapply(p$analyses, function(a) !is.null(a$result), TRUE))
+    dataset(p$dataset)
+    meta_rev(shiny::isolate(meta_rev()) + 1)
+    push_grid(p$dataset)
+    for (a in p$analyses) {
+      an <- get_analysis(a$analysis)
+      add_analysis(a$analysis, options = resolve_options(an, a$options, p$dataset), title = a$title,
+                   result = a$result, collapsed = a$collapsed)
+    }
+    shiny::showNotification(L("project.loaded", name = f$name), type = "message", duration = 4)
+    if (!p$same_version && length(p$analyses)) shiny::showNotification(L("project.recomputed"), type = "message", duration = 6)
+    if (length(p$unknown)) shiny::showNotification(L("project.unknown", ids = paste(p$unknown, collapse = ", ")), type = "warning", duration = 8)
+  })
+  new_project <- function() {
+    for (id in names(st$inst)) remove_analysis(id)
+    selected_var(NULL)
+    dataset(NULL)
+    meta_rev(shiny::isolate(meta_rev()) + 1)
+    push_grid(NULL)
+    shiny::updateTabsetPanel(session, "view", "data")
+  }
+  shiny::observeEvent(input$confirm_new_project, { shiny::removeModal(); new_project() })
 
   rbtn <- function(icon, label, action = NULL, class = "", disabled = FALSE, title = NULL, ...) {
     htmltools::tags$button(
@@ -600,7 +785,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         a <- members[[1]]
         return(htmltools::tags$button(
           type = "button", class = paste("cm-rbtn", if (a$status == "available") "cm-new-analysis" else "is-planned"),
-          `data-analysis` = a$id, icon, htmltools::tags$span(title)
+          `data-analysis` = a$id, title = if (a$status == "available") localize(a$title, lang)
+                                          else paste0(localize(a$title, lang), " (", tr("menu.soon", lang), ")"),
+          icon, htmltools::tags$span(title)
         ))
       }
       htmltools::tags$div(
@@ -621,6 +808,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     htmltools::tagList(
       rgroup(menus),
       if (area == "visual") rgroup(rbtn("signpost-split", tr("toolbar.assistant", lang), "assistant")),
+      if (area == "analysis") rgroup(rbtn("signpost-2", tr("toolbar.assistant_analysis", lang), "assistant_analysis",
+                                          title = tr("toolbar.soon", lang))),
       htmltools::tags$div(
         class = "cm-search",
         htmltools::tags$i(class = "bi bi-search"),
@@ -721,7 +910,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           ),
           if (open) htmltools::tags$div(
             class = "cm-options-body",
-            lapply(a$options, build_option_ui, instance = iid, values = inst$options, dataset = ds, lang = lang)
+            lapply(a$options, build_option_ui, instance = iid, values = inst$options, dataset = ds, lang = lang,
+                   hidden = option_visibility(a, inst$options))
           )
         )
       })
@@ -738,6 +928,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           tr(if (ar == "visual") "results.empty_visual" else "results.empty", lang)
         ))
       }
+      rlang <- results_settings(settings())$lang
       htmltools::tags$div(class = "cm-document",
                           `data-t-duplicate` = tr("results.duplicate", lang),
                           `data-t-remove` = tr("results.remove_analysis", lang),
@@ -751,8 +942,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             class = "cm-result-head",
             htmltools::tags$h2(class = "cm-result-title", contenteditable = "true", spellcheck = "false",
                                title = tr("results.rename", lang), `data-id` = id,
-                               `data-original` = localize(a$title, lang),
-                               instance_title(st$inst[[id]], a, lang)),
+                               `data-original` = localize(a$title, rlang),
+                               instance_title(st$inst[[id]], a, rlang)),
+            htmltools::tags$span(class = "cm-busy", `data-id` = id, role = "status", `aria-live` = "polite",
+                                 htmltools::tags$span(class = "cm-spinner", `aria-hidden` = "true"),
+                                 htmltools::tags$span(class = "cm-busy-text", tr("results.computing", lang))),
             htmltools::tags$span(
               class = "cm-result-actions",
               htmltools::tags$button(type = "button", class = "cm-collapse", `data-id` = id,
@@ -779,6 +973,25 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 # Nombre de un análisis: el que le haya puesto el usuario o el del catálogo.
 instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title else localize(a$title, lang)
 
+# Ajustes que se recuerdan entre sesiones y comprobación de los leídos del
+# navegador (se descarta lo que no sea válido).
+stored_settings <- function(s) {
+  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "show_syntax"), names(s))]
+}
+
+clean_settings <- function(x) {
+  if (!is.list(x) || !length(x)) return(list())
+  out <- list()
+  if (isTRUE(x$lang %in% comet_languages())) out$lang <- x$lang
+  if (isTRUE(x$results_lang %in% comet_languages())) out$results_lang <- x$results_lang
+  if (isTRUE(x$decimal %in% c(".", ","))) out$decimal <- x$decimal
+  int <- function(v, lo, hi) { v <- suppressWarnings(as.integer(v)); if (length(v) == 1 && !is.na(v) && v >= lo && v <= hi) v }
+  out$decimals <- int(x$decimals, 0, 6)
+  out$p_decimals <- int(x$p_decimals, 2, 6)
+  if (is.logical(x$show_syntax) && length(x$show_syntax) == 1 && !is.na(x$show_syntax)) out$show_syntax <- x$show_syntax
+  Filter(Negate(is.null), out)
+}
+
 # Guarda en los datos las variables que devuelve un análisis. Solo modifica
 # las que han cambiado, para no provocar recálculos en cadena.
 apply_saves <- function(ds, saves) {
@@ -795,6 +1008,9 @@ apply_saves <- function(ds, saves) {
       if (same) next
     } else {
       ds <- add_variable(ds, name, measure = measure)
+      # Variables calculadas (puntuaciones factoriales, z, residuos...): 5
+      # decimales en la hoja si no son enteras.
+      if (is.numeric(values) && any(abs(values - round(values)) > 1e-9, na.rm = TRUE)) ds$vars[[name]]$decimals <- 5L
     }
     ds$data[[name]] <- if (is.numeric(values)) as.numeric(values) else as.character(values)
     ds$vars[[name]]$type <- if (is.numeric(values)) "numeric" else "text"
@@ -868,6 +1084,10 @@ variable_editor <- function(ds, var, lang) {
                                tr("variable.fill_values", lang))
       )
     ), help = tr("variable.values_help", lang)),
+    if (v$type == "numeric") field(tr("variable.decimals", lang),
+          htmltools::tags$input(type = "number", class = "form-control form-control-sm cm-input-narrow", `data-field` = "decimals",
+                                min = 0, max = 10, step = 1, value = if (is.null(v$decimals) || is.na(v$decimals)) "" else v$decimals),
+          help = tr("variable.decimals_help", lang)),
     field(tr("variable.missing", lang),
           htmltools::tags$input(type = "text", class = "form-control form-control-sm", `data-field` = "missing",
                                 value = paste(v$missing, collapse = " ")),

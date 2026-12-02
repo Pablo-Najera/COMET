@@ -124,6 +124,19 @@ ttest_options <- function(design) {
   )
 }
 
+# Opciones que solo se muestran cuando aplican.
+ttest_conditions <- function(design) {
+  nonpar <- switch(design, one = "wilcoxon", ind = "mann_whitney", paired = c("wilcoxon", "sign"))
+  any_nonpar <- function(v) any(vapply(nonpar, function(o) isTRUE(v[[o]]), TRUE))
+  c(list(
+      es_rb = any_nonpar,
+      es_ci = function(v) isTRUE(v$es_d) || isTRUE(v$es_g) || (isTRUE(v$es_rb) && any_nonpar(v)),
+      plot_y0 = function(v) isTRUE(v$plot_means)),
+    if (design == "ind") list(levene_center = function(v) isTRUE(v$levene)),
+    if (design == "paired") list(es_standardizer = function(v) isTRUE(v$es_d) || isTRUE(v$es_g),
+                                 plot_lines = function(v) isTRUE(v$plot_means)))
+}
+
 ttest_analysis <- function(design) {
   L <- function(es, en) list(es = es, en = en)
   title <- switch(design,
@@ -135,7 +148,8 @@ ttest_analysis <- function(design) {
     title = title, menu = "ttests", order = match(design, c("one", "ind", "paired")),
     keywords = ttest_keywords()[[design]],
     options = ttest_options(design),
-    run = function(data, options, ctx) run_ttest(data, options, ctx, design)
+    run = function(data, options, ctx) run_ttest(data, options, ctx, design),
+    conditions = ttest_conditions(design)
   )
 }
 

@@ -144,7 +144,42 @@ analysis_anova <- function() {
         opt_checkbox("plot_y0", L("Iniciar el eje Y en 0", "Start the Y axis at 0"), FALSE)
       )
     ),
-    run = run_anova
+    run = run_anova,
+    conditions = list(
+      # Con una sola VD el diseño es completamente aleatorizado (sin medidas repetidas).
+      sphericity = function(v) length(v$dv) != 1,
+      sph_none = function(v) length(v$dv) != 1,
+      sph_gg = function(v) length(v$dv) != 1,
+      sph_hf = function(v) length(v$dv) != 1,
+      levene = function(v) length(v$between) > 0 || !length(v$dv),
+      levene_center = function(v) (length(v$between) > 0 || !length(v$dv)) && isTRUE(v$levene),
+      slopes = function(v) length(v$covariates) > 0,
+      welch = function(v) length(v$dv) <= 1 && length(v$between) <= 1 && !length(v$covariates),
+      brown_forsythe = function(v) length(v$dv) <= 1 && length(v$between) <= 1 && !length(v$covariates),
+      kruskal = function(v) length(v$dv) <= 1 && length(v$between) <= 1 && !length(v$covariates),
+      friedman = function(v) length(v$dv) != 1 && !length(v$between) && !length(v$covariates),
+      contrast_type = function(v) length(v$contrast_factors) > 0,
+      ph_tukey = function(v) length(v$posthoc_terms) > 0,
+      ph_bonferroni = function(v) length(v$posthoc_terms) > 0,
+      ph_holm = function(v) length(v$posthoc_terms) > 0,
+      ph_scheffe = function(v) length(v$posthoc_terms) > 0,
+      ph_none = function(v) length(v$posthoc_terms) > 0,
+      ph_games = function(v) length(v$posthoc_terms) > 0 && length(v$dv) <= 1,
+      ph_dunn = function(v) length(v$posthoc_terms) > 0 && length(v$dv) <= 1,
+      ph_conover = function(v) length(v$posthoc_terms) > 0 && length(v$dv) != 1,
+      ph_d = function(v) length(v$posthoc_terms) > 0,
+      ph_ci = function(v) length(v$posthoc_terms) > 0,
+      se_evaluate = function(v) length(v$se_factors) > 0,
+      se_compare = function(v) length(v$se_factors) > 0,
+      se_adjust = function(v) length(v$se_factors) > 0 && isTRUE(v$se_evaluate),
+      se_compare_adjust = function(v) length(v$se_factors) > 0 && isTRUE(v$se_compare),
+      es_ci = function(v) any(vapply(c("es_omegap", "es_etap", "es_etag", "es_omega", "es_eta"), function(o) isTRUE(v[[o]]), TRUE)),
+      plot_x = function(v) isTRUE(v$plot_means),
+      plot_lines = function(v) isTRUE(v$plot_means),
+      plot_panels = function(v) isTRUE(v$plot_means),
+      plot_error = function(v) isTRUE(v$plot_means),
+      plot_individual = function(v) isTRUE(v$plot_means) && length(v$dv) != 1,
+      plot_y0 = function(v) isTRUE(v$plot_means))
   )
 }
 

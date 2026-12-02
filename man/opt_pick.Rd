@@ -4,7 +4,16 @@
 \alias{opt_pick}
 \title{Selector de elementos que dependen de otras opciones}
 \usage{
-opt_pick(id, label, of, choices, max = Inf, placeholder = NULL, help = NULL)
+opt_pick(
+  id,
+  label,
+  of,
+  choices,
+  max = Inf,
+  placeholder = NULL,
+  help = NULL,
+  show_if = NULL
+)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
@@ -21,6 +30,11 @@ vector de texto con los elementos que se pueden elegir.}
 \item{placeholder}{Texto cuando no hay nada elegido.}
 
 \item{help}{Texto de ayuda opcional, que se muestra bajo la opción.}
+
+\item{show_if}{Condición para mostrar la opción: función de los valores
+actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
+Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
+siempre visible. Ver [option_visibility()].}
 }
 \description{
 Ofrece como opciones lo que devuelve `choices(values)`, calculado a partir
