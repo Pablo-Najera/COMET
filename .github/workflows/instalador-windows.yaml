@@ -1,0 +1,94 @@
+# Instalador de COMET para Windows.
+#
+# 1. Compila COMET como paquete binario de Windows (con Rtools).
+# 2. Instala en build/COMET/R un R propio (el instalador oficial de CRAN, en
+#    silencio) con COMET y todas sus dependencias binarias de CRAN.
+# 3. Añade el arranque (COMET.vbs + launch.R) y el icono, y compila el
+#    instalador con Inno Setup (installer/comet.iss).
+# El resultado (COMET-<versión>-windows.exe) queda como artefacto de la
+# ejecución, para descargarlo desde la pestaña Actions de GitHub.
+
+name: instalador-windows
+
+on:
+  push:
+    branches: [instalador]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          dependencies: '"hard"'
+          needs: build
+
+      - name: Compilar COMET (binario de Windows)
+        shell: bash
+        run: |
+          mkdir -p pkg
+          R CMD build --no-build-vignettes --no-manual .
+          R CMD INSTALL --build comet_*.tar.gz
+          mv comet_*.zip pkg/
+          ls -la pkg
+
+      - name: R propio para el instalador
+        shell: pwsh
+        run: |
+          $ver = Rscript -e "cat(paste(R.version[['major']], R.version[['minor']], sep = '.'))"
+          "R_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $dest = Join-Path $env:GITHUB_WORKSPACE "build\COMET\R"
+          $exe = Join-Path $env:RUNNER_TEMP "R-win.exe"
+          try {
+            Invoke-WebRequest "https://cloud.r-project.org/bin/windows/base/R-$ver-win.exe" -OutFile $exe
+          } catch {
+            Invoke-WebRequest "https://cloud.r-project.org/bin/windows/base/old/$ver/R-$ver-win.exe" -OutFile $exe
+          }
+          Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOICONS', '/TASKS=""', '/COMPONENTS="main,x64"', "/DIR=`"$dest`"" -Wait
+          Get-ChildItem $dest
+
+      - name: Paquetes en el R propio
+        shell: pwsh
+        run: |
+          $rs = Join-Path $env:GITHUB_WORKSPACE "build\COMET\R\bin\x64\Rscript.exe"
+          & $rs --vanilla installer\packages.R
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Comprobación: COMET carga y calcula, también en segundo plano.
+          & $rs --vanilla installer\smoke.R
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Arranque, icono y limpieza
+        shell: pwsh
+        run: |
+          Copy-Item installer\launch.R, installer\COMET.vbs, installer\comet.ico build\COMET\
+          Remove-Item -Recurse -Force build\COMET\R\doc\manual, build\COMET\R\tests -ErrorAction SilentlyContinue
+          $size = (Get-ChildItem build\COMET -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB
+          "Tamaño sin comprimir: {0:N0} MB" -f $size
+
+      - name: Instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          $ver = (Select-String -Path DESCRIPTION -Pattern '^Version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+          & $iscc "/DAppVersion=$ver" installer\comet.iss
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COMET-windows
+          path: dist/*.exe
+          retention-days: 30
+          compression-level: 0

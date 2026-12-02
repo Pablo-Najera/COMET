@@ -86,7 +86,9 @@ comet_worker <- function(poll = 0.1, kill_after = 3, min_run = 0.5) {
 
   start_session <- function() {
     w$data_key <- NULL
-    w$rs <- tryCatch(callr::r_session$new(wait = FALSE), error = function(e) NULL)
+    # En Windows, sin ventana de consola (programa de escritorio).
+    opts <- callr::r_session_options(extra = list(windows_hide_window = TRUE))
+    w$rs <- tryCatch(callr::r_session$new(options = opts, wait = FALSE), error = function(e) NULL)
     w$state <- if (is.null(w$rs)) "failed" else "starting"   # starting, init, idle, busy, failed, closed
   }
   start_session()
