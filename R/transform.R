@@ -384,37 +384,74 @@ compute_variable <- function(ds, name, formula, measure = NULL, label = NULL, af
 #' Recodifica una variable
 #'
 #' @param ds Conjunto de datos de COMET.
-#' @param variable Variable de origen.
+#' @param variable Variable o variables de origen.
 #' @param rules Vector con nombres: el nombre es el valor antiguo (`"3"`), un
 #'   rango (`"1:3"`, `"lo:17"`, `"18:hi"`, con los extremos incluidos) o
 #'   `"missing"` (perdidos); el valor es el nuevo (`"NA"` o vacío: perdido).
 #'   Se aplica la primera regla que cumple cada caso.
 #' @param otherwise Qué hacer con el resto de valores: `"copy"` (copiarlos;
 #'   los perdidos quedan perdidos), `"NA"` o un valor.
-#' @param name Nombre de la variable nueva (viva). Con `NULL`, se cambia la
-#'   propia variable, una sola vez.
+#' @param name Nombre de la variable nueva (viva), con una sola variable de
+#'   origen.
+#' @param suffix Con varias variables de origen (o en lugar de `name`), sufijo
+#'   de las nuevas: `"_r"` crea `pro1_r`, `pro2_r`... Sin `name` ni `suffix`,
+#'   se cambian las propias variables, una sola vez.
 #' @param measure Nivel de medida de la variable nueva (por defecto, el de la
 #'   de origen).
 #' @param label Descripción de la variable nueva.
 #' @export
-recode_variable <- function(ds, variable, rules, otherwise = "copy", name = NULL, measure = NULL, label = NULL) {
-  check_var(ds, variable)
+recode_variable <- function(ds, variable, rules, otherwise = "copy", name = NULL, suffix = NULL,
+                            measure = NULL, label = NULL) {
+  for (v in variable) check_var(ds, v)
   rules <- stats::setNames(as.character(rules), names(rules))
   if (is.null(names(rules)) || any(!nzchar(trimws(names(rules))))) bad_formula("Cada regla necesita el valor antiguo")
-  spec <- list(type = "recode", source = variable, rules = rules, otherwise = as.character(otherwise))
-  if (is.null(name)) {
-    if (!is.null(ds$vars[[variable]]$derive)) bad_formula("Las variables calculadas no se cambian: crea una nueva")
-    x <- recode_values(ds, variable, rules, otherwise)
-    ds$data[[variable]] <- x
-    ds$vars[[variable]]$type <- if (is.numeric(x)) "numeric" else "text"
-    if (!is.numeric(x) && ds$vars[[variable]]$measure == "continuous") ds$vars[[variable]]$measure <- "nominal"
-    ds$vars[[variable]]$missing <- character(0)
+  targets <- new_names(variable, name, suffix)
+  if (is.null(targets)) {
+    # En las mismas variables, una vez.
+    for (v in variable) if (!is.null(ds$vars[[v]]$derive)) bad_formula("Las variables calculadas no se cambian: crea una nueva")
+    for (v in variable) {
+      x <- recode_values(ds, v, rules, otherwise)
+      ds$data[[v]] <- x
+      ds$vars[[v]]$type <- if (is.numeric(x)) "numeric" else "text"
+      if (!is.numeric(x) && ds$vars[[v]]$measure == "continuous") ds$vars[[v]]$measure <- "nominal"
+      ds$vars[[v]]$missing <- character(0)
+    }
     ds <- add_step(ds, call_code("recode_variable", list(variable = variable, rules = rules, otherwise = otherwise)))
     return(update_derived(ds))
   }
-  if (is.null(measure)) measure <- ds$vars[[variable]]$measure
-  if (is.null(label)) label <- ds$vars[[variable]]$label
-  define_derived(ds, name, spec, measure = measure, label = label, after = match(variable, names(ds$vars)))
+  check_new_names(ds, targets)
+  for (i in seq_along(variable)) {
+    v <- variable[i]
+    spec <- list(type = "recode", source = v, rules = rules, otherwise = as.character(otherwise))
+    ds <- define_derived(ds, targets[i], spec, measure = if (is.null(measure)) ds$vars[[v]]$measure else measure,
+                         label = if (is.null(label)) ds$vars[[v]]$label else label, after = match(v, names(ds$vars)))
+  }
+  ds
+}
+
+# Nombres de las variables nuevas: `name` (con una sola variable de origen) o
+# el nombre de cada una más `suffix`. NULL si no hay ni lo uno ni lo otro (se
+# cambian las propias variables).
+new_names <- function(variables, name = NULL, suffix = NULL) {
+  if (!is.null(name) && nzchar(trimws(name))) {
+    if (length(variables) > 1) bad_formula("Con varias variables, usa un sufijo para los nombres nuevos")
+    return(trimws(name))
+  }
+  if (!is.null(suffix)) {
+    if (!nzchar(trimws(suffix))) stop(errorCondition("Sufijo vac\u00edo", class = "comet_bad_name"))
+    return(paste0(variables, trimws(suffix)))
+  }
+  NULL
+}
+
+# Comprueba, antes de crear ninguna, que las variables nuevas no existen ya.
+check_new_names <- function(ds, names) {
+  taken <- names[names %in% names(ds$vars)]
+  dup <- unique(names[duplicated(names)])
+  bad <- unique(c(taken, dup))
+  if (length(bad)) stop(errorCondition(paste0("Ya existe: ", paste(bad, collapse = ", ")), class = "comet_bad_name",
+                                       data = list(names = bad)))
+  invisible(TRUE)
 }
 
 #' Invierte ítems
@@ -439,6 +476,7 @@ reverse_items <- function(ds, variables, min = NULL, max = NULL, suffix = "_inv"
   }
   min <- as.numeric(min); max <- as.numeric(max)
   if (is.na(min) || is.na(max) || min >= max) bad_formula("El m\u00ednimo ha de ser menor que el m\u00e1ximo")
+  if (!replace) check_new_names(ds, paste0(variables, suffix))
   for (v in variables) {
     labels <- ds$vars[[v]]$values
     flip <- function(lab) {
@@ -493,21 +531,30 @@ items_range <- function(ds, variables) {
 #' intervalo inferior.
 #'
 #' @param ds Conjunto de datos de COMET.
-#' @param variable Variable de origen (numérica).
-#' @param name Nombre de la variable nueva.
+#' @param variable Variable o variables de origen (numéricas).
+#' @param name Nombre de la variable nueva (con una sola de origen).
+#' @param suffix Con varias variables, sufijo de las nuevas (`"_g"`).
 #' @param breaks Puntos de corte.
 #' @param groups Número de grupos de tamaño parecido (por cuantiles), en
 #'   lugar de `breaks`.
 #' @param label Descripción.
 #' @param lang Idioma de las etiquetas.
 #' @export
-cut_variable <- function(ds, variable, name, breaks = NULL, groups = NULL, label = NULL, lang = "es") {
-  check_var(ds, variable)
+cut_variable <- function(ds, variable, name = NULL, breaks = NULL, groups = NULL, label = NULL, lang = "es",
+                         suffix = NULL) {
+  for (v in variable) check_var(ds, v)
   if (is.null(breaks) == is.null(groups)) bad_formula("Indica los puntos de corte o el n\u00famero de grupos")
-  spec <- list(type = "cut", source = variable, breaks = if (!is.null(breaks)) as.numeric(breaks),
-               groups = if (!is.null(groups)) as.integer(groups), lang = lang)
-  define_derived(ds, name, spec, measure = "ordinal", label = label, after = match(variable, names(ds$vars)),
-                 decimals = 0L)
+  targets <- new_names(variable, name, suffix)
+  if (is.null(targets)) bad_formula("Indica el nombre de la variable nueva o un sufijo")
+  check_new_names(ds, targets)
+  # Con grupos de tamaño parecido, los cuantiles son los de cada variable.
+  for (i in seq_along(variable)) {
+    spec <- list(type = "cut", source = variable[i], breaks = if (!is.null(breaks)) as.numeric(breaks),
+                 groups = if (!is.null(groups)) as.integer(groups), lang = lang)
+    ds <- define_derived(ds, targets[i], spec, measure = "ordinal", label = label,
+                         after = match(variable[i], names(ds$vars)), decimals = 0L)
+  }
+  ds
 }
 
 #' Convierte una variable calculada en valores fijos
@@ -535,8 +582,13 @@ freeze_variable <- function(ds, variable) {
 #' @param condition Condición de R (p. ej., `"edad >= 18 & sexo == 1"`); `NULL`
 #'   quita el filtro.
 #' @param active Si el filtro se aplica.
+#' @param rows En lugar de `condition`, condiciones por filas, como en la
+#'   ventana Filtrar: lista de `list(conn, var, op, value)`; `conn` ("and",
+#'   "or" o "not") une cada fila con las anteriores, de arriba abajo; `op` es
+#'   "==", "!=", ">", ">=", "<", "<=", "in", "na" o "not_na".
 #' @export
-set_filter <- function(ds, condition = NULL, active = TRUE) {
+set_filter <- function(ds, condition = NULL, active = TRUE, rows = NULL) {
+  if (!is.null(rows)) condition <- filter_condition(ds, rows)
   if (is.null(condition) || !nzchar(trimws(paste(condition, collapse = " ")))) {
     ds$filter <- NULL
     return(ds)
@@ -544,8 +596,68 @@ set_filter <- function(ds, condition = NULL, active = TRUE) {
   condition <- paste(trimws(condition), collapse = " ")
   keep <- evaluate_formula(ds, condition)
   if (!all(is.na(keep) | keep %in% c(0, 1))) bad_formula("La condici\u00f3n ha de dar verdadero o falso")
-  ds$filter <- list(condition = condition, active = isTRUE(active))
+  ds$filter <- list(condition = condition, active = isTRUE(active), rows = rows)
   ds
+}
+
+# Filtro por filas (la ventana Filtrar): cada fila es list(conn, var, op,
+# value), con conn "and", "or" o "not" (= y no) para unirla con las
+# anteriores, que se combinan de arriba abajo: ((1 AND 2) OR 3) AND NOT 4.
+# op: "==", "!=", ">", ">=", "<", "<=", "in" (uno de varios valores), "na"
+# (perdido) o "not_na". Devuelve la condición de R.
+filter_condition <- function(ds, rows) {
+  rows <- Filter(function(r) !is.null(r$var) && nzchar(r$var %||% ""), rows)
+  if (!length(rows)) return(NULL)
+  terms <- vapply(rows, function(r) filter_term(ds, r), "")
+  out <- terms[1]
+  prev <- NULL
+  for (i in seq_along(rows)[-1]) {
+    conn <- rows[[i]]$conn %||% "and"
+    op <- if (identical(conn, "or")) "|" else "&"
+    # Se agrupa lo anterior cuando cambia el operador, para respetar el orden
+    # de arriba abajo (en R, & va antes que |).
+    if (!is.null(prev) && !identical(prev, op)) out <- paste0("(", out, ")")
+    out <- paste0(out, " ", op, " ", if (identical(conn, "not")) paste0("!(", terms[i], ")") else terms[i])
+    prev <- op
+  }
+  out
+}
+
+filter_term <- function(ds, r) {
+  check_var(ds, r$var)
+  v <- r_name(r$var)
+  op <- r$op %||% "=="
+  if (op == "na") return(paste0("is.na(", v, ")"))
+  if (op == "not_na") return(paste0("!is.na(", v, ")"))
+  vals <- filter_values(ds, r$var, r$value, several = op == "in")
+  if (op == "in") return(paste0(v, " %in% c(", paste(vals, collapse = ", "), ")"))
+  if (!op %in% c("==", "!=", ">", ">=", "<", "<=")) bad_formula("Operador no v\u00e1lido")
+  paste(v, op, vals[1])
+}
+
+# Valores escritos en una fila del filtro, como código de R: números en las
+# variables numéricas (también la etiqueta de un valor, que se cambia por su
+# código) y textos entre comillas en las de texto.
+filter_values <- function(ds, var, value, several = FALSE) {
+  value <- trimws(as.character(value %||% ""))
+  parts <- if (several) trimws(strsplit(value, ";|,(?![0-9])", perl = TRUE)[[1]]) else value
+  parts <- parts[nzchar(parts)]
+  if (!length(parts)) bad_formula(paste0("Falta el valor de '", var, "'"))
+  info <- ds$vars[[var]]
+  vapply(parts, function(p) {
+    p <- sub('^"(.*)"$', "\\1", p)
+    if (info$type == "numeric") {
+      num <- parse_numbers(p)
+      if (is.na(num) && nrow(info$values)) {
+        hit <- which(tolower(info$values$label) == tolower(p))
+        if (length(hit)) num <- parse_numbers(info$values$value[hit[1]])
+      }
+      if (is.na(num)) bad_formula(paste0("'", p, "' no es un valor de '", var, "'"))
+      format(num, scientific = FALSE, digits = 15)
+    } else {
+      r_value(p)
+    }
+  }, "", USE.NAMES = FALSE)
 }
 
 #' Casos que cumplen el filtro
@@ -611,4 +723,54 @@ excluded_rows <- function(ds) {
   if (is.null(ds) || !filter_active(ds)) return(integer(0))
   keep <- tryCatch(filter_rows(ds), error = function(e) rep(TRUE, nrow(ds$data)))
   which(!keep)
+}
+
+# Funciones que ofrece la ventana Calcular, por grupos: texto del botón, texto
+# que se inserta y ejemplo. La descripción está en las traducciones
+# (formula_fn.<clave>).
+formula_catalog <- function() {
+  f <- function(key, label, insert, example) list(key = key, label = label, insert = insert, example = example)
+  list(
+    rows = list(
+      f("row_mean", "row_mean( )", "row_mean(", "row_mean(ans1, ans2, ans3, min = 2)"),
+      f("row_sum", "row_sum( )", "row_sum(", "row_sum(apo1, apo2, apo3, apo4)"),
+      f("row_sd", "row_sd( )", "row_sd(", "row_sd(ans1, ans2, ans3)"),
+      f("row_min", "row_min( )", "row_min(", "row_min(pre, post)"),
+      f("row_max", "row_max( )", "row_max(", "row_max(pre, post)"),
+      f("row_n", "row_n( )", "row_n(", "row_n(ans1, ans2, ans3)"),
+      f("min_arg", "min = ", ", min = ", "row_mean(ans1, ans2, ans3, min = 2)")),
+    column = list(
+      f("mean", "mean( )", "mean(", "ans1 - mean(ans1, na.rm = TRUE)"),
+      f("median", "median( )", "median(", "ifelse(edad > median(edad, na.rm = TRUE), 1, 0)"),
+      f("sd", "sd( )", "sd(", "ans1 / sd(ans1, na.rm = TRUE)"),
+      f("min", "min( )", "min(", "ans1 - min(ans1, na.rm = TRUE)"),
+      f("max", "max( )", "max(", "ans1 / max(ans1, na.rm = TRUE)"),
+      f("z", "z( )", "z(", "z(ansiedad)"),
+      f("center", "center( )", "center(", "center(edad)"),
+      f("rank", "rank( )", "rank(", "rank(tiempo)")),
+    math = list(
+      f("plus", "+ − * /", " + ", "(ans1 + ans2) / 2"),
+      f("power", "^", "^", "edad^2"),
+      f("log", "log( )", "log(", "log(tiempo)"),
+      f("log10", "log10( )", "log10(", "log10(ingresos)"),
+      f("exp", "exp( )", "exp(", "exp(puntuacion)"),
+      f("sqrt", "sqrt( )", "sqrt(", "sqrt(tiempo)"),
+      f("abs", "abs( )", "abs(", "abs(pre - post)"),
+      f("round", "round( )", "round(", "round(edad / 10)"),
+      f("floor", "floor( )", "floor(", "floor(edad / 10) * 10")),
+    logic = list(
+      f("ifelse", "ifelse( )", "ifelse(", "ifelse(edad >= 18, 1, 0)"),
+      f("is_na", "is.na( )", "is.na(", "ifelse(is.na(ans1), 0, 1)"),
+      f("eq", "==", " == ", "sexo == 1"),
+      f("ne", "!=", " != ", "grupo != 3"),
+      f("compare", "> >= < <=", " >= ", "edad >= 18"),
+      f("and", "&", " & ", "edad >= 18 & sexo == 1"),
+      f("or", "|", " | ", "grupo == 1 | grupo == 3"),
+      f("not", "!", "!", "!is.na(ans1)"),
+      f("in", "%in%", " %in% c(", "grupo %in% c(1, 3)")),
+    text = list(
+      f("paste", "paste( )", "paste(", "paste(nombre, apellido)"),
+      f("nchar", "nchar( )", "nchar(", "nchar(comentario)"),
+      f("as_numeric", "as.numeric( )", "as.numeric(", "as.numeric(codigo)"))
+  )
 }

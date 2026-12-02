@@ -75,7 +75,7 @@ test_that("se calcula, se transforma y se filtra desde la aplicaci\u00f3n", {
 
       # Filtrar.
       session$setInputs(ribbon_action = list(action = "filter", nonce = 7))
-      session$setInputs(tf_condition = "ans_g == 3 & !is.na(ans1)", tf_filter_active = TRUE)
+      session$setInputs(tf_filter_mode = "text", tf_condition = "ans_g == 3 & !is.na(ans1)", tf_filter_active = TRUE)
       expect_match(output$tf_filter_preview$html, as.character(n))
       session$setInputs(tf_filter_ok = 1)
       ds <- dataset()
@@ -98,6 +98,59 @@ test_that("se calcula, se transforma y se filtra desde la aplicaci\u00f3n", {
       session$setInputs(ribbon_action = list(action = "filter", nonce = 8))
       session$setInputs(tf_filter_remove = 1)
       expect_null(dataset()$filter)
+    }
+  )
+})
+
+test_that("filtro por condiciones, varias variables y actualización manual desde la aplicación", {
+  shiny::testServer(
+    comet:::app_server,
+    {
+      session$setInputs(ribbon_action = list(action = "example", nonce = 1))
+      # Transformar varias variables con un sufijo.
+      session$setInputs(ribbon_action = list(action = "recode", nonce = 2))
+      session$setInputs(tf_kind = "recode", tf_source = c("pro1", "pro2"), tf_old_1 = "1:2", tf_new_1 = "0",
+                        tf_old_2 = "3:hi", tf_new_2 = "1", tf_otherwise = "copy", tf_dest = "new",
+                        tf_recode_suffix = "_b", tf_recode_measure = "nominal", tf_transform_ok = 1)
+      expect_true(all(c("pro1_b", "pro2_b") %in% names(dataset()$vars)))
+      # Con nombres que ya existen, no se crea nada.
+      n_vars <- length(dataset()$vars)
+      session$setInputs(ribbon_action = list(action = "recode", nonce = 3))
+      session$setInputs(tf_kind = "recode", tf_source = c("pro1", "pro3"), tf_old_3 = "1", tf_new_3 = "0",
+                        tf_dest = "new", tf_recode_suffix = "_b", tf_transform_ok = 2)
+      expect_equal(length(dataset()$vars), n_vars)
+
+      # Filtro por condiciones.
+      session$setInputs(ribbon_action = list(action = "filter", nonce = 4))
+      rid <- tfs$state$frows[[1]]$id
+      session$setInputs(tf_filter_mode = "builder")
+      args <- stats::setNames(list("ans1", ">=", "3"), paste0(c("tf_fvar_", "tf_fop_", "tf_fvalue_"), rid))
+      do.call(session$setInputs, args)
+      session$setInputs(tf_add_frow = 1)
+      rid2 <- tfs$state$frows[[2]]$id
+      args <- stats::setNames(list("not", "pro1", "na"), paste0(c("tf_fconn_", "tf_fvar_", "tf_fop_"), rid2))
+      do.call(session$setInputs, args)
+      expect_match(output$tf_filter_preview$html, "ans1 &gt;= 3 &amp; !(is.na(pro1))", fixed = TRUE)
+      session$setInputs(tf_filter_active = TRUE, tf_filter_ok = 1)
+      f <- dataset()$filter
+      expect_equal(f$condition, "ans1 >= 3 & !(is.na(pro1))")
+      expect_length(f$rows, 2)
+      # Al reabrir, vuelven las filas.
+      session$setInputs(ribbon_action = list(action = "filter", nonce = 5))
+      expect_equal(tfs$state$frows[[1]]$var, "ans1")
+
+      # Actualización manual.
+      session$setInputs(new_analysis = list(id = "descriptives", nonce = 1))
+      id <- ids$analysis
+      compute(id)
+      settings(utils::modifyList(settings(), list(auto_update = FALSE)))
+      session$flushReact()
+      before <- shiny::isolate(st$res[[id]]())
+      request(id)
+      expect_true(isTRUE(st$stale[[id]]))
+      expect_identical(shiny::isolate(st$res[[id]]()), before)
+      session$setInputs(cm_update = list(id = id, t = 1))
+      expect_null(st$stale[[id]])
     }
   )
 })
