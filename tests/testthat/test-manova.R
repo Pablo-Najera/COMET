@@ -124,7 +124,10 @@ test_that("MANOVA doblemente multivariado: efecto intra = T\u00b2 de las diferen
 })
 
 test_that("M de Box coincide con heplots::boxM", {
-  skip_if_not_installed("heplots")
+  # heplots carga rgl, que avisa si no hay pantalla.
+  old <- options(rgl.useNULL = TRUE); on.exit(options(old), add = TRUE)
+  Sys.setenv(RGL_USE_NULL = "TRUE")
+  skip_if_not(suppressWarnings(requireNamespace("heplots", quietly = TRUE)), "heplots no est\u00e1 instalado")
   d <- mv_data()
   b <- box_m(as.matrix(d[c("y1", "y2", "y3")]), d$g)
   ref <- heplots::boxM(d[c("y1", "y2", "y3")], d$g)
