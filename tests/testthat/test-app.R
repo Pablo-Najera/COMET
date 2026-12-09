@@ -114,7 +114,10 @@ test_that("referencias: procedimientos según las opciones y paquetes con su ver
   expect_equal(it$type, "references")
   expect_true(any(grepl("^Mann, H. B.", it$methods)))
   expect_true(any(grepl("^Kerby", it$methods)))
-  expect_false(any(grepl("^Welch", it$methods)))
+  # Welch, por defecto (con Delacre et al., 2017); sin Welch, no se cita.
+  expect_true(any(grepl("^Welch", it$methods)))
+  r0 <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo", welch = FALSE, apa_report = TRUE))
+  expect_false(any(grepl("^Welch", r0$items[[length(r0$items)]]$methods)))
   expect_true(any(grepl("COMET", it$packages)))
   expect_true(any(grepl("R Core Team", it$packages)))
   # Sin el informe APA, no hay referencias.
