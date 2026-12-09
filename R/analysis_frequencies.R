@@ -178,7 +178,7 @@ run_binomial <- function(data, options, ctx) {
     df$lab <- paste(df$variable, df$level, sep = ": ")
     df$lab <- factor(df$lab, levels = rev(df$lab))
     p <- ggplot2::ggplot(df, ggplot2::aes(y = .data$lab, x = .data$prop)) +
-      ggplot2::geom_vline(xintercept = p0, linetype = "dashed", colour = "#b37a00") +
+      ggplot2::geom_vline(xintercept = p0, linetype = "dashed", colour = style_accent()) +
       ggplot2::geom_errorbarh(ggplot2::aes(xmin = .data$low, xmax = .data$high), height = .15) +
       ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .8) +
       ggplot2::scale_x_continuous(limits = c(0, 1), labels = axis_labels(lang)) +

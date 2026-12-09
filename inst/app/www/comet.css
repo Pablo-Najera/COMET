@@ -575,3 +575,11 @@ textarea.cm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
 .cm-update .bi { margin-right: .25rem; }
 .cm-update[hidden] { display: none; }
 .cm-result.is-stale > .shiny-html-output { opacity: .55; }
+
+/* Estilo de los gráficos (panel de opciones) */
+.cm-style-settings { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--cm-border, #e3e6ea); }
+.cm-settings-heading { font-weight: 600; margin-bottom: .25rem; }
+.cm-style-settings .cm-small { font-size: .85em; margin-bottom: .5rem; }
+.cm-style-settings select.form-control { font-size: .9em; }
+.cm-style-preview { margin: .5rem 0; text-align: center; }
+.cm-style-preview-img { max-width: 100%; border: 1px solid var(--cm-border, #e3e6ea); border-radius: 6px; background: #fff; }

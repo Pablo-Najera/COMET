@@ -517,7 +517,7 @@ correlation_plots <- function(num, vars, Z, methods, res, pairs, options, T) {
     long$xv <- factor(long$xv, levels = vars); long$yv <- factor(long$yv, levels = vars)
     p <- ggplot2::ggplot(long, ggplot2::aes(x = .data$x, y = .data$y)) +
       ggplot2::geom_point(shape = 21, fill = "white", colour = "black", size = 1.3, alpha = .8) +
-      ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = "#b37a00", linewidth = .7) +
+      ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = style_accent(), linewidth = .7) +
       ggplot2::facet_grid(ggplot2::vars(.data$yv), ggplot2::vars(.data$xv), scales = "free", switch = "both") +
       ggplot2::scale_x_continuous(labels = axis_labels(T("es", "en"))) +
       ggplot2::scale_y_continuous(labels = axis_labels(T("es", "en"))) +

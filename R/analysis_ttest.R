@@ -598,7 +598,7 @@ ttest_plots <- function(comps, design, options, level, mu, T) {
                                     colour = "#9aa1aa", alpha = .45, linewidth = .3) +
           ggplot2::geom_point(data = ind, ggplot2::aes(x = .data$x, y = .data$y), colour = "#9aa1aa", alpha = .45, size = .8)
       }
-      if (design == "one") p <- p + ggplot2::geom_hline(yintercept = mu, linetype = "dashed", colour = "#b37a00")
+      if (design == "one") p <- p + ggplot2::geom_hline(yintercept = mu, linetype = "dashed", colour = style_accent())
       if (design == "paired") p <- p + ggplot2::geom_line(ggplot2::aes(group = 1), linewidth = .5)
       p <- p + ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$low, ymax = .data$high), width = .12, linewidth = .5) +
         ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .8) +
@@ -618,7 +618,7 @@ ttest_plots <- function(comps, design, options, level, mu, T) {
         ind = data.frame(v = c(cp$x, cp$y), g = factor(rep(cp$groups, c(length(cp$x), length(cp$y))), levels = cp$groups)),
         paired = data.frame(v = cp$x - cp$y, g = ""))
       p <- ggplot2::ggplot(df, ggplot2::aes(sample = .data$v)) +
-        ggplot2::stat_qq_line(colour = "#b37a00", linewidth = .7) +
+        ggplot2::stat_qq_line(colour = style_accent(), linewidth = .7) +
         ggplot2::stat_qq(shape = 21, fill = "white", colour = "black", size = 1.6) +
         ggplot2::labs(x = T("Cuantiles te\u00f3ricos (normal)", "Theoretical quantiles (normal)"),
                       y = T("Cuantiles observados", "Observed quantiles")) + theme_apa()

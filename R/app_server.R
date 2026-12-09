@@ -630,7 +630,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 
   # Los informes APA llevan los números ya formateados: al cambiar el idioma o
   # los decimales, se recalcula todo.
-  shiny::observeEvent(settings()[c("lang", "results_lang", "decimal", "decimals", "p_decimals")], ignoreInit = TRUE, rerun_all())
+  shiny::observeEvent(settings()[c("lang", "results_lang", "decimal", "decimals", "p_decimals", "plot_style")], ignoreInit = TRUE, rerun_all())
   shiny::observeEvent(settings()$auto_update, ignoreInit = TRUE, {
     if (auto_update()) for (id in names(st$inst)) if (isTRUE(st$stale[[id]])) compute(id)
   })
@@ -730,6 +730,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           shiny::checkboxInput("set_auto_update", htmltools::tagList(L("settings.auto_update"),
             htmltools::tags$span(class = "cm-help-tip", tabindex = "0", `data-tip` = L("settings.auto_update_help"),
                                  htmltools::tags$i(class = "bi bi-question-circle"))), !isFALSE(s$auto_update)),
+          plot_style_controls(clean_plot_style(s$plot_style), s$lang),
           htmltools::tags$div(class = "cm-drawer-actions",
                               shiny::actionButton("apply_settings", L("settings.apply"), class = "btn-primary"))),
         htmltools::tags$div(class = "tab-pane fade", id = "cm-drawer-manual", role = "tabpanel",
@@ -749,8 +750,22 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       decimals = clamp(input$set_decimals, 0, 6, s$decimals),
       p_decimals = clamp(input$set_p_decimals, 2, 6, s$p_decimals),
       show_syntax = isTRUE(input$set_syntax),
-      auto_update = !isFALSE(input$set_auto_update)
+      auto_update = !isFALSE(input$set_auto_update),
+      plot_style = style_from_inputs(input, s$plot_style)
     )))
+  })
+  # Vista previa del estilo de los gráficos (antes de aplicarlo).
+  output$style_preview <- shiny::renderUI({
+    st <- style_from_inputs(input, shiny::isolate(settings())$plot_style)
+    it <- tryCatch(style_preview_plot(st, settings()$lang), error = function(e) NULL)
+    if (is.null(it)) return(NULL)
+    htmltools::tags$img(src = it$src, class = "cm-style-preview-img", alt = "")
+  })
+  shiny::observeEvent(input$style_reset, {
+    d <- plot_style_defaults()
+    for (k in c("font", "theme", "grid", "legend", "palette", "fill", "accent"))
+      shiny::updateSelectInput(session, paste0("set_st_", k), selected = d[[k]])
+    shiny::updateNumericInput(session, "set_st_size", value = d$size)
   })
 
   # Salidas: cabecera y cintas -----------------------------------------------------------
@@ -1116,7 +1131,7 @@ instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title e
 # Ajustes que se recuerdan entre sesiones y comprobación de los leídos del
 # navegador (se descarta lo que no sea válido).
 stored_settings <- function(s) {
-  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "show_syntax", "auto_update"), names(s))]
+  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "show_syntax", "auto_update", "plot_style"), names(s))]
 }
 
 clean_settings <- function(x) {
@@ -1130,7 +1145,41 @@ clean_settings <- function(x) {
   out$p_decimals <- int(x$p_decimals, 2, 6)
   if (is.logical(x$show_syntax) && length(x$show_syntax) == 1 && !is.na(x$show_syntax)) out$show_syntax <- x$show_syntax
   if (is.logical(x$auto_update) && length(x$auto_update) == 1 && !is.na(x$auto_update)) out$auto_update <- x$auto_update
+  if (is.list(x$plot_style)) out$plot_style <- clean_plot_style(x$plot_style)
   Filter(Negate(is.null), out)
+}
+
+# Controles del estilo de los gráficos en el panel de opciones.
+plot_style_controls <- function(st, lang) {
+  ch <- plot_style_choices()
+  sel <- function(k, label) {
+    opts <- ch[[k]]
+    shiny::selectInput(paste0("set_st_", k), tr(label, lang),
+                       choices = stats::setNames(names(opts), vapply(opts, localize, "", lang = lang)),
+                       selected = st[[k]], selectize = FALSE)
+  }
+  htmltools::tags$div(class = "cm-style-settings",
+    htmltools::tags$h6(class = "cm-settings-heading", htmltools::tags$i(class = "bi bi-palette"), " ", tr("settings.plot_style", lang)),
+    htmltools::tags$p(class = "cm-muted cm-small", tr("settings.plot_style_help", lang)),
+    htmltools::tags$div(class = "cm-settings-grid",
+      sel("font", "settings.st_font"),
+      shiny::numericInput("set_st_size", tr("settings.st_size", lang), st$size, min = 6, max = 24, step = 1),
+      sel("theme", "settings.st_theme"), sel("grid", "settings.st_grid"),
+      sel("legend", "settings.st_legend"), sel("palette", "settings.st_palette"),
+      sel("fill", "settings.st_fill"), sel("accent", "settings.st_accent")),
+    htmltools::tags$div(class = "cm-style-preview", shiny::uiOutput("style_preview")),
+    shiny::actionLink("style_reset", tr("settings.st_reset", lang)))
+}
+
+# Estilo a partir de los controles del panel (lo que falte, del estilo actual).
+style_from_inputs <- function(input, current) {
+  st <- clean_plot_style(current)
+  for (k in c("font", "theme", "grid", "legend", "palette", "fill", "accent")) {
+    v <- input[[paste0("set_st_", k)]]
+    if (!is.null(v)) st[[k]] <- v
+  }
+  if (!is.null(input$set_st_size)) st$size <- input$set_st_size
+  clean_plot_style(st)
 }
 
 # Guarda en los datos las variables que devuelve un análisis. Solo modifica
