@@ -12,7 +12,7 @@ test_that("car: ANOVA con SC de tipo III y Levene (media y mediana)", {
   ds <- example_dataset()
   d <- analysis_data(ds)
   d <- d[stats::complete.cases(d[c("ansiedad_post", "grupo", "sexo")]), ]
-  r <- run_analysis("anova", ds, list(dv = "ansiedad_post", between = c("grupo", "sexo")))
+  r <- run_analysis("anova", ds, list(dv = "ansiedad_post", between = c("grupo", "sexo"), levene_center = "mean"))
   op <- options(contrasts = c("contr.sum", "contr.poly"))
   on.exit(options(op))
   ref <- car::Anova(lm(ansiedad_post ~ grupo * sexo, d), type = 3)

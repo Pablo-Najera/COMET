@@ -119,7 +119,9 @@ analysis_chisq_ind <- function() {
         opt_group(L("Riesgo (2 \u00d7 2)", "Risk (2 \u00d7 2)"),
           opt_checkbox("or", L("Raz\u00f3n de ventajas (OR)", "Odds ratio (OR)"), FALSE),
           opt_checkbox("rr", L("Riesgo relativo (RR)", "Relative risk (RR)"), FALSE),
-          opt_checkbox("rd", L("Diferencia de riesgos", "Risk difference"), FALSE)),
+          opt_checkbox("rd", L("Diferencia de riesgos", "Risk difference"), FALSE),
+          opt_choice("rd_ci", L("IC de la diferencia de riesgos", "Risk difference CI"),
+                     list(newcombe = L("Newcombe (h\u00edbrido de Wilson)", "Newcombe (hybrid Wilson)"), wald = "Wald"))),
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)),
       opt_section("plots",
         opt_checkbox("plot", L("Diagrama de barras agrupadas", "Clustered bar chart"), FALSE),
@@ -129,6 +131,7 @@ analysis_chisq_ind <- function() {
     run = run_chisq_ind,
     conditions = list(
       mh = function(v) length(v$layers) > 0,
+      rd_ci = function(v) isTRUE(v$rd) && isTRUE(v$es_ci),
       plot_scale = function(v) isTRUE(v$plot),
       es_ci = function(v) any(vapply(c("phi", "v", "cc", "gamma", "taub", "tauc", "somers", "or", "rr", "rd"), function(o) isTRUE(v[[o]]), TRUE)))
   )
@@ -184,6 +187,7 @@ run_chisq_ind <- function(data, options, ctx) {
       fp <- tryCatch(stats::fisher.test(tab)$p.value,
                      error = function(e) stats::fisher.test(tab, simulate.p.value = TRUE, B = 1e5)$p.value)
       add_test(T("Exacta de Fisher", "Fisher's exact"), NA, NA, fp)
+      if (r == 2 && k == 2) add_test(T("Exacta de Fisher (mid-*p*)", "Fisher's exact (mid-*p*)"), NA, NA, fisher_midp(unclass(tab)))
     }
     if (isTRUE(options$linear)) {
       xs <- rep(row(tab), unclass(tab)); ys <- rep(col(tab), unclass(tab))
@@ -238,9 +242,13 @@ run_chisq_ind <- function(data, options, ctx) {
         add_risk(T("Riesgo relativo (RR)", "Relative risk (RR)"), p1 / p2, exp(log(p1 / p2) - zq * se), exp(log(p1 / p2) + zq * se))
       }
       if (isTRUE(options$rd)) {
-        p1 <- a[1, 1] / sum(a[1, ]); p2 <- a[2, 1] / sum(a[2, ])
-        se <- sqrt(p1 * (1 - p1) / sum(a[1, ]) + p2 * (1 - p2) / sum(a[2, ]))
-        add_risk(T("Diferencia de riesgos", "Risk difference"), p1 - p2, p1 - p2 - zq * se, p1 - p2 + zq * se)
+        n1 <- sum(a[1, ]); n2 <- sum(a[2, ])
+        p1 <- a[1, 1] / n1; p2 <- a[2, 1] / n2
+        ci <- if (identical(options$rd_ci, "wald")) {
+          se <- sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2)
+          p1 - p2 + c(-1, 1) * zq * se
+        } else newcombe_ci(a[1, 1], n1, a[2, 1], n2, zq)
+        add_risk(T("Diferencia de riesgos", "Risk difference"), p1 - p2, ci[1], ci[2])
       }
       if (zero) notes_low <- c(notes_low, T("Con alguna casilla en 0, OR y RR se calculan sumando 0,5 a cada casilla.",
                                             "With a zero cell, OR and RR add 0.5 to each cell."))
@@ -256,7 +264,9 @@ run_chisq_ind <- function(data, options, ctx) {
                               res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")))
     if (has_layer) tt$layer[c(FALSE, tt$layer[-1] == tt$layer[-nrow(tt)])] <- ""
     items[[length(items) + 1]] <- result_table(tt, cols, title = T("Pruebas de independencia", "Tests of independence"),
-      notes = c(notes_low, if (isTRUE(options$fisher)) T("Fisher: *p* exacto (bilateral).", "Fisher: exact (two-sided) *p*.")))
+      notes = c(notes_low, if (isTRUE(options$fisher)) T(
+        "Fisher: *p* exacto (bilateral); en tablas 2 \u00d7 2, tambi\u00e9n el mid-*p*, que cuenta la mitad de la probabilidad de la tabla observada (Lancaster, 1961).",
+        "Fisher: exact (two-sided) *p*; in 2 \u00d7 2 tables, also the mid-*p*, which counts half the probability of the observed table (Lancaster, 1961).")))
   }
   if (length(es_rows)) {
     et <- do.call(rbind, es_rows)
@@ -283,10 +293,10 @@ run_chisq_ind <- function(data, options, ctx) {
     items[[length(items) + 1]] <- result_table(rt, c(layer_col, list(res_col("measure", T("Medida", "Measure"), "text"),
       res_col("est", T("Valor", "Value")), res_col("ci", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "ci"))),
       title = T("Estimaci\u00f3n del riesgo", "Risk estimate"),
-      notes = T(sprintf("Riesgo: proporci\u00f3n de la primera columna (%s = %s) en cada fila; primera fila (%s = %s) frente a la segunda. IC de OR (Woolf) y RR en escala logar\u00edtmica; diferencia de riesgos, de Wald.",
-                        cv, ly[1], rv, lx[1]),
-                sprintf("Risk: proportion in the first column (%s = %s) in each row; first row (%s = %s) vs. the second. OR (Woolf) and RR CIs on the log scale; Wald CI for the risk difference.",
-                        cv, ly[1], rv, lx[1])))
+      notes = T(sprintf("Riesgo: proporci\u00f3n de la primera columna (%s = %s) en cada fila; primera fila (%s = %s) frente a la segunda. IC de OR (Woolf) y RR en escala logar\u00edtmica; diferencia de riesgos, %s.",
+                        cv, ly[1], rv, lx[1], if (identical(options$rd_ci, "wald")) "de Wald" else "de Newcombe (h\u00edbrido de Wilson)"),
+                sprintf("Risk: proportion in the first column (%s = %s) in each row; first row (%s = %s) vs. the second. OR (Woolf) and RR CIs on the log scale; %s CI for the risk difference.",
+                        cv, ly[1], rv, lx[1], if (identical(options$rd_ci, "wald")) "Wald" else "Newcombe (hybrid Wilson)")))
   }
   if (has_layer && isTRUE(options$mh)) {
     arr <- array(0, c(length(lx), length(ly), length(layer_levels)), dimnames = list(lx, ly, layer_levels))
@@ -351,9 +361,16 @@ analysis_mcnemar <- function() {
         opt_report()),
       opt_section("assumptions",
         opt_group(L("Pruebas", "Tests"),
-          opt_checkbox("chisq", L("\u03c7\u00b2 sin correcci\u00f3n", "\u03c7\u00b2 without correction"), TRUE),
-          opt_checkbox("correct", L("\u03c7\u00b2 con correcci\u00f3n por continuidad", "\u03c7\u00b2 with continuity correction"), FALSE),
-          opt_checkbox("exact", L("Prueba exacta (binomial)", "Exact test (binomial)"), FALSE))),
+          opt_checkbox("midp", L("Exacta mid-*p* (binomial)", "Exact mid-*p* (binomial)"), TRUE,
+                       help = L(paste("*p* exacto de la binomial de los pares discordantes, contando la mitad de la probabilidad",
+                                      "del resultado observado. Es la versi\u00f3n recomendada (Fagerland et al., 2013): la exacta",
+                                      "convencional es demasiado conservadora y la \u03c7\u00b2 falla con pocos pares discordantes."),
+                                paste("Exact binomial *p* of the discordant pairs, counting half the probability of the observed",
+                                      "outcome. It is the recommended version (Fagerland et al., 2013): the conventional exact test",
+                                      "is too conservative and the \u03c7\u00b2 fails with few discordant pairs."))),
+          opt_checkbox("exact", L("Exacta convencional (binomial)", "Conventional exact (binomial)"), FALSE),
+          opt_checkbox("chisq", L("\u03c7\u00b2 sin correcci\u00f3n (asint\u00f3tica)", "\u03c7\u00b2 without correction (asymptotic)"), FALSE),
+          opt_checkbox("correct", L("\u03c7\u00b2 con correcci\u00f3n por continuidad", "\u03c7\u00b2 with continuity correction"), FALSE))),
       opt_section("effect",
         opt_checkbox("or", L("OR de los pares discordantes", "Odds ratio of discordant pairs"), TRUE),
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE))
@@ -391,20 +408,26 @@ run_mcnemar <- function(data, options, ctx) {
       b <- tab[1, 2]; c2 <- tab[2, 1]
       if (b + c2 == 0) return(results(items[[1]], error_message(T("No hay pares discordantes: la prueba no se puede calcular.",
                                                                   "There are no discordant pairs: the test cannot be computed."))))
+      if (isTRUE(options$midp)) {
+        pm <- mcnemar_midp(b, c2)
+        rows[[length(rows) + 1]] <- data.frame(test = T("Exacta mid-*p*", "Exact mid-*p*"), stat = NA, df = NA, p = pm,
+                                               stringsAsFactors = FALSE)
+        report <- paste0(T("McNemar exacta mid-*p* (*N* = ", "McNemar exact mid-*p* (*N* = "), sum(tab), "), *p* ", p_text(pm, s))
+      }
+      if (isTRUE(options$exact)) {
+        rows[[length(rows) + 1]] <- data.frame(test = T("Exacta (binomial)", "Exact (binomial)"), stat = NA, df = NA,
+                                               p = stats::binom.test(b, b + c2)$p.value, stringsAsFactors = FALSE)
+      }
       if (isTRUE(options$chisq)) {
         x2 <- (b - c2)^2 / (b + c2)
         rows[[length(rows) + 1]] <- data.frame(test = T("\u03c7\u00b2 de McNemar", "McNemar \u03c7\u00b2"), stat = x2, df = 1,
                                                p = stats::pchisq(x2, 1, lower.tail = FALSE), stringsAsFactors = FALSE)
-        report <- paste0("\u03c7\u00b2(1, *N* = ", sum(tab), ") = ", fnum(x2), ", *p* ", p_text(stats::pchisq(x2, 1, lower.tail = FALSE), s))
+        if (!length(report)) report <- paste0("\u03c7\u00b2(1, *N* = ", sum(tab), ") = ", fnum(x2), ", *p* ", p_text(stats::pchisq(x2, 1, lower.tail = FALSE), s))
       }
       if (isTRUE(options$correct)) {
         x2c <- (abs(b - c2) - 1)^2 / (b + c2)
         rows[[length(rows) + 1]] <- data.frame(test = T("\u03c7\u00b2 con correcci\u00f3n", "Corrected \u03c7\u00b2"), stat = x2c, df = 1,
                                                p = stats::pchisq(x2c, 1, lower.tail = FALSE), stringsAsFactors = FALSE)
-      }
-      if (isTRUE(options$exact)) {
-        rows[[length(rows) + 1]] <- data.frame(test = T("Exacta (binomial)", "Exact (binomial)"), stat = NA, df = NA,
-                                               p = stats::binom.test(b, b + c2)$p.value, stringsAsFactors = FALSE)
       }
       tt <- do.call(rbind, rows)
       if (!is.null(tt) && isTRUE(options$or)) {
@@ -422,6 +445,8 @@ run_mcnemar <- function(data, options, ctx) {
         items[[length(items) + 1]] <- result_table(tt, cols, title = T("Prueba de McNemar", "McNemar test"),
           notes = c(pre, T(sprintf("Pares discordantes: %s \u2192 %s = %d; %s \u2192 %s = %d.", lv[1], lv[2], b, lv[2], lv[1], c2),
                            sprintf("Discordant pairs: %s \u2192 %s = %d; %s \u2192 %s = %d.", lv[1], lv[2], b, lv[2], lv[1], c2)),
+                    if (isTRUE(options$midp)) T("Mid-*p*: 2 \u00d7 [P(*X* < *m*) + \u00bd P(*X* = *m*)], con *X* ~ Bin(*b* + *c*, \u00bd) y *m* = m\u00edn(*b*, *c*).",
+                                                "Mid-*p*: 2 \u00d7 [P(*X* < *m*) + \u00bd P(*X* = *m*)], with *X* ~ Bin(*b* + *c*, \u00bd) and *m* = min(*b*, *c*)."),
                     if (isTRUE(options$or)) T("OR = cociente de los pares discordantes; IC exacto (binomial).", "OR = ratio of discordant pairs; exact (binomial) CI.")))
       }
     } else {

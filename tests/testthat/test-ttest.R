@@ -14,8 +14,10 @@ test_that("t para una muestra coincide con t.test, wilcox.test y effectsize", {
   expect_equal(tab$p[1], tt$p.value)
   expect_equal(tab$md[1], mean(x) - 20)
   expect_equal(c(tab$md_low[1], tab$md_high[1]), tt$conf.int - 20, ignore_attr = TRUE)
-  wt <- suppressWarnings(wilcox.test(x, mu = 20))
-  expect_equal(tab$p[2], wt$p.value)
+  # p exacto (condicional a los empates) y, aparte, el asint\u00f3tico de wilcox.test.
+  wt <- suppressWarnings(wilcox.test(x, mu = 20, exact = FALSE))
+  expect_equal(tab$p_asym[2], wt$p.value)
+  expect_equal(tab$p[2], signrank_test(x - 20)$p)
   es <- attr(tab_of(r, ttitle(r)), "values")
   ref <- effectsize::cohens_d(x, mu = 20)
   expect_equal(es$value[1], ref$Cohens_d)
@@ -40,20 +42,22 @@ test_that("t para muestras independientes: Student, Welch, Mann-Whitney, Levene 
   st <- t.test(x, y, var.equal = TRUE, alternative = "greater")
   wl <- t.test(x, y, alternative = "greater")
   mw <- suppressWarnings(wilcox.test(x, y, alternative = "greater"))
-  expect_equal(tab$p, c(st$p.value, wl$p.value, mw$p.value))
-  expect_equal(tab$md_low[2], wl$conf.int[1])
+  # Welch y Student por defecto (Welch primero); Mann-Whitney con p exacto.
+  expect_equal(tab$p, c(wl$p.value, st$p.value, ranksum_test(x, y, "greater")$p))
+  expect_equal(tab$p_asym[3], suppressWarnings(wilcox.test(x, y, alternative = "greater", exact = FALSE))$p.value)
+  expect_equal(tab$md_low[1], wl$conf.int[1])
   es <- attr(tab_of(r, ttitle(r)), "values")
   d1 <- effectsize::cohens_d(x, y, alternative = "greater")
   d2 <- effectsize::cohens_d(x, y, pooled_sd = FALSE, alternative = "greater")
   rb <- effectsize::rank_biserial(x, y, alternative = "greater")
-  expect_equal(c(es$value[1], es$low[1], es$high[1]), c(d1$Cohens_d, d1$CI_low, d1$CI_high), tolerance = 1e-5)
-  expect_equal(c(es$value[2], es$low[2], es$high[2]), c(d2$Cohens_d, d2$CI_low, d2$CI_high), tolerance = 1e-5)
+  expect_equal(c(es$value[1], es$low[1], es$high[1]), c(d2$Cohens_d, d2$CI_low, d2$CI_high), tolerance = 1e-5)
+  expect_equal(c(es$value[2], es$low[2], es$high[2]), c(d1$Cohens_d, d1$CI_low, d1$CI_high), tolerance = 1e-5)
   expect_equal(c(es$value[3], es$low[3], es$high[3]), c(rb$r_rank_biserial, rb$CI_low, rb$CI_high), tolerance = 1e-6)
-  # Levene (centrado en la media) = ANOVA de las desviaciones absolutas.
+  # Levene centrado en la mediana (Brown-Forsythe, por defecto) = ANOVA de las desviaciones absolutas.
   # Supuestos por defecto, en una tabla: Shapiro-Wilk por grupo y Levene.
   sup <- tab_of(r, "Comprobaci\u00f3n de supuestos")
   expect_equal(sup$p[1:2], c(shapiro.test(x)$p.value, shapiro.test(y)$p.value))
-  z <- c(abs(x - mean(x)), abs(y - mean(y))); g <- factor(rep(1:2, c(length(x), length(y))))
+  z <- c(abs(x - median(x)), abs(y - median(y))); g <- factor(rep(1:2, c(length(x), length(y))))
   expect_equal(sup$p[3], anova(lm(z ~ g))[1, "Pr(>F)"])
   # Con pruebas no param\u00e9tricas, los descriptivos incluyen la mediana.
   expect_equal(tab_of(r, "Descriptivos por grupo")$median, c(median(x), median(y)))
@@ -77,7 +81,8 @@ test_that("t para muestras relacionadas: d_z, d_av, Wilcoxon y signos", {
   x <- d$ansiedad_pre[ok]; y <- d$ansiedad_post[ok]
   tab <- tab_of(r, "Prueba t para muestras relacionadas")
   expect_equal(tab$p[1], t.test(x, y, paired = TRUE)$p.value)
-  expect_equal(tab$p[2], suppressWarnings(wilcox.test(x, y, paired = TRUE))$p.value)
+  expect_equal(tab$p[2], signrank_test(x - y)$p)
+  expect_equal(tab$p_asym[2], suppressWarnings(wilcox.test(x, y, paired = TRUE, exact = FALSE))$p.value)
   dif <- (x - y)[x != y]
   expect_equal(tab$p[3], binom.test(sum(dif > 0), length(dif))$p.value)
   es <- attr(tab_of(r, ttitle(r)), "values")

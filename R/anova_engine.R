@@ -308,8 +308,23 @@ adjust_p <- function(t, df, p, m, method) {
     tukey = stats::ptukey(abs(t) * sqrt(2), m, df, lower.tail = FALSE),
     scheffe = stats::pf(t^2 / (m - 1), m - 1, df, lower.tail = FALSE),
     bonferroni = stats::p.adjust(p, "bonferroni"),
-    holm = stats::p.adjust(p, "holm"))
+    holm = stats::p.adjust(p, "holm"),
+    bh = stats::p.adjust(p, "BH"),
+    by = stats::p.adjust(p, "BY"))
 }
+
+# Nombre de cada corrección.
+adjust_name <- function(method, lang = "es") {
+  c(tukey = "Tukey", bonferroni = "Bonferroni", holm = "Holm", scheffe = "Scheff\u00e9",
+    bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+    none = if (lang == "es") "sin corregir" else "uncorrected")[[method]]
+}
+
+# Correcciones de la tasa de falsos descubrimientos: sin IC simultáneos.
+fdr_method <- function(method) method %in% c("bh", "by")
+
+# Nombre de cada corrección para stats::p.adjust.
+padj_method <- function(method) c(bonferroni = "bonferroni", holm = "holm", bh = "BH", by = "BY", none = "none")[[method]]
 
 # Valor crítico para IC ajustados.
 adjust_crit <- function(level, df, m, n_comp, method) {

@@ -90,6 +90,15 @@ analysis_correlation <- function() {
         opt_checkbox("show_p", L("Mostrar los valores *p*", "Show *p* values"), TRUE),
         opt_checkbox("show_n", L("Mostrar *n*", "Show *n*"), FALSE),
         opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE),
+        opt_choice("p_adjust", L("Correcci\u00f3n de los *p* por comparaciones m\u00faltiples", "Multiple comparison correction of *p*"),
+                   list(none = L("Sin correcci\u00f3n", "No correction"), bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                        holm = "Holm", bonferroni = "Bonferroni"),
+                   help = L(paste("Se aplica a todas las correlaciones de la matriz de cada coeficiente. Con muchas correlaciones",
+                                  "exploratorias, Benjamini-Hochberg controla la proporci\u00f3n esperada de falsos positivos;",
+                                  "Holm y Bonferroni, la probabilidad de cometer alguno. Los IC no se corrigen."),
+                            paste("Applied to all correlations of the matrix of each coefficient. With many exploratory correlations,",
+                                  "Benjamini-Hochberg controls the expected proportion of false positives; Holm and Bonferroni,",
+                                  "the probability of making any. CIs are not corrected."))),
         opt_checkbox("covariance", L("Matriz de covarianzas", "Covariance matrix"), FALSE)
       ),
       opt_section("custom", label = L("Comparaci\u00f3n de correlaciones", "Comparing correlations"),
@@ -249,6 +258,11 @@ run_correlation <- function(data, options, ctx) {
   res <- list()
   for (mt in methods) {
     res[[mt]] <- lapply(seq_len(ncol(pairs)), function(j) cor_pair(num[[vars[pairs[1, j]]]], num[[vars[pairs[2, j]]]], Z, mt, alt, level))
+    if (!is.null(options$p_adjust) && options$p_adjust != "none" && length(res[[mt]]) > 1) {
+      praw <- vapply(res[[mt]], function(v) v[["p"]], 0)
+      padj <- stats::p.adjust(praw, padj_method(options$p_adjust))
+      res[[mt]] <- lapply(seq_along(res[[mt]]), function(j) { v <- res[[mt]][[j]]; v[["p"]] <- padj[j]; c(v, p_raw = praw[j]) })
+    }
     if (!length(report)) for (j in seq_len(ncol(pairs))) {
       v <- res[[mt]][[j]]
       if (is.na(v[["r"]])) next
@@ -272,6 +286,9 @@ run_correlation <- function(data, options, ctx) {
   alt_note <- if (alt != "two.sided") T(sprintf("Hip\u00f3tesis alternativa: correlaci\u00f3n %s; *p* e IC unilaterales.", if (alt == "greater") "positiva" else "negativa"),
                                         sprintf("Alternative hypothesis: %s correlation; one-sided *p* and CIs.", if (alt == "greater") "positive" else "negative"))
   miss_note <- if (options$missing == "pairwise") T("Casos excluidos pareja a pareja.", "Cases excluded pair by pair.")
+  if (!is.null(options$p_adjust) && options$p_adjust != "none" && ncol(pairs) > 1) miss_note <- c(miss_note, T(
+    sprintf("*p* corregidos por %s (%d correlaciones de cada coeficiente); IC sin corregir.", adjust_name(options$p_adjust, lang), ncol(pairs)),
+    sprintf("*p* corrected by %s (%d correlations per coefficient); uncorrected CIs.", adjust_name(options$p_adjust, lang), ncol(pairs))))
 
   if (options$layout == "matrix") {
     k <- length(vars)
