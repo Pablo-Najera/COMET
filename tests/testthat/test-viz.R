@@ -29,7 +29,8 @@ test_that("todos los gráficos de Visualización están disponibles y dibujan", 
     expect_equal(get_analysis(id)$status, "available")
     r <- run_analysis(id, ds, cases[[id]])
     types <- vapply(r$items, `[[`, "", "type")
-    expect_false(any(types == "error"), info = id)
+    msg <- paste(vapply(Filter(function(it) it$type == "error", r$items), `[[`, "", "text"), collapse = " ")
+    expect_false(any(types == "error"), info = paste(id, msg))
     expect_gte(length(plots_of(r)), 1)
   }
 })
