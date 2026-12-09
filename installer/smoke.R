@@ -1,0 +1,15 @@
+# Comprobación del R del instalador: COMET carga, calcula y arranca el
+# proceso de segundo plano con los paquetes incluidos.
+.libPaths(.Library)
+library(comet)
+a <- comet:::get_analysis("descriptives")
+o <- comet:::default_options(a)
+o$vars <- c("ans1", "ans2")
+r <- run_analysis("descriptives", example_dataset(), o)
+stopifnot(inherits(r, "comet_results"), !"error" %in% vapply(r$items, `[[`, "", "type"))
+s <- callr::r_session$new()
+stopifnot(isTRUE(s$run(function() requireNamespace("comet"))))
+s$close()
+app <- comet_app()
+stopifnot(inherits(app, "shiny.appobj"))
+cat("COMET", as.character(packageVersion("comet")), "OK en", R.version.string, "\n")

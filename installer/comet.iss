@@ -1,0 +1,52 @@
+﻿; Instalador de COMET para Windows (Inno Setup 6). Lo compila la integración
+; continua (.github/workflows/instalador-windows.yaml) con la carpeta
+; build\COMET ya preparada: R con todos los paquetes, launch.R, COMET.vbs e
+; icono. Se instala para el usuario, sin permisos de administrador.
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+
+[Setup]
+AppId={{58510749-92F7-4FAC-9AA3-8A11355069E1}
+AppName=COMET
+AppVersion={#AppVersion}
+AppVerName=COMET {#AppVersion}
+AppPublisher=Pablo Nájera
+DefaultDirName={localappdata}\Programs\COMET
+DefaultGroupName=COMET
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+OutputDir=..\dist
+OutputBaseFilename=COMET-{#AppVersion}-windows
+SetupIconFile=comet.ico
+UninstallDisplayIcon={app}\comet.ico
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[InstallDelete]
+; Al actualizar, se sustituye el R incluido entero.
+Type: filesandordirs; Name: "{app}\R"
+
+[Files]
+Source: "..\build\COMET\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{autoprograms}\COMET"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\comet.ico"
+Name: "{autodesktop}\COMET"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\comet.ico"; Tasks: desktopicon
+
+[Run]
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; Description: "{cm:LaunchProgram,COMET}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}"

@@ -12,6 +12,9 @@
 #   st$inst, st$res definición/opciones y resultado de cada análisis
 
 app_server <- function(input, output, session, initial = NULL, lang = "es") {
+  # Programa de escritorio: al cerrar la última ventana, se cierra R.
+  desktop_session_started()
+  session$onSessionEnded(desktop_session_ended)
   areas <- c("analysis", "visual")
   settings <- shiny::reactiveVal(utils::modifyList(default_settings(), list(lang = lang, show_syntax = FALSE)))
   dataset <- shiny::reactiveVal(initial)
