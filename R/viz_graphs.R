@@ -197,7 +197,11 @@ viz_def_box <- function(kind) {
                                            else ggplot2::geom_point(alpha = .45, size = 1, position = ggplot2::position_jitter(width = .12, height = 0)))
         } else if (kind == "violin") {
           args <- list(mapping = fill_aes, trim = isTRUE(options$trim), adjust = options$adjust, colour = "black", linewidth = .4,
-                       draw_quantiles = if (options$inner == "quartiles") c(.25, .5, .75) else NULL, scale = "width", width = .8)
+                       scale = "width", width = .8)
+          # Cuartiles: draw_quantiles hasta ggplot2 3.5; quantile.linetype desde la 4.0.
+          if (options$inner == "quartiles") {
+            if (utils::packageVersion("ggplot2") >= "4.0.0") args$quantile.linetype <- 1 else args$draw_quantiles <- c(.25, .5, .75)
+          }
           if (!sub) args$fill <- single_fill else args$position <- dodge
           add(do.call(ggplot2::geom_violin, args))
           if (options$inner == "box") add(ggplot2::geom_boxplot(if (sub) ggplot2::aes(group = interaction(.data$x, .data$f)) else NULL,
