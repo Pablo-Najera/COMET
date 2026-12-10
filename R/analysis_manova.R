@@ -86,8 +86,8 @@ analysis_manova <- function() {
         opt_group(L("ANOVA de cada VD", "ANOVA of each DV"),
           opt_checkbox("univariate", L("ANOVA de seguimiento de cada VD", "Follow-up ANOVA of each DV"), TRUE),
           opt_choice("univariate_adjust", L("Correcci\u00f3n de *p* entre las VD", "*p* correction across DVs"),
-                     list(none = L("Sin correcci\u00f3n", "No correction"), holm = "Holm", bonferroni = "Bonferroni",
-                          bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli")),
+                     list(holm = "Holm", bonferroni = "Bonferroni", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                          none = L("Sin correcci\u00f3n", "No correction"))),
           opt_choice("univariate_sph", L("Correcci\u00f3n de esfericidad", "Sphericity correction"),
                      list(gg = "Greenhouse-Geisser", hf = "Huynh-Feldt", none = L("Ninguna", "None")))
         ),
@@ -133,8 +133,8 @@ analysis_manova <- function() {
                      list(holm = "Holm", bonferroni = "Bonferroni", tukey = "Tukey", bh = "Benjamini-Hochberg",
                           by = "Benjamini-Yekutieli", none = L("Sin correcci\u00f3n", "No correction"))),
           opt_choice("se_compare_adjust", L("Correcci\u00f3n al compararlos", "Correction when comparing"),
-                     list(none = L("Sin correcci\u00f3n (como emmeans)", "No correction (as emmeans)"), holm = "Holm",
-                          bonferroni = "Bonferroni", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli"))
+                     list(holm = "Holm", bonferroni = "Bonferroni", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                          none = L("Sin correcci\u00f3n (como emmeans)", "No correction (as emmeans)")))
         )
       ),
       opt_section("plots",
@@ -146,6 +146,9 @@ analysis_manova <- function() {
         opt_choice("plot_error", L("Barras de error", "Error bars"),
                    list(ci = L("Intervalo de confianza", "Confidence interval"), se = L("Error t\u00edpico", "Standard error"),
                         none = L("Ninguna", "None"))),
+        opt_choice("plot_ci_type", L("Barras de error con factores intra", "Error bars with within factors"),
+                   list(within = L("Intra-sujetos (Cousineau-Morey)", "Within-subjects (Cousineau-Morey)"),
+                        between = L("Del modelo (entre sujetos)", "From the model (between subjects)"))),
         opt_checkbox("plot_individual", L("L\u00edneas individuales (factor intra en el eje horizontal)",
                                           "Individual lines (within factor on the horizontal axis)"), FALSE),
         opt_checkbox("plot_y0", L("Iniciar el eje Y en 0", "Start the Y axis at 0"), FALSE)
@@ -184,6 +187,7 @@ analysis_manova <- function() {
       plot_panels = function(v) isTRUE(v$plot_means),
       plot_error = function(v) isTRUE(v$plot_means),
       plot_individual = function(v) isTRUE(v$plot_means) && has_within(v),
+      plot_ci_type = function(v) isTRUE(v$plot_means) && has_within(v) && !identical(v$plot_error, "none") && !length(v$covariates),
       plot_y0 = function(v) isTRUE(v$plot_means))
   )
 }

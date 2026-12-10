@@ -123,6 +123,7 @@ analysis_chisq_ind <- function() {
           opt_choice("rd_ci", L("IC de la diferencia de riesgos", "Risk difference CI"),
                      list(newcombe = L("Newcombe (h\u00edbrido de Wilson)", "Newcombe (hybrid Wilson)"), wald = "Wald"))),
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)),
+      do.call(opt_section, c(list("advanced"), permutation_options())),
       opt_section("plots",
         opt_checkbox("plot", L("Diagrama de barras agrupadas", "Clustered bar chart"), FALSE),
         opt_choice("plot_scale", L("Escala", "Scale"),
@@ -132,6 +133,8 @@ analysis_chisq_ind <- function() {
     conditions = list(
       mh = function(v) length(v$layers) > 0,
       rd_ci = function(v) isTRUE(v$rd) && isTRUE(v$es_ci),
+      p_method = function(v) isTRUE(v$fisher), perm_n = function(v) isTRUE(v$fisher), perm_seed = function(v) isTRUE(v$fisher),
+      mc_ci_level = function(v) FALSE,
       plot_scale = function(v) isTRUE(v$plot),
       es_ci = function(v) any(vapply(c("phi", "v", "cc", "gamma", "taub", "tauc", "somers", "or", "rr", "rd"), function(o) isTRUE(v[[o]]), TRUE)))
   )
@@ -184,10 +187,17 @@ run_chisq_ind <- function(data, options, ctx) {
                stats::pchisq(G2, (r - 1) * (k - 1), lower.tail = FALSE))
     }
     if (isTRUE(options$fisher)) {
-      fp <- tryCatch(stats::fisher.test(tab)$p.value,
-                     error = function(e) stats::fisher.test(tab, simulate.p.value = TRUE, B = 1e5)$p.value)
+      pc <- perm_control(options)
+      fisher_mc <- FALSE
+      fp <- if (pc$method == "montecarlo") NULL else tryCatch(stats::fisher.test(tab, workspace = 2e7)$p.value, error = function(e) NULL)
+      if (is.null(fp)) {
+        fisher_mc <- TRUE
+        fp <- with_seed(pc$seed, stats::fisher.test(tab, simulate.p.value = TRUE, B = pc$B)$p.value)
+      }
       add_test(T("Exacta de Fisher", "Fisher's exact"), NA, NA, fp)
-      if (r == 2 && k == 2) add_test(T("Exacta de Fisher (mid-*p*)", "Fisher's exact (mid-*p*)"), NA, NA, fisher_midp(unclass(tab)))
+      fm <- fisher_midp(tab, pc)
+      add_test(T("Exacta de Fisher (mid-*p*)", "Fisher's exact (mid-*p*)"), NA, NA, fm$p)
+      fisher_mc <- fisher_mc || fm$method == "montecarlo"
     }
     if (isTRUE(options$linear)) {
       xs <- rep(row(tab), unclass(tab)); ys <- rep(col(tab), unclass(tab))
@@ -265,8 +275,14 @@ run_chisq_ind <- function(data, options, ctx) {
     if (has_layer) tt$layer[c(FALSE, tt$layer[-1] == tt$layer[-nrow(tt)])] <- ""
     items[[length(items) + 1]] <- result_table(tt, cols, title = T("Pruebas de independencia", "Tests of independence"),
       notes = c(notes_low, if (isTRUE(options$fisher)) T(
-        "Fisher: *p* exacto (bilateral); en tablas 2 \u00d7 2, tambi\u00e9n el mid-*p*, que cuenta la mitad de la probabilidad de la tabla observada (Lancaster, 1961).",
-        "Fisher: exact (two-sided) *p*; in 2 \u00d7 2 tables, also the mid-*p*, which counts half the probability of the observed table (Lancaster, 1961).")))
+        "Fisher: *p* exacto (bilateral) y mid-*p*, que cuenta la mitad de la probabilidad de las tablas igual de probables que la observada (Lancaster, 1961).",
+        "Fisher: exact (two-sided) *p* and mid-*p*, which counts half the probability of the tables as probable as the observed one (Lancaster, 1961)."),
+        if (isTRUE(options$fisher) && isTRUE(fisher_mc)) {
+          pc <- perm_control(options)
+          T(sprintf("Tabla demasiado grande para la enumeraci\u00f3n completa: *p* de Fisher por Monte Carlo (%s tablas simuladas; semilla %s).",
+                    format(pc$B, big.mark = "\u00a0"), pc$seed),
+            sprintf("Table too large for full enumeration: Fisher *p* by Monte Carlo (%s simulated tables; seed %s).", format(pc$B, big.mark = ","), pc$seed))
+        }))
   }
   if (length(es_rows)) {
     et <- do.call(rbind, es_rows)

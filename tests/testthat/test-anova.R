@@ -167,7 +167,7 @@ test_that("pruebas alternativas: Welch, Kruskal-Wallis y Friedman", {
   expect_equal(alt$p[1], oneway.test(edad ~ satisfaccion, d)$p.value)
   # Kruskal-Wallis: p de Monte Carlo (reproducible con la semilla) y, aparte, el asint\u00f3tico.
   expect_equal(alt$p_asym[3], kruskal.test(edad ~ satisfaccion, d)$p.value)
-  expect_equal(alt$p[3], kruskal_perm(d$edad, d$satisfaccion)$p)
+  expect_equal(alt$p[3], kruskal_perm(d$edad, d$satisfaccion, perm_control(list()))$p)
   expect_lt(abs(alt$p[3] - alt$p_asym[3]), 0.03)
   expect_true(alt$p_low[3] <= alt$p[3] && alt$p[3] <= alt$p_high[3] + 1e-4)
   expect_equal(alt$es[3], effectsize::rank_epsilon_squared(d$edad, d$satisfaccion, ci = NULL)$rank_epsilon_squared)
@@ -176,7 +176,7 @@ test_that("pruebas alternativas: Welch, Kruskal-Wallis y Friedman", {
   alt2 <- tab_of(r2, "Pruebas alternativas")
   Y <- as.matrix(ds2$data[c("pre_x", "pre_y", "pre_z")])
   expect_equal(alt2$p_asym, friedman.test(Y)$p.value)
-  expect_equal(alt2$p, friedman_perm(Y)$p)
+  expect_equal(alt2$p, friedman_perm(Y, perm_control(list()))$p)
   expect_equal(alt2$es, effectsize::kendalls_w(Y, ci = NULL)$Kendalls_W)
 })
 

@@ -130,8 +130,8 @@ analysis_anova <- function() {
                      list(holm = "Holm", bonferroni = "Bonferroni", tukey = "Tukey", bh = "Benjamini-Hochberg",
                           by = "Benjamini-Yekutieli", none = L("Sin correcci\u00f3n", "No correction"))),
           opt_choice("se_compare_adjust", L("Correcci\u00f3n al compararlos", "Correction when comparing"),
-                     list(none = L("Sin correcci\u00f3n (como emmeans)", "No correction (as emmeans)"), holm = "Holm",
-                          bonferroni = "Bonferroni", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli"))
+                     list(holm = "Holm", bonferroni = "Bonferroni", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                          none = L("Sin correcci\u00f3n (como emmeans)", "No correction (as emmeans)")))
         )
       ),
       do.call(opt_section, c(list("advanced"), permutation_options())),
@@ -144,6 +144,13 @@ analysis_anova <- function() {
         opt_choice("plot_error", L("Barras de error", "Error bars"),
                    list(ci = L("Intervalo de confianza", "Confidence interval"), se = L("Error t\u00edpico", "Standard error"),
                         none = L("Ninguna", "None"))),
+        opt_choice("plot_ci_type", L("Barras de error con factores intra", "Error bars with within factors"),
+                   list(within = L("Intra-sujetos (Cousineau-Morey)", "Within-subjects (Cousineau-Morey)"),
+                        between = L("Del modelo (entre sujetos)", "From the model (between subjects)")),
+                   help = L(paste("Las barras intra-sujetos eliminan las diferencias individuales, como el propio ANOVA de medidas",
+                                  "repetidas, y permiten comparar visualmente las condiciones (Morey, 2008)."),
+                            paste("Within-subject bars remove individual differences, as the repeated-measures ANOVA itself does,",
+                                  "and allow conditions to be compared visually (Morey, 2008)."))),
         opt_checkbox("plot_individual", L("L\u00edneas individuales (factor intra en el eje horizontal)",
                                           "Individual lines (within factor on the horizontal axis)"), FALSE),
         opt_checkbox("plot_y0", L("Iniciar el eje Y en 0", "Start the Y axis at 0"), FALSE)
@@ -169,6 +176,10 @@ analysis_anova <- function() {
         (length(v$posthoc_terms) > 0 && (isTRUE(v$ph_dunn) || isTRUE(v$ph_conover))),
       perm_seed = function(v) isTRUE(v$kruskal) || isTRUE(v$friedman) ||
         (length(v$posthoc_terms) > 0 && (isTRUE(v$ph_dunn) || isTRUE(v$ph_conover))),
+      p_method = function(v) isTRUE(v$kruskal) || isTRUE(v$friedman) ||
+        (length(v$posthoc_terms) > 0 && (isTRUE(v$ph_dunn) || isTRUE(v$ph_conover))),
+      mc_ci_level = function(v) isTRUE(v$kruskal) || isTRUE(v$friedman) ||
+        (length(v$posthoc_terms) > 0 && (isTRUE(v$ph_dunn) || isTRUE(v$ph_conover))),
       contrast_type = function(v) length(v$contrast_factors) > 0,
       ph_tukey = function(v) length(v$posthoc_terms) > 0,
       ph_bonferroni = function(v) length(v$posthoc_terms) > 0,
@@ -191,6 +202,7 @@ analysis_anova <- function() {
       plot_lines = function(v) isTRUE(v$plot_means),
       plot_panels = function(v) isTRUE(v$plot_means),
       plot_error = function(v) isTRUE(v$plot_means),
+      plot_ci_type = function(v) isTRUE(v$plot_means) && length(v$dv) > 1 && !identical(v$plot_error, "none") && !length(v$covariates),
       plot_individual = function(v) isTRUE(v$plot_means) && length(v$dv) != 1,
       plot_y0 = function(v) isTRUE(v$plot_means))
   )
@@ -360,8 +372,8 @@ run_anova <- function(data, options, ctx) {
     if (isTRUE(options$es_ci)) T(sprintf("Tama\u00f1os del efecto con su IC %s %% entre corchetes, por la distribuci\u00f3n *F* no centrada (sin correcci\u00f3n de esfericidad).", lvl_txt),
                                 sprintf("Effect sizes with their %s%% CI in brackets, from the noncentral *F* distribution (without sphericity correction).", lvl_txt)),
     if (isTRUE(options$es_ci) && any(grepl("omega", es_sel))) T(
-      "Si \u03c9\u00b2 se trunca en 0, el l\u00edmite superior del IC se calcula con la *F* observada.",
-      "If \u03c9\u00b2 is truncated at 0, the upper CI limit is computed from the observed *F*."),
+      "IC de \u03c9\u00b2 por inversi\u00f3n de la *F* no centrada observada (el mismo par\u00e1metro que \u03b7\u00b2); \u03c9\u00b2 negativos se truncan en 0.",
+      "\u03c9\u00b2 CIs by inverting the observed noncentral *F* (same parameter as \u03b7\u00b2); negative \u03c9\u00b2 are truncated at 0."),
     if ("eta2g" %in% es_sel) T(
       paste0("\u03b7\u00b2~G~ considera manipulados los factores", if (length(covariates)) " y medidas las covariables" else "", "."),
       paste0("\u03b7\u00b2~G~ treats factors as manipulated", if (length(covariates)) " and covariates as measured" else "", ".")))
@@ -584,10 +596,9 @@ anova_alternatives <- function(options, d, frame, between, covariates, within, Y
     ok
   }
   y <- Y[, 1]
-  B <- if (is.null(options$perm_n)) 10000 else as.integer(options$perm_n)
-  seed <- if (is.null(options$perm_seed)) 1234 else options$perm_seed
+  pc <- perm_control(options)
   asym <- isTRUE(options$p_asymptotic)
-  mc_used <- FALSE
+  mc_used <- FALSE; methods_used <- character(0); fallback <- FALSE
   row <- function(test, stat, df, p, es = NA, es_name = "", p_asym = NA, p_ci = c(NA, NA))
     data.frame(test = test, stat = stat, df = df, p = p, p_asym = p_asym, p_low = p_ci[1], p_high = p_ci[2],
                es = es, es_name = es_name, stringsAsFactors = FALSE)
@@ -604,16 +615,16 @@ anova_alternatives <- function(options, d, frame, between, covariates, within, Y
   }
   if (isTRUE(options$kruskal) && needs(one_between, c("Kruskal-Wallis", "A-CA"))) {
     k <- stats::kruskal.test(y, frame[[between]])
-    kp <- kruskal_perm(y, frame[[between]], B, seed)
-    mc_used <- TRUE
+    kp <- kruskal_perm(y, frame[[between]], pc)
+    mc_used <- TRUE; methods_used <- c(methods_used, kp$method); fallback <- fallback || kp$fallback
     N <- length(y)
     rows[[length(rows) + 1]] <- row("Kruskal-Wallis (*H*)", unname(k$statistic), format_number(k$parameter, 0, lang),
       kp$p, unname(k$statistic) / ((N^2 - 1) / (N + 1)), "\u03b5\u00b2", k$p.value, kp$p_ci)
   }
   if (isTRUE(options$friedman) && needs(one_within, c("Friedman", "A-MR"))) {
     f <- stats::friedman.test(Y)
-    fp <- friedman_perm(Y, B, seed)
-    mc_used <- TRUE
+    fp <- friedman_perm(Y, pc)
+    mc_used <- TRUE; methods_used <- c(methods_used, fp$method); fallback <- fallback || fp$fallback
     rows[[length(rows) + 1]] <- row("Friedman (\u03c7\u00b2)", unname(f$statistic), format_number(f$parameter, 0, lang),
       fp$p, unname(f$statistic) / (nrow(Y) * (ncol(Y) - 1)), T("*W* de Kendall", "Kendall's *W*"), f$p.value, fp$p_ci)
   }
@@ -623,15 +634,13 @@ anova_alternatives <- function(options, d, frame, between, covariates, within, Y
     tab$p_ci <- Map(c, tab$p_low, tab$p_high)
     cols <- list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", T("Estad\u00edstico", "Statistic")),
                  res_col("df", T("*gl*", "*df*"), "text"), res_col("p", "*p*", "p"))
-    if (mc_used) cols <- c(cols, list(res_col("p_ci", T("IC 99 % de *p*", "99% CI of *p*"), "ci")))
+    lvt <- format_number(pc$ci * 100, if ((pc$ci * 100) %% 1 == 0) 0 else 1, lang)
+    if ("montecarlo" %in% methods_used) cols <- c(cols, list(res_col("p_ci", T(paste0("IC ", lvt, " % de *p*"), paste0(lvt, "% CI of *p*")), "ci")))
     if (mc_used && asym) cols <- c(cols, list(res_col("p_asym", T("*p* asint\u00f3tico", "Asymptotic *p*"), "p")))
     if (any(!is.na(tab$es))) cols <- c(cols, list(res_col("es_name", T("Tama\u00f1o del efecto", "Effect size"), "text"),
                                                   res_col("es", T("Valor", "Value"), "number_nolead")))
-    tnotes <- c(if (mc_used) T(
-      sprintf("Kruskal-Wallis y Friedman: *p* exacto por Monte Carlo (%s permutaciones%s; semilla %s), (*b* + 1) / (*B* + 1), con su IC 99 %%.",
-              format(B, big.mark = "\u00a0"), if (one_within) ", dentro de cada sujeto" else "", seed),
-      sprintf("Kruskal-Wallis and Friedman: exact *p* by Monte Carlo (%s permutations%s; seed %s), (*b* + 1) / (*B* + 1), with its 99%% CI.",
-              format(B, big.mark = ","), if (one_within) ", within each subject" else "", seed)),
+    tnotes <- c(if (mc_used) exact_note(T, pc, unique(methods_used), fallback = fallback),
+      if (mc_used && one_within) T("Permutaciones de los rangos dentro de cada sujeto.", "Ranks permuted within each subject."),
       if (mc_used && asym) T("*p* asint\u00f3tico: distribuci\u00f3n \u03c7\u00b2.", "Asymptotic *p*: \u03c7\u00b2 distribution."),
       if (any(!is.na(tab$es))) T("\u03b5\u00b2 = *H* / ((*n*\u00b2 \u2212 1) / (*n* + 1)); *W* de Kendall = \u03c7\u00b2 / (*n*(*k* \u2212 1)).",
                                  "\u03b5\u00b2 = *H* / ((*n*\u00b2 \u2212 1) / (*n* + 1)); Kendall's *W* = \u03c7\u00b2 / (*n*(*k* \u2212 1))."))
@@ -699,44 +708,50 @@ anova_posthoc <- function(options, m, d, frame, between, covariates, within, Y, 
         notes = T("Sin suponer varianzas iguales; *p* e IC ajustados.", "Without assuming equal variances; adjusted *p* and CIs."))
     } else skipped <- c(skipped, "Games-Howell")
   }
-  B <- if (is.null(options$perm_n)) 10000 else as.integer(options$perm_n)
-  seed <- if (is.null(options$perm_seed)) 1234 else options$perm_seed
+  pc <- perm_control(options)
   asym <- isTRUE(options$p_asymptotic)
-  mc_cols <- function(stat_cols) {
+  # Correcciones de Dunn y Durbin-Conover: las elegidas entre Holm, Bonferroni,
+  # BH, BY y sin corregir; si no hay ninguna de ellas (p. ej., solo Tukey), Holm.
+  np_adj <- intersect(methods, c("holm", "bonferroni", "bh", "by"))
+  if (!length(np_adj)) np_adj <- "holm"
+  lvt <- format_number(pc$ci * 100, if ((pc$ci * 100) %% 1 == 0) 0 else 1, lang)
+  mc_cols <- function(stat_cols, method) {
     c(list(res_col("label", T("Comparaci\u00f3n", "Comparison"), "text")), stat_cols,
-      list(res_col("p", "*p*", "p"), res_col("p_ci", T("IC 99 % de *p*", "99% CI of *p*"), "ci"),
-           res_col("p_holm", "*p*~Holm~", "p"), res_col("p_bonferroni", "*p*~Bonferroni~", "p")),
+      list(res_col("p", "*p*", "p")),
+      if (method == "montecarlo") list(res_col("p_ci", T(paste0("IC ", lvt, " % de *p*"), paste0(lvt, "% CI of *p*")), "ci")),
+      lapply(np_adj, function(a) res_col(paste0("p_", a), paste0("*p*~", mname[[a]], "~"), "p")),
       if (asym) list(res_col("p_asym", T("*p* asint\u00f3tico", "Asymptotic *p*"), "p")))
   }
-  mc_note <- function(within_subject) T(
-    sprintf("*p* exacto por Monte Carlo (%s permutaciones%s; semilla %s), con su IC 99 %%; Holm y Bonferroni se aplican a esos *p*.",
-            format(B, big.mark = "\u00a0"), if (within_subject) ", dentro de cada sujeto" else "", seed),
-    sprintf("Exact *p* by Monte Carlo (%s permutations%s; seed %s), with its 99%% CI; Holm and Bonferroni are applied to those *p*.",
-            format(B, big.mark = ","), if (within_subject) ", within each subject" else "", seed))
+  add_adj <- function(tab) { for (a in np_adj) tab[[paste0("p_", a)]] <- stats::p.adjust(tab$p, padj_method(a)); tab }
+  np_note <- function(res, within_subject) c(
+    exact_note(T, pc, res$method, fallback = res$fallback),
+    if (within_subject) T("Permutaciones de los rangos dentro de cada sujeto.", "Ranks permuted within each subject."),
+    T(sprintf("Correcciones (%s) aplicadas a esos *p*.", paste(mname[np_adj], collapse = ", ")),
+      sprintf("Corrections (%s) applied to those *p*.", paste(mname[np_adj], collapse = ", "))))
   if (isTRUE(options$ph_dunn)) {
     if (one_between) {
       dn <- dunn_test(Y[, 1], frame[[between]])
-      kp <- kruskal_perm(Y[, 1], frame[[between]], B, seed)
+      kp <- kruskal_perm(Y[, 1], frame[[between]], pc)
       dn$p_asym <- dn$p
       dn$p <- kp$pair_p
       dn$p_ci <- lapply(seq_len(nrow(dn)), function(i) kp$pair_ci[i, ])
-      dn$p_holm <- stats::p.adjust(dn$p, "holm"); dn$p_bonferroni <- stats::p.adjust(dn$p, "bonferroni")
-      out[[length(out) + 1]] <- result_table(dn, mc_cols(list(res_col("z", "*z*"))), title = paste("Dunn:", between),
-        notes = c(T("Rangos promedio, con correcci\u00f3n por empates.", "Mean ranks, with tie correction."), mc_note(FALSE),
+      dn <- add_adj(dn)
+      out[[length(out) + 1]] <- result_table(dn, mc_cols(list(res_col("z", "*z*")), kp$method), title = paste("Dunn:", between),
+        notes = c(T("Rangos promedio, con correcci\u00f3n por empates.", "Mean ranks, with tie correction."), np_note(kp, FALSE),
                   if (asym) T("*p* asint\u00f3tico: distribuci\u00f3n normal, sin corregir.", "Asymptotic *p*: normal distribution, uncorrected.")))
     } else skipped <- c(skipped, "Dunn")
   }
   if (isTRUE(options$ph_conover)) {
     if (one_within) {
       cv <- conover_friedman(Y, within[[1]]$levels)
-      fp <- friedman_perm(Y, B, seed)
+      fp <- friedman_perm(Y, pc)
       cv$p_asym <- cv$p
       cv$p <- fp$pair_p
       cv$p_ci <- lapply(seq_len(nrow(cv)), function(i) fp$pair_ci[i, ])
-      cv$p_holm <- stats::p.adjust(cv$p, "holm"); cv$p_bonferroni <- stats::p.adjust(cv$p, "bonferroni")
-      out[[length(out) + 1]] <- result_table(cv, mc_cols(list(res_col("t", "*t*"), res_col("df", T("*gl*", "*df*"), "integer"))),
+      cv <- add_adj(cv)
+      out[[length(out) + 1]] <- result_table(cv, mc_cols(list(res_col("t", "*t*"), res_col("df", T("*gl*", "*df*"), "integer")), fp$method),
         title = paste("Durbin-Conover:", within[[1]]$name),
-        notes = c(T("Sobre los rangos de Friedman (Conover, 1999).", "On Friedman ranks (Conover, 1999)."), mc_note(TRUE),
+        notes = c(T("Sobre los rangos de Friedman (Conover, 1999).", "On Friedman ranks (Conover, 1999)."), np_note(fp, TRUE),
                   if (asym) T("*p* asint\u00f3tico: distribuci\u00f3n *t*, sin corregir.", "Asymptotic *p*: *t* distribution, uncorrected.")))
     } else skipped <- c(skipped, "Durbin-Conover")
   }
@@ -877,6 +892,32 @@ anova_plots <- function(options, m, factors, level, resid, T, lang) {
     se <- sqrt(diag(e$V))
     mult <- switch(options$plot_error, ci = stats::qt((1 + level) / 2, e$df), se = 1, none = 0)
     df <- cbind(g$combos, data.frame(m = e$est, low = e$est - mult * se, high = e$est + mult * se))
+    # Barras intra-sujetos (Cousineau, 2005; Morey, 2008): puntuaciones sin las
+    # diferencias individuales (restando la media de cada caso en las celdas
+    # intra representadas y sumando la de su grupo), con la corrección
+    # sqrt(J / (J - 1)), J = número de celdas intra.
+    wnames0 <- vapply(m$within, `[[`, "", "name")
+    morey <- FALSE
+    if (options$plot_error != "none" && !identical(options$plot_ci_type, "between") && !length(options$covariates) &&
+        length(intersect(fs, wnames0))) {
+      ind0 <- anova_individual(m, fs, wnames0)
+      wf <- intersect(fs, wnames0); bf <- intersect(fs, m$between)
+      J <- length(unique(do.call(paste, c(ind0[wf], sep = "\u0001"))))
+      if (J > 1) {
+        morey <- TRUE
+        sm <- stats::ave(ind0$.y, ind0$.id, FUN = mean)
+        gk <- if (length(bf)) do.call(paste, c(ind0[bf], sep = "\u0001")) else rep("", nrow(ind0))
+        ind0$.n <- ind0$.y - sm + stats::ave(sm, gk, FUN = mean)
+        ck <- do.call(paste, c(ind0[fs], sep = "\u0001"))
+        sdn <- tapply(ind0$.n, ck, stats::sd); nn <- tapply(ind0$.n, ck, length)
+        key <- do.call(paste, c(lapply(g$combos[fs], as.character), sep = "\u0001"))
+        half <- vapply(key, function(k) {
+          ses <- sdn[[k]] / sqrt(nn[[k]]) * sqrt(J / (J - 1))
+          switch(options$plot_error, ci = stats::qt((1 + level) / 2, nn[[k]] - 1) * ses, se = ses, 0)
+        }, 0)
+        df$low <- df$m - half; df$high <- df$m + half
+      }
+    }
     for (f in fs) df[[f]] <- factor(df[[f]], levels = unique(g$combos[[f]]))
     dodge <- ggplot2::position_dodge(width = if (length(lines)) 0.25 else 0)
     aes_l <- if (length(lines)) ggplot2::aes(x = .data[[x]], y = .data$m, group = .data[[lines]], shape = .data[[lines]],
@@ -903,11 +944,15 @@ anova_plots <- function(options, m, factors, level, resid, T, lang) {
     if (length(panels)) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data[[panels]]))
     if (isTRUE(options$plot_y0)) p <- p + ggplot2::expand_limits(y = 0)
     lvl <- format_number(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1, lang)
-    note_txt <- switch(options$plot_error,
+    note_txt <- c(switch(options$plot_error,
       ci = T(sprintf("Las barras de error representan el IC %s %%.", lvl), sprintf("Error bars show the %s%% CI.", lvl)),
-      se = T("Las barras de error representan \u00b11 error t\u00edpico.", "Error bars show \u00b11 standard error."), none = NULL)
+      se = T("Las barras de error representan \u00b11 error t\u00edpico.", "Error bars show \u00b11 standard error."), none = NULL),
+      if (morey) T("Barras intra-sujetos (Cousineau-Morey): sin las diferencias individuales, como el ANOVA de medidas repetidas.",
+                   "Within-subject bars (Cousineau-Morey): without individual differences, as the repeated-measures ANOVA."))
+    if (length(note_txt)) note_txt <- paste(note_txt, collapse = " ")
     items[[length(items) + 1]] <- result_plot(p, title = T("Medias marginales estimadas", "Estimated marginal means"),
                                               note = note_txt, width = if (length(panels)) 7 else 5.5)
+    items[[length(items)]]$values <- df
   }
   if (isTRUE(options$plot_qq)) {
     p <- ggplot2::ggplot(data.frame(r = c(resid)), ggplot2::aes(sample = .data$r)) +

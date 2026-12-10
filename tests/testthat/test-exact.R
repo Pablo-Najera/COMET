@@ -51,20 +51,20 @@ test_that("Monte Carlo: reproducible, cerca del exacto y con un IC que lo contie
   old <- exact_limits
   assignInNamespace("exact_limits", list(ops = 0, mem = 0), "comet")
   on.exit(assignInNamespace("exact_limits", old, "comet"))
-  mc1 <- ranksum_test(x, y, B = 20000, seed = 7); mc2 <- ranksum_test(x, y, B = 20000, seed = 7)
+  pc7 <- perm_control(list(perm_n = 20000, perm_seed = 7)); mc1 <- ranksum_test(x, y, pc = pc7); mc2 <- ranksum_test(x, y, pc = pc7)
   expect_equal(mc1$method, "montecarlo")
   expect_identical(mc1$p, mc2$p)
   expect_true(mc1$p_ci[1] <= ex$p && ex$p <= mc1$p_ci[2])
-  sr <- signrank_test(x - 3, B = 20000)
+  sr <- signrank_test(x - 3, pc = perm_control(list(perm_n = 20000)))
   assignInNamespace("exact_limits", old, "comet")
   expect_lt(abs(sr$p - signrank_test(x - 3)$p), 0.02)
   # Kruskal-Wallis, Dunn, Friedman y Durbin-Conover: cerca de los asintóticos con muestras grandes.
   set.seed(6); yk <- rnorm(300); gk <- rep(letters[1:3], 100); yk[gk == "c"] <- yk[gk == "c"] + 0.3
-  kp <- kruskal_perm(yk, gk, B = 20000)
+  kp <- kruskal_perm(yk, gk, perm_control(list(perm_n = 20000)))
   expect_lt(abs(kp$p - kruskal.test(yk, factor(gk))$p.value), 0.01)
   expect_equal(kp$pair_p, dunn_test(yk, gk)$p, tolerance = 0.05)
   Y <- matrix(rnorm(600), 200); Y[, 3] <- Y[, 3] + 0.2
-  fp <- friedman_perm(Y, B = 20000)
+  fp <- friedman_perm(Y, perm_control(list(perm_n = 20000)))
   expect_lt(abs(fp$p - friedman.test(Y)$p.value), 0.01)
   expect_equal(fp$pair_p, conover_friedman(Y, 1:3)$p, tolerance = 0.05)
 })
@@ -74,8 +74,8 @@ test_that("McNemar mid-p, Fisher mid-p y Newcombe", {
   expect_equal(mcnemar_midp(3, 11), binom.test(3, 14)$p.value - dbinom(3, 14, 0.5))
   tb <- matrix(c(3, 1, 1, 3), 2)
   d <- dhyper(0:4, 4, 4, 4); dx <- dhyper(3, 4, 4, 4)
-  expect_equal(fisher_midp(tb), sum(d[d < dx * (1 - 1e-7)]) + 0.5 * sum(d[abs(d - dx) < 1e-12]))
-  expect_equal(fisher_midp(tb), fisher.test(tb)$p.value - dx, tolerance = 1e-12)
+  expect_equal(fisher_midp(tb)$p, sum(d[d < dx * (1 - 1e-7)]) + 0.5 * sum(d[abs(d - dx) < 1e-12]))
+  expect_equal(fisher_midp(tb)$p, fisher.test(tb)$p.value - dx, tolerance = 1e-12)
   # Newcombe (1998), ejemplo (a): 56/70 frente a 48/80, método 10.
   expect_equal(newcombe_ci(56, 70, 48, 80, qnorm(.975)), c(0.0524, 0.3339), tolerance = 2e-3)
   # Diferencia de riesgos con IC de Newcombe en la tabla de contingencia.
@@ -95,7 +95,7 @@ test_that("Benjamini-Hochberg y Benjamini-Yekutieli en post hoc y correlaciones"
   expect_equal(ph$p_bh, p.adjust(ph$p_none, "BH"))
   expect_equal(ph$p_by, p.adjust(ph$p_none, "BY"))
   vars <- c("edad", "ansiedad_pre", "ansiedad_post", "satisfaccion")
-  r0 <- run_analysis("correlation", ds, list(vars = vars[1:3]))
+  r0 <- run_analysis("correlation", ds, list(vars = vars[1:3], p_adjust = "none"))
   r1 <- run_analysis("correlation", ds, list(vars = vars[1:3], p_adjust = "bh"))
   p0 <- vapply(attr(r0$items[[2]]$data, "values"), function(v) v[["p"]], 0)
   p1 <- vapply(attr(r1$items[[2]]$data, "values"), function(v) v[["p"]], 0)
@@ -117,7 +117,7 @@ test_that("Dunn y Durbin-Conover: p de Monte Carlo, Holm sobre ellos y p asint\u
   r <- run_analysis("anova", ds, list(dv = "edad", between = "satisfaccion", posthoc_terms = "satisfaccion",
                                       ph_dunn = TRUE, p_asymptotic = TRUE, perm_n = 5000, perm_seed = 11))
   dn <- tab_of(r, "Dunn: satisfaccion")
-  kp <- kruskal_perm(d$edad, d$satisfaccion, B = 5000, seed = 11)
+  kp <- kruskal_perm(d$edad, d$satisfaccion, perm_control(list(perm_n = 5000, perm_seed = 11)))
   expect_equal(dn$p, kp$pair_p)
   expect_equal(dn$p_holm, p.adjust(kp$pair_p, "holm"))
   expect_equal(dn$p_asym, dunn_test(d$edad, d$satisfaccion)$p)

@@ -70,7 +70,7 @@ exact_multinomial <- function(x, p, max_outcomes = 2e5, sims = 20000) {
     set.seed(20261130)
     sim <- stats::rmultinom(sims, n, p)
     lp <- lfactorial(n) - colSums(lfactorial(sim)) + colSums(sim * log(p))
-    list(p = mean(exp(lp) <= p_obs * (1 + 1e-7)), method = "montecarlo", sims = sims)
+    list(p = (sum(exp(lp) <= p_obs * (1 + 1e-7)) + 1) / (sims + 1), method = "montecarlo", sims = sims)
   }
 }
 

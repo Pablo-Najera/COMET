@@ -203,15 +203,16 @@ anova_effect_sizes <- function(strata, n, observed = character(0)) {
   do.call(rbind, out)
 }
 
-# IC de un tamaño del efecto por la F no centrada (como effectsize::F_to_eta2).
+# IC de un tamaño del efecto por la F no centrada (como effectsize::F_to_eta2):
+# se invierte la F observada para obtener los límites del parámetro de no
+# centralidad (λ) y se convierten a λ / (λ + N). η² y ω² estiman el mismo
+# parámetro poblacional, así que, con la F observada, su IC es el mismo; con
+# ω² se usa siempre la F observada (sin apaños cuando ω² se trunca en 0).
 es_ci <- function(es, df, df_e, level, F_obs = NULL) {
-  # Estimación truncada en 0 (\u03c9\u00b2 con F < 1): el l\u00edmite superior se calcula con la F
-  # observada (si no, el intervalo ser\u00eda [0, 0]).
-  if (es <= 0 && !is.null(F_obs) && is.finite(F_obs)) {
-    return(c(0, es_ci(F_obs * df / (F_obs * df + df_e), df, df_e, level)[2]))
+  f <- if (!is.null(F_obs) && is.finite(F_obs)) F_obs else {
+    es <- max(0, es)
+    (es / df) / ((1 - es) / df_e)
   }
-  es <- max(0, es)
-  f <- (es / df) / ((1 - es) / df_e)
   if (!is.finite(f)) return(c(NA_real_, NA_real_))
   bound <- function(p) {
     g <- function(ncp) stats::pf(f, df, df_e, ncp) - p

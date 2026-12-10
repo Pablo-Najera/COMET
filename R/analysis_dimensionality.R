@@ -50,9 +50,11 @@ analysis_dimensionality <- function() {
           opt_choice("pa_data", L("Datos de referencia", "Reference data"),
                      list(permutation = L("Permutaciones de los datos", "Permutations of the data"),
                           normal = L("Normales simulados", "Simulated normal"))),
-          opt_number("pa_reps", L("R\u00e9plicas", "Replications"), 100, min = 10, max = 10000, step = 10,
-                     help = L("M\u00e1s r\u00e9plicas dan una referencia m\u00e1s estable, pero tardan m\u00e1s (sobre todo con correlaciones polic\u00f3ricas).",
-                              "More replications give a more stable reference but take longer (especially with polychoric correlations)."))),
+          opt_number("pa_reps", L("R\u00e9plicas", "Replications"), NA, min = 10, max = 10000, step = 10,
+                     help = L(paste("En blanco, 500 r\u00e9plicas con correlaciones de Pearson y 100 con polic\u00f3ricas (cada r\u00e9plica es mucho m\u00e1s lenta).",
+                                    "M\u00e1s r\u00e9plicas dan un percentil 95 m\u00e1s estable, pero tardan m\u00e1s."),
+                              paste("If blank, 500 replications with Pearson correlations and 100 with polychoric ones (each replication is much slower).",
+                                    "More replications give a more stable 95th percentile but take longer.")))),
         opt_group(L("Hull", "Hull"),
           opt_choice("hull_fit", L("\u00cdndice de ajuste", "Fit index"),
                      list(caf = L("CAF (ULS)", "CAF (ULS)"), cfi = L("CFI (ML)", "CFI (ML)")))),
@@ -112,6 +114,7 @@ run_dimensionality <- function(data, options, ctx) {
   add <- function(method, k, crit) summ[[length(summ) + 1]] <<- data.frame(method = method, n = k, crit = crit, stringsAsFactors = FALSE)
 
   pa <- NULL
+  if (is.null(options$pa_reps) || is.na(options$pa_reps)) options$pa_reps <- if (type == "polychoric") 100 else 500
   if (isTRUE(options$pa) || isTRUE(options$hull) || isTRUE(options$plot_scree)) {
     pa <- cached("pa", list(X, R, type, options$pa_base, options$pa_crit, options$pa_reps, options$pa_data, options$seed), {
       set.seed(options$seed)

@@ -37,6 +37,7 @@ Imports:
 Suggests:
     afex,
     car,
+    boot,
     coin,
     EFAtools,
     effectsize,

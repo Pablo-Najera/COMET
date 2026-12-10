@@ -169,7 +169,18 @@ ref_db <- function() c(
   venzon1988 = "Venzon, D. J., & Moolgavkar, S. H. (1988). A method for computing profile-likelihood-based confidence intervals. *Journal of the Royal Statistical Society: Series C, 37*(1), 87\u201394.",
   brown2001 = "Brown, L. D., Cai, T. T., & DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science, 16*(2), 101\u2013133.",
   huberty1989 = "Huberty, C. J., & Morris, J. D. (1989). Multivariate analysis versus multiple univariate analyses. *Psychological Bulletin, 105*(2), 302\u2013308.",
-  delacre2017 = "Delacre, M., Lakens, D., & Leys, C. (2017). Why psychologists should by default use Welch\u2019s t-test instead of Student\u2019s t-test. *International Review of Social Psychology, 30*(1), 92\u2013101."
+  delacre2017 = "Delacre, M., Lakens, D., & Leys, C. (2017). Why psychologists should by default use Welch\u2019s t-test instead of Student\u2019s t-test. *International Review of Social Psychology, 30*(1), 92\u2013101.",
+  # Revisión de las decisiones estadísticas (10-12)
+  pratt1959 = "Pratt, J. W. (1959). Remarks on zeros and ties in the Wilcoxon signed rank procedures. *Journal of the American Statistical Association, 54*(287), 655\u2013667.",
+  bonett2000 = "Bonett, D. G., & Wright, T. A. (2000). Sample size requirements for estimating Pearson, Kendall and Spearman correlations. *Psychometrika, 65*(1), 23\u201328.",
+  efron1987 = "Efron, B. (1987). Better bootstrap confidence intervals. *Journal of the American Statistical Association, 82*(397), 171\u2013185.",
+  cousineau2005 = "Cousineau, D. (2005). Confidence intervals in within-subject designs: A simpler solution to Loftus and Masson\u2019s method. *Tutorials in Quantitative Methods for Psychology, 1*(1), 42\u201345.",
+  morey2008 = "Morey, R. D. (2008). Confidence intervals from normalized data: A correction to Cousineau (2005). *Tutorials in Quantitative Methods for Psychology, 4*(2), 61\u201364.",
+  delong1988 = "DeLong, E. R., DeLong, D. M., & Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics, 44*(3), 837\u2013845.",
+  lecessie1991 = "le Cessie, S., & van Houwelingen, J. C. (1991). A goodness-of-fit test for binary regression models, based on smoothing methods. *Biometrics, 47*(4), 1267\u20131282.",
+  hosmer1997 = "Hosmer, D. W., Hosmer, T., le Cessie, S., & Lemeshow, S. (1997). A comparison of goodness-of-fit tests for the logistic regression model. *Statistics in Medicine, 16*(9), 965\u2013980.",
+  chalmers2018 = "Chalmers, R. P. (2018). On misconceptions and the limited usefulness of ordinal alpha. *Educational and Psychological Measurement, 78*(6), 1056\u20131071.",
+  hayes2007 = "Hayes, A. F., & Krippendorff, K. (2007). Answering the call for a standard reliability measure for coding data. *Communication Methods and Measures, 1*(1), 77\u201389."
 )
 
 # Claves de los procedimientos y paquetes de un análisis, según sus opciones
@@ -196,15 +207,18 @@ analysis_references <- function(id, o) {
       add(on("levene"), if (identical(o$levene_center, "median")) c("levene1960", "brown1974a") else "levene1960")
       add(on("mann_whitney"), "mann1947")
       add(on("wilcoxon"), "wilcoxon1945")
+      add(on("wilcoxon") && identical(o$zero_method, "pratt"), "pratt1959")
       add(on("mann_whitney", "wilcoxon"), c("hothorn2006", "streitberg1986"))
       add(on("welch") && on("student"), "delacre2017")
       add(on("sign"), "dixon1946")
       add(on("es_d"), "cohen1988")
       add(on("es_g"), "hedges1981")
+      add(identical(o$es_standardizer, "dav") && on("es_d", "es_g"), "efron1987")
       add(on("es_rb") && on("mann_whitney", "wilcoxon", "sign"), "kerby2014")
       add(on("es_ci") && on("es_d", "es_g"), "steiger2004")
     },
     manova = {
+      add(on("plot_means") && !identical(o$plot_ci_type, "between") && isTRUE(nzchar(o$within %||% "")), c("cousineau2005", "morey2008"))
       add(TRUE, "tabachnick2019")
       add(on("mv_pillai"), "pillai1955")
       add(on("mv_wilks"), c("wilks1932", "rao1951"))
@@ -226,13 +240,14 @@ analysis_references <- function(id, o) {
       ph <- length(o$posthoc_terms) > 0
       add(ph && on("ph_multivariate"), "hotelling1931")
       add(ph && on("ph_tukey"), c("tukey1949", "kramer1956"))
-      add(ph && (on("ph_holm") || identical(o$ph_mv_adjust, "holm")), "holm1979")
+      add(ph && (on("ph_holm") || identical(o$ph_mv_adjust, "holm")) || (length(o$se_factors) && "holm" %in% c(o$se_adjust, o$se_compare_adjust)), "holm1979")
       add(ph && (on("ph_bh") || identical(o$ph_mv_adjust, "bh")) || (length(o$se_factors) && "bh" %in% c(o$se_adjust, o$se_compare_adjust)), "benjamini1995")
       add(ph && (on("ph_by") || identical(o$ph_mv_adjust, "by")) || (length(o$se_factors) && "by" %in% c(o$se_adjust, o$se_compare_adjust)), "benjamini2001")
       add(ph && on("ph_scheffe"), "scheffe1953")
       add(ph && on("ph_games"), "games1976")
     },
     anova = {
+      add(on("plot_means") && !identical(o$plot_ci_type, "between") && length(o$dv) > 1, c("cousineau2005", "morey2008"))
       add(on("normality"), "shapiro1965")
       add(on("levene"), if (identical(o$levene_center, "median")) c("levene1960", "brown1974a") else "levene1960")
       add(on("sphericity"), "mauchly1940")
@@ -248,7 +263,7 @@ analysis_references <- function(id, o) {
       add(on("es_ci"), "steiger2004")
       ph <- length(o$posthoc_terms) > 0
       add(ph && on("ph_tukey"), c("tukey1949", "kramer1956"))
-      add(ph && on("ph_holm") || (length(o$se_factors) && identical(o$se_adjust, "holm")) || (ph && on("ph_dunn", "ph_conover")), "holm1979")
+      add(ph && on("ph_holm") || (length(o$se_factors) && "holm" %in% c(o$se_adjust, o$se_compare_adjust)) || (ph && on("ph_dunn", "ph_conover")), "holm1979")
       add(ph && on("ph_bh") || (length(o$se_factors) && "bh" %in% c(o$se_adjust, o$se_compare_adjust)), "benjamini1995")
       add(ph && on("ph_by") || (length(o$se_factors) && "by" %in% c(o$se_adjust, o$se_compare_adjust)), "benjamini2001")
       add(ph && on("ph_scheffe"), "scheffe1953")
@@ -258,6 +273,7 @@ analysis_references <- function(id, o) {
       add(ph && on("ph_d"), "cohen1988")
     },
     correlation = {
+      add(on("spearman", "kendall") && on("es_ci"), "bonett2000")
       add(on("normality"), "shapiro1965")
       add(on("mardia"), "mardia1970", "psych")
       add(on("pearson") && on("es_ci"), "fisher1921")
@@ -285,7 +301,8 @@ analysis_references <- function(id, o) {
       add(on("hosmer"), "hosmer1980")
       add(on("brant"), c("brant1990", "mccullagh1980"))
       add(on("pseudo"), c("mcfadden1974", "cox1989", "nagelkerke1991", "tjur2009"))
-      add(on("classification", "plot_roc"), "hanley1982")
+      add(on("classification", "plot_roc"), "delong1988")
+      add(on("lecessie"), c("lecessie1991", "hosmer1997"))
     },
     binomial = {
       add(identical(o$ci_method, "wilson"), c("wilson1927", "brown2001"))
@@ -316,7 +333,7 @@ analysis_references <- function(id, o) {
       add(on("alpha", "alpha_drop"), "cronbach1951")
       add(on("alpha_ci"), "feldt1965")
       add(on("omega", "omega_drop"), "mcdonald1999", "psych")
-      add(on("alpha_ord"), c("zumbo2007", "olsson1979"), "psych")
+      add(on("alpha_ord"), c("zumbo2007", "olsson1979", "chalmers2018"), "psych")
       add(on("kr20"), "kuder1937")
       add(on("lambda2", "lambda6", "split"), "guttman1945")
       add(on("split"), c("spearman1910", "brown1910"))
@@ -373,6 +390,7 @@ analysis_references <- function(id, o) {
       add(on("save_scores"), "grice2001")
     },
     agreement = {
+      add(on("fleiss", "kripp"), c("hayes2007", "efron1987"))
       add(on("cohen"), c("cohen1960", if (!identical(o$weights, "none")) "cohen1968", "light1971"))
       add(on("fleiss"), "fleiss1971")
       add(on("kripp"), "krippendorff2004")

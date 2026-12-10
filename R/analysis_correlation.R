@@ -4,11 +4,13 @@
 # Kendall y policórica/tetracórica; correlaciones parciales ("Controlar por").
 #
 # Fórmulas y referencias:
-# - Pearson, Spearman y Kendall: stats::cor y stats::cor.test (p exacto en
-#   Spearman y Kendall con n pequeño y sin empates; si no, aproximación).
+# - Pearson: stats::cor.test. Spearman y Kendall: p de permutación (exacto
+#   por enumeración con muestras muy pequeñas; si no, Monte Carlo), válido
+#   con empates; el asintótico de cor.test, en columna opcional. En las
+#   parciales, t con gl = n - 2 - k.
 # - IC por la transformación de Fisher: ET = 1 / sqrt(n - 3 - k) en Pearson
-#   (k = variables controladas); sqrt(1,06 / (n - 3 - k)) en Spearman y
-#   sqrt(0,437 / (n - 4 - k)) en Kendall (Fieller, Hartley y Pearson, 1957).
+#   (k = variables controladas); sqrt((1 + r²/2) / (n - 3 - k)) en Spearman
+#   y sqrt(0,437 / (n - 4 - k)) en Kendall (Bonett y Wright, 2000).
 # - Parciales: correlación de los residuos de cada variable sobre las de
 #   control (en Spearman, sobre los rangos); p con t de gl = n - 2 - k
 #   (igual que la t del coeficiente en la regresión).
@@ -91,16 +93,19 @@ analysis_correlation <- function() {
         opt_checkbox("show_n", L("Mostrar *n*", "Show *n*"), FALSE),
         opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE),
         opt_choice("p_adjust", L("Correcci\u00f3n de los *p* por comparaciones m\u00faltiples", "Multiple comparison correction of *p*"),
-                   list(none = L("Sin correcci\u00f3n", "No correction"), bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
-                        holm = "Holm", bonferroni = "Bonferroni"),
+                   list(bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli", holm = "Holm", bonferroni = "Bonferroni",
+                        none = L("Sin correcci\u00f3n", "No correction")),
                    help = L(paste("Se aplica a todas las correlaciones de la matriz de cada coeficiente. Con muchas correlaciones",
                                   "exploratorias, Benjamini-Hochberg controla la proporci\u00f3n esperada de falsos positivos;",
                                   "Holm y Bonferroni, la probabilidad de cometer alguno. Los IC no se corrigen."),
                             paste("Applied to all correlations of the matrix of each coefficient. With many exploratory correlations,",
                                   "Benjamini-Hochberg controls the expected proportion of false positives; Holm and Bonferroni,",
                                   "the probability of making any. CIs are not corrected."))),
-        opt_checkbox("covariance", L("Matriz de covarianzas", "Covariance matrix"), FALSE)
+        opt_checkbox("covariance", L("Matriz de covarianzas", "Covariance matrix"), FALSE),
+        asymptotic_option()
       ),
+      do.call(opt_section, c(list("custom", label = L("Permutaciones (Spearman y Kendall)", "Permutations (Spearman and Kendall)")),
+                             permutation_options())),
       opt_section("custom", label = L("Comparaci\u00f3n de correlaciones", "Comparing correlations"),
         opt_pick("compare_pairs", L("Comparar entre s\u00ed estas correlaciones (misma muestra)", "Compare these correlations with each other (same sample)"),
                  of = "vars", choices = function(values) {
@@ -119,7 +124,11 @@ analysis_correlation <- function() {
         opt_checkbox("plot_heatmap", L("Mapa de calor", "Heatmap"), FALSE)
       )
     ),
-    run = run_correlation
+    run = run_correlation,
+    conditions = local({
+      rank_on <- function(v) (isTRUE(v$spearman) || isTRUE(v$kendall)) && !length(v$partial)
+      list(p_asymptotic = rank_on, p_method = rank_on, perm_n = rank_on, perm_seed = rank_on, mc_ci_level = function(v) FALSE)
+    })
   )
 }
 
@@ -127,17 +136,23 @@ analysis_correlation <- function() {
 
 # Correlación de un par (con k variables controladas en Z). Devuelve r, n, p,
 # IC y gl.
-cor_pair <- function(x, y, Z = NULL, method = "pearson", alternative = "two.sided", level = 0.95) {
+cor_pair <- function(x, y, Z = NULL, method = "pearson", alternative = "two.sided", level = 0.95, pc = NULL) {
   ok <- !is.na(x) & !is.na(y)
   if (!is.null(Z)) ok <- ok & stats::complete.cases(Z)
   x <- x[ok]; y <- y[ok]
   n <- length(x)
   k <- if (is.null(Z)) 0 else ncol(Z)
-  out <- c(r = NA_real_, n = n, p = NA_real_, low = NA_real_, high = NA_real_, df = n - 2 - k)
+  out <- c(r = NA_real_, n = n, p = NA_real_, low = NA_real_, high = NA_real_, df = n - 2 - k,
+           p_asym = NA_real_, p_low = NA_real_, p_high = NA_real_, mc = NA_real_)
   if (n - k < 4 || stats::sd(x) == 0 || stats::sd(y) == 0) return(out)
+  p_asym <- NA_real_; mc <- NA_real_; pci <- c(NA_real_, NA_real_)
   if (k == 0) {
-    ct <- suppressWarnings(stats::cor.test(x, y, method = method, alternative = alternative))
+    ct <- suppressWarnings(stats::cor.test(x, y, method = method, alternative = alternative, exact = if (method == "pearson") NULL else FALSE))
     r <- unname(ct$estimate); p <- ct$p.value
+    if (method != "pearson" && !is.null(pc)) {
+      pp <- rank_cor_perm(x, y, method, alternative, pc, r)
+      p_asym <- p; p <- pp$p; pci <- pp$p_ci; mc <- as.numeric(pp$method == "montecarlo")
+    }
   } else {
     Zm <- as.matrix(Z[ok, , drop = FALSE])
     if (method == "spearman") { x <- rank(x); y <- rank(y); Zm <- apply(Zm, 2, rank) }
@@ -149,11 +164,27 @@ cor_pair <- function(x, y, Z = NULL, method = "pearson", alternative = "two.side
     p <- switch(alternative, two.sided = 2 * stats::pt(-abs(t), df), greater = stats::pt(t, df, lower.tail = FALSE),
                 less = stats::pt(t, df))
   }
-  se <- switch(method, pearson = 1 / sqrt(n - 3 - k), spearman = sqrt(1.06 / (n - 3 - k)), kendall = sqrt(0.437 / (n - 4 - k)))
+  se <- switch(method, pearson = 1 / sqrt(n - 3 - k), spearman = sqrt((1 + r^2 / 2) / (n - 3 - k)), kendall = sqrt(0.437 / (n - 4 - k)))
   lv <- ci_adjust(level, alternative)
   ci <- tanh(atanh(r) + c(-1, 1) * stats::qnorm((1 + lv) / 2) * se)
   ci <- limit_ci(ci, alternative, -1, 1)
-  c(r = r, n = n, p = p, low = ci[1], high = ci[2], df = n - 2 - k)
+  c(r = r, n = n, p = p, low = ci[1], high = ci[2], df = n - 2 - k, p_asym = p_asym, p_low = pci[1], p_high = pci[2], mc = mc)
+}
+
+# p de permutación de Spearman o Kendall: exacto (todas las ordenaciones de y,
+# con muestras muy pequeñas) o Monte Carlo.
+rank_cor_perm <- function(x, y, method, alternative, pc, r) {
+  n <- length(x)
+  feasible <- function(forced) lfactorial(n) <= log(if (forced) exact_limits$enum_forced else exact_limits$enum)
+  exact <- use_exact(pc, feasible)
+  rx <- rank(x); ry <- rank(y)
+  stat <- if (method == "spearman") function(yy) stats::cor(rx, yy) else function(yy) stats::cor(x, yy, method = "kendall")
+  perm <- if (exact) {
+    P <- perms_of(n)
+    apply(P, 1, function(i) stat(if (method == "spearman") ry[i] else y[i]))
+  } else with_seed(pc$seed, vapply(seq_len(pc$B), function(b) { i <- sample.int(n); stat(if (method == "spearman") ry[i] else y[i]) }, 0))
+  res <- p_from_perm(perm, r, alternative, mu = 0, exact = exact, ci = pc$ci)
+  list(p = res$p, p_ci = res$ci, method = if (exact) "exact" else "montecarlo", fallback = !exact && pc$method == "exact")
 }
 
 # Poliserial (biserial con dos categorías): estimador de Olsson, Drasgow y
@@ -257,7 +288,8 @@ run_correlation <- function(data, options, ctx) {
   control_txt <- if (length(partial)) paste0(T(" (controlando ", " (controlling for "), paste(partial, collapse = ", "), ")") else ""
   res <- list()
   for (mt in methods) {
-    res[[mt]] <- lapply(seq_len(ncol(pairs)), function(j) cor_pair(num[[vars[pairs[1, j]]]], num[[vars[pairs[2, j]]]], Z, mt, alt, level))
+    res[[mt]] <- lapply(seq_len(ncol(pairs)), function(j) cor_pair(num[[vars[pairs[1, j]]]], num[[vars[pairs[2, j]]]], Z, mt, alt, level,
+                                                                    pc = perm_control(options)))
     if (!is.null(options$p_adjust) && options$p_adjust != "none" && length(res[[mt]]) > 1) {
       praw <- vapply(res[[mt]], function(v) v[["p"]], 0)
       padj <- stats::p.adjust(praw, padj_method(options$p_adjust))
@@ -281,8 +313,26 @@ run_correlation <- function(data, options, ctx) {
   }
   flag_note <- if (isTRUE(options$flag)) "\\* *p* < ,05. \\*\\* *p* < ,01. \\*\\*\\* *p* < ,001."
   if (lang == "en" && !is.null(flag_note)) flag_note <- "\\* *p* < .05. \\*\\* *p* < .01. \\*\\*\\* *p* < .001."
-  ci_note <- if (isTRUE(options$es_ci)) T(sprintf("IC %s %% por la transformaci\u00f3n de Fisher.", lvl_txt),
-                                          sprintf("%s%% CIs via Fisher's transformation.", lvl_txt))
+  # p de permutación de Spearman y Kendall (sin variables controladas).
+  pc <- perm_control(options)
+  show_asym <- function(mt) mt != "pearson" && !length(partial) && isTRUE(options$p_asymptotic)
+  perm_note <- function(mt) {
+    if (mt == "pearson" || length(partial)) return(NULL)
+    mc <- vapply(res[[mt]], function(v) v[["mc"]], 0)
+    used <- c(if (any(mc == 0, na.rm = TRUE)) "exact", if (any(mc == 1, na.rm = TRUE)) "montecarlo")
+    if (!length(used)) return(NULL)
+    Bt <- format(pc$B, big.mark = T("\u00a0", ","), scientific = FALSE)
+    c(T(sprintf("%s: *p* de permutaci\u00f3n, v\u00e1lido con empates.", mname[[mt]]), sprintf("%s: permutation *p*, valid with ties.", mname[[mt]])),
+      if ("exact" %in% used) T("Exacto (todas las ordenaciones) con muestras muy peque\u00f1as.", "Exact (all orderings) with very small samples."),
+      if ("montecarlo" %in% used) T(sprintf("Monte Carlo con %s permutaciones (semilla %s), (*b* + 1) / (*B* + 1).", Bt, pc$seed),
+                                    sprintf("Monte Carlo with %s permutations (seed %s), (*b* + 1) / (*B* + 1).", Bt, pc$seed)),
+      if (show_asym(mt)) T("*p* asint\u00f3tico: el de cor.test (*t* en Spearman, normal en Kendall).",
+                           "Asymptotic *p*: that of cor.test (*t* for Spearman, normal for Kendall)."))
+  }
+  ci_note <- if (isTRUE(options$es_ci)) T(sprintf("IC %s %% por la transformaci\u00f3n de Fisher%s.", lvl_txt,
+                                                  if (any(methods != "pearson")) " (Spearman y Kendall, con los ET de Bonett y Wright, 2000)" else ""),
+                                          sprintf("%s%% CIs via Fisher's transformation%s.", lvl_txt,
+                                                  if (any(methods != "pearson")) " (Spearman and Kendall, with Bonett and Wright's 2000 SEs)" else ""))
   alt_note <- if (alt != "two.sided") T(sprintf("Hip\u00f3tesis alternativa: correlaci\u00f3n %s; *p* e IC unilaterales.", if (alt == "greater") "positiva" else "negativa"),
                                         sprintf("Alternative hypothesis: %s correlation; one-sided *p* and CIs.", if (alt == "greater") "positive" else "negative"))
   miss_note <- if (options$missing == "pairwise") T("Casos excluidos pareja a pareja.", "Cases excluded pair by pair.")
@@ -293,9 +343,9 @@ run_correlation <- function(data, options, ctx) {
   if (options$layout == "matrix") {
     k <- length(vars)
     for (mt in methods) {
-      stat_rows <- c("r", if (isTRUE(options$show_p)) "p", if (isTRUE(options$es_ci)) "ci", if (isTRUE(options$r2)) "r2",
+      stat_rows <- c("r", if (isTRUE(options$show_p)) "p", if (show_asym(mt)) "pa", if (isTRUE(options$es_ci)) "ci", if (isTRUE(options$r2)) "r2",
                      if (isTRUE(options$show_n)) "n")
-      stat_lab <- c(r = msym[[mt]], p = "*p*", ci = T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)),
+      stat_lab <- c(r = msym[[mt]], p = "*p*", pa = T("*p* asint\u00f3tico", "Asymptotic *p*"), ci = T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)),
                     r2 = paste0(msym[[mt]], "\u00b2"), n = "*n*")
       rows <- list()
       for (i in seq_len(k)) for (st in if (i == 1) "r" else stat_rows) {
@@ -304,7 +354,7 @@ run_correlation <- function(data, options, ctx) {
           row[[paste0("c", j)]] <- if (j == i) { if (st == "r") "\u2014" else "" } else if (j > i) "" else {
             pj <- which(pairs[1, ] == j & pairs[2, ] == i)
             v <- res[[mt]][[pj]]
-            switch(st, r = rfmt(v), p = format_p(v[["p"]], s$p_decimals, lang),
+            switch(st, r = rfmt(v), p = format_p(v[["p"]], s$p_decimals, lang), pa = format_p(v[["p_asym"]], s$p_decimals, lang),
                    ci = format_ci(v[["low"]], v[["high"]], s$decimals, lang, leading_zero = FALSE),
                    r2 = format_number(v[["r"]]^2, s$decimals, lang, leading_zero = FALSE), n = format_number(v[["n"]], 0, lang))
           }
@@ -321,7 +371,7 @@ run_correlation <- function(data, options, ctx) {
       items[[length(items) + 1]] <- result_table(tab, cols,
         title = paste0(T(if (length(partial)) "Correlaciones parciales de " else "Correlaciones de ",
                          if (length(partial)) "Partial " else ""), mname[[mt]], if (lang == "en") " correlations" else "", control_txt),
-        notes = c(miss_note, ci_note, alt_note, flag_note))
+        notes = c(miss_note, ci_note, alt_note, flag_note, perm_note(mt)))
     }
   } else if (length(methods)) {
     tab <- data.frame(v1 = vars[pairs[1, ]], v2 = vars[pairs[2, ]], stringsAsFactors = FALSE)
@@ -333,16 +383,20 @@ run_correlation <- function(data, options, ctx) {
         if (isTRUE(options$es_ci)) paste0(rfmt(v), " ", format_ci(v[["low"]], v[["high"]], s$decimals, lang, leading_zero = FALSE)) else rfmt(v)
       })
       tab[[paste0(mt, "_p")]] <- vapply(res[[mt]], `[[`, 0, "p")
+      tab[[paste0(mt, "_pa")]] <- vapply(res[[mt]], `[[`, 0, "p_asym")
       tab[[paste0(mt, "_r2")]] <- vapply(res[[mt]], function(v) v[["r"]]^2, 0)
       cols <- c(cols, list(res_col(paste0(mt, "_r"), msym[[mt]], "number")),
                 if (isTRUE(options$r2)) list(res_col(paste0(mt, "_r2"), paste0(msym[[mt]], "\u00b2"), "number_nolead")),
-                if (isTRUE(options$show_p)) list(res_col(paste0(mt, "_p"), paste0("*p*", if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")))
+                if (isTRUE(options$show_p)) list(res_col(paste0(mt, "_p"), paste0("*p*", if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")),
+                if (show_asym(mt)) list(res_col(paste0(mt, "_pa"), paste0(T("*p* asint\u00f3tico", "Asymptotic *p*"),
+                                                                          if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")))
     }
     tab$v1[c(FALSE, tab$v1[-1] == tab$v1[-nrow(tab)])] <- ""
     attr(tab, "values") <- res
     items[[length(items) + 1]] <- result_table(tab, cols,
       title = paste0(if (length(partial)) T("Correlaciones parciales", "Partial correlations") else T("Correlaciones", "Correlations"), control_txt),
-      notes = c(miss_note, if (isTRUE(options$es_ci)) T("Entre corchetes, IC.", "In brackets, CI."), ci_note, alt_note, flag_note))
+      notes = c(miss_note, if (isTRUE(options$es_ci)) T("Entre corchetes, IC.", "In brackets, CI."), ci_note, alt_note, flag_note,
+                unique(unlist(lapply(methods, perm_note)))))
   }
 
   # Policóricas, tetracóricas, poliseriales y biseriales

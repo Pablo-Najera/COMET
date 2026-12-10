@@ -8,7 +8,8 @@
 #   stats::lm. Cambio en R² entre bloques: F de comparación de modelos, como
 #   stats::anova(m1, m2). AIC y BIC, como stats::AIC y stats::BIC.
 # - Beta: B · DT(x) / DT(y) para cada columna del diseño (como SPSS y
-#   parameters::standardize_parameters(method = "basic")).
+#   parameters::standardize_parameters(method = "basic")), salvo en las
+#   columnas binarias (0/1), con β parcialmente tipificado: B / DT(y).
 # - Correlación parcial: t / sqrt(t² + gl); semiparcial: t · sqrt((1 - R²) / gl).
 # - f² de Cohen de cada bloque: ΔR² / (1 - R²).
 # - IC de R² por la distribución F no centrada.
@@ -63,7 +64,7 @@ analysis_linreg <- function() {
         opt_group(L("Comprobaci\u00f3n", "Checks"),
           opt_checkbox("normality", L("Normalidad de los residuos (Shapiro-Wilk)", "Normality of residuals (Shapiro-Wilk)"), TRUE),
           opt_checkbox("homosced", L("Homocedasticidad (Breusch-Pagan)", "Homoscedasticity (Breusch-Pagan)"), TRUE),
-          opt_checkbox("dw", L("Independencia (Durbin-Watson)", "Independence (Durbin-Watson)"), TRUE),
+          opt_checkbox("dw", L("Independencia (Durbin-Watson; solo con datos ordenados en el tiempo)", "Independence (Durbin-Watson; only with time-ordered data)"), FALSE),
           opt_checkbox("collinearity", L("Colinealidad (tolerancia y VIF)", "Collinearity (tolerance and VIF)"), TRUE)
         ),
         opt_group(L("Alternativas", "Alternatives"),
@@ -283,7 +284,9 @@ run_linreg <- function(data, options, ctx) {
     t <- f$B / se
     p <- 2 * stats::pt(-abs(t), f$df)
     q <- stats::qt((1 + level) / 2, f$df)
-    sx <- apply(f$X, 2, stats::sd)
+    # Columnas binarias (0/1: variables ficticias y sus interacciones): β
+    # parcialmente tipificado (solo la VD); el resto, B · DT(x) / DT(y).
+    sx <- apply(f$X, 2, function(x) if (all(x %in% c(0, 1))) 1 else stats::sd(x))
     beta <- f$B * sx / sy
     tt <- f$B / f$se   # parcial y semiparcial con los ET clásicos
     coef_rows[[length(coef_rows) + 1]] <- data.frame(
@@ -309,8 +312,10 @@ run_linreg <- function(data, options, ctx) {
   items[[length(items) + 1]] <- result_table(ct, cols, title = T("Coeficientes", "Coefficients"),
     notes = c(paste0(T("*gl* = ", "*df* = "), final$df, "."),
               if (isTRUE(options$hc3)) T("Errores t\u00edpicos robustos HC3 (y sus *t*, *p* e IC).", "HC3 robust standard errors (and their *t*, *p* and CIs)."),
-              if (isTRUE(options$beta)) T("\u03b2 = *B* \u00b7 *DT*(*x*) / *DT*(*y*), tambi\u00e9n para las variables ficticias y las interacciones.",
-                                          "\u03b2 = *B* \u00b7 *SD*(*x*) / *SD*(*y*), also for dummy variables and interactions."),
+              if (isTRUE(options$beta)) T(paste("\u03b2 = *B* \u00b7 *DT*(*x*) / *DT*(*y*); en las variables ficticias (0/1), *B* / *DT*(*y*)",
+                                                "(parcialmente tipificado: diferencia entre las categor\u00edas en unidades de *DT* de la VD)."),
+                                          paste("\u03b2 = *B* \u00b7 *SD*(*x*) / *SD*(*y*); for dummy (0/1) variables, *B* / *SD*(*y*)",
+                                                "(partially standardized: difference between categories in DV *SD* units).")),
               ref_note, center_note))
 
   # Informe APA

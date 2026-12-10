@@ -15,7 +15,7 @@
 #   las varianzas; relacionadas: DT de las diferencias, d_z, o media de las DT,
 #   d_av). IC por la distribución t no centrada, como effectsize::cohens_d.
 # - g de Hedges: d por la corrección exacta J(gl) = Γ(gl/2) / (√(gl/2) Γ((gl-1)/2)).
-# - d_av: IC bootstrap percentil (2000 réplicas, semilla fija).
+# - d_av: IC bootstrap BCa (5000 réplicas, semilla fija; Efron, 1987).
 # - Correlación biserial de rangos: (U1 - U2) / máximo, con IC por la
 #   transformación de Fisher (Kerby, 2014), como effectsize::rank_biserial.
 
@@ -121,7 +121,14 @@ ttest_options <- function(design) {
         list(opt_checkbox("student", L("t de Student", "Student's t"), TRUE)), nonparametric,
         list(asymptotic_option())))),
     do.call(opt_section, c(list("effect"), effect)),
-    do.call(opt_section, c(list("advanced"), permutation_options())),
+    do.call(opt_section, c(list("advanced"), permutation_options(),
+      if (design != "ind") list(opt_choice("zero_method", L("Diferencias nulas en Wilcoxon", "Zero differences in Wilcoxon"),
+        list(wilcoxon = L("Se eliminan (Wilcoxon, como R y SPSS)", "Removed (Wilcoxon, as R and SPSS)"),
+             pratt = L("Se ordenan con las dem\u00e1s (Pratt)", "Ranked with the others (Pratt)")),
+        help = L(paste("Con Pratt (1959), las diferencias nulas cuentan al ordenar los valores absolutos, pero no en la suma;",
+                       "aprovecha la informaci\u00f3n de los empates en el valor de prueba."),
+                 paste("With Pratt (1959), zero differences count when ranking the absolute values, but not in the sum;",
+                       "it uses the information of ties at the test value.")))))),
     do.call(opt_section, c(list("plots"), plots))
   )
 }
@@ -133,11 +140,14 @@ ttest_conditions <- function(design) {
   c(list(
       es_rb = any_nonpar,
       p_asymptotic = function(v) any(vapply(intersect(nonpar, c("wilcoxon", "mann_whitney")), function(o) isTRUE(v[[o]]), TRUE)),
+      p_method = function(v) isTRUE(v$wilcoxon) || isTRUE(v$mann_whitney),
       perm_n = function(v) isTRUE(v$wilcoxon) || isTRUE(v$mann_whitney),
       perm_seed = function(v) isTRUE(v$wilcoxon) || isTRUE(v$mann_whitney),
+      mc_ci_level = function(v) isTRUE(v$wilcoxon) || isTRUE(v$mann_whitney),
       es_ci = function(v) isTRUE(v$es_d) || isTRUE(v$es_g) || (isTRUE(v$es_rb) && any_nonpar(v)),
       plot_y0 = function(v) isTRUE(v$plot_means)),
     if (design == "ind") list(levene_center = function(v) isTRUE(v$levene)),
+    if (design != "ind") list(zero_method = function(v) isTRUE(v$wilcoxon)),
     if (design == "paired") list(es_standardizer = function(v) isTRUE(v$es_d) || isTRUE(v$es_g),
                                  plot_lines = function(v) isTRUE(v$plot_means)))
 }
@@ -194,22 +204,31 @@ cohen_d <- function(diff, s, se, df, hn, level, alternative, hedges = FALSE) {
   c(value = d * j, low = ci[1] * j, high = ci[2] * j)
 }
 
-# d_av (diferencia media / media de las DT) con IC bootstrap percentil.
-d_av <- function(x, y, level, alternative, hedges = FALSE, reps = 2000) {
+# d_av (diferencia media / media de las DT) con IC bootstrap BCa.
+d_av <- function(x, y, level, alternative, hedges = FALSE, reps = 5000) {
   est <- function(i) mean(x[i] - y[i]) / ((stats::sd(x[i]) + stats::sd(y[i])) / 2)
   n <- length(x)
   j <- if (hedges) hedges_j(n - 1) else 1
-  # Semilla fija sin alterar el estado aleatorio de la sesión.
-  old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
-  on.exit(if (is.null(old)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", old, envir = globalenv()))
-  set.seed(20261128)
-  boot <- replicate(reps, est(sample.int(n, n, replace = TRUE)))
+  theta <- est(seq_len(n))
+  boot <- with_seed(20261128, replicate(reps, est(sample.int(n, n, replace = TRUE))))
   lv <- ci_adjust(level, alternative)
-  ci <- unname(stats::quantile(boot, c((1 - lv) / 2, (1 + lv) / 2), na.rm = TRUE))
+  ci <- bca_ci(theta, boot, vapply(seq_len(n), function(i) est(seq_len(n)[-i]), 0), lv)
   ci <- limit_ci(ci, alternative)
-  c(value = est(seq_len(n)) * j, low = ci[1] * j, high = ci[2] * j)
+  c(value = theta * j, low = ci[1] * j, high = ci[2] * j)
 }
 
+# IC bootstrap BCa (Efron, 1987): corrección del sesgo (z0) y aceleración (a,
+# por jackknife), como boot::boot.ci(type = "bca").
+bca_ci <- function(theta, boot, jack, level) {
+  boot <- boot[is.finite(boot)]
+  z0 <- stats::qnorm(mean(boot < theta) + mean(boot == theta) / 2)
+  dj <- mean(jack) - jack
+  a <- sum(dj^3) / (6 * sum(dj^2)^1.5)
+  if (!is.finite(a)) a <- 0
+  za <- stats::qnorm(c((1 - level) / 2, (1 + level) / 2))
+  adj <- stats::pnorm(z0 + (z0 + za) / (1 - a * (z0 + za)))
+  unname(stats::quantile(boot, adj, type = 6, names = FALSE))
+}
 # Correlación biserial de rangos (una muestra o relacionadas: d son las
 # diferencias respecto al valor de prueba; independientes: x e y).
 rank_biserial <- function(level, alternative, d = NULL, x = NULL, y = NULL) {
@@ -331,8 +350,7 @@ run_ttest <- function(data, options, ctx, design) {
 
   # Pruebas -------------------------------------------------------------------
   rows <- list(); es_rows <- list(); report <- character(0); mc_rows <- character(0)
-  B <- if (is.null(options$perm_n)) 10000 else as.integer(options$perm_n)
-  seed <- if (is.null(options$perm_seed)) 1234 else options$perm_seed
+  pc <- perm_control(options); methods_used <- character(0); fallback <- FALSE
   for (cp in comps) {
     x <- cp$x; y <- cp$y
     diffs <- if (design == "paired") x - y else NULL
@@ -372,14 +390,17 @@ run_ttest <- function(data, options, ctx, design) {
         }
       } else if (t %in% c("wilcoxon", "mann_whitney")) {
         wt <- switch(design,
-          one = signrank_test(x - mu, alt, B, seed),
-          ind = ranksum_test(x, y, alt, B, seed),
-          paired = signrank_test(diffs, alt, B, seed))
-        if (wt$method == "montecarlo") mc_rows <- c(mc_rows, T(
-          sprintf("%s (%s): *p* por Monte Carlo (muestra demasiado grande para el c\u00e1lculo exacto), IC 99 %% %s.", test_name(t), cp$label,
-                  format_ci(wt$p_ci[1], wt$p_ci[2], 3, lang)),
-          sprintf("%s (%s): Monte Carlo *p* (sample too large for the exact computation), 99%% CI %s.", test_name(t), cp$label,
-                  format_ci(wt$p_ci[1], wt$p_ci[2], 3, lang))))
+          one = signrank_test(x - mu, alt, pc),
+          ind = ranksum_test(x, y, alt, pc),
+          paired = signrank_test(diffs, alt, pc))
+        methods_used <- c(methods_used, wt$method)
+        fallback <- fallback || isTRUE(wt$fallback)
+        if (wt$method == "montecarlo") {
+          lvt <- format_number(pc$ci * 100, if ((pc$ci * 100) %% 1 == 0) 0 else 1, lang)
+          mc_rows <- c(mc_rows, T(
+            sprintf("%s (%s): *p* por Monte Carlo, IC %s %% %s.", test_name(t), cp$label, lvt, format_ci(wt$p_ci[1], wt$p_ci[2], 3, lang)),
+            sprintf("%s (%s): Monte Carlo *p*, %s%% CI %s.", test_name(t), cp$label, lvt, format_ci(wt$p_ci[1], wt$p_ci[2], 3, lang))))
+        }
         r[c("stat", "p", "p_asym")] <- list(wt$stat, wt$p, wt$p_asym)
         if (isTRUE(options$es_rb)) {
           v <- if (design == "ind") rank_biserial(level, alt, x = x, y = y) else
@@ -415,7 +436,11 @@ run_ttest <- function(data, options, ctx, design) {
     "Confidence intervals are one-sided, following the alternative hypothesis."))
   rank_tests <- any(tests %in% c("wilcoxon", "mann_whitney"))
   show_asym <- rank_tests && isTRUE(options$p_asymptotic)
-  if (rank_tests) test_notes <- c(test_notes, exact_note(T, B, mc = length(mc_rows) > 0, asym = show_asym), mc_rows)
+  if (rank_tests) test_notes <- c(test_notes, exact_note(T, pc, unique(methods_used), asym = show_asym, fallback = fallback,
+    asym_text = if (identical(pc$zero, "pratt")) T("*p* asint\u00f3tico: aproximaci\u00f3n normal con correcci\u00f3n por continuidad.",
+                                                    "Asymptotic *p*: normal approximation with continuity correction.")), mc_rows,
+    if ("wilcoxon" %in% tests && identical(pc$zero, "pratt")) T("Wilcoxon: diferencias nulas tratadas con el m\u00e9todo de Pratt (1959).",
+                                                               "Wilcoxon: zero differences handled with Pratt's (1959) method."))
   if ("sign" %in% tests) test_notes <- c(test_notes, T(
     "En la prueba de los signos, el estad\u00edstico es el n\u00famero de diferencias positivas (prueba binomial exacta).",
     "In the sign test, the statistic is the number of positive differences (exact binomial test)."))
@@ -545,8 +570,8 @@ ttest_es_notes <- function(design, tests, options, alt, T) {
             if ("welch" %in% tests) T("Con *t* de Welch, *d* usa la ra\u00edz de la media de las varianzas.",
                                       "With Welch's *t*, *d* uses the square root of the mean of the variances.")),
     paired = if (identical(options$es_standardizer, "dav"))
-      T("*d*~av~ = diferencia de medias / media de las DT; IC bootstrap percentil (2000 r\u00e9plicas).",
-        "*d*~av~ = mean difference / mean of the SDs; percentile bootstrap CI (2000 resamples).") else
+      T("*d*~av~ = diferencia de medias / media de las DT; IC bootstrap BCa (5000 r\u00e9plicas).",
+        "*d*~av~ = mean difference / mean of the SDs; BCa bootstrap CI (5000 resamples).") else
       T("*d*~z~ = diferencia de medias / DT de las diferencias.", "*d*~z~ = mean difference / SD of the differences.")))
   if (par && isTRUE(options$es_g)) notes <- c(notes, T("*g* aplica a *d* la correcci\u00f3n exacta de Hedges.",
                                                      "*g* applies Hedges' exact correction to *d*."))
