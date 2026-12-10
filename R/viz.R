@@ -133,7 +133,9 @@ viz_finish <- function(f, options, style, T, default_title, multi = FALSE) {
   w <- (options$viz_width %||% 16) / 2.54
   h <- (options$viz_height %||% 11) / 2.54
   if (!is.null(f$aspect)) h <- w * f$aspect
-  result_plot(p, title = ttl, note = if (length(note)) paste(note, collapse = " "), width = w, height = h)
+  it <- result_plot(p, title = ttl, note = if (length(note)) paste(note, collapse = " "), width = w, height = h)
+  it$resizable <- TRUE
+  it
 }
 
 # Utilidades ---------------------------------------------------------------------------

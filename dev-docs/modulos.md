@@ -227,6 +227,15 @@ Calcular de nuevo, un análisis nuevo) se hacen siempre.
 
 ## Estilo de los gráficos y Visualización
 
+- **Espacio de trabajo común:** los análisis y los gráficos de Visualización
+  van a la misma lista (`ids$analysis`); las pestañas Análisis y
+  Visualización solo cambian la cinta de botones (`ribbon_mode`, mensaje
+  `cm-work-mode`). Los gráficos de Visualización se redimensionan
+  arrastrando la esquina (`plot_resize`, que fija `viz_width` y `viz_height`).
+- **Ajustes generales:** se aplican al momento (sin botón «Aplicar»); solo
+  cuenta lo que cambia en cada control respecto a su valor anterior, para
+  que el panel recién dibujado no deshaga los ajustes recordados.
+
 - **Estilo global** (`R/plot_style.R`): letra, tamaño, tema, cuadrícula,
   leyenda, paleta de los grupos, relleno de una sola serie y color de las
   líneas de referencia. Se guarda en `settings$plot_style` (Opciones > Estilo

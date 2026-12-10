@@ -31,7 +31,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   st$counter <- 0L; st$pending <- NULL  # datos que esperan confirmación
 
   L <- function(key, ...) tr(key, settings()$lang, ...)
-  view_of <- function(area) if (area == "analysis") "analyses" else "visual"
+  view_of <- function(area) "analyses"
+  # Cinta visible en el espacio de trabajo común: la de Análisis o la de Visualización.
+  ribbon_mode <- shiny::reactiveVal("analysis")
+  set_mode <- function(mode) {
+    ribbon_mode(mode)
+    session$sendCustomMessage("cm-work-mode", list(mode = mode))
+  }
 
   # Hoja de datos ---------------------------------------------------------------
   grid_payload <- function(ds, lang) {
@@ -210,7 +216,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 
   add_analysis <- function(analysis_id, options = NULL, after = NULL, title = NULL, result = NULL, collapsed = NULL) {
     a <- get_analysis(analysis_id)
-    area <- a$area
+    # Todos los análisis y gráficos van a la misma lista de resultados.
+    area <- "analysis"
     st$counter <- st$counter + 1L
     id <- paste0("a", st$counter)
     st$inst[[id]] <- list(id = id, analysis = analysis_id, area = area,
@@ -554,7 +561,31 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$inst[[id]]$title <- if (nzchar(title)) title else NULL
     titles_rev(titles_rev() + 1)
   })
-  shiny::observeEvent(input$view_switch, shiny::updateTabsetPanel(session, "view", input$view_switch))
+  # Gráfico redimensionado arrastrando su esquina: nuevo ancho y alto (cm).
+  shiny::observeEvent(input$plot_resize, {
+    r <- input$plot_resize
+    id <- r$id
+    inst <- st$inst[[id]]
+    if (is.null(inst)) return()
+    a <- get_analysis(inst$analysis)
+    if (!all(c("viz_width", "viz_height") %in% vapply(flatten_options(a$options), `[[`, "", "id"))) return()
+    cm <- function(px, lo, hi) min(hi, max(lo, round(as.numeric(px) / 96 * 2.54 * 2) / 2))
+    w <- cm(r$width, 5, 40); h <- cm(r$height, 4, 40)
+    opts <- inst$options
+    if (identical(opts$viz_width, w) && identical(opts$viz_height, h)) return()
+    opts$viz_width <- w; opts$viz_height <- h
+    st$inst[[id]]$options <- opts
+    shiny::updateNumericInput(session, option_input_id(id, "viz_width"), value = w)
+    shiny::updateNumericInput(session, option_input_id(id, "viz_height"), value = h)
+    request(id)
+  })
+  shiny::observeEvent(input$view_switch, {
+    v <- input$view_switch
+    if (v %in% c("analyses", "visual")) {
+      set_mode(if (v == "visual") "visual" else "analysis")
+      shiny::updateTabsetPanel(session, "view", "analyses")
+    } else shiny::updateTabsetPanel(session, "view", v)
+  })
 
   shiny::observe({
     session$sendCustomMessage("comet-active", list(analysis = active$analysis, visual = active$visual))
@@ -689,6 +720,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # o con el libro de la cabecera).
   output$drawer_panel <- shiny::renderUI({
     s <- settings()
+    drawer_shown <<- s
     tab <- function(id, label, active = FALSE) htmltools::tags$li(class = "nav-item", role = "presentation",
       htmltools::tags$button(class = paste("nav-link", if (active) "active"), id = paste0("cm-drawer-tab-", id), type = "button",
                              `data-bs-toggle` = "tab", `data-bs-target` = paste0("#cm-drawer-", id), role = "tab", label))
@@ -731,8 +763,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             htmltools::tags$span(class = "cm-help-tip", tabindex = "0", `data-tip` = L("settings.auto_update_help"),
                                  htmltools::tags$i(class = "bi bi-question-circle"))), !isFALSE(s$auto_update)),
           plot_style_controls(clean_plot_style(s$plot_style), s$lang),
-          htmltools::tags$div(class = "cm-drawer-actions",
-                              shiny::actionButton("apply_settings", L("settings.apply"), class = "btn-primary"))),
+          htmltools::tags$p(class = "cm-muted cm-small cm-drawer-live", htmltools::tags$i(class = "bi bi-lightning-charge"), " ",
+                            L("settings.applied_live"))),
         htmltools::tags$div(class = "tab-pane fade", id = "cm-drawer-manual", role = "tabpanel",
           htmltools::tags$h6(htmltools::tags$i(class = "bi bi-book"), " ", L("settings.manual_title")),
           htmltools::tags$p(class = "cm-muted", L("settings.manual_soon")))
@@ -740,24 +772,51 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     )
   })
   shiny::outputOptions(output, "drawer_panel", suspendWhenHidden = FALSE)
-  shiny::observeEvent(input$apply_settings, {
-    clamp <- function(x, lo, hi, def) { x <- suppressWarnings(as.integer(x)); if (is.na(x)) def else min(max(x, lo), hi) }
-    s <- settings()
-    settings(utils::modifyList(s, list(
-      lang = if (isTRUE(input$set_lang %in% comet_languages())) input$set_lang else s$lang,
-      results_lang = if (isTRUE(input$set_results_lang %in% comet_languages())) input$set_results_lang else s$results_lang,
-      decimal = if (isTRUE(input$set_decimal %in% c(".", ","))) input$set_decimal else s$decimal,
-      decimals = clamp(input$set_decimals, 0, 6, s$decimals),
-      p_decimals = clamp(input$set_p_decimals, 2, 6, s$p_decimals),
-      show_syntax = isTRUE(input$set_syntax),
-      auto_update = !isFALSE(input$set_auto_update),
-      plot_style = style_from_inputs(input, s$plot_style)
-    )))
-  })
+  # Los ajustes se aplican al momento (sin botón "Aplicar"). Solo cuenta lo que
+  # cambia en un control respecto a su valor anterior: el primer valor que llega
+  # de cada control (al dibujarse el panel) no cambia nada, para no deshacer los
+  # ajustes recordados al iniciar.
+  drawer_shown <- NULL
+  last_seen <- new.env(parent = emptyenv())
+  settings_ids <- c("set_lang", "set_results_lang", "set_decimal", "set_decimals", "set_p_decimals", "set_syntax",
+                    "set_auto_update", paste0("set_st_", c("font", "size", "theme", "grid", "legend", "palette", "fill", "accent")))
+  settings_inputs <- shiny::reactive(lapply(settings_ids, function(i) input[[i]]))
+  settings_debounced <- shiny::debounce(settings_inputs, 400)
+  shiny::observeEvent(settings_debounced(), ignoreInit = TRUE, apply_settings_now())
+  apply_settings_now <- function() {
+    s <- shiny::isolate(settings())
+    changed <- list()
+    for (i in settings_ids) {
+      v <- input[[i]]; prev <- last_seen[[i]]
+      if (!is.null(v)) assign(i, v, envir = last_seen)
+      if (!is.null(v) && !is.null(prev) && !identical(as.character(v), as.character(prev))) changed[[i]] <- v
+    }
+    if (!length(changed)) return(invisible())
+    pick <- function(id, field, ok = function(v) TRUE) {
+      v <- changed[[id]]
+      if (!is.null(v) && ok(v)) v else s[[field]]
+    }
+    clamp <- function(x, lo, hi, def) { x <- suppressWarnings(as.integer(x)); if (length(x) != 1 || is.na(x)) def else min(max(x, lo), hi) }
+    st <- clean_plot_style(s$plot_style)
+    for (k in c("font", "theme", "grid", "legend", "palette", "fill", "accent", "size")) {
+      v <- changed[[paste0("set_st_", k)]]
+      if (!is.null(v)) st[[k]] <- v
+    }
+    new <- utils::modifyList(s, list(
+      lang = pick("set_lang", "lang", function(v) v %in% comet_languages()),
+      results_lang = pick("set_results_lang", "results_lang", function(v) v %in% comet_languages()),
+      decimal = pick("set_decimal", "decimal", function(v) v %in% c(".", ",")),
+      decimals = clamp(pick("set_decimals", "decimals"), 0, 6, s$decimals),
+      p_decimals = clamp(pick("set_p_decimals", "p_decimals"), 2, 6, s$p_decimals),
+      show_syntax = isTRUE(as.logical(pick("set_syntax", "show_syntax"))),
+      auto_update = !isFALSE(as.logical(pick("set_auto_update", "auto_update"))),
+      plot_style = clean_plot_style(st)))
+    if (!identical(new, s)) settings(new)
+  }
   # Vista previa del estilo de los gráficos (antes de aplicarlo).
   output$style_preview <- shiny::renderUI({
     st <- style_from_inputs(input, shiny::isolate(settings())$plot_style)
-    it <- tryCatch(style_preview_plot(st, settings()$lang), error = function(e) NULL)
+    it <- tryCatch(style_preview_plot(st, results_settings(settings())$lang), error = function(e) NULL)
     if (is.null(it)) return(NULL)
     htmltools::tags$img(src = it$src, class = "cm-style-preview-img", alt = "")
   })
@@ -771,6 +830,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Salidas: cabecera y cintas -----------------------------------------------------------
   output$header_tabs <- shiny::renderUI({
     view <- if (is.null(input$view)) "data" else input$view
+    if (view == "analyses" && ribbon_mode() == "visual") view <- "visual"
     tabs <- c(data = "table", analyses = "calculator", visual = "bar-chart-line")
     lapply(names(tabs), function(v) {
       htmltools::tags$button(

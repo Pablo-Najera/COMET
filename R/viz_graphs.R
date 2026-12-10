@@ -103,7 +103,8 @@ viz_def_hist <- function() list(
 viz_def_density <- function() list(
   variables = list(cont_vars(), group_var()),
   plot = list(
-    opt_number("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.1, max = 5, step = 0.1,
+    opt_slider("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.2, max = 3, step = 0.1,
+               left = L2("M\u00e1s detalle", "More detail"), right = L2("M\u00e1s suave", "Smoother"),
                help = L2("Multiplica el ancho de banda de Silverman: menos de 1 da curvas m\u00e1s detalladas; m\u00e1s de 1, m\u00e1s suaves.",
                          "Multiplies Silverman's bandwidth: below 1 gives more detailed curves; above 1, smoother ones.")),
     opt_checkbox("filled", L2("Rellenar el \u00e1rea", "Fill the area"), TRUE),

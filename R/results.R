@@ -251,12 +251,18 @@ copy_button <- function(lang) {
 }
 
 render_plot <- function(it, lang, ui_lang = lang) {
+  # Los gráficos de Visualización se pueden redimensionar arrastrando la esquina.
+  resizable <- isTRUE(it$resizable)
   htmltools::tags$figure(
-    class = "res-figure res-copyable",
+    class = paste("res-figure res-copyable", if (resizable) "res-resizable"),
     copy_button(ui_lang),
     if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
-    htmltools::tags$img(src = it$src, alt = localize(if (is.null(it$title)) "" else it$title, lang),
-                        style = paste0("max-width:", it$width * 96, "px")),
+    htmltools::tags$div(
+      class = "res-plot-box",
+      htmltools::tags$img(src = it$src, alt = localize(if (is.null(it$title)) "" else it$title, lang),
+                          style = paste0("max-width:", it$width * 96, "px")),
+      if (resizable) htmltools::tags$span(class = "res-resize-handle", title = tr("results.resize", ui_lang),
+                                          htmltools::tags$i(class = "bi bi-arrows-angle-expand"))),
     if (!is.null(it$note)) htmltools::tags$div(class = "res-figure-note",
                                               htmltools::tags$em(tr("results.note", lang)), " ",
                                               markup(localize(it$note, lang)))

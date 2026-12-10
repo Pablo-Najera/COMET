@@ -124,7 +124,7 @@ menu_groups <- function() {
 menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "distribute-horizontal", anova = "bar-chart-steps",
              regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3", sem = "diagram-2", irt = "bezier2", cdm = "ui-checks-grid",
-             distribution = "bar-chart", relation = "dot", comparison = "bar-chart-line",
+             distribution = "bar-chart", relation = "graph-up", comparison = "bar-chart-line",
              composition = "pie-chart", evolution = "activity")
   if (group %in% names(icons)) icons[[group]] else "puzzle"
 }
