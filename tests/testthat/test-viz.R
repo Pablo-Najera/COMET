@@ -1,6 +1,6 @@
 plots_of <- function(r) Filter(function(it) it$type == "plot", r$items)
 
-test_that("todos los gráficos de Visualización están disponibles y dibujan", {
+test_that("todos los gr\u00e1ficos de Visualizaci\u00f3n est\u00e1n disponibles y dibujan", {
   ds <- example_dataset()
   cases <- list(
     viz_hist = list(vars = c("edad", "ansiedad_pre"), group = "grupo", curve_normal = TRUE, curve_density = TRUE),
@@ -35,7 +35,7 @@ test_that("todos los gráficos de Visualización están disponibles y dibujan", 
   }
 })
 
-test_that("títulos, notas, tamaño y errores claros", {
+test_that("t\u00edtulos, notas, tama\u00f1o y errores claros", {
   ds <- example_dataset()
   r <- run_analysis("viz_hist", ds, list(vars = c("edad", "ansiedad_pre"), viz_title = "Figura 1", viz_note = "Datos simulados.",
                                          viz_width = 20, viz_height = 10))
@@ -53,7 +53,7 @@ test_that("títulos, notas, tamaño y errores claros", {
   expect_null(parse_limits(""))
 })
 
-test_that("estilo: global, cambios de cada gráfico y paletas", {
+test_that("estilo: global, cambios de cada gr\u00e1fico y paletas", {
   st <- clean_plot_style(list(font = "serif", size = 14, palette = "tableau", theme = "nada", size2 = 3))
   expect_equal(st$font, "serif"); expect_equal(st$size, 14); expect_equal(st$palette, "tableau")
   expect_equal(st$theme, "apa")
@@ -79,7 +79,7 @@ test_that("estilo: global, cambios de cada gráfico y paletas", {
   expect_equal(clean_settings(list(plot_style = list(font = "x")))$plot_style$font, "sans")
 })
 
-test_that("el estilo global se aplica a los gráficos de los análisis", {
+test_that("el estilo global se aplica a los gr\u00e1ficos de los an\u00e1lisis", {
   ds <- example_dataset()
   s <- modifyList(default_settings(), list(plot_style = list(theme = "bw", palette = "grey")))
   r <- run_analysis("descriptives", ds, list(vars = "edad", plot_hist = TRUE), settings = s)
@@ -93,4 +93,27 @@ test_that("los controles del estilo se dibujan en el panel de opciones", {
   for (k in c("font", "size", "theme", "grid", "legend", "palette", "fill", "accent"))
     expect_match(html, paste0("set_st_", k), fixed = TRUE)
   expect_match(html, "Estilo de los gr", fixed = TRUE)
+})
+
+test_that("Q-Q: banda simult\u00e1nea con la cobertura pedida", {
+  n <- 40; g <- ts_band_level(n, .95)
+  expect_lt(g, .05)
+  i <- seq_len(n)
+  set.seed(11)
+  inside <- replicate(1000, {
+    u <- sort(runif(n))
+    all(u >= qbeta(g / 2, i, n - i + 1) & u <= qbeta(1 - g / 2, i, n - i + 1))
+  })
+  expect_equal(mean(inside), .95, tolerance = .03)
+  ds <- example_dataset()
+  r <- run_analysis("viz_qq", ds, list(vars = "edad", band_type = "simultaneous"))
+  expect_match(Filter(function(it) it$type == "plot", r$items)[[1]]$note, "simult", fixed = TRUE)
+})
+
+test_that("l\u00edneas de medidas repetidas: barras intra-sujetos por defecto", {
+  ds <- example_dataset()
+  r <- run_analysis("viz_lines", ds, list(measures = c("ansiedad_pre", "ansiedad_post")))
+  expect_match(Filter(function(it) it$type == "plot", r$items)[[1]]$note, "Cousineau-Morey", fixed = TRUE)
+  r2 <- run_analysis("viz_lines", ds, list(measures = c("ansiedad_pre", "ansiedad_post"), error_within = "between"))
+  expect_false(grepl("Cousineau", Filter(function(it) it$type == "plot", r2$items)[[1]]$note, fixed = TRUE))
 })

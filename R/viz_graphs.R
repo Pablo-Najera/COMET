@@ -338,13 +338,20 @@ viz_def_qq <- function() list(
   variables = list(cont_vars(), group_var("group", L2("Paneles por grupo", "Panels by group"))),
   plot = list(
     opt_checkbox("band", L2("Banda de confianza", "Confidence band"), TRUE),
+    opt_choice("band_type", L2("Tipo de banda", "Band type"),
+               list(pointwise = L2("Puntual", "Pointwise"), simultaneous = L2("Simult\u00e1nea (sensible a las colas)", "Simultaneous (tail-sensitive)")),
+               help = L2(paste("La puntual cubre cada punto por separado: con muchos puntos, es esperable que alguno quede fuera aunque los",
+                               "datos sean normales. La simult\u00e1nea (Aldor-Noiman et al., 2013) cubre todos a la vez."),
+                         paste("The pointwise band covers each point separately: with many points, some are expected to fall outside even",
+                               "if the data are normal. The simultaneous band (Aldor-Noiman et al., 2013) covers all of them at once."))),
     level_option("band_level"),
     opt_checkbox("detrended", L2("Sin tendencia (desviaciones de la recta)", "Detrended (deviations from the line)"), FALSE)),
-  conditions = list(band_level = function(v) isTRUE(v$band)),
+  conditions = list(band_level = function(v) isTRUE(v$band), band_type = function(v) isTRUE(v$band)),
   y0 = FALSE, xlim = TRUE,
   run = function(data, options, ctx, T, style) {
     figs <- list()
     lev <- options$band_level / 100
+    simult <- identical(options$band_type, "simultaneous")
     for (v in options$vars) {
       d <- viz_frame(data, v, options$group)
       grp <- length(options$group) > 0
@@ -356,8 +363,9 @@ viz_def_qq <- function() list(
         qy <- stats::quantile(y, c(.25, .75), type = 7); qx <- stats::qnorm(c(.25, .75))
         b <- diff(qy) / diff(qx); a <- qy[1] - b * qx[1]
         i <- seq_len(n)
-        lo <- a + b * stats::qnorm(stats::qbeta((1 - lev) / 2, i, n - i + 1))
-        hi <- a + b * stats::qnorm(stats::qbeta((1 + lev) / 2, i, n - i + 1))
+        g <- if (simult) ts_band_level(n, lev) else 1 - lev
+        lo <- a + b * stats::qnorm(stats::qbeta(g / 2, i, n - i + 1))
+        hi <- a + b * stats::qnorm(stats::qbeta(1 - g / 2, i, n - i + 1))
         fit <- a + b * q
         if (isTRUE(options$detrended)) { y <- y - fit; lo <- lo - fit; hi <- hi - fit; fit <- 0 * fit }
         data.frame(q = q, y = y, fit = fit, lo = lo, hi = hi)
@@ -376,8 +384,12 @@ viz_def_qq <- function() list(
         y = if (isTRUE(options$detrended)) T("Desviaci\u00f3n de la recta", "Deviation from the line") else v,
         title = paste0(T("Gr\u00e1fico Q-Q de ", "Q-Q plot of "), v), suffix = v,
         note = c(T("Recta por los cuartiles.", "Line through the quartiles."),
-                 if (isTRUE(options$band)) T(sprintf("Banda de confianza puntual del %s %% (estad\u00edsticos de orden).", format_number(options$band_level, 0, "es")),
-                                             sprintf("%s%% pointwise confidence band (order statistics).", format_number(options$band_level, 0, "en")))))
+                 if (isTRUE(options$band) && !simult) T(sprintf("Banda de confianza puntual del %s %% (estad\u00edsticos de orden).", format_number(options$band_level, 0, "es")),
+                                                        sprintf("%s%% pointwise confidence band (order statistics).", format_number(options$band_level, 0, "en"))),
+                 if (isTRUE(options$band) && simult) T(sprintf("Banda de confianza simult\u00e1nea del %s %%, sensible a las colas (Aldor-Noiman et al., 2013).",
+                                                               format_number(options$band_level, 0, "es")),
+                                                       sprintf("%s%% simultaneous tail-sensitive confidence band (Aldor-Noiman et al., 2013).",
+                                                               format_number(options$band_level, 0, "en")))))
     }
     if (!length(figs)) viz_stop(T("No hay datos suficientes (al menos tres casos).", "There are not enough data (at least three cases)."))
     figs
@@ -927,11 +939,18 @@ viz_def_lines <- function(kind) list(
   plot = c(list(opt_text("labels", L2("Nombres de los momentos", "Time point names"), placeholder = L2("pre; post; seguimiento", "pre; post; follow-up"),
                          help = L2("Separados por punto y coma, en el orden de las medidas. En blanco, los nombres de las variables.",
                                    "Separated by semicolons, in the order of the measures. If blank, the variable names."))),
-           if (kind == "lines") list(error_choice(), level_option(), opt_checkbox("points_cases", L2("Mostrar los casos", "Show the cases"), FALSE))
+           if (kind == "lines") list(error_choice(), level_option(),
+             opt_choice("error_within", L2("Tipo de barras", "Bar type"),
+                        list(within = L2("Intra-sujetos (Cousineau-Morey)", "Within-subjects (Cousineau-Morey)"),
+                             between = L2("Entre sujetos", "Between subjects")),
+                        help = L2("Las intra-sujetos eliminan las diferencias individuales y permiten comparar los momentos (Morey, 2008).",
+                                  "Within-subject bars remove individual differences and allow time points to be compared (Morey, 2008).")),
+             opt_checkbox("points_cases", L2("Mostrar los casos", "Show the cases"), FALSE))
            else list(opt_checkbox("mean_line", L2("L\u00ednea de la media", "Mean line"), TRUE),
                      opt_slider("alpha", L2("Opacidad de las trayectorias (%)", "Trajectory opacity (%)"), 35, min = 5, max = 100, step = 5),
                      opt_checkbox("facet", L2("Un panel por grupo", "One panel per group"), FALSE))),
-  conditions = if (kind == "lines") list(ci_level = function(v) identical(v$error, "ci") || is.null(v$error))
+  conditions = if (kind == "lines") list(ci_level = function(v) identical(v$error, "ci") || is.null(v$error),
+                                          error_within = function(v) !identical(v$error, "none"))
                else list(facet = function(v) length(v$group) > 0),
   y0 = TRUE,
   run = function(data, options, ctx, T, style) {
@@ -947,7 +966,22 @@ viz_def_lines <- function(kind) list(
                        y = unlist(d[m], use.names = FALSE), g = if (grp) rep(d[[options$group]], length(m)) else factor(""))
     if (kind == "lines") {
       level <- options$ci_level / 100
-      sm <- do.call(rbind, lapply(split(long, list(long$t, long$g), drop = TRUE), function(s) cbind(s[1, c("t", "g")], mean_error(s$y, options$error, level))))
+      within <- !identical(options$error_within, "between") && options$error %in% c("ci", "se")
+      J <- length(m)
+      if (within) {
+        # Cousineau-Morey: se resta la media de cada caso y se suma la de su grupo; corrección sqrt(J / (J - 1)).
+        sm_i <- stats::ave(long$y, long$id, FUN = mean)
+        long$yn <- long$y - sm_i + stats::ave(sm_i, long$g, FUN = mean)
+      }
+      sm <- do.call(rbind, lapply(split(long, list(long$t, long$g), drop = TRUE), function(s) {
+        e <- mean_error(s$y, options$error, level)
+        if (within) {
+          se <- stats::sd(s$yn) / sqrt(nrow(s)) * sqrt(J / (J - 1))
+          half <- if (options$error == "ci") stats::qt((1 + level) / 2, nrow(s) - 1) * se else se
+          e$low <- e$mean - half; e$high <- e$mean + half
+        }
+        cbind(s[1, c("t", "g")], e)
+      }))
       dodge <- ggplot2::position_dodge(width = .15)
       p <- ggplot2::ggplot(sm, ggplot2::aes(x = .data$t, y = .data$mean, group = .data$g))
       if (isTRUE(options$points_cases)) p <- p + ggplot2::geom_point(data = long, ggplot2::aes(x = .data$t, y = .data$y),
@@ -960,7 +994,10 @@ viz_def_lines <- function(kind) list(
                else list(ggplot2::geom_line(linewidth = .8), ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .9))
       p <- p + num_scale("y", lang)
       return(list(list(plot = p, x = NULL, y = T("Media", "Mean"), legend = if (grp) options$group, title = T("Medias de las medidas repetidas", "Means of the repeated measures"),
-                       note = c(error_note(options$error, level, T), T(sprintf("*n* = %d casos completos.", nrow(d)), sprintf("*n* = %d complete cases.", nrow(d)))))))
+                       note = c(error_note(options$error, level, T),
+                                if (within) T("Barras intra-sujetos (Cousineau-Morey): sin las diferencias individuales.",
+                                              "Within-subject bars (Cousineau-Morey): without individual differences."),
+                                T(sprintf("*n* = %d casos completos.", nrow(d)), sprintf("*n* = %d complete cases.", nrow(d)))))))
     }
     a <- options$alpha / 100
     p <- ggplot2::ggplot(long, ggplot2::aes(x = .data$t, y = .data$y, group = .data$id))
@@ -983,3 +1020,22 @@ coord_radar <- function(start = 0) {
   ggplot2::ggproto("CoordRadar", ggplot2::CoordPolar, theta = "x", r = "y", start = start, direction = 1, clip = "on",
                    is_linear = function(coord) TRUE)
 }
+
+# Banda simultánea sensible a las colas (Aldor-Noiman et al., 2013): se
+# busca el nivel puntual γ con el que una muestra normal queda entera dentro
+# de la banda con probabilidad `level` (por simulación, semilla fija).
+ts_band_level <- function(n, level, sims = 2000) {
+  key <- paste(n, level)
+  if (!is.null(ts_cache[[key]])) return(ts_cache[[key]])
+  old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
+  on.exit(if (is.null(old)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", old, envir = globalenv()))
+  set.seed(20261210)
+  U <- t(apply(matrix(stats::runif(sims * n), sims), 1, sort))
+  i <- seq_len(n)
+  # Para cada muestra, el menor γ puntual que la deja fuera.
+  pmin_out <- apply(U, 1, function(u) min(2 * pmin(stats::pbeta(u, i, n - i + 1), 1 - stats::pbeta(u, i, n - i + 1))))
+  g <- unname(stats::quantile(pmin_out, 1 - level, type = 1))
+  ts_cache[[key]] <- g
+  g
+}
+ts_cache <- new.env(parent = emptyenv())
