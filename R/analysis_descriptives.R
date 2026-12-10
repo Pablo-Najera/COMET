@@ -604,7 +604,7 @@ descriptives_plots <- function(d, vars, measure, split, options, lang) {
   items <- list()
   group <- if (length(split)) interaction(d[split], drop = TRUE, lex.order = TRUE, sep = " \u00b7 ") else NULL
   facet <- if (!is.null(group)) ggplot2::facet_wrap(ggplot2::vars(.data$.group)) else NULL
-  fill <- "#9aa1aa"
+  fill <- style_fill()
   for (v in vars) {
     df <- data.frame(x = d[[v]], .group = if (is.null(group)) factor("") else group)
     df <- df[!is.na(df$x) & !is.na(df$.group), , drop = FALSE]
@@ -625,7 +625,7 @@ descriptives_plots <- function(d, vars, measure, split, options, lang) {
           }))
           curves$.group <- factor(rep(names(split(df$x, df$.group, drop = TRUE)), each = 200), levels = levels(df$.group))
           p <- p + ggplot2::geom_line(data = curves, ggplot2::aes(x = .data$x, y = .data$y),
-                                      colour = "#b37a00", linewidth = .7, linetype = "dashed")
+                                      colour = style_accent(), linewidth = .7, linetype = "dashed")
         }
         items[[length(items) + 1]] <- result_plot(p, title = paste0(T("Histograma de ", "Histogram of "), v))
       }
@@ -642,7 +642,7 @@ descriptives_plots <- function(d, vars, measure, split, options, lang) {
       }
       if (options$plot_qq) {
         p <- ggplot2::ggplot(df, ggplot2::aes(sample = .data$x)) +
-          ggplot2::stat_qq_line(colour = "#b37a00", linewidth = .7) +
+          ggplot2::stat_qq_line(colour = style_accent(), linewidth = .7) +
           ggplot2::stat_qq(shape = 21, fill = "white", colour = "black", size = 1.6) +
           ggplot2::labs(x = T("Cuantiles te\u00f3ricos (normal)", "Theoretical quantiles (normal)"),
                         y = T("Cuantiles observados", "Observed quantiles")) + theme_apa() + facet

@@ -389,7 +389,7 @@ run_linreg <- function(data, options, ctx) {
     p <- ggplot2::ggplot(data.frame(x = final$fitted, y = zres), ggplot2::aes(x = .data$x, y = .data$y)) +
       ggplot2::geom_hline(yintercept = 0, linetype = "dashed", colour = "#9aa1aa") +
       ggplot2::geom_point(shape = 21, fill = "white", colour = "black", size = 1.6) +
-      ggplot2::geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = "#b37a00", linewidth = .7) +
+      ggplot2::geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = style_accent(), linewidth = .7) +
       ggplot2::scale_x_continuous(labels = axis_labels(lang)) + ggplot2::scale_y_continuous(labels = axis_labels(lang)) +
       ggplot2::labs(x = T("Valores pronosticados", "Predicted values"), y = T("Residuos estudentizados", "Studentized residuals")) + theme_apa()
     items[[length(items) + 1]] <- result_plot(p, title = T("Residuos frente a pronosticados", "Residuals vs. predicted"),
@@ -397,7 +397,7 @@ run_linreg <- function(data, options, ctx) {
   }
   if (isTRUE(options$plot_qq)) {
     p <- ggplot2::ggplot(data.frame(r = zres), ggplot2::aes(sample = .data$r)) +
-      ggplot2::stat_qq_line(colour = "#b37a00", linewidth = .7) +
+      ggplot2::stat_qq_line(colour = style_accent(), linewidth = .7) +
       ggplot2::stat_qq(shape = 21, fill = "white", colour = "black", size = 1.6) +
       ggplot2::scale_x_continuous(labels = axis_labels(lang)) + ggplot2::scale_y_continuous(labels = axis_labels(lang)) +
       ggplot2::labs(x = T("Cuantiles te\u00f3ricos (normal)", "Theoretical quantiles (normal)"),
@@ -408,7 +408,7 @@ run_linreg <- function(data, options, ctx) {
     df <- data.frame(case = which(cc), cook = cook)
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$case, y = .data$cook)) +
       ggplot2::geom_segment(ggplot2::aes(xend = .data$case, yend = 0), colour = "#5f6670") +
-      ggplot2::geom_hline(yintercept = 4 / final$n, linetype = "dashed", colour = "#b37a00") +
+      ggplot2::geom_hline(yintercept = 4 / final$n, linetype = "dashed", colour = style_accent()) +
       ggplot2::scale_y_continuous(labels = axis_labels(lang)) +
       ggplot2::labs(x = T("Caso", "Case"), y = T("Distancia de Cook", "Cook's distance")) + theme_apa()
     items[[length(items) + 1]] <- result_plot(p, title = T("Distancia de Cook", "Cook's distance"),

@@ -162,25 +162,6 @@ base64_file <- function(path) {
   out
 }
 
-#' Tema de ggplot2 con estilo APA
-#'
-#' Fondo blanco, sin cuadrícula, ejes negros y letra sin serifa.
-#' @param base_size Tamaño base de la letra.
-#' @export
-theme_apa <- function(base_size = 11) {
-  ggplot2::theme_classic(base_size = base_size) +
-    ggplot2::theme(
-      axis.text = ggplot2::element_text(colour = "black"),
-      axis.line = ggplot2::element_line(colour = "black", linewidth = .4),
-      axis.ticks = ggplot2::element_line(colour = "black", linewidth = .4),
-      legend.position = "bottom",
-      legend.title = ggplot2::element_text(face = "plain"),
-      strip.background = ggplot2::element_blank(),
-      strip.text = ggplot2::element_text(face = "bold"),
-      plot.title = ggplot2::element_blank()
-    )
-}
-
 # Formato de valores ------------------------------------------------------------
 
 format_cell <- function(v, format, settings) {

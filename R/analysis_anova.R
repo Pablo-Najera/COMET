@@ -956,7 +956,7 @@ anova_plots <- function(options, m, factors, level, resid, T, lang) {
   }
   if (isTRUE(options$plot_qq)) {
     p <- ggplot2::ggplot(data.frame(r = c(resid)), ggplot2::aes(sample = .data$r)) +
-      ggplot2::stat_qq_line(colour = "#b37a00", linewidth = .7) +
+      ggplot2::stat_qq_line(colour = style_accent(), linewidth = .7) +
       ggplot2::stat_qq(shape = 21, fill = "white", colour = "black", size = 1.6) +
       ggplot2::labs(x = T("Cuantiles te\u00f3ricos (normal)", "Theoretical quantiles (normal)"),
                     y = T("Residuos", "Residuals")) + theme_apa()
