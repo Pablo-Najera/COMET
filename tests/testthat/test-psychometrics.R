@@ -59,8 +59,12 @@ test_that("análisis de ítems: dificultad, D, distractores y guardar", {
   r <- run_analysis("items", ds, list(items = it, save_total = TRUE))
   st <- attr(r$items[[1]]$data, "values")
   tot <- rowSums(X)
-  o <- order(tot); g <- round(.27 * nrow(X))
-  d1 <- (mean(X[o[(nrow(X) - g + 1):nrow(X)], 1]) - mean(X[o[1:g], 1])) / 4
+  # Grupos del 27 %: los empatados en el l\u00edmite, con peso fraccional.
+  G <- .27 * nrow(X)
+  w_of <- function(x) { t <- sort(x, decreasing = TRUE)[ceiling(G)]; w <- as.numeric(x > t)
+    w[x == t] <- (G - sum(x > t)) / sum(x == t); w }
+  wh <- w_of(tot); wl <- w_of(-tot)
+  d1 <- (sum(X[, 1] * wh) / G - sum(X[, 1] * wl) / G) / 4
   expect_equal(st$d[1], d1)
   expect_equal(st$adrop, unname(alpha_drop(cov(X))))
   expect_equal(sum(r$save$punt_total$values, na.rm = TRUE), sum(tot))
