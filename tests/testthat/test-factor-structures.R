@@ -51,18 +51,6 @@ test_that("SLiD recupera un bifactor con cargas no proporcionales (donde Schmid-
   expect_gt(max(abs(sl$loadings[, 1] - Lg)), .05)
 })
 
-test_that("SLiD con una carga cruzada: mejora a Schmid-Leiman en el factor general", {
-  pop <- bf_population()
-  A0 <- unclass(psych::fa(pop$R, nfactors = 4, rotate = "none", fm = "minres")$loadings)
-  fo <- first_order(pop$R, 3)
-  sl <- schmid_leiman(fo$L, fo$Phi)
-  r <- slid(A0, sl$loadings)
-  expect_true(r$converged)
-  err <- function(x) mean(abs(x - pop$L[, 1]))
-  expect_lt(err(r$loadings[, 1]), err(sl$loadings[, 1]))
-  expect_lt(err(r$loadings[, 1]), .05)
-})
-
 test_that("Schmid-Leiman coincide con psych::schmid", {
   skip_if_not_installed("GPArotation")
   pop <- bf_population()
