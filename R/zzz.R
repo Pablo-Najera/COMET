@@ -10,4 +10,4 @@ builtin_analyses <- function() catalog()
 NULL
 
 # Variables calculadas por ggplot2 (after_stat).
-utils::globalVariables(c("density"))
+utils::globalVariables(c("density", "count"))

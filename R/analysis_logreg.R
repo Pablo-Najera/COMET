@@ -18,8 +18,13 @@
 # - Hosmer-Lemeshow con deciles de probabilidad (performance::performance_hosmer).
 # - Brant (1990): odds proporcionales, comparando las pendientes de los
 #   logits binarios acumulados.
+# - IC de B, OR y umbrales por verosimilitud perfilada (Venzon y Moolgavkar,
+#   1988), como confint() de glm y MASS::polr (los umbrales, programados
+#   aquí). IC de Wald como opción.
 # - AUC: probabilidad de que un caso con el evento tenga mayor probabilidad
-#   pronosticada que uno sin él (ET de Hanley y McNeil, 1982).
+#   pronosticada que uno sin él (ET de DeLong et al., 1988).
+# - le Cessie-van Houwelingen: suma de cuadrados de los residuos sin agrupar
+#   (Hosmer et al., 1997; como rms::residuals.lrm(type = "gof")).
 
 analysis_logreg <- function() {
   L <- function(es, en) list(es = es, en = en)
@@ -66,10 +71,21 @@ analysis_logreg <- function() {
         opt_checkbox("center", L("Centrar los predictores cuantitativos", "Centre quantitative predictors"), FALSE),
         opt_choice("link", L("Enlace (ordinal)", "Link (ordinal)"), list(logit = "Logit", probit = "Probit")),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
+        opt_choice("ci_method", L("IC de los coeficientes", "Coefficient CIs"),
+                   list(profile = L("Verosimilitud perfilada", "Profile likelihood"), wald = "Wald"),
+                   help = L(paste("La verosimilitud perfilada no supone que la distribuci\u00f3n de *B* sea normal y se comporta",
+                                  "mejor con muestras peque\u00f1as o efectos grandes; es la de confint() en R."),
+                            paste("The profile likelihood does not assume a normal distribution of *B* and behaves better",
+                                  "with small samples or large effects; it is the one from confint() in R."))),
         opt_report()
       ),
       opt_section("assumptions",
         opt_checkbox("hosmer", L("Ajuste de Hosmer-Lemeshow (binaria)", "Hosmer-Lemeshow fit (binary)"), TRUE),
+        opt_checkbox("lecessie", L("Ajuste de le Cessie-van Houwelingen (binaria)", "le Cessie-van Houwelingen fit (binary)"), TRUE,
+                     help = L(paste("Prueba de la suma de cuadrados de los residuos sin agrupar los casos: no depende de c\u00f3mo se formen",
+                                    "los grupos, como Hosmer-Lemeshow, y suele tener m\u00e1s potencia (Hosmer et al., 1997)."),
+                              paste("Unweighted sum of squared residuals test without grouping the cases: it does not depend on how",
+                                    "groups are formed, as Hosmer-Lemeshow does, and usually has more power (Hosmer et al., 1997)."))),
         opt_checkbox("brant", L("Odds proporcionales: prueba de Brant (ordinal)", "Proportional odds: Brant test (ordinal)"), TRUE),
         opt_checkbox("collinearity", L("Colinealidad (tolerancia y VIF)", "Collinearity (tolerance and VIF)"), TRUE)
       ),
@@ -114,11 +130,14 @@ logit_binary_fit <- function(X, y01) {
        prob = p, n = length(y01), separation = any(p < 1e-8 | p > 1 - 1e-8))
 }
 
-multinom_fit <- function(X, y, ref) {
+multinom_fit <- function(X, y, ref, fix = NULL, start = NULL) {
   lev <- levels(y); others <- setdiff(lev, ref)
   K1 <- length(others); p <- ncol(X); n <- nrow(X)
   Y <- vapply(others, function(l) as.numeric(y == l), numeric(n))
-  beta <- matrix(0, p, K1)
+  beta <- if (is.null(start)) matrix(0, p, K1) else start
+  # fix = c(índice, valor): parámetro fijado (para el perfil de verosimilitud).
+  free <- seq_len(p * K1)
+  if (!is.null(fix)) { beta[fix[1]] <- fix[2]; free <- free[-fix[1]] }
   probs <- function(beta) {
     eta <- X %*% beta
     m <- pmax(0, apply(eta, 1, max))
@@ -134,8 +153,10 @@ multinom_fit <- function(X, y, ref) {
       w <- P[, a] * ((a == b) - P[, b])
       H[(a - 1) * p + seq_len(p), (b - 1) * p + seq_len(p)] <- crossprod(X * w, X)
     }
-    step <- tryCatch(solve(H, grad), error = function(e) NULL)
-    if (is.null(step)) return(NULL)
+    step <- rep(0, p * K1)
+    st <- tryCatch(solve(H[free, free, drop = FALSE], grad[free]), error = function(e) NULL)
+    if (is.null(st)) return(NULL)
+    step[free] <- st
     beta <- beta + matrix(step, p, K1)
     if (max(abs(step)) < 1e-9) { converged <- TRUE; break }
   }
@@ -161,6 +182,93 @@ ordinal_fit <- function(X, y, link) {
   names(coefs) <- c(colnames(Xp), names(f$zeta))
   list(B = coefs, V = V, ll = as.numeric(stats::logLik(f)), k = ncol(Xp), npar = length(coefs), probs = f$fitted.values,
        n = length(y), nslope = ncol(Xp), zeta = f$zeta, fit = f)
+}
+
+# Log-verosimilitud del modelo ordinal de odds proporcionales (como polr):
+# P(Y <= j) = F(zeta_j - X beta).
+ordinal_ll <- function(beta, zeta, Xp, yi, link) {
+  Fn <- if (link == "probit") stats::pnorm else stats::plogis
+  eta <- if (ncol(Xp)) as.numeric(Xp %*% beta) else rep(0, length(yi))
+  up <- c(zeta, Inf)[yi]; lo <- c(-Inf, zeta)[yi]
+  pr <- Fn(up - eta) - Fn(lo - eta)
+  if (any(!is.finite(pr)) || any(pr <= 0)) return(-Inf)
+  sum(log(pr))
+}
+
+# Perfil de un umbral: se fija zeta_j = b y se maximiza el resto. Los demás
+# umbrales se parametrizan como distancias positivas (exp) desde b, de modo
+# que siempre quedan ordenados.
+ordinal_threshold_llp <- function(X, y, j, link, fit) {
+  Xp <- X[, -1, drop = FALSE]; yi <- as.integer(y)
+  k <- ncol(Xp); zeta0 <- fit$zeta; J1 <- length(zeta0)
+  beta0 <- unname(fit$B[seq_len(k)])
+  function(b) {
+    lo_idx <- rev(seq_len(j - 1)); hi_idx <- if (j < J1) (j + 1):J1 else integer(0)
+    start_gap <- function(idx, from) { g <- abs(diff(c(from, zeta0[idx]))); log(pmax(g, 1e-3)) }
+    par0 <- c(beta0, start_gap(lo_idx, b), start_gap(hi_idx, b))
+    unpack <- function(par) {
+      beta <- par[seq_len(k)]
+      lg <- par[k + seq_along(lo_idx)]; hg <- par[k + length(lo_idx) + seq_along(hi_idx)]
+      zeta <- numeric(J1); zeta[j] <- b
+      if (length(lo_idx)) zeta[lo_idx] <- b - cumsum(exp(lg))
+      if (length(hi_idx)) zeta[hi_idx] <- b + cumsum(exp(hg))
+      list(beta = beta, zeta = zeta)
+    }
+    obj <- function(par) { u <- unpack(par); v <- ordinal_ll(u$beta, u$zeta, Xp, yi, link); if (is.finite(v)) -v else 1e10 }
+    if (!length(par0)) return(-obj(numeric(0)))
+    o <- tryCatch(stats::optim(par0, obj, method = "BFGS", control = list(reltol = 1e-12, maxit = 500)), error = function(e) NULL)
+    if (is.null(o) || o$value >= 1e10) NULL else -o$value
+  }
+}
+
+# IC por verosimilitud perfilada: valores de b con 2 (ll_max − ll_perfil(b)) = χ²_1.
+# llp(b) devuelve la log-verosimilitud máxima con el parámetro fijado en b.
+profile_ci <- function(llp, est, se, ll_max, level) {
+  q <- stats::qchisq(level, 1)
+  f <- function(b) { l <- llp(b); if (is.null(l) || !is.finite(l)) NA_real_ else 2 * (ll_max - l) - q }
+  side <- function(dir) {
+    step <- if (is.finite(se) && se > 0) se else 1
+    lo <- est; hi <- est + dir * step
+    for (k in seq_len(30)) {
+      fv <- f(hi)
+      if (is.na(fv)) return(dir * Inf)
+      if (fv > 0) break
+      lo <- hi; step <- step * 2; hi <- est + dir * step
+    }
+    if (is.na(fv) || fv <= 0) return(dir * Inf)
+    stats::uniroot(f, sort(c(lo, hi)), tol = 1e-9 * max(1, abs(est)))$root
+  }
+  c(side(-1), side(1))
+}
+
+# Log-verosimilitud perfilada de un parámetro de cada tipo de modelo.
+profile_llp <- function(type, X, y, j, event = NULL, ref = NULL, link = "logit", fit = NULL) {
+  switch(type,
+    binary = function(b) {
+      y01 <- as.numeric(y == event)
+      off <- X[, j] * b
+      Xr <- X[, -j, drop = FALSE]
+      pr <- if (ncol(Xr)) {
+        f <- suppressWarnings(stats::glm.fit(Xr, y01, offset = off, family = stats::binomial()))
+        if (!f$converged) return(NULL)
+        f$fitted.values
+      } else stats::plogis(off)
+      pr <- pmin(pmax(pr, 1e-300), 1 - 1e-16)
+      sum(y01 * log(pr) + (1 - y01) * log(1 - pr))
+    },
+    multinomial = function(b) {
+      f <- multinom_fit(X, y, ref, fix = c(j, b), start = fit$B)
+      if (is.null(f)) NULL else f$ll
+    },
+    ordinal = function(b) {
+      Xp <- X[, -1, drop = FALSE]
+      off <- Xp[, j] * b
+      Xr <- Xp[, -j, drop = FALSE]
+      method <- if (link == "probit") "probit" else "logistic"
+      f <- tryCatch(suppressWarnings(if (ncol(Xr)) MASS::polr(y ~ Xr + offset(off), method = method) else
+        MASS::polr(y ~ offset(off), method = method)), error = function(e) NULL)
+      if (is.null(f)) NULL else as.numeric(stats::logLik(f))
+    })
 }
 
 # Prueba de Brant (1990) con los logits binarios acumulados.
@@ -197,14 +305,27 @@ brant_test <- function(X, y) {
   list(omnibus = omni, df = q * (K - 1), per = per, df_per = K - 1, names = colnames(X)[-1])
 }
 
-auc_hanley <- function(prob, y01) {
+auc_delong <- function(prob, y01) {
   pos <- prob[y01 == 1]; neg <- prob[y01 == 0]
   n1 <- length(pos); n0 <- length(neg)
   r <- rank(c(pos, neg))
   auc <- (sum(r[seq_len(n1)]) - n1 * (n1 + 1) / 2) / (n1 * n0)
-  q1 <- auc / (2 - auc); q2 <- 2 * auc^2 / (1 + auc)
-  se <- sqrt((auc * (1 - auc) + (n1 - 1) * (q1 - auc^2) + (n0 - 1) * (q2 - auc^2)) / (n1 * n0))
+  # Componentes estructurales (DeLong et al., 1988), con los rangos promedio.
+  v10 <- (r[seq_len(n1)] - rank(pos)) / n0
+  v01 <- 1 - (r[n1 + seq_len(n0)] - rank(neg)) / n1
+  se <- sqrt(stats::var(v10) / n1 + stats::var(v01) / n0)
   c(auc = auc, se = se)
+}
+
+# Prueba de le Cessie-van Houwelingen-Copas-Hosmer (suma de cuadrados de los
+# residuos sin ponderar; Hosmer et al., 1997), como rms::residuals.lrm(type = "gof").
+lecessie_test <- function(X, y01, prob) {
+  sse <- sum((y01 - prob)^2)
+  wt <- prob * (1 - prob)
+  z <- stats::lm.wfit(X, 1 - 2 * prob, wt)
+  sd <- sqrt(sum(z$residuals^2 * wt))
+  zz <- (sse - sum(wt)) / sd
+  c(sse = sse, z = zz, p = 2 * stats::pnorm(-abs(zz)))
 }
 
 # Ejecución --------------------------------------------------------------------------------------
@@ -305,24 +426,44 @@ run_logreg <- function(data, options, ctx) {
                                               "Some predicted probabilities are practically 0 or 1: possible separation; interpret coefficients with caution.")))
 
   # Coeficientes
+  profile <- !identical(options$ci_method, "wald")
   coef_table <- function(f, b) {
     se <- sqrt(diag(f$V))
+    X <- designs[[b]]$X
+    ci_of <- function(est, sej, idx, wald_only = FALSE) {
+      if (!profile || wald_only) return(cbind(est - zq * sej, est + zq * sej))
+      t(vapply(seq_along(est), function(i) tryCatch(
+        profile_ci(profile_llp(type, X, if (type == "ordinal") factor(y, ordered = TRUE) else y, idx[i], event, ref,
+                               options$link, f), est[i], sej[i], f$ll, level),
+        error = function(e) c(est[i] - zq * sej[i], est[i] + zq * sej[i])), c(0, 0)))
+    }
     if (type == "multinomial") {
       B <- f$B; p <- nrow(B)
       do.call(rbind, lapply(seq_len(ncol(B)), function(j) {
-        est <- B[, j]; sej <- se[(j - 1) * p + seq_len(p)]
+        est <- B[, j]; idx <- (j - 1) * p + seq_len(p); sej <- se[idx]
+        ci <- ci_of(est, sej, idx)
         data.frame(model = b, cat = c(colnames(B)[j], rep("", p - 1)), term = c(T("(Constante)", "(Intercept)"), rownames(B)[-1]),
-                   B = est, se = sej, z = est / sej, p = 2 * stats::pnorm(-abs(est / sej)), stringsAsFactors = FALSE)
+                   B = est, se = sej, z = est / sej, p = 2 * stats::pnorm(-abs(est / sej)), low = ci[, 1], high = ci[, 2],
+                   stringsAsFactors = FALSE)
       }))
     } else if (type == "ordinal") {
       k <- f$nslope
       lab <- c(names(f$B)[seq_len(k)], paste0(T("Umbral ", "Threshold "), names(f$zeta)))
-      data.frame(model = b, cat = c(rep("", k), rep("", length(f$zeta))), term = lab, B = unname(f$B), se = unname(se),
-                 z = unname(f$B / se), p = 2 * stats::pnorm(-abs(unname(f$B / se))), threshold = c(rep(FALSE, k), rep(TRUE, length(f$zeta))),
-                 stringsAsFactors = FALSE)
+      est <- unname(f$B); sej <- unname(se)
+      ci <- rbind(if (k) ci_of(est[seq_len(k)], sej[seq_len(k)], seq_len(k)),
+                  if (profile) t(vapply(seq_along(f$zeta), function(j) {
+                    e <- est[k + j]; sj <- sej[k + j]
+                    tryCatch(profile_ci(ordinal_threshold_llp(X, factor(y, ordered = TRUE), j, options$link, f), e, sj, f$ll, level),
+                             error = function(err) c(e - zq * sj, e + zq * sj))
+                  }, c(0, 0))) else ci_of(est[-seq_len(k)], sej[-seq_len(k)], NULL, wald_only = TRUE))
+      data.frame(model = b, cat = c(rep("", k), rep("", length(f$zeta))), term = lab, B = est, se = sej,
+                 z = est / sej, p = 2 * stats::pnorm(-abs(est / sej)), low = ci[, 1], high = ci[, 2],
+                 threshold = c(rep(FALSE, k), rep(TRUE, length(f$zeta))), stringsAsFactors = FALSE)
     } else {
-      data.frame(model = b, cat = "", term = c(T("(Constante)", "(Intercept)"), names(f$B)[-1]), B = unname(f$B), se = unname(se),
-                 z = unname(f$B / se), p = 2 * stats::pnorm(-abs(unname(f$B / se))), stringsAsFactors = FALSE)
+      est <- unname(f$B); sej <- unname(se)
+      ci <- ci_of(est, sej, seq_along(est))
+      data.frame(model = b, cat = "", term = c(T("(Constante)", "(Intercept)"), names(f$B)[-1]), B = est, se = sej,
+                 z = est / sej, p = 2 * stats::pnorm(-abs(est / sej)), low = ci[, 1], high = ci[, 2], stringsAsFactors = FALSE)
     }
   }
   show_blocks <- if (isTRUE(options$all_models)) seq_len(nb) else nb
@@ -330,9 +471,9 @@ run_logreg <- function(data, options, ctx) {
   if (is.null(ct$threshold)) ct$threshold <- FALSE
   is_const <- ct$term %in% c("(Constante)", "(Intercept)") | ct$threshold
   ct$or_txt <- lapply(seq_len(nrow(ct)), function(i) if (is_const[i] || (type == "ordinal" && options$link == "probit")) NA else
-    format_est_ci(exp(ct$B[i]), if (isTRUE(options$es_ci)) exp(ct$B[i] - zq * ct$se[i]) else NA,
-                  if (isTRUE(options$es_ci)) exp(ct$B[i] + zq * ct$se[i]) else NA, s$decimals, lang))
-  ct$ci <- Map(c, ct$B - zq * ct$se, ct$B + zq * ct$se)
+    format_est_ci(exp(ct$B[i]), if (isTRUE(options$es_ci)) exp(ct$low[i]) else NA,
+                  if (isTRUE(options$es_ci)) exp(ct$high[i]) else NA, s$decimals, lang))
+  ct$ci <- Map(c, ct$low, ct$high)
   attr(ct, "values") <- ct
   shown <- ct
   shown$model[c(FALSE, shown$model[-1] == shown$model[-nrow(shown)])] <- NA
@@ -343,7 +484,8 @@ run_logreg <- function(data, options, ctx) {
             if (isTRUE(options$or) && !(type == "ordinal" && options$link == "probit"))
               list(res_col("or_txt", if (isTRUE(options$es_ci)) paste0("OR [", ci_title, "]") else "OR", "number")))
   items[[length(items) + 1]] <- result_table(shown, cols, title = T("Coeficientes", "Coefficients"),
-    notes = c(T("*z* de Wald; IC de Wald.", "Wald *z*; Wald CIs."),
+    notes = c(if (profile) T("*z* de Wald; IC por verosimilitud perfilada.", "Wald *z*; profile likelihood CIs.") else
+                T("*z* de Wald; IC de Wald.", "Wald *z*; Wald CIs."),
               if (type == "multinomial") T(sprintf("Cada bloque de filas compara esa categor\u00eda de %s con %s.", dv, ref),
                                            sprintf("Each block of rows compares that category of %s with %s.", dv, ref)),
               if (type == "ordinal") T("Modelo logit(*P*(*Y* \u2264 *j*)) = umbral~*j*~ \u2212 *XB*: un *B* positivo indica categor\u00edas m\u00e1s altas.",
@@ -382,13 +524,13 @@ run_logreg <- function(data, options, ctx) {
     cols <- c(list(res_col("obs", T("Observada", "Observed"), "text")),
               lapply(seq_along(lev), function(j) res_col(paste0("c", j), paste0(T("Pron.: ", "Pred.: "), lev[j]), "integer")),
               list(res_col("pct", T("% correcto", "% correct"), "percent")))
-    roc <- if (type == "binary") auc_hanley(final$prob, as.numeric(y == event))
+    roc <- if (type == "binary") auc_delong(final$prob, as.numeric(y == event))
     attr(tab, "values") <- list(table = tb, auc = roc)
     items[[length(items) + 1]] <- result_table(tab, cols, title = T("Tabla de clasificaci\u00f3n", "Classification table"),
-      notes = c(if (type == "binary") T(sprintf("Punto de corte: %s. AUC = %s, %s %s.", fnum(options$cutoff), fnum(roc[["auc"]], 3), ci_title,
-                                                format_ci(roc[["auc"]] - zq * roc[["se"]], min(1, roc[["auc"]] + zq * roc[["se"]]), 3, lang)),
-                                        sprintf("Cut-off: %s. AUC = %s, %s %s.", fnum(options$cutoff), fnum(roc[["auc"]], 3), ci_title,
-                                                format_ci(roc[["auc"]] - zq * roc[["se"]], min(1, roc[["auc"]] + zq * roc[["se"]]), 3, lang)))
+      notes = c(if (type == "binary") T(sprintf("Punto de corte: %s. AUC = %s, %s %s (DeLong).", fnum(options$cutoff), fnum(roc[["auc"]], 3), ci_title,
+                                                format_ci(max(0, roc[["auc"]] - zq * roc[["se"]]), min(1, roc[["auc"]] + zq * roc[["se"]]), 3, lang)),
+                                        sprintf("Cut-off: %s. AUC = %s, %s %s (DeLong).", fnum(options$cutoff), fnum(roc[["auc"]], 3), ci_title,
+                                                format_ci(max(0, roc[["auc"]] - zq * roc[["se"]]), min(1, roc[["auc"]] + zq * roc[["se"]]), 3, lang)))
                 else T("Categor\u00eda pronosticada: la de mayor probabilidad.", "Predicted category: the most probable one.")))
   }
 
@@ -403,6 +545,11 @@ run_logreg <- function(data, options, ctx) {
     arows[[length(arows) + 1]] <- assumption_row(T("Ajuste (\u03c7\u00b2 de Hosmer-Lemeshow)", "Fit (Hosmer-Lemeshow \u03c7\u00b2)"),
       T("Modelo", "Model"), hl, stats::pchisq(hl, dfh, lower.tail = FALSE), df = format_number(dfh, 0, lang))
   }
+  if (isTRUE(options$lecessie) && type == "binary") {
+    lc <- lecessie_test(designs[[nb]]$X, as.numeric(y == event), final$prob)
+    arows[[length(arows) + 1]] <- assumption_row(T("Ajuste (*z* de le Cessie-van Houwelingen)", "Fit (le Cessie-van Houwelingen *z*)"),
+      T("Modelo", "Model"), lc[["z"]], lc[["p"]])
+  }
   if (isTRUE(options$brant) && type == "ordinal") {
     br <- tryCatch(brant_test(designs[[nb]]$X, factor(y, ordered = TRUE)), error = function(e) NULL)
     if (!is.null(br)) {
@@ -415,6 +562,8 @@ run_logreg <- function(data, options, ctx) {
   }
   if (length(arows)) items[[length(items) + 1]] <- assumption_table(arows, lang,
     notes = c(if (type == "binary" && isTRUE(options$hosmer)) T("Hosmer-Lemeshow con deciles de probabilidad pronosticada.", "Hosmer-Lemeshow with deciles of predicted probability."),
+              if (type == "binary" && isTRUE(options$lecessie)) T("le Cessie-van Houwelingen: suma de cuadrados de los residuos sin agrupar (Hosmer et al., 1997).",
+                                                                  "le Cessie-van Houwelingen: unweighted sum of squared residuals (Hosmer et al., 1997)."),
               if (type == "ordinal" && isTRUE(options$brant)) T("Brant: compara las pendientes de los logits binarios acumulados.", "Brant: compares the slopes of the cumulative binary logits.")))
   if (isTRUE(options$collinearity) && ncol(designs[[nb]]$X) > 2) {
     Xp <- designs[[nb]]$X[, -1, drop = FALSE]
@@ -441,7 +590,7 @@ run_logreg <- function(data, options, ctx) {
     th <- sort(unique(c(-Inf, final$prob, Inf)), decreasing = TRUE)
     roc <- data.frame(fpr = vapply(th, function(t) mean(final$prob[yy == 0] >= t), 0),
                       tpr = vapply(th, function(t) mean(final$prob[yy == 1] >= t), 0))
-    au <- auc_hanley(final$prob, yy)
+    au <- auc_delong(final$prob, yy)
     p <- ggplot2::ggplot(roc, ggplot2::aes(x = .data$fpr, y = .data$tpr)) +
       ggplot2::geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = "#9aa1aa") +
       ggplot2::geom_step(direction = "vh", linewidth = .7) +

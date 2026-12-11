@@ -12,7 +12,8 @@
 # - Ítem-resto: correlación del ítem con la suma del resto de ítems de su
 #   (sub)escala.
 # - Índice D (Kelley, 1939): media (proporción de aciertos) del 27 % de los
-#   casos con puntuación más alta menos la del 27 % con puntuación más baja;
+#   casos con puntuación más alta menos la del 27 % con puntuación más baja
+#   (empates en el límite con peso fraccional, sin depender del orden);
 #   en los politómicos, dividida por la amplitud de la escala de respuesta.
 # - Distractores: proporción que elige cada opción en el total y en los
 #   grupos extremos, y correlación de elegirla con la puntuación en el resto.
@@ -66,7 +67,9 @@ analysis_items <- function() {
           opt_checkbox("alpha", L("\u03b1 de Cronbach", "Cronbach's \u03b1"), TRUE),
           opt_checkbox("alpha_ci", L("IC de \u03b1 (Feldt)", "CI for \u03b1 (Feldt)"), TRUE),
           opt_checkbox("omega", L("\u03c9 de McDonald", "McDonald's \u03c9"), TRUE),
-          opt_checkbox("alpha_ord", L("\u03b1 ordinal", "Ordinal \u03b1"), FALSE),
+          opt_checkbox("alpha_ord", L("\u03b1 ordinal", "Ordinal \u03b1"), FALSE,
+                       help = L("Fiabilidad de las variables latentes supuestas tras los \u00edtems, no de la puntuaci\u00f3n observada (Chalmers, 2018).",
+                                "Reliability of the latent variables assumed behind the items, not of the observed score (Chalmers, 2018).")),
           opt_checkbox("kr20", L("KR-20 (\u00edtems dicot\u00f3micos)", "KR-20 (dichotomous items)"), FALSE),
           opt_checkbox("lambda2", L("\u03bb~2~ de Guttman", "Guttman's \u03bb~2~"), FALSE),
           opt_checkbox("lambda6", L("\u03bb~6~ de Guttman", "Guttman's \u03bb~6~"), FALSE),
@@ -224,7 +227,7 @@ run_items <- function(data, options, ctx) {
     rows <- which(memb$sub == si)
     pos <- match(memb$item[rows], sub$items)
     st$rest[rows] <- item_rest(Xs)[pos]
-    st$d[rows] <- ((colMeans(Xs[eg$high, , drop = FALSE]) - colMeans(Xs[eg$low, , drop = FALSE])) / diff(rng))[pos]
+    st$d[rows] <- ((group_mean(Xs, eg$high) - group_mean(Xs, eg$low)) / diff(rng))[pos]
     st$adrop[rows] <- alpha_drop(stats::cov(Xs))[pos]
     if (isTRUE(options$omega_drop)) st$odrop[rows] <- cached("omega_drop", Xs, omega_drop(Xs))[pos]
   }
@@ -282,10 +285,12 @@ run_items <- function(data, options, ctx) {
       if (isTRUE(options$d_index))
         T(paste0("*D*: diferencia entre ", if (dich) "las proporciones de acierto" else "las medias",
                  " del 27 % de los casos con puntuaci\u00f3n m\u00e1s alta y m\u00e1s baja", if (sc$multi) " en su subescala" else "",
-                 if (!dich) sprintf(", dividida por la amplitud de la escala de respuesta (%s\u2013%s)", fnum(rng[1], 0), fnum(rng[2], 0)), "."),
+                 if (!dich) sprintf(", dividida por la amplitud de la escala de respuesta (%s\u2013%s)", fnum(rng[1], 0), fnum(rng[2], 0)),
+                 ". Los casos empatados en el l\u00edmite del 27 % entran con el mismo peso fraccional."),
           paste0("*D*: difference between the ", if (dich) "proportions correct" else "means",
                  " of the 27% of cases with the highest and lowest scores", if (sc$multi) " on its subscale" else "",
-                 if (!dich) sprintf(", divided by the range of the response scale (%s\u2013%s)", fnum(rng[1], 0), fnum(rng[2], 0)), ".")),
+                 if (!dich) sprintf(", divided by the range of the response scale (%s\u2013%s)", fnum(rng[1], 0), fnum(rng[2], 0)),
+                 ". Cases tied at the 27% limit enter with the same fractional weight.")),
       if (length(zero_var)) T(paste0("Sin variabilidad (todas las respuestas iguales): ", paste(zero_var, collapse = ", "), "."),
                               paste0("No variability (all responses equal): ", paste(zero_var, collapse = ", "), "."))
     ))
@@ -307,7 +312,7 @@ run_items <- function(data, options, ctx) {
         rows[[length(rows) + 1]] <- data.frame(
           item = if (o == 1) item_label(v, sc) else "", option = if (is.na(opts[o])) T("Omisi\u00f3n", "Omitted") else opts[o],
           key = if (!is.na(opts[o]) && toupper(opts[o]) == toupper(key[j])) "\u2713" else "",
-          prop = mean(ch), high = mean(ch[eg$high]), low = mean(ch[eg$low]),
+          prop = mean(ch), high = group_mean(ch, eg$high), low = group_mean(ch, eg$low),
           r = if (stats::sd(ch) > 0 && stats::sd(rest) > 0) stats::cor(as.numeric(ch), rest) else NA_real_,
           stringsAsFactors = FALSE)
       }
@@ -410,7 +415,12 @@ run_items <- function(data, options, ctx) {
       if (sc$multi && isTRUE(options$alpha) && !length(sc$shared)) T("\u03b1 estratificado: combina el \u03b1 de cada subescala.", "Stratified \u03b1: combines the \u03b1 of each subscale."),
       if (sc$multi && isTRUE(options$alpha) && length(sc$shared))
         T("El \u03b1 estratificado no se calcula: supone subescalas sin \u00edtems comunes.", "Stratified \u03b1 is not computed: it assumes subscales without common items."),
-      if (isTRUE(options$alpha_ord)) T("\u03b1 ordinal: con la matriz de correlaciones polic\u00f3ricas.", "Ordinal \u03b1: with the polychoric correlation matrix."),
+      if (isTRUE(options$alpha_ord)) T(paste("\u03b1 ordinal: con la matriz de correlaciones polic\u00f3ricas. Se refiere a las variables latentes continuas",
+                                            "supuestas tras los \u00edtems, no a la puntuaci\u00f3n observada (la suma de los \u00edtems), cuya fiabilidad",
+                                            "suele ser menor (Chalmers, 2018)."),
+                                      paste("Ordinal \u03b1: with the polychoric correlation matrix. It refers to the continuous latent variables assumed",
+                                            "behind the items, not to the observed score (the sum of the items), whose reliability is usually lower",
+                                            "(Chalmers, 2018).")),
       if (ord_fail) T("No se pudieron estimar las correlaciones polic\u00f3ricas en alguna escala.", "Polychoric correlations could not be estimated for some scale."),
       if (isTRUE(options$kr20) && !all01) T("KR-20 solo se calcula con \u00edtems dicot\u00f3micos (0/1).", "KR-20 is only computed with dichotomous (0/1) items."),
       if (show_kr20) T("Con \u00edtems dicot\u00f3micos, KR-20 coincide con \u03b1.", "With dichotomous items, KR-20 equals \u03b1."),

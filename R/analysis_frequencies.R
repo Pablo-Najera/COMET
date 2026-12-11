@@ -70,7 +70,7 @@ exact_multinomial <- function(x, p, max_outcomes = 2e5, sims = 20000) {
     set.seed(20261130)
     sim <- stats::rmultinom(sims, n, p)
     lp <- lfactorial(n) - colSums(lfactorial(sim)) + colSums(sim * log(p))
-    list(p = mean(exp(lp) <= p_obs * (1 + 1e-7)), method = "montecarlo", sims = sims)
+    list(p = (sum(exp(lp) <= p_obs * (1 + 1e-7)) + 1) / (sims + 1), method = "montecarlo", sims = sims)
   }
 }
 
@@ -99,7 +99,11 @@ analysis_binomial <- function() {
                                "The proportion of each category is tested against the rest."))),
       opt_section("initial",
         opt_choice("ci_method", L("Intervalo de confianza", "Confidence interval"),
-                   list(clopper = L("Clopper-Pearson (exacto)", "Clopper-Pearson (exact)"), wilson = "Wilson")),
+                   list(wilson = "Wilson", clopper = L("Clopper-Pearson (exacto, conservador)", "Clopper-Pearson (exact, conservative)")),
+                   help = L(paste("Wilson tiene una cobertura media m\u00e1s cercana al nivel nominal (Brown et al., 2001);",
+                                  "Clopper-Pearson garantiza al menos esa cobertura, pero es m\u00e1s ancho."),
+                            paste("Wilson's average coverage is closer to the nominal level (Brown et al., 2001);",
+                                  "Clopper-Pearson guarantees at least that coverage, but is wider."))),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
         opt_report()),
       opt_section("hypothesis",
@@ -178,7 +182,7 @@ run_binomial <- function(data, options, ctx) {
     df$lab <- paste(df$variable, df$level, sep = ": ")
     df$lab <- factor(df$lab, levels = rev(df$lab))
     p <- ggplot2::ggplot(df, ggplot2::aes(y = .data$lab, x = .data$prop)) +
-      ggplot2::geom_vline(xintercept = p0, linetype = "dashed", colour = "#b37a00") +
+      ggplot2::geom_vline(xintercept = p0, linetype = "dashed", colour = style_accent()) +
       ggplot2::geom_errorbarh(ggplot2::aes(xmin = .data$low, xmax = .data$high), height = .15) +
       ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .8) +
       ggplot2::scale_x_continuous(limits = c(0, 1), labels = axis_labels(lang)) +

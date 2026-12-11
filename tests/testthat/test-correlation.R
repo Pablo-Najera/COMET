@@ -6,7 +6,7 @@ test_that("Pearson, Spearman y Kendall coinciden con cor.test", {
   ds <- example_dataset()
   d <- analysis_data(ds)
   r <- run_analysis("correlation", ds, list(vars = c("edad", "ansiedad_pre", "ansiedad_post"), spearman = TRUE,
-                                            kendall = TRUE, apa_report = TRUE))
+                                            kendall = TRUE, apa_report = TRUE, p_adjust = "none"))
   ok <- !is.na(d$ansiedad_pre) & !is.na(d$ansiedad_post)
   vals <- attr(tab_of(r, "Correlaciones de Pearson")$data, "values")
   ct <- cor.test(d$ansiedad_pre, d$ansiedad_post)
@@ -17,11 +17,16 @@ test_that("Pearson, Spearman y Kendall coinciden con cor.test", {
   sp <- attr(tab_of(r, "Correlaciones de Spearman")$data, "values")
   cs <- suppressWarnings(cor.test(d$edad, d$ansiedad_pre, method = "spearman"))
   expect_equal(sp[[1]][["r"]], unname(cs$estimate))
-  expect_equal(sp[[1]][["p"]], cs$p.value)
+  # Spearman y Kendall: p de permutaci\u00f3n (Monte Carlo) y, aparte, el asint\u00f3tico de cor.test.
+  ok2 <- !is.na(d$edad) & !is.na(d$ansiedad_pre)
+  expect_equal(sp[[1]][["p_asym"]], suppressWarnings(cor.test(d$edad, d$ansiedad_pre, method = "spearman", exact = FALSE))$p.value)
+  expect_equal(sp[[1]][["p"]], rank_cor_perm(d$edad[ok2], d$ansiedad_pre[ok2], "spearman", "two.sided", perm_control(list()), sp[[1]][["r"]])$p)
+  expect_lt(abs(sp[[1]][["p"]] - cs$p.value), .03)
   kd <- attr(tab_of(r, "Correlaciones de Kendall (\u03c4~b~)")$data, "values")
   ck <- suppressWarnings(cor.test(d$edad, d$ansiedad_pre, method = "kendall"))
   expect_equal(kd[[1]][["r"]], unname(ck$estimate))
-  expect_equal(kd[[1]][["p"]], ck$p.value)
+  expect_equal(kd[[1]][["p_asym"]], suppressWarnings(cor.test(d$edad, d$ansiedad_pre, method = "kendall", exact = FALSE))$p.value)
+  expect_lt(abs(kd[[1]][["p"]] - ck$p.value), .03)
   expect_equal(report_item(r)$type, "report")
 })
 
@@ -56,7 +61,7 @@ test_that("polic\u00f3ricas como psych y Mardia como psych::mardia", {
 test_that("matriz, unilateral, gr\u00e1ficos y HTML", {
   ds <- example_dataset()
   r <- run_analysis("correlation", ds, list(vars = c("edad", "ansiedad_pre", "ans1"), alternative = "greater",
-                                            show_n = TRUE, r2 = TRUE, flag = TRUE, plot_scatter = TRUE, plot_heatmap = TRUE),
+                                            show_n = TRUE, r2 = TRUE, flag = TRUE, plot_scatter = TRUE, plot_heatmap = TRUE, p_adjust = "none"),
                     lang = "en")
   tab <- tab_of(r, "Pearson correlations")
   expect_equal(nrow(tab$data), 1 + 2 * 5)   # la primera variable, solo con su fila de r

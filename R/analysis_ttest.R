@@ -15,7 +15,7 @@
 #   las varianzas; relacionadas: DT de las diferencias, d_z, o media de las DT,
 #   d_av). IC por la distribución t no centrada, como effectsize::cohens_d.
 # - g de Hedges: d por la corrección exacta J(gl) = Γ(gl/2) / (√(gl/2) Γ((gl-1)/2)).
-# - d_av: IC bootstrap percentil (2000 réplicas, semilla fija).
+# - d_av: IC bootstrap BCa (5000 réplicas, semilla fija; Efron, 1987).
 # - Correlación biserial de rangos: (U1 - U2) / máximo, con IC por la
 #   transformación de Fisher (Kerby, 2014), como effectsize::rank_biserial.
 
@@ -72,8 +72,7 @@ ttest_options <- function(design) {
                   less = L("Primera medida < segunda", "First measure < second")))
   nonparametric <- switch(design,
     one = list(opt_checkbox("wilcoxon", L("Wilcoxon de rangos con signo", "Wilcoxon signed-rank"), FALSE)),
-    ind = list(opt_checkbox("welch", L("t de Welch", "Welch's t"), FALSE),
-               opt_checkbox("mann_whitney", L("U de Mann-Whitney", "Mann-Whitney U"), FALSE)),
+    ind = list(opt_checkbox("mann_whitney", L("U de Mann-Whitney", "Mann-Whitney U"), FALSE)),
     paired = list(opt_checkbox("wilcoxon", L("Wilcoxon de rangos con signo", "Wilcoxon signed-rank"), FALSE),
                   opt_checkbox("sign", L("Prueba de los signos", "Sign test"), FALSE)))
   checks <- list(opt_checkbox("shapiro", if (design == "paired")
@@ -82,7 +81,7 @@ ttest_options <- function(design) {
   if (design == "ind") checks <- c(checks, list(
     opt_checkbox("levene", L("Homogeneidad de varianzas (Levene)", "Equality of variances (Levene)"), TRUE),
     opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test centre"),
-               list(mean = L("Media", "Mean"), median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)")))))
+               list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean")))))
   effect <- list(
     opt_checkbox("es_d", L("*d* de Cohen", "Cohen's *d*"), TRUE),
     opt_checkbox("es_g", L("*g* de Hedges", "Hedges' *g*"), FALSE),
@@ -118,8 +117,18 @@ ttest_options <- function(design) {
     opt_section("assumptions",
       do.call(opt_group, c(list(L("Comprobaci\u00f3n", "Checks")), checks)),
       do.call(opt_group, c(list(L("Pruebas", "Tests")),
-        list(opt_checkbox("student", L("t de Student", "Student's t"), TRUE)), nonparametric))),
+        if (design == "ind") list(opt_checkbox("welch", L("t de Welch", "Welch's t"), TRUE)),
+        list(opt_checkbox("student", L("t de Student", "Student's t"), TRUE)), nonparametric,
+        list(asymptotic_option())))),
     do.call(opt_section, c(list("effect"), effect)),
+    do.call(opt_section, c(list("advanced"), permutation_options(),
+      if (design != "ind") list(opt_choice("zero_method", L("Diferencias nulas en Wilcoxon", "Zero differences in Wilcoxon"),
+        list(wilcoxon = L("Se eliminan (Wilcoxon, como R y SPSS)", "Removed (Wilcoxon, as R and SPSS)"),
+             pratt = L("Se ordenan con las dem\u00e1s (Pratt)", "Ranked with the others (Pratt)")),
+        help = L(paste("Con Pratt (1959), las diferencias nulas cuentan al ordenar los valores absolutos, pero no en la suma;",
+                       "aprovecha la informaci\u00f3n de los empates en el valor de prueba."),
+                 paste("With Pratt (1959), zero differences count when ranking the absolute values, but not in the sum;",
+                       "it uses the information of ties at the test value.")))))),
     do.call(opt_section, c(list("plots"), plots))
   )
 }
@@ -130,9 +139,15 @@ ttest_conditions <- function(design) {
   any_nonpar <- function(v) any(vapply(nonpar, function(o) isTRUE(v[[o]]), TRUE))
   c(list(
       es_rb = any_nonpar,
+      p_asymptotic = function(v) any(vapply(intersect(nonpar, c("wilcoxon", "mann_whitney")), function(o) isTRUE(v[[o]]), TRUE)),
+      p_method = function(v) isTRUE(v$wilcoxon) || isTRUE(v$mann_whitney),
+      perm_n = function(v) isTRUE(v$wilcoxon) || isTRUE(v$mann_whitney),
+      perm_seed = function(v) isTRUE(v$wilcoxon) || isTRUE(v$mann_whitney),
+      mc_ci_level = function(v) isTRUE(v$wilcoxon) || isTRUE(v$mann_whitney),
       es_ci = function(v) isTRUE(v$es_d) || isTRUE(v$es_g) || (isTRUE(v$es_rb) && any_nonpar(v)),
       plot_y0 = function(v) isTRUE(v$plot_means)),
     if (design == "ind") list(levene_center = function(v) isTRUE(v$levene)),
+    if (design != "ind") list(zero_method = function(v) isTRUE(v$wilcoxon)),
     if (design == "paired") list(es_standardizer = function(v) isTRUE(v$es_d) || isTRUE(v$es_g),
                                  plot_lines = function(v) isTRUE(v$plot_means)))
 }
@@ -189,22 +204,31 @@ cohen_d <- function(diff, s, se, df, hn, level, alternative, hedges = FALSE) {
   c(value = d * j, low = ci[1] * j, high = ci[2] * j)
 }
 
-# d_av (diferencia media / media de las DT) con IC bootstrap percentil.
-d_av <- function(x, y, level, alternative, hedges = FALSE, reps = 2000) {
+# d_av (diferencia media / media de las DT) con IC bootstrap BCa.
+d_av <- function(x, y, level, alternative, hedges = FALSE, reps = 5000) {
   est <- function(i) mean(x[i] - y[i]) / ((stats::sd(x[i]) + stats::sd(y[i])) / 2)
   n <- length(x)
   j <- if (hedges) hedges_j(n - 1) else 1
-  # Semilla fija sin alterar el estado aleatorio de la sesión.
-  old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
-  on.exit(if (is.null(old)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", old, envir = globalenv()))
-  set.seed(20261128)
-  boot <- replicate(reps, est(sample.int(n, n, replace = TRUE)))
+  theta <- est(seq_len(n))
+  boot <- with_seed(20261128, replicate(reps, est(sample.int(n, n, replace = TRUE))))
   lv <- ci_adjust(level, alternative)
-  ci <- unname(stats::quantile(boot, c((1 - lv) / 2, (1 + lv) / 2), na.rm = TRUE))
+  ci <- bca_ci(theta, boot, vapply(seq_len(n), function(i) est(seq_len(n)[-i]), 0), lv)
   ci <- limit_ci(ci, alternative)
-  c(value = est(seq_len(n)) * j, low = ci[1] * j, high = ci[2] * j)
+  c(value = theta * j, low = ci[1] * j, high = ci[2] * j)
 }
 
+# IC bootstrap BCa (Efron, 1987): corrección del sesgo (z0) y aceleración (a,
+# por jackknife), como boot::boot.ci(type = "bca").
+bca_ci <- function(theta, boot, jack, level) {
+  boot <- boot[is.finite(boot)]
+  z0 <- stats::qnorm(mean(boot < theta) + mean(boot == theta) / 2)
+  dj <- mean(jack) - jack
+  a <- sum(dj^3) / (6 * sum(dj^2)^1.5)
+  if (!is.finite(a)) a <- 0
+  za <- stats::qnorm(c((1 - level) / 2, (1 + level) / 2))
+  adj <- stats::pnorm(z0 + (z0 + za) / (1 - a * (z0 + za)))
+  unname(stats::quantile(boot, adj, type = 6, names = FALSE))
+}
 # Correlación biserial de rangos (una muestra o relacionadas: d son las
 # diferencias respecto al valor de prueba; independientes: x e y).
 rank_biserial <- function(level, alternative, d = NULL, x = NULL, y = NULL) {
@@ -315,7 +339,7 @@ run_ttest <- function(data, options, ctx, design) {
   if (!length(comps)) return(results(error_message(paste(pre_notes, collapse = " "))))
 
   items <- list()
-  tests <- c(student = isTRUE(options$student), welch = isTRUE(options$welch),
+  tests <- c(welch = isTRUE(options$welch), student = isTRUE(options$student),
              mann_whitney = isTRUE(options$mann_whitney), wilcoxon = isTRUE(options$wilcoxon),
              sign = isTRUE(options$sign))
   tests <- names(tests)[tests]
@@ -325,13 +349,14 @@ run_ttest <- function(data, options, ctx, design) {
     wilcoxon = T("*W* de Wilcoxon", "Wilcoxon *W*"), sign = T("Signos", "Sign test"))
 
   # Pruebas -------------------------------------------------------------------
-  rows <- list(); es_rows <- list(); report <- character(0); ties <- FALSE
+  rows <- list(); es_rows <- list(); report <- character(0); mc_rows <- character(0)
+  pc <- perm_control(options); methods_used <- character(0); fallback <- FALSE
   for (cp in comps) {
     x <- cp$x; y <- cp$y
     diffs <- if (design == "paired") x - y else NULL
     sentences <- character(0)
     for (t in tests) {
-      r <- list(tid = t, variable = cp$label, test = test_name(t), stat = NA_real_, df = NA_real_, p = NA_real_,
+      r <- list(tid = t, variable = cp$label, test = test_name(t), stat = NA_real_, df = NA_real_, p = NA_real_, p_asym = NA_real_,
                 md = NA_real_, se = NA_real_, md_low = NA_real_, md_high = NA_real_)
       es <- list()
       if (t %in% c("student", "welch")) {
@@ -364,12 +389,19 @@ run_ttest <- function(data, options, ctx, design) {
           es[[length(es) + 1]] <- list(measure = if (h) gname else dname, value = v)
         }
       } else if (t %in% c("wilcoxon", "mann_whitney")) {
-        wt <- suppressWarnings(switch(design,
-          one = stats::wilcox.test(x, mu = mu, alternative = alt),
-          ind = stats::wilcox.test(x, y, alternative = alt),
-          paired = stats::wilcox.test(x, y, paired = TRUE, alternative = alt)))
-        if (!grepl("exact", wt$method)) ties <- TRUE
-        r[c("stat", "p")] <- list(unname(wt$statistic), wt$p.value)
+        wt <- switch(design,
+          one = signrank_test(x - mu, alt, pc),
+          ind = ranksum_test(x, y, alt, pc),
+          paired = signrank_test(diffs, alt, pc))
+        methods_used <- c(methods_used, wt$method)
+        fallback <- fallback || isTRUE(wt$fallback)
+        if (wt$method == "montecarlo") {
+          lvt <- format_number(pc$ci * 100, if ((pc$ci * 100) %% 1 == 0) 0 else 1, lang)
+          mc_rows <- c(mc_rows, T(
+            sprintf("%s (%s): *p* por Monte Carlo, IC %s %% %s.", test_name(t), cp$label, lvt, format_ci(wt$p_ci[1], wt$p_ci[2], 3, lang)),
+            sprintf("%s (%s): Monte Carlo *p*, %s%% CI %s.", test_name(t), cp$label, lvt, format_ci(wt$p_ci[1], wt$p_ci[2], 3, lang))))
+        }
+        r[c("stat", "p", "p_asym")] <- list(wt$stat, wt$p, wt$p_asym)
         if (isTRUE(options$es_rb)) {
           v <- if (design == "ind") rank_biserial(level, alt, x = x, y = y) else
             rank_biserial(level, alt, d = if (design == "one") x - mu else diffs)
@@ -402,9 +434,13 @@ run_ttest <- function(data, options, ctx, design) {
   if (alt != "two.sided" && isTRUE(options$mean_diff)) test_notes <- c(test_notes, T(
     "Los IC son unilaterales, de acuerdo con la hip\u00f3tesis alternativa.",
     "Confidence intervals are one-sided, following the alternative hypothesis."))
-  if (ties) test_notes <- c(test_notes, T(
-    "Con empates o *n* \u2265 50, el valor *p* de las pruebas de rangos se obtiene por aproximaci\u00f3n normal con correcci\u00f3n por continuidad.",
-    "With ties or *n* \u2265 50, *p* values of rank tests use the normal approximation with continuity correction."))
+  rank_tests <- any(tests %in% c("wilcoxon", "mann_whitney"))
+  show_asym <- rank_tests && isTRUE(options$p_asymptotic)
+  if (rank_tests) test_notes <- c(test_notes, exact_note(T, pc, unique(methods_used), asym = show_asym, fallback = fallback,
+    asym_text = if (identical(pc$zero, "pratt")) T("*p* asint\u00f3tico: aproximaci\u00f3n normal con correcci\u00f3n por continuidad.",
+                                                    "Asymptotic *p*: normal approximation with continuity correction.")), mc_rows,
+    if ("wilcoxon" %in% tests && identical(pc$zero, "pratt")) T("Wilcoxon: diferencias nulas tratadas con el m\u00e9todo de Pratt (1959).",
+                                                               "Wilcoxon: zero differences handled with Pratt's (1959) method."))
   if ("sign" %in% tests) test_notes <- c(test_notes, T(
     "En la prueba de los signos, el estad\u00edstico es el n\u00famero de diferencias positivas (prueba binomial exacta).",
     "In the sign test, the statistic is the number of positive differences (exact binomial test)."))
@@ -447,6 +483,7 @@ run_ttest <- function(data, options, ctx, design) {
     stat_title <- T("Estad\u00edstico", "Statistic")
     cols <- list(res_col("variable", T("Variable", "Variable"), "text"), res_col("test", T("Prueba", "Test"), "text"),
                  res_col("stat", stat_title), res_col("df", T("*gl*", "*df*")), res_col("p", "*p*", "p"))
+    if (show_asym) cols <- c(cols, list(res_col("p_asym", T("*p* asint\u00f3tico", "Asymptotic *p*"), "p")))
     if (isTRUE(options$mean_diff) && any(tests %in% c("student", "welch"))) cols <- c(cols, list(
       res_col("md", T("Diferencia", "Difference")), res_col("se", T("*ET*", "*SE*")),
       res_col("md_ci", ci_title(), "ci")))
@@ -533,8 +570,8 @@ ttest_es_notes <- function(design, tests, options, alt, T) {
             if ("welch" %in% tests) T("Con *t* de Welch, *d* usa la ra\u00edz de la media de las varianzas.",
                                       "With Welch's *t*, *d* uses the square root of the mean of the variances.")),
     paired = if (identical(options$es_standardizer, "dav"))
-      T("*d*~av~ = diferencia de medias / media de las DT; IC bootstrap percentil (2000 r\u00e9plicas).",
-        "*d*~av~ = mean difference / mean of the SDs; percentile bootstrap CI (2000 resamples).") else
+      T("*d*~av~ = diferencia de medias / media de las DT; IC bootstrap BCa (5000 r\u00e9plicas).",
+        "*d*~av~ = mean difference / mean of the SDs; BCa bootstrap CI (5000 resamples).") else
       T("*d*~z~ = diferencia de medias / DT de las diferencias.", "*d*~z~ = mean difference / SD of the differences.")))
   if (par && isTRUE(options$es_g)) notes <- c(notes, T("*g* aplica a *d* la correcci\u00f3n exacta de Hedges.",
                                                      "*g* applies Hedges' exact correction to *d*."))
@@ -598,7 +635,7 @@ ttest_plots <- function(comps, design, options, level, mu, T) {
                                     colour = "#9aa1aa", alpha = .45, linewidth = .3) +
           ggplot2::geom_point(data = ind, ggplot2::aes(x = .data$x, y = .data$y), colour = "#9aa1aa", alpha = .45, size = .8)
       }
-      if (design == "one") p <- p + ggplot2::geom_hline(yintercept = mu, linetype = "dashed", colour = "#b37a00")
+      if (design == "one") p <- p + ggplot2::geom_hline(yintercept = mu, linetype = "dashed", colour = style_accent())
       if (design == "paired") p <- p + ggplot2::geom_line(ggplot2::aes(group = 1), linewidth = .5)
       p <- p + ggplot2::geom_errorbar(ggplot2::aes(ymin = .data$low, ymax = .data$high), width = .12, linewidth = .5) +
         ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .8) +
@@ -618,7 +655,7 @@ ttest_plots <- function(comps, design, options, level, mu, T) {
         ind = data.frame(v = c(cp$x, cp$y), g = factor(rep(cp$groups, c(length(cp$x), length(cp$y))), levels = cp$groups)),
         paired = data.frame(v = cp$x - cp$y, g = ""))
       p <- ggplot2::ggplot(df, ggplot2::aes(sample = .data$v)) +
-        ggplot2::stat_qq_line(colour = "#b37a00", linewidth = .7) +
+        ggplot2::stat_qq_line(colour = style_accent(), linewidth = .7) +
         ggplot2::stat_qq(shape = 21, fill = "white", colour = "black", size = 1.6) +
         ggplot2::labs(x = T("Cuantiles te\u00f3ricos (normal)", "Theoretical quantiles (normal)"),
                       y = T("Cuantiles observados", "Observed quantiles")) + theme_apa()

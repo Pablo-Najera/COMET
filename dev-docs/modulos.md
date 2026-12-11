@@ -225,6 +225,34 @@ Con la opción «Actualizar los resultados automáticamente» desactivada,
 muestra el botón «Actualizar». Los cálculos que pide el usuario (Actualizar,
 Calcular de nuevo, un análisis nuevo) se hacen siempre.
 
+## Estilo de los gráficos y Visualización
+
+- **Espacio de trabajo común:** los análisis y los gráficos de Visualización
+  van a la misma lista (`ids$analysis`); las pestañas Análisis y
+  Visualización solo cambian la cinta de botones (`ribbon_mode`, mensaje
+  `cm-work-mode`). Los gráficos de Visualización se redimensionan
+  arrastrando la esquina (`plot_resize`, que fija `viz_width` y `viz_height`).
+- **Ajustes generales:** se aplican al momento (sin botón «Aplicar»); solo
+  cuenta lo que cambia en cada control respecto a su valor anterior, para
+  que el panel recién dibujado no deshaga los ajustes recordados.
+
+- **Estilo global** (`R/plot_style.R`): letra, tamaño, tema, cuadrícula,
+  leyenda, paleta de los grupos, relleno de una sola serie y color de las
+  líneas de referencia. Se guarda en `settings$plot_style` (Opciones > Estilo
+  de los gráficos, con vista previa) y se recuerda en el navegador.
+  `run_analysis()` lo activa durante el cálculo: `theme_apa()` devuelve el
+  tema del estilo y las escalas discretas de color y relleno usan su paleta
+  (opciones `ggplot2.discrete.*`). En los gráficos de los análisis, usar
+  `theme_apa()`, `style_fill()` y `style_accent()` en lugar de colores fijos.
+- **Visualización** (`R/viz.R`, `R/viz_graphs.R`): cada gráfico es un
+  análisis del área `visual` dado de alta con `viz_entry()` en el catálogo
+  (mismo id, menú, orden y palabras clave). Su definición en `viz_defs()`
+  tiene `variables`, `plot` (opciones propias), `conditions` y `run`, que
+  devuelve figuras (`plot`, `x`, `y`, `legend`, `title`, `suffix`, `note`...).
+  `viz_finish()` añade lo común: secciones «Títulos y ejes» y «Estilo»
+  (cada elemento del estilo global se puede cambiar; «Estilo global» lo deja
+  como está) y el tamaño en centímetros.
+
 ## 7. Convenciones
 
 - Los textos que ve el usuario siempre en los dos idiomas: lista

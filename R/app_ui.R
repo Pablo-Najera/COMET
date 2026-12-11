@@ -9,18 +9,21 @@ app_ui <- function(lang = "es") {
                         `data-side` = side, `data-min` = min, `data-max` = max,
                         role = "separator", `aria-orientation` = "vertical")
   }
-  work_area <- function(area) {
+  # Análisis y Visualización comparten el espacio de trabajo (opciones y
+  # resultados); cada pestaña muestra su propia cinta de botones.
+  work_area <- function() {
     shiny::tabPanelBody(
-      if (area == "analysis") "analyses" else "visual",
+      "analyses",
       htmltools::tags$div(
-        class = "cm-view",
-        shiny::uiOutput(paste0("ribbon_", area), class = "cm-ribbon"),
+        class = "cm-view cm-mode-analysis", id = "cm-work-view",
+        shiny::uiOutput("ribbon_analysis", class = "cm-ribbon cm-ribbon-analysis"),
+        shiny::uiOutput("ribbon_visual", class = "cm-ribbon cm-ribbon-visual"),
         htmltools::tags$div(
           class = "cm-workspace",
-          htmltools::tags$aside(id = paste0("pane-options-", area), class = "cm-pane cm-options",
-                                shiny::uiOutput(paste0("options_", area))),
-          splitter(paste0("#pane-options-", area), paste0("options-", area), "before", 260, 760),
-          htmltools::tags$section(class = "cm-pane cm-results", shiny::uiOutput(paste0("results_", area)))
+          htmltools::tags$aside(id = "pane-options-analysis", class = "cm-pane cm-options",
+                                shiny::uiOutput("options_analysis")),
+          splitter("#pane-options-analysis", "options-analysis", "before", 260, 760),
+          htmltools::tags$section(class = "cm-pane cm-results", shiny::uiOutput("results_analysis"))
         )
       )
     )
@@ -79,8 +82,7 @@ app_ui <- function(lang = "es") {
             shiny::uiOutput("status_data", class = "cm-statusbar")
           )
         ),
-        work_area("analysis"),
-        work_area("visual")
+        work_area()
       ),
       # Panel lateral (a la derecha) con las opciones del programa y el manual.
       htmltools::tags$div(class = "offcanvas offcanvas-end cm-drawer", tabindex = "-1", id = "cm-drawer",

@@ -19,9 +19,12 @@ test_that("regresi\u00f3n: coeficientes, R\u00b2, F, AIC y BIC como lm", {
   expect_equal(f$F, unname(sm$fstatistic[1]))
   expect_equal(f$aic, AIC(fit))
   expect_equal(f$bic, BIC(fit))
-  # Beta como parameters::standardize_parameters(method = "basic").
+  # Beta como parameters::standardize_parameters(method = "basic") en las cuantitativas;
+  # en las ficticias (0/1), parcialmente tipificado: B / DT(y).
   sp <- parameters::standardize_parameters(fit, method = "basic")
-  expect_equal(ct$beta[-1], sp$Std_Coefficient[-1], tolerance = 1e-8)
+  dummy <- grepl("^grupo", names(coef(fit)))
+  expect_equal(ct$beta[-1][!dummy[-1]], sp$Std_Coefficient[-1][!dummy[-1]], tolerance = 1e-8)
+  expect_equal(ct$beta[dummy], unname(coef(fit)[dummy]) / sd(dd$ansiedad_post), tolerance = 1e-10)
 })
 
 test_that("bloques: cambio en R\u00b2 como anova(m1, m2); parcial, semiparcial, VIF y HC3", {

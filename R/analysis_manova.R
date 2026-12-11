@@ -74,7 +74,7 @@ analysis_manova <- function() {
           opt_checkbox("dv_corr", L("Correlaci\u00f3n entre las VD (esfericidad de Bartlett)", "Correlation between DVs (Bartlett's sphericity)"), TRUE),
           opt_checkbox("slopes", L("Homogeneidad de pendientes (MANCOVA)", "Homogeneity of slopes (MANCOVA)"), TRUE),
           opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test centre"),
-                     list(mean = L("Media", "Mean"), median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)")))
+                     list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean")))
         )
       ),
       opt_section("effect",
@@ -86,12 +86,13 @@ analysis_manova <- function() {
         opt_group(L("ANOVA de cada VD", "ANOVA of each DV"),
           opt_checkbox("univariate", L("ANOVA de seguimiento de cada VD", "Follow-up ANOVA of each DV"), TRUE),
           opt_choice("univariate_adjust", L("Correcci\u00f3n de *p* entre las VD", "*p* correction across DVs"),
-                     list(none = L("Sin correcci\u00f3n", "No correction"), bonferroni = "Bonferroni", holm = "Holm")),
+                     list(holm = "Holm", bonferroni = "Bonferroni", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                          none = L("Sin correcci\u00f3n", "No correction"))),
           opt_choice("univariate_sph", L("Correcci\u00f3n de esfericidad", "Sphericity correction"),
                      list(gg = "Greenhouse-Geisser", hf = "Huynh-Feldt", none = L("Ninguna", "None")))
         ),
         opt_group(L("An\u00e1lisis discriminante descriptivo", "Descriptive discriminant analysis"),
-          opt_checkbox("discriminant", L("Funciones discriminantes de cada factor entre-sujetos", "Discriminant functions of each between-subjects factor"), FALSE)
+          opt_checkbox("discriminant", L("Funciones discriminantes de cada factor entre-sujetos", "Discriminant functions of each between-subjects factor"), TRUE)
         )
       ),
       opt_section("custom", label = L("Comparaciones m\u00faltiples", "Multiple comparisons"),
@@ -109,11 +110,14 @@ analysis_manova <- function() {
           pick("posthoc_terms", L("Factores", "Factors")),
           opt_checkbox("ph_multivariate", L("Multivariadas (*T*\u00b2 de Hotelling, todas las VD)", "Multivariate (Hotelling's *T*\u00b2, all DVs)"), TRUE),
           opt_choice("ph_mv_adjust", L("Correcci\u00f3n de las multivariadas", "Correction of the multivariate ones"),
-                     list(bonferroni = "Bonferroni", holm = "Holm", none = L("Sin correcci\u00f3n", "No correction"))),
+                     list(holm = "Holm", bonferroni = "Bonferroni", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                          none = L("Sin correcci\u00f3n", "No correction"))),
           opt_checkbox("ph_tukey", L("Tukey (cada VD)", "Tukey (each DV)"), TRUE),
           opt_checkbox("ph_bonferroni", L("Bonferroni (cada VD)", "Bonferroni (each DV)"), FALSE),
           opt_checkbox("ph_holm", L("Holm (cada VD)", "Holm (each DV)"), FALSE),
           opt_checkbox("ph_scheffe", L("Scheff\u00e9 (cada VD)", "Scheff\u00e9 (each DV)"), FALSE),
+          opt_checkbox("ph_bh", L("Benjamini-Hochberg (cada VD)", "Benjamini-Hochberg (each DV)"), FALSE),
+          opt_checkbox("ph_by", L("Benjamini-Yekutieli (cada VD)", "Benjamini-Yekutieli (each DV)"), FALSE),
           opt_checkbox("ph_none", L("Sin correcci\u00f3n (cada VD)", "No correction (each DV)"), FALSE),
           opt_checkbox("ph_games", L("Games-Howell (cada VD; A-CA)", "Games-Howell (each DV; A-CA)"), FALSE),
           opt_checkbox("ph_d", L("*d* de Cohen", "Cohen's *d*"), TRUE),
@@ -126,10 +130,11 @@ analysis_manova <- function() {
           opt_checkbox("se_compare", L("Comparar los efectos simples entre s\u00ed (diferencias de diferencias)",
                                        "Compare simple effects with each other (differences of differences)"), TRUE),
           opt_choice("se_adjust", L("Correcci\u00f3n al evaluarlos", "Correction when evaluating"),
-                     list(holm = "Holm", bonferroni = "Bonferroni", tukey = "Tukey", none = L("Sin correcci\u00f3n", "No correction"))),
+                     list(holm = "Holm", bonferroni = "Bonferroni", tukey = "Tukey", bh = "Benjamini-Hochberg",
+                          by = "Benjamini-Yekutieli", none = L("Sin correcci\u00f3n", "No correction"))),
           opt_choice("se_compare_adjust", L("Correcci\u00f3n al compararlos", "Correction when comparing"),
-                     list(none = L("Sin correcci\u00f3n (como emmeans)", "No correction (as emmeans)"), holm = "Holm",
-                          bonferroni = "Bonferroni"))
+                     list(holm = "Holm", bonferroni = "Bonferroni", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                          none = L("Sin correcci\u00f3n (como emmeans)", "No correction (as emmeans)")))
         )
       ),
       opt_section("plots",
@@ -141,6 +146,9 @@ analysis_manova <- function() {
         opt_choice("plot_error", L("Barras de error", "Error bars"),
                    list(ci = L("Intervalo de confianza", "Confidence interval"), se = L("Error t\u00edpico", "Standard error"),
                         none = L("Ninguna", "None"))),
+        opt_choice("plot_ci_type", L("Barras de error con factores intra", "Error bars with within factors"),
+                   list(within = L("Intra-sujetos (Cousineau-Morey)", "Within-subjects (Cousineau-Morey)"),
+                        between = L("Del modelo (entre sujetos)", "From the model (between subjects)"))),
         opt_checkbox("plot_individual", L("L\u00edneas individuales (factor intra en el eje horizontal)",
                                           "Individual lines (within factor on the horizontal axis)"), FALSE),
         opt_checkbox("plot_y0", L("Iniciar el eje Y en 0", "Start the Y axis at 0"), FALSE)
@@ -163,6 +171,8 @@ analysis_manova <- function() {
       ph_bonferroni = function(v) length(v$posthoc_terms) > 0,
       ph_holm = function(v) length(v$posthoc_terms) > 0,
       ph_scheffe = function(v) length(v$posthoc_terms) > 0,
+      ph_bh = function(v) length(v$posthoc_terms) > 0,
+      ph_by = function(v) length(v$posthoc_terms) > 0,
       ph_none = function(v) length(v$posthoc_terms) > 0,
       ph_games = function(v) length(v$posthoc_terms) > 0 && !has_within(v),
       ph_d = function(v) length(v$posthoc_terms) > 0,
@@ -177,6 +187,7 @@ analysis_manova <- function() {
       plot_panels = function(v) isTRUE(v$plot_means),
       plot_error = function(v) isTRUE(v$plot_means),
       plot_individual = function(v) isTRUE(v$plot_means) && has_within(v),
+      plot_ci_type = function(v) isTRUE(v$plot_means) && has_within(v) && !identical(v$plot_error, "none") && !length(v$covariates),
       plot_y0 = function(v) isTRUE(v$plot_means))
   )
 }
@@ -437,7 +448,7 @@ run_manova <- function(data, options, ctx) {
       # Corrección entre las VD: para cada efecto, sus p de las distintas VD.
       ut$p_adj <- ut$p
       if (options$univariate_adjust != "none")
-        for (eff in unique(ut$effect)) { ix <- ut$effect == eff; ut$p_adj[ix] <- stats::p.adjust(ut$p[ix], options$univariate_adjust) }
+        for (eff in unique(ut$effect)) { ix <- ut$effect == eff; ut$p_adj[ix] <- stats::p.adjust(ut$p[ix], padj_method(options$univariate_adjust)) }
       fd <- function(x) vapply(x, function(y) if (abs(y - round(y)) < 1e-8) format_number(y, 0, lang) else fnum(y), "")
       out <- data.frame(dv = ut$dv, effect = ut$effect, F = ut$F, df1 = fd(ut$df1), df2 = fd(ut$df2), p = ut$p,
                         stringsAsFactors = FALSE)
@@ -447,7 +458,7 @@ run_manova <- function(data, options, ctx) {
         format_est_ci(ut[[e]][i], ci[1], ci[2], s$decimals, lang, leading_zero = FALSE)
       })
       out$dv[c(FALSE, out$dv[-1] == out$dv[-nrow(out)])] <- ""
-      adj_name <- c(bonferroni = "Bonferroni", holm = "Holm")
+      adj_name <- c(bonferroni = "Bonferroni", holm = "Holm", bh = "BH", by = "BY")
       cols_u <- c(list(res_col("dv", T("VD", "DV"), "text"), res_col("effect", T("Efecto", "Effect"), "text"),
                        res_col("F", "*F*"), res_col("df1", T("*gl*~1~", "*df*~1~"), "text"),
                        res_col("df2", T("*gl*~2~", "*df*~2~"), "text"), res_col("p", "*p*", "p")),
@@ -459,7 +470,11 @@ run_manova <- function(data, options, ctx) {
                                                               sprintf("*p* corrected by %s across the %d DVs of each effect.", adj_name[[options$univariate_adjust]], p)),
                   if (is_rm && options$univariate_sph != "none") T(sprintf("Efectos intra con la correcci\u00f3n de %s.", c(gg = "Greenhouse-Geisser", hf = "Huynh-Feldt")[[options$univariate_sph]]),
                                                                    sprintf("Within effects with the %s correction.", c(gg = "Greenhouse-Geisser", hf = "Huynh-Feldt")[[options$univariate_sph]])),
-                  if (length(es_sel)) T("Tama\u00f1os del efecto univariados, como en el ANOVA.", "Univariate effect sizes, as in ANOVA.")))
+                  if (length(es_sel)) T("Tama\u00f1os del efecto univariados, como en el ANOVA.", "Univariate effect sizes, as in ANOVA."),
+                  T(paste("Cada ANOVA examina una VD por separado e ignora la correlaci\u00f3n entre ellas; la combinaci\u00f3n de VD",
+                          "que separa los grupos la describe el an\u00e1lisis discriminante (Huberty y Morris, 1989)."),
+                    paste("Each ANOVA examines one DV separately and ignores the correlation between them; the combination of DVs",
+                          "that separates the groups is described by the discriminant analysis (Huberty & Morris, 1989)."))))
     }
   }
 
@@ -526,11 +541,12 @@ run_manova <- function(data, options, ctx) {
       pv <- vapply(res, `[[`, 0, "p")
       rows[[length(rows) + 1]] <- data.frame(factor = c(f, rep("", ncol(pr) - 1)),
         comparison = paste(lv[pr[1, ]], "\u2212", lv[pr[2, ]]), T2 = vapply(res, `[[`, 0, "T2"), F = vapply(res, `[[`, 0, "F"),
-        df1 = res[[1]]$df1, df2 = res[[1]]$df2, p = pv, p_adj = if (adj == "none") pv else stats::p.adjust(pv, adj),
+        df1 = res[[1]]$df1, df2 = res[[1]]$df2, p = pv, p_adj = if (adj == "none") pv else stats::p.adjust(pv, padj_method(adj)),
         stringsAsFactors = FALSE)
     }
     tab <- do.call(rbind, rows)
-    adj_name <- c(bonferroni = "Bonferroni", holm = "Holm", none = T("sin corregir", "uncorrected"))
+    adj_name <- c(bonferroni = "Bonferroni", holm = "Holm", bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                  none = T("sin corregir", "uncorrected"))
     items[[length(items) + 1]] <- result_table(tab,
       c(list(res_col("factor", T("Factor", "Factor"), "text"), res_col("comparison", T("Comparaci\u00f3n", "Comparison"), "text"),
              res_col("T2", "*T*\u00b2"), res_col("F", "*F*"), res_col("df1", T("*gl*~1~", "*df*~1~"), "integer"),

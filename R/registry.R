@@ -124,7 +124,7 @@ menu_groups <- function() {
 menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "distribute-horizontal", anova = "bar-chart-steps",
              regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3", sem = "diagram-2", irt = "bezier2", cdm = "ui-checks-grid",
-             distribution = "bar-chart", relation = "dot", comparison = "bar-chart-line",
+             distribution = "bar-chart", relation = "graph-up", comparison = "bar-chart-line",
              composition = "pie-chart", evolution = "activity")
   if (group %in% names(icons)) icons[[group]] else "puzzle"
 }
@@ -202,6 +202,12 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   # tablas, figuras e informes; en las opciones se sigue usando el nombre.
   old <- options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal)
   on.exit(options(old), add = TRUE)
+  # Estilo de los gráficos: tema y paletas de todos los gráficos del análisis.
+  style <- clean_plot_style(settings$plot_style)
+  old_style <- options(comet.plot_style = style,
+    ggplot2.discrete.colour = function(...) palette_scale("colour", style$palette, ...),
+    ggplot2.discrete.fill = function(...) palette_scale("fill", style$palette, ...))
+  on.exit(options(old_style), add = TRUE)
   view <- display_view(ds)
   vopts <- display_options(a, opts, view$map)
   ctx <- list(dataset = view$ds, lang = lang, settings = settings)

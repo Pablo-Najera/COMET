@@ -160,14 +160,28 @@ alpha_drop <- function(S) vapply(seq_len(ncol(S)), function(j) if (ncol(S) > 2) 
 
 omega_drop <- function(X) vapply(seq_len(ncol(X)), function(j) if (ncol(X) > 3) rel_omega(X[, -j, drop = FALSE]) else NA_real_, 0)
 
-# Grupos extremos (27 % de los casos con puntuación total más alta y más
-# baja; los empates se resuelven por el orden de los casos).
+# Grupos extremos: el 27 % de los casos con puntuación total más alta y más
+# baja (Kelley, 1939). Los casos empatados en el límite entran todos con el
+# mismo peso fraccional, de modo que cada grupo pesa exactamente el 27 % y el
+# resultado no depende del orden de las filas. Devuelve los pesos (0 a 1).
 extreme_groups <- function(total, pct = .27) {
   n <- length(total)
-  g <- max(1, round(pct * n))
-  o <- order(total)
-  list(low = o[seq_len(g)], high = o[seq.int(n - g + 1, n)], g = g)
+  G <- max(1, pct * n)
+  side <- function(x) {
+    w <- numeric(n)
+    o <- order(x, decreasing = TRUE)
+    t <- x[o][ceiling(G)]
+    above <- x > t
+    tied <- x == t
+    w[above] <- 1
+    w[tied] <- (G - sum(above)) / sum(tied)
+    w
+  }
+  list(high = side(total), low = side(-total), g = G)
 }
+
+# Media ponderada de cada columna (o de un vector) con los pesos de un grupo.
+group_mean <- function(X, w) if (is.matrix(X)) colSums(X * w) / sum(w) else sum(X * w) / sum(w)
 
 # Opciones comunes de los análisis de psicometría -------------------------------------
 

@@ -891,3 +891,53 @@
     setTimeout(function () { document.querySelectorAll('.cm-frow').forEach(refreshRow); }, 0);
   });
 })();
+
+/* Análisis y Visualización: espacio de trabajo común, cinta según la pestaña -- */
+(function () {
+  'use strict';
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cm-work-mode', function (msg) {
+      var v = document.getElementById('cm-work-view');
+      if (!v) return;
+      v.classList.toggle('cm-mode-visual', msg.mode === 'visual');
+      v.classList.toggle('cm-mode-analysis', msg.mode !== 'visual');
+    });
+  });
+})();
+
+/* Gráficos de Visualización: cambiar el tamaño arrastrando la esquina ------- */
+(function () {
+  'use strict';
+  var drag = null;
+  document.addEventListener('pointerdown', function (ev) {
+    var h = ev.target.closest && ev.target.closest('.res-resize-handle');
+    if (!h) return;
+    var box = h.closest('.res-plot-box'), img = box && box.querySelector('img');
+    var res = h.closest('[data-id]');
+    if (!img || !res) return;
+    ev.preventDefault();
+    var r = img.getBoundingClientRect();
+    var z = parseFloat(document.documentElement.style.zoom || '1') || 1;
+    drag = { img: img, id: res.getAttribute('data-id'), x: ev.clientX, y: ev.clientY,
+             w: r.width / z, h: r.height / z, z: z };
+    img.style.maxWidth = 'none';
+    img.style.width = drag.w + 'px'; img.style.height = drag.h + 'px';
+    document.body.classList.add('cm-resizing');
+    h.setPointerCapture && h.setPointerCapture(ev.pointerId);
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!drag) return;
+    var w = Math.max(190, drag.w + (ev.clientX - drag.x) / drag.z);
+    var h = Math.max(150, drag.h + (ev.clientY - drag.y) / drag.z);
+    drag.img.style.width = w + 'px'; drag.img.style.height = h + 'px';
+    drag.nw = w; drag.nh = h;
+  });
+  document.addEventListener('pointerup', function () {
+    if (!drag) return;
+    var d = drag; drag = null;
+    document.body.classList.remove('cm-resizing');
+    if (d.nw && window.Shiny) Shiny.setInputValue('plot_resize', { id: d.id, width: d.nw, height: d.nh, nonce: Date.now() },
+                                                 { priority: 'event' });
+  });
+})();

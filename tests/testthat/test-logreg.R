@@ -11,6 +11,13 @@ test_that("binaria: coeficientes como glm; pseudo-R\u00b2 y Hosmer-Lemeshow como
   expect_equal(ct$B, unname(coef(fit)), tolerance = 1e-6)
   expect_equal(ct$se, unname(sm[, 2]), tolerance = 1e-6)
   expect_equal(ct$p, unname(sm[, 4]), tolerance = 1e-6)
+  # IC por verosimilitud perfilada (por defecto), como confint() de glm; Wald como opci\u00f3n.
+  ci <- suppressMessages(confint(fit))
+  expect_equal(ct$low, unname(ci[, 1]), tolerance = 1e-4)
+  expect_equal(ct$high, unname(ci[, 2]), tolerance = 1e-4)
+  rw <- run_analysis("logreg", ds, list(dv = "grupo", block1 = c("ansiedad_pre", "ansiedad_post", "sexo"), ci_method = "wald"))
+  cw <- vals(rw, "Coeficientes")
+  expect_equal(cw$low, unname(confint.default(fit)[, 1]), tolerance = 1e-6)
   fv <- vals(r, "Ajuste del modelo")
   ms <- Filter(function(it) it$type == "table" && identical(it$title, "Ajuste del modelo"), r$items)[[1]]$data
   expect_equal(ms$m2ll, deviance(fit), tolerance = 1e-6)
@@ -42,6 +49,9 @@ test_that("ordinal: como MASS::polr; Brant sin diferencias con datos de odds pro
   ct <- vals(r, "Coeficientes")
   expect_equal(ct$B[1:2], unname(coef(fit)), tolerance = 1e-5)
   expect_equal(ct$B[3:4], unname(fit$zeta), tolerance = 1e-5)
+  ci <- suppressMessages(confint(fit))
+  expect_equal(ct$low[1:2], unname(ci[, 1]), tolerance = 2e-3)
+  expect_equal(ct$high[1:2], unname(ci[, 2]), tolerance = 2e-3)
   ms <- Filter(function(it) it$type == "table" && identical(it$title, "Ajuste del modelo"), r$items)[[1]]$data
   expect_equal(ms$m2ll, deviance(fit), tolerance = 1e-6)
   sup <- Filter(function(it) it$type == "table" && identical(it$title, "Comprobaci\u00f3n de supuestos"), r$items)[[1]]$data
@@ -70,6 +80,11 @@ test_that("multinomial: con dos categor\u00edas equivale a la binaria; las propo
   g2 <- glm(I(y == "s") ~ x + g, binomial, d[d$y != "t", ])
   expect_equal(unname(f2$B[, 1]), unname(coef(g2)), tolerance = 1e-6)
   expect_equal(unname(sqrt(diag(f2$V))), unname(sqrt(diag(vcov(g2)))), tolerance = 1e-5)
+  # Perfil de verosimilitud del multinomial = el de la binaria.
+  sub <- d$y != "t"
+  ci2 <- t(vapply(1:3, function(j) profile_ci(profile_llp("multinomial", X[sub, ], factor(d$y[sub]), j, ref = "r", fit = f2),
+                                             f2$B[j, 1], sqrt(f2$V[j, j]), f2$ll, .95), c(0, 0)))
+  expect_equal(ci2, unname(suppressMessages(confint(g2))), tolerance = 1e-4)
   r <- run_analysis("logreg", ds, list(dv = "y", block1 = c("x", "g")))
   fit <- attr(Filter(function(it) it$type == "table" && identical(it$title, "Ajuste del modelo"), r$items)[[1]]$data, "values")$fits[[1]]
   expect_equal(unname(colMeans(fit$probs)), as.vector(prop.table(table(d$y))), tolerance = 1e-8)

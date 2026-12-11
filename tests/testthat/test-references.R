@@ -12,7 +12,7 @@ test_that("car: ANOVA con SC de tipo III y Levene (media y mediana)", {
   ds <- example_dataset()
   d <- analysis_data(ds)
   d <- d[stats::complete.cases(d[c("ansiedad_post", "grupo", "sexo")]), ]
-  r <- run_analysis("anova", ds, list(dv = "ansiedad_post", between = c("grupo", "sexo")))
+  r <- run_analysis("anova", ds, list(dv = "ansiedad_post", between = c("grupo", "sexo"), levene_center = "mean"))
   op <- options(contrasts = c("contr.sum", "contr.poly"))
   on.exit(options(op))
   ref <- car::Anova(lm(ansiedad_post ~ grupo * sexo, d), type = 3)
@@ -57,7 +57,8 @@ test_that("emmeans: efectos simples por parejas y contrastes de interacción (AB
   d$y <- rnorm(60, 10 + (d$a == "a2") * (d$b == "b3") * 3)
   d$y[c(3, 17, 44)] <- NA
   ds <- set_measure(set_measure(comet_dataset(d, "x"), "a", "nominal"), "b", "nominal")
-  r <- run_analysis("anova", ds, list(dv = "y", between = c("a", "b"), se_factors = c("a", "b"), se_adjust = "none"))
+  r <- run_analysis("anova", ds, list(dv = "y", between = c("a", "b"), se_factors = c("a", "b"), se_adjust = "none",
+                                      se_compare_adjust = "none"))
   fit <- lm(y ~ a * b, d)
   emm <- emmeans::emmeans(fit, ~ a | b)
   pw <- as.data.frame(emmeans::contrast(emm, "pairwise", adjust = "none"))

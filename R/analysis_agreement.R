@@ -147,6 +147,16 @@ kripp_alpha <- function(X, level = "nominal") {
   1 - (n - 1) * sum(O * D) / sum(outer(nc, nc) * D)
 }
 
+# IC bootstrap BCa remuestreando los objetos (2000 réplicas, semilla fija):
+# kappa de Fleiss y alfa de Krippendorff (Hayes y Krippendorff, 2007).
+boot_units_ci <- function(n, stat, est, level, reps = 2000) {
+  if (!is.finite(est) || n < 3) return(c(NA_real_, NA_real_))
+  bt <- with_seed(20261210, replicate(reps, tryCatch(stat(sample.int(n, n, replace = TRUE)), error = function(e) NA_real_)))
+  jk <- vapply(seq_len(n), function(i) tryCatch(stat(seq_len(n)[-i]), error = function(e) NA_real_), 0)
+  if (sum(is.finite(bt)) < reps / 2 || any(!is.finite(jk))) return(c(NA_real_, NA_real_))
+  bca_ci(est, bt, jk, level)
+}
+
 # Las seis formas del CCI (objetos × jueces, sin perdidos).
 icc_forms <- function(X, level = .95) {
   X <- as.matrix(X)
@@ -265,10 +275,13 @@ run_agreement <- function(data, options, ctx) {
       report <- c(report, paste0(kname, T(" media (Light): \u03ba = ", " mean (Light): \u03ba = "), fnum(light), "."))
     }
   }
+  boot_used <- FALSE
   if (isTRUE(options$fleiss)) {
     counts <- t(apply(Rc[cc, , drop = FALSE], 1, function(r) table(factor(r, levels = cats))))
     fk <- kappa_fleiss(counts)
-    rows[[length(rows) + 1]] <- row(T("Kappa de Fleiss", "Fleiss' kappa"), fk[["kappa"]], stat = ztxt(fk[["z"]]), p = fk[["p"]])
+    fci <- boot_units_ci(nrow(counts), function(i) kappa_fleiss(counts[i, , drop = FALSE])[["kappa"]], fk[["kappa"]], level)
+    boot_used <- TRUE
+    rows[[length(rows) + 1]] <- row(T("Kappa de Fleiss", "Fleiss' kappa"), fk[["kappa"]], fci[1], fci[2], stat = ztxt(fk[["z"]]), p = fk[["p"]])
     report <- c(report, paste0(T("Kappa de Fleiss: \u03ba = ", "Fleiss' kappa: \u03ba = "), fnum(fk[["kappa"]]), ", *z* = ",
                                format_number(fk[["z"]], s$decimals, lang), ", *p* ", p_text(fk[["p"]], s), "."))
   }
@@ -287,9 +300,12 @@ run_agreement <- function(data, options, ctx) {
     codes <- if (all(vapply(R, is.numeric, TRUE))) as.matrix(R) else sapply(R, function(x) match(as.character(x), cats))
     ka <- kripp_alpha(codes, lev)
     n_k <- sum(rowSums(!is.na(codes)) >= 2)
+    kci <- boot_units_ci(nrow(codes), function(i) kripp_alpha(codes[i, , drop = FALSE], lev), ka, level)
+    boot_used <- TRUE
     lev_txt <- c(nominal = T("nominal", "nominal"), ordinal = T("ordinal", "ordinal"), interval = T("de intervalo", "interval"),
                  ratio = T("de raz\u00f3n", "ratio"))[[lev]]
-    rows[[length(rows) + 1]] <- row(T(paste0("Alfa de Krippendorff (", lev_txt, ")"), paste0("Krippendorff's alpha (", lev_txt, ")")), ka, n = n_k)
+    rows[[length(rows) + 1]] <- row(T(paste0("Alfa de Krippendorff (", lev_txt, ")"), paste0("Krippendorff's alpha (", lev_txt, ")")), ka,
+                                    kci[1], kci[2], n = n_k)
     report <- c(report, paste0(T("Alfa de Krippendorff: \u03b1 = ", "Krippendorff's alpha: \u03b1 = "), fnum(ka), "."))
   }
   numeric_ok <- !is_nominal
@@ -324,6 +340,8 @@ run_agreement <- function(data, options, ctx) {
       if (isTRUE(options$cohen) && m == 2) T("Kappa: IC con el error t\u00edpico asint\u00f3tico; *z* con el error t\u00edpico bajo la hip\u00f3tesis nula (\u03ba = 0).",
                                              "Kappa: CI with the asymptotic standard error; *z* with the standard error under the null hypothesis (\u03ba = 0)."),
       if (isTRUE(options$fleiss)) T("Kappa de Fleiss: *z* con el error t\u00edpico bajo la hip\u00f3tesis nula.", "Fleiss' kappa: *z* with the standard error under the null hypothesis."),
+      if (boot_used) T("Kappa de Fleiss y alfa de Krippendorff: IC bootstrap BCa (2000 remuestras de los objetos; Hayes y Krippendorff, 2007).",
+                       "Fleiss' kappa and Krippendorff's alpha: BCa bootstrap CI (2000 resamples of the objects; Hayes & Krippendorff, 2007)."),
       if (isTRUE(options$kendall) && numeric_ok) T("*W* de Kendall: corregida por empates.", "Kendall's *W*: corrected for ties."),
       notes))
     if (isTRUE(options$cohen) && m > 2) out[[length(out) + 1]] <- pair_table
