@@ -626,7 +626,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
               for (dep in dependents) {
                 if (dep$type == "subscales") {
                   session$sendCustomMessage("subscales-choices", list(
-                    id = option_input_id(id, dep$id), choices = as.list(as.character(updated[[oid]]))))
+                    id = option_input_id(id, dep$id), choices = as.list(subscale_choices(dep, updated))))
                   next
                 }
                 ch <- if (dep$type == "pick") dep$choices(updated) else {

@@ -202,7 +202,7 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
     # Subescalas: filas con nombre y elementos; las maneja comet.js y envían
     # su valor como JSON.
     subscales = {
-      avail <- as.character(values[[o$of]])
+      avail <- subscale_choices(o, values)
       htmltools::tags$div(
         class = "cm-opt cm-opt-full cm-opt-subscales",
         htmltools::tags$label(class = "control-label", label),
