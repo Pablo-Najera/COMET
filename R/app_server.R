@@ -325,11 +325,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       compute = tfs$compute(),
       recode = tfs$transform(),
       filter = tfs$filter(),
-      assistant = show_assistant(),
-      assistant_analysis = shiny::showModal(shiny::modalDialog(
-        title = htmltools::tagList(htmltools::tags$i(class = "bi bi-signpost-2"), " ", L("toolbar.assistant_analysis")),
-        easyClose = TRUE, htmltools::tags$p(L("toolbar.assistant_analysis_soon")),
-        footer = shiny::modalButton(L("common.close")))),
+      assistant = show_assistant("visual"),
+      assistant_analysis = show_assistant("analysis"),
       new_project = if (is.null(ds) && !length(st$inst)) new_project() else shiny::showModal(shiny::modalDialog(
         title = L("project.new_title"), L("project.new_text"), easyClose = TRUE,
         footer = htmltools::tagList(shiny::modalButton(L("common.cancel")),
@@ -678,41 +675,120 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (restored) session$sendCustomMessage("store-settings", stored_settings(settings()))
   })
 
-  # Asistente "¿Qué gráfico uso?" ------------------------------------------------------
-  show_assistant <- function() {
-    cases <- names(assistant_map())
+  # Asistentes «¿Qué análisis hago?» y «¿Qué gráfico uso?» (R/assistant.R) -------------
+  asst <- shiny::reactiveValues(area = "analysis", nonce = 0)
+  show_assistant <- function(area) {
+    asst$area <- area
+    ds <- shiny::isolate(dataset())
+    goals <- assistant_goals(area)
+    lang <- settings()$lang
+    vars <- if (is.null(ds)) character(0) else names(ds$vars)
+    labels <- if (is.null(ds)) character(0) else vapply(vars, function(v) {
+      lab <- ds$vars[[v]]$label; if (!is.null(lab) && nzchar(lab)) paste0(v, " \u2014 ", lab) else v }, "")
     shiny::showModal(shiny::modalDialog(
-      title = htmltools::tagList(htmltools::tags$i(class = "bi bi-signpost-split"), " ", L("assistant.title")),
-      size = "l", easyClose = TRUE,
-      htmltools::tags$p(class = "cm-muted", L("assistant.intro")),
-      htmltools::tags$div(
-        class = "cm-assistant",
-        shiny::radioButtons("assistant_case", NULL, choiceNames = lapply(cases, function(k) L(paste0("assistant.", k))),
-                            choiceValues = cases, selected = cases[1]),
-        shiny::uiOutput("assistant_suggestions")
-      ),
+      title = htmltools::tagList(htmltools::tags$i(class = paste0("bi bi-", if (area == "visual") "signpost-split" else "signpost-2")), " ",
+                                 L(if (area == "visual") "assistant.title" else "assistant.analysis_title")),
+      size = "xl", easyClose = TRUE,
+      if (is.null(ds)) htmltools::tags$p(L("assistant.no_data")) else htmltools::tags$div(
+        class = "cm-asst",
+        htmltools::tags$div(
+          class = "cm-asst-left",
+          htmltools::tags$p(class = "cm-muted", L(if (area == "visual") "assistant.visual_intro" else "assistant.analysis_intro")),
+          htmltools::tags$h6(class = "cm-asst-step", "1. ", L("assistant.step_goal")),
+          shiny::radioButtons("assistant_goal", NULL, choiceNames = unname(lapply(goals, localize, lang = lang)),
+                              choiceValues = names(goals), selected = character(0)),
+          htmltools::tags$h6(class = "cm-asst-step", "2. ", L("assistant.step_vars")),
+          shiny::selectizeInput("assistant_vars", NULL, choices = stats::setNames(vars, labels), multiple = TRUE,
+                                options = list(placeholder = L("assistant.vars_placeholder"), plugins = list("remove_button"))),
+          shiny::uiOutput("assistant_roles_ui")),
+        htmltools::tags$div(class = "cm-asst-right", shiny::uiOutput("assistant_cards"))),
       footer = shiny::modalButton(L("common.close"))
     ))
   }
-  output$assistant_suggestions <- shiny::renderUI({
-    shiny::req(input$assistant_case)
-    lang <- settings()$lang
-    charts <- assistant_map()[[input$assistant_case]]
+  asst_roles <- shiny::reactive({
+    ds <- dataset(); shiny::req(ds)
+    area <- asst$area; goal <- input$assistant_goal
+    vars <- as.character(input$assistant_vars)
+    measures <- vapply(names(ds$vars), function(v) ds$vars[[v]]$measure %||% "continuous", "")
+    r <- assistant_default_roles(area, goal, vars, measures)
+    for (role in assistant_roles(area, goal)) {
+      v <- input[[paste0("assistant_role_", role)]]
+      if (role == "repeated") { if (!is.null(v)) r$repeated <- isTRUE(v); next }
+      if (!is.null(v)) r[[role]] <- intersect(as.character(v), vars)
+    }
+    r
+  })
+  output$assistant_roles_ui <- shiny::renderUI({
+    goal <- input$assistant_goal; area <- asst$area
+    vars <- as.character(input$assistant_vars)
+    if (is.null(goal) || !length(vars)) return(NULL)
+    ds <- shiny::isolate(dataset()); lang <- settings()$lang
+    measures <- vapply(names(ds$vars), function(v) ds$vars[[v]]$measure %||% "continuous", "")
+    def <- assistant_default_roles(area, goal, vars, measures)
+    roles <- setdiff(assistant_roles(area, goal), "vars")
+    if (!length(roles)) return(NULL)
+    single <- c("group", "group2", "outcome1", "cat")
     htmltools::tagList(
-      htmltools::tags$h4(tr("assistant.suggested", lang)),
-      htmltools::tags$div(class = "cm-suggestions", lapply(charts, function(cid) {
-        a <- get_analysis(cid)
-        ok <- a$status == "available"
-        htmltools::tags$button(
-          type = "button", class = paste("cm-suggestion", if (ok) "cm-new-analysis" else "is-disabled"),
-          `data-analysis` = cid,
-          htmltools::tags$i(class = paste0("bi bi-", menu_icon(a$menu))),
-          htmltools::tags$span(localize(a$title, lang)),
-          htmltools::tags$small(tr(paste0("menu.", a$menu), lang)),
-          if (!ok) htmltools::tags$span(class = "cm-badge", tr("menu.soon", lang))
-        )
+      htmltools::tags$h6(class = "cm-asst-step", "3. ", L("assistant.step_roles")),
+      lapply(roles, function(role) {
+        id <- paste0("assistant_role_", role); lab <- localize(assistant_role_label(role), lang)
+        if (role == "repeated") return(shiny::checkboxInput(id, lab, isTRUE(def$repeated)))
+        if (role %in% single) return(shiny::selectInput(id, lab, choices = c(stats::setNames("", L("assistant.none")), vars),
+                                                        selected = if (length(def[[role]])) def[[role]][1] else "", selectize = FALSE))
+        shiny::selectizeInput(id, lab, choices = vars, selected = def[[role]], multiple = TRUE,
+                              options = list(plugins = list("remove_button")))
       }))
-    )
+  })
+  asst_candidates <- shiny::reactive({
+    ds <- dataset(); shiny::req(ds)
+    area <- asst$area; goal <- input$assistant_goal
+    vars <- as.character(input$assistant_vars)
+    if (is.null(goal)) {
+      # Sin objetivo: los compatibles de todos los objetivos, con los papeles propuestos.
+      measures <- vapply(names(ds$vars), function(v) ds$vars[[v]]$measure %||% "continuous", "")
+      # Escalas y acuerdo solo si se eligen expresamente: cualquier conjunto de variables pasaría por ítems o jueces.
+      goals <- setdiff(names(assistant_goals(area)), c("scale", "agreement"))
+      cands <- unlist(lapply(goals, function(g)
+        Filter(function(x) isTRUE(x$ok), assistant_candidates(area, ds, g, assistant_default_roles(area, g, vars, measures)))),
+        recursive = FALSE)
+      cands[!duplicated(vapply(cands, `[[`, "", "id"))]
+    } else assistant_candidates(area, ds, goal, asst_roles())
+  })
+  output$assistant_cards <- shiny::renderUI({
+    lang <- settings()$lang
+    vars <- as.character(input$assistant_vars)
+    if (!length(vars)) return(htmltools::tags$div(class = "cm-asst-empty", htmltools::tags$i(class = "bi bi-hand-index"),
+                                                  htmltools::tags$p(L("assistant.choose_vars"))))
+    cands <- asst_candidates()
+    if (!length(cands)) return(htmltools::tags$p(class = "cm-muted", L("assistant.nothing")))
+    htmltools::tagList(
+      if (is.null(input$assistant_goal)) htmltools::tags$p(class = "cm-muted cm-small", L("assistant.choose_goal_hint")),
+      htmltools::tags$div(class = "cm-asst-cards", lapply(cands, function(cnd) {
+        a <- get_analysis(cnd$id)
+        htmltools::tags$div(
+          class = paste("cm-asst-card", if (!isTRUE(cnd$ok)) "is-unfit"),
+          htmltools::tags$div(class = "cm-asst-card-head",
+            htmltools::tags$i(class = paste0("bi bi-", menu_icon(a$menu))),
+            htmltools::tags$strong(localize(a$title, lang)),
+            htmltools::tags$small(class = "cm-muted", tr(paste0("menu.", a$menu), lang))),
+          htmltools::tags$p(class = "cm-asst-desc", localize(cnd$desc, lang)),
+          htmltools::tags$p(class = paste("cm-asst-why", if (!isTRUE(cnd$ok)) "is-reason"),
+                            htmltools::tags$i(class = paste0("bi bi-", if (isTRUE(cnd$ok)) "check-circle" else "x-circle")), " ",
+                            localize(if (isTRUE(cnd$ok)) cnd$why else cnd$reason, lang)),
+          if (isTRUE(cnd$ok)) htmltools::tags$button(
+            type = "button", class = "btn btn-sm btn-primary cm-asst-open",
+            onclick = sprintf("Shiny.setInputValue('assistant_open', {id: '%s', nonce: Date.now()}, {priority: 'event'})", cnd$id),
+            htmltools::tags$i(class = "bi bi-box-arrow-in-right"), " ", L("assistant.open_with")))
+      })))
+  })
+  shiny::observeEvent(input$assistant_open, {
+    id <- input$assistant_open$id
+    cnd <- Filter(function(x) identical(x$id, id) && isTRUE(x$ok), asst_candidates())
+    if (!length(cnd)) return()
+    area <- asst$area
+    shiny::removeModal()
+    add_analysis(id, options = assistant_options(id, cnd[[1]]$options, shiny::isolate(dataset())))
+    set_mode(if (area == "visual") "visual" else "analysis")
   })
 
   # Ajustes ---------------------------------------------------------------------------

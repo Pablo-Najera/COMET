@@ -20,11 +20,6 @@ test_that("todos los an\u00e1lisis tienen t\u00edtulo y palabras clave en los do
   }
 })
 
-test_that("el asistente solo propone gr\u00e1ficos que existen", {
-  ids <- vapply(list_analyses("visual"), `[[`, "", "id")
-  expect_true(all(unlist(assistant_map()) %in% ids))
-})
-
 test_that("el \u00edndice de b\u00fasqueda encuentra t\u00e9rminos de las palabras clave", {
   idx <- comet:::search_index("es", "analysis")
   hit <- Filter(function(x) grepl("riesgo relativo", x$terms), idx)
