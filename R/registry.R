@@ -215,7 +215,9 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   ctx <- list(dataset = view$ds, lang = lang, settings = settings)
   out <- tryCatch(
     a$run(analysis_data(view$ds), vopts, ctx),
-    error = function(e) results(error_message(conditionMessage(e)))
+    # Con options(comet.debug = TRUE), el mensaje incluye la llamada que falló.
+    error = function(e) results(error_message(paste0(conditionMessage(e), if (isTRUE(getOption("comet.debug")))
+      paste0(" [", paste(utils::head(deparse(conditionCall(e)), 3), collapse = " "), "]"))))
   )
   # Las variables que se guardan en los datos llevan el nombre (no el de los
   # resultados): prefijo + nombre de la variable de origen.

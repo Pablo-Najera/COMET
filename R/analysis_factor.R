@@ -337,6 +337,7 @@ fa_extract <- function(fit, item_names, factor_names) {
   ov <- rownames(Ls)
   # Factores con la mayoría de las cargas positivas.
   sgn <- ifelse(colSums(Ls) < 0, -1, 1)
+  sgn[is.na(sgn)] <- 1
   Ls <- sweep(Ls, 2, sgn, "*"); Lu <- sweep(Lu, 2, sgn, "*")
   Phi <- Phi * outer(sgn, sgn)
   Phi_u <- unclass(est$psi) * outer(sgn, sgn); Theta_u <- unclass(est$theta)
@@ -1060,7 +1061,7 @@ run_factor <- function(data, options, ctx) {
     }
   }
   # Correlaciones entre factores.
-  if (isTRUE(options$factor_cor) && k > 1 && !(structure == "bifactor" && max(abs(fx$Phi[upper.tri(fx$Phi)])) < 1e-6)) {
+  if (isTRUE(options$factor_cor) && k > 1 && !(structure == "bifactor" && isTRUE(max(abs(fx$Phi[upper.tri(fx$Phi)])) < 1e-6))) {
     P <- fx$Phi
     tab <- data.frame(factor = paste0(seq_len(k), ". ", colnames(P)), stringsAsFactors = FALSE)
     for (j in seq_len(k - 1)) tab[[paste0("c", j)]] <- lapply(seq_len(k), function(i) if (j >= i) "" else P[i, j])

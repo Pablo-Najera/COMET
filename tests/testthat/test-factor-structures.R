@@ -152,6 +152,7 @@ test_that("AFC bifactor: cargas y ajuste como lavaan; \u03c9h con sus f\u00f3rmu
                                        bf_indices = TRUE, bf_iecv = TRUE, bf_arpb = TRUE, bf_compare = TRUE))
   no_error(r)
   # Holzinger y Swineford (dif\u00edcil de estimar como bifactor): sin errores de COMET.
+  old <- options(comet.debug = TRUE); on.exit(options(old), add = TRUE)
   no_error(run_analysis("factor", hs_ds(), list(items = paste0("x", 1:9), model = "cfa", structure = "bifactor", factors = hs_f, bf_compare = TRUE)))
   ref <- lavaan::cfa(paste("G =~", paste(names(d), collapse = " + "), "\nS1 =~ i1+i2+i3+i4\nS2 =~ i5+i6+i7+i8\nS3 =~ i9+i10+i11+i12"),
                      d, orthogonal = TRUE)
