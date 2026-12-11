@@ -49,6 +49,7 @@ app_ui <- function(lang = "es") {
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/comet.css"),
       htmltools::tags$script(src = "comet-www/vendor/tabulator/tabulator.min.js"),
       htmltools::tags$script(src = "comet-www/comet.js"),
+      htmltools::tags$script(src = "comet-www/varlist.js"),
       htmltools::tags$script(src = "comet-www/comet-grid.js")
     ),
     htmltools::tags$div(
@@ -112,7 +113,10 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
                                     dataset = dataset, lang = lang, hidden = hidden)
   if (identical(o$type, "section")) {
     if (identical(o$kind, "variables")) {
-      return(htmltools::tags$div(class = "cm-opt-variables-block", children(o$options)))
+      has_vars <- any(vapply(flatten_options(o$options), function(x) identical(x$type, "variables"), TRUE))
+      return(htmltools::tags$div(class = "cm-opt-variables-block",
+                                 if (has_vars && !is.null(dataset)) variable_list_ui(dataset, lang),
+                                 children(o$options)))
     }
     return(htmltools::tags$details(
       class = paste0("cm-opt-section cm-opt-section-", o$kind), open = if (isTRUE(o$open)) NA else NULL,
@@ -151,6 +155,12 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
       if (!o$multiple) choices <- c(stats::setNames("", ""), choices)
       htmltools::tags$div(
         class = "cm-opt cm-opt-full cm-opt-variables",
+        `data-input` = id, `data-measures` = paste(o$measures, collapse = " "),
+        `data-multiple` = if (o$multiple) "true" else "false",
+        `data-label` = gsub("[*~]", "", localize(o$label, lang)),
+        htmltools::tags$button(type = "button", class = "cm-varlist-send", tabindex = "-1",
+                               title = tr("analysis.varlist_send", lang), `aria-label` = tr("analysis.varlist_send", lang),
+                               htmltools::tags$i(class = "bi bi-arrow-right-short")),
         shiny::selectizeInput(
           id, label, choices = choices, selected = value, multiple = o$multiple,
           options = list(
@@ -256,6 +266,37 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
   )
 }
 
+
+# Lista de variables de la sección Variables: se seleccionan varias (Ctrl,
+# Mayús) y se arrastran a las cajas o se envían con la flecha de cada caja
+# (varlist.js). Solo rellena las cajas: el servidor no cambia.
+variable_list_ui <- function(dataset, lang) {
+  vars <- names(dataset$vars)
+  htmltools::tags$div(
+    class = "cm-varlist",
+    `data-msg-measure` = tr("analysis.varlist_rejected_measure", lang),
+    `data-msg-single` = tr("analysis.varlist_rejected_single", lang),
+    `data-msg-none` = tr("analysis.varlist_no_box", lang),
+    htmltools::tags$div(class = "cm-varlist-head",
+      htmltools::tags$i(class = "bi bi-search"),
+      htmltools::tags$input(type = "search", class = "cm-varlist-search", autocomplete = "off", spellcheck = "false",
+                            placeholder = tr("analysis.varlist_search", lang), `aria-label` = tr("analysis.varlist_search", lang)),
+      htmltools::tags$span(class = "cm-help-tip", tabindex = "0", role = "img", `data-tip` = tr("analysis.varlist_help", lang),
+                           `aria-label` = tr("analysis.varlist_help", lang), htmltools::tags$i(class = "bi bi-question-circle"))),
+    htmltools::tags$ul(class = "cm-varlist-items", role = "listbox", `aria-multiselectable` = "true", tabindex = "0",
+      lapply(vars, function(v) {
+        info <- dataset$vars[[v]]
+        lab <- info$label %||% ""
+        htmltools::tags$li(class = "cm-varlist-item", role = "option", `data-var` = v,
+                           `data-measure` = info$measure %||% "continuous",
+                           title = if (nzchar(lab)) paste0(v, " \u2014 ", lab) else v,
+                           htmltools::tags$span(class = paste0("cm-measure cm-measure-", info$measure %||% "continuous")),
+                           htmltools::tags$span(class = "cm-varlist-name", v),
+                           if (nzchar(lab)) htmltools::tags$span(class = "cm-varlist-label", lab))
+      })),
+    htmltools::tags$div(class = "cm-varlist-msg", role = "status", `aria-live` = "polite")
+  )
+}
 
 # JSON de las subescalas y de los ítems disponibles para el navegador.
 subscale_json <- function(x) {

@@ -76,6 +76,16 @@ catalog <- function() {
     planned("cdm_dif", ttl("DIF en modelos de diagn\u00f3stico cognitivo", "DIF in cognitive diagnosis models"), "cdm", order = 3,
             kw(c("dif", "sesgo", "invarianza"), c("dif", "bias", "invariance"))),
 
+    # Agrupación y clasificación (módulos previstos)
+    planned("clustering", ttl("Agrupaci\u00f3n", "Clustering"), "clustering", order = 1,
+            kw(c("agrupacion", "conglomerados", "cluster", "perfiles latentes", "lpa", "clases latentes", "lca", "k-medias",
+                 "k-means", "dbscan", "jerarquico", "mezclas"),
+               c("clustering", "cluster analysis", "latent profile", "lpa", "latent class", "lca", "k-means", "dbscan",
+                 "hierarchical", "mixture"))),
+    planned("classification", ttl("Clasificaci\u00f3n", "Classification"), "classification", order = 1,
+            kw(c("clasificacion", "discriminante", "arboles de decision", "prediccion de grupos"),
+               c("classification", "discriminant", "decision trees", "group prediction"))),
+
     # Visualización: distribución
     viz_entry("viz_hist", ttl("Histograma", "Histogram"), "distribution", area = "visual", order = 1,
             kw(c("distribucion", "frecuencias"), c("distribution", "frequencies"))),
