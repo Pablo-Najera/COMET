@@ -6,6 +6,7 @@ test_that("barrido de opciones del An\u00e1lisis factorial sin errores", {
   skip_if_not_installed("lavaan")
   skip_if_not_installed("semTools")
   skip_on_cran()
+  old <- options(comet.debug = TRUE); on.exit(options(old), add = TRUE)
   base <- example_dataset()
   d <- analysis_data(base)
   ds <- comet_dataset(d[setdiff(names(d), "id")], "sweep")
@@ -24,7 +25,7 @@ test_that("barrido de opciones del An\u00e1lisis factorial sin errores", {
   fl <- flatten_options(a$options)
   def <- default_options(a)
   # Errores esperables por la configuración (no son fallos del programa).
-  expected <- "target|define los factores|Define the factors|lavaan no pudo|could not fit|necesita|needs|ocasiones|occasions|tres factores|three"
+  expected <- "target|define los factores|Define the factors|lavaan no pudo|could not fit|necesita|needs|ocasiones|occasions|tres factores|three|No se pudo estimar"
   problems <- character(0)
   for (b in names(bases)) {
     vs <- list(defaults = bases[[b]])

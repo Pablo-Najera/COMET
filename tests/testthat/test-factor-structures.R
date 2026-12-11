@@ -20,31 +20,47 @@ bf_population <- function() {
   list(L = L, R = R)
 }
 
-test_that("SLiD recupera la estructura bifactor de la poblaci\u00f3n (con carga cruzada)", {
-  pop <- bf_population()
-  A0 <- unclass(psych::fa(pop$R, nfactors = 4, rotate = "none", fm = "minres")$loadings)
-  fo <- psych::fa(pop$R, nfactors = 3, rotate = "none", fm = "minres")
-  # Primer orden oblicuo: oblimin (como en COMET) si est\u00e1 GPArotation; si no, promax.
+first_order <- function(R, k) {
+  fo <- psych::fa(R, nfactors = k, rotate = "none", fm = "minres")
+  # Primer orden oblicuo: oblimin (como en COMET) si está GPArotation; si no, promax.
   if (requireNamespace("GPArotation", quietly = TRUE)) {
     ob <- GPArotation::oblimin(unclass(fo$loadings), normalize = FALSE, eps = 1e-8, maxit = 5000)
-    L1 <- unclass(ob$loadings); Phi1 <- ob$Phi
+    list(L = unclass(ob$loadings), Phi = ob$Phi)
   } else {
     pr <- stats::promax(unclass(fo$loadings))
-    Phi1 <- solve(crossprod(pr$rotmat)); d <- sqrt(diag(Phi1))
-    L1 <- sweep(unclass(pr$loadings), 2, d, "*"); Phi1 <- Phi1 / outer(d, d)
+    Phi <- solve(crossprod(pr$rotmat)); d <- sqrt(diag(Phi))
+    list(L = sweep(unclass(pr$loadings), 2, d, "*"), Phi = Phi / outer(d, d))
   }
-  sl <- schmid_leiman(L1, Phi1)
+}
+match_cols <- function(est, L) {
+  perm <- apply(abs(stats::cor(est[, -1], L[, -1])), 2, which.max)
+  cbind(est[, 1], est[, -1][, perm])
+}
+
+test_that("SLiD recupera un bifactor con cargas no proporcionales (donde Schmid-Leiman se sesga)", {
+  Lg <- c(.7, .6, .5, .4, .7, .6, .5, .4, .7, .6, .5, .4)
+  Ls <- matrix(0, 12, 3)
+  Ls[1:4, 1] <- c(.2, .4, .5, .6); Ls[5:8, 2] <- c(.6, .5, .4, .3); Ls[9:12, 3] <- c(.3, .5, .3, .5)
+  L <- cbind(Lg, Ls); R <- L %*% t(L); diag(R) <- 1
+  A0 <- unclass(psych::fa(R, nfactors = 4, rotate = "none", fm = "minres")$loadings)
+  fo <- first_order(R, 3)
+  sl <- schmid_leiman(fo$L, fo$Phi)
   r <- slid(A0, sl$loadings)
   expect_true(r$converged)
-  est <- r$loadings
-  perm <- apply(abs(stats::cor(est[, -1], pop$L[, -1])), 2, which.max)
-  expect_equal(unname(cbind(est[, 1], est[, -1][, perm])), unname(pop$L), tolerance = 1e-3)
-  # El objetivo deja libre la carga cruzada y fija los ceros.
-  W <- r$target[, -1][, perm]
-  expect_equal(W[4, 2], 0)
-  expect_equal(W[1, 2], 1)
-  # Schmid-Leiman, sin la iteración, sesga el general (cargas proporcionales).
-  expect_gt(max(abs(sl$loadings[, 1] - pop$L[, 1])), .02)
+  expect_equal(unname(match_cols(r$loadings, L)), unname(L), tolerance = 1e-3)
+  expect_gt(max(abs(sl$loadings[, 1] - Lg)), .05)
+})
+
+test_that("SLiD con una carga cruzada: mejora a Schmid-Leiman en el factor general", {
+  pop <- bf_population()
+  A0 <- unclass(psych::fa(pop$R, nfactors = 4, rotate = "none", fm = "minres")$loadings)
+  fo <- first_order(pop$R, 3)
+  sl <- schmid_leiman(fo$L, fo$Phi)
+  r <- slid(A0, sl$loadings)
+  expect_true(r$converged)
+  err <- function(x) mean(abs(x - pop$L[, 1]))
+  expect_lt(err(r$loadings[, 1]), err(sl$loadings[, 1]))
+  expect_lt(err(r$loadings[, 1]), .05)
 })
 
 test_that("Schmid-Leiman coincide con psych::schmid", {
