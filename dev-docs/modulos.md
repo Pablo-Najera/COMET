@@ -270,6 +270,32 @@ expresamente).
 **Al añadir un análisis o gráfico hay que añadir su firma**: una prueba de
 `test-assistant.R` comprueba que todo lo disponible la tiene.
 
+## Lista de variables de la sección Variables
+
+Toda sección `opt_section("variables", ...)` con alguna `opt_variables()`
+empieza con una lista compacta de las variables de la base
+(`variable_list_ui()` en `R/app_ui.R`; comportamiento en
+`inst/app/www/varlist.js`). Se seleccionan varias con Ctrl/Cmd o Mayús (y
+Ctrl + A) y se llevan a las cajas arrastrando, con la flecha de cada caja o
+con doble clic (a la primera caja compatible). Solo rellena las cajas
+(selectize); el servidor no cambia. Una caja acepta una variable si la tiene
+entre sus opciones, es decir, si su nivel de medida está entre los `measures`
+de la opción; las rechazadas se indican bajo la lista.
+
+## Bifactor, segundo orden e invarianza de medida (Análisis factorial)
+
+- `R/factor_structures.R`: funciones sobre matrices (rotación ortogonal por
+  gradiente proyectado, target parcial, bi-cuartimín, Schmid-Leiman, SLiD,
+  índices bifactor, transformación de un segundo orden) y la sintaxis del
+  bifactor y del segundo orden para lavaan.
+- `R/invariance.R`: invarianza entre grupos o longitudinal con
+  `semTools::measEq.syntax()` (pasos, comparación, invarianza parcial, pruebas
+  de puntuación, medias latentes, dMACS).
+- Los factores se nombran en lavaan con alias: `F1, F2...` (primer orden o
+  específicos), `G1...` (generales del bifactor) y `H1...` (segundo orden); con
+  invarianza longitudinal, sufijo `_o<t>` por ocasión. `lat_alias` y
+  `lat_names` en `run_factor()` los traducen.
+
 ## 7. Convenciones
 
 - Los textos que ve el usuario siempre en los dos idiomas: lista

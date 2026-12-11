@@ -108,3 +108,15 @@ test_that("bloques, guardar y gr\u00e1fico ROC", {
   expect_equal(sum(vapply(r$items, function(it) it$type == "plot", TRUE)), 1)
   expect_equal(report_item(r)$type, "report")
 })
+
+test_that("multinomial: los IC por verosimilitud perfilada son finitos y cercanos a Wald con efectos peque\u00f1os", {
+  base <- example_dataset(); d <- analysis_data(base)
+  d$nivel <- factor(cut(d$edad, c(-Inf, 19, 22, Inf), labels = c("bajo", "medio", "alto")))
+  ds <- comet_dataset(d[setdiff(names(d), "id")], "x")
+  r <- run_analysis("logreg", ds, list(dv = "nivel", block1 = "ansiedad_post"))
+  ct <- Filter(function(it) it$type == "table" && identical(it$title, "Coeficientes"), r$items)[[1]]
+  v <- attr(ct$data, "values")
+  expect_true(all(is.finite(c(v$low, v$high))))
+  w_lo <- v$B - qnorm(.975) * v$se
+  expect_lt(max(abs(v$low - w_lo) / v$se), .3)
+})

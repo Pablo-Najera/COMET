@@ -338,7 +338,9 @@ fa_extract <- function(fit, item_names, factor_names) {
   Phi_u <- unclass(est$psi) * outer(sgn, sgn); Theta_u <- unclass(est$theta)
   pe <- lavaan::parameterEstimates(fit, standardized = TRUE)
   list(L = Ls, Lu = Lu, Phi = Phi, Theta = Theta, Phi_u = Phi_u, Theta_u = Theta_u, sign = sgn, ov = ov, items = item_names[match(ov, names(item_names))],
-       factors = factor_names, pe = pe, fm = lavaan::fitMeasures(fit), n = lavaan::lavInspect(fit, "nobs"),
+       factors = factor_names, pe = pe, n = lavaan::lavInspect(fit, "nobs"),
+       # Sin convergencia, lavaan no da los índices de ajuste: la tabla los deja en blanco.
+       fm = tryCatch(lavaan::fitMeasures(fit), error = function(e) c(npar = NA_real_)),
        S = unclass(lavaan::lavInspect(fit, "sampstat")$cov), implied = unclass(lavaan::lavInspect(fit, "implied")$cov),
        converged = lavaan::lavInspect(fit, "converged"), case_idx = lavaan::lavInspect(fit, "case.idx"))
 }
