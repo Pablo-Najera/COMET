@@ -127,10 +127,21 @@ test_that("AUC de DeLong, le Cessie-van Houwelingen, \u03b2 de ficticias y Durbi
   expect_false(any(grepl("Durbin", sl[[1]])))
 })
 
-test_that("IC de \u03c9\u00b2 con la F observada (el mismo que el de \u03b7\u00b2)", {
-  expect_equal(es_ci(.02, 2, 60, .95, F_obs = 1.8), es_ci(1.8 * 2 / (1.8 * 2 + 60), 2, 60, .95))
-  ci0 <- es_ci(0, 2, 60, .95, F_obs = .5)
+test_that("IC de \u03c9\u00b2: contiene la estimaci\u00f3n, tambi\u00e9n con medidas repetidas", {
+  ci0 <- es_ci(0, 2, 60, .95, F_obs = .5, omega = list(mse = 1, D = 61))
   expect_equal(ci0[1], 0)
+  # Un factor entre grupos: lambda / (lambda + N), como antes.
+  expect_equal(es_ci(.1, 2, 60, .95, F_obs = 4, omega = list(mse = 1, D = 61)), es_ci(.1, 2, 60, .95, F_obs = 4))
+  ds <- example_dataset()
+  for (dv in list(c("ansiedad_pre", "ansiedad_post", "ansiedad_seguimiento"), "ansiedad_post")) {
+    r <- run_analysis("anova", ds, list(dv = dv, between = "grupo", es_omegap = TRUE, es_omega = TRUE, es_ci = TRUE))
+    for (it in Filter(function(it) it$type == "table", r$items)) for (col in intersect(c("omega2p", "omega2"), names(it$data))) {
+      for (cell in it$data[[col]]) if (is.character(cell) && grepl("\\[", cell)) {
+        v <- as.numeric(sub(",", ".", sub("^,", "0,", regmatches(cell, gregexpr("[0-9]*[.,][0-9]+", cell))[[1]])))
+        if (length(v) == 3) expect_true(v[2] <= v[1] + 1e-8 && v[1] <= v[3] + 1e-8, info = cell)
+      }
+    }
+  }
 })
 
 test_that("kappa de Fleiss y alfa de Krippendorff con IC bootstrap", {

@@ -354,7 +354,8 @@ run_anova <- function(data, options, ctx) {
   es_name <- c(eta2 = "\u03b7\u00b2", eta2p = "\u03b7\u00b2~p~", eta2g = "\u03b7\u00b2~G~", omega2 = "\u03c9\u00b2", omega2p = "\u03c9\u00b2~p~")
   es_interval <- function(e, i) {
     if (!isTRUE(options$es_ci)) return(c(NA, NA))
-    es_ci(es_tab[[e]][i], es_tab$df[i], es_tab$df_e[i], level, F_obs = if (startsWith(e, "omega")) es_tab$F[i])
+    om <- if (e == "omega2") list(mse = es_tab$mse[i], D = es_tab$D2[i]) else if (e == "omega2p") list(mse = es_tab$mse[i], D = es_tab$Dp[i])
+    es_ci(es_tab[[e]][i], es_tab$df[i], es_tab$df_e[i], level, F_obs = if (startsWith(e, "omega")) es_tab$F[i], omega = om)
   }
   # Celda "valor [IC]" de un efecto, o NA si la fila no lleva tamaño del efecto.
   es_cell <- function(e, effect) {
@@ -372,8 +373,8 @@ run_anova <- function(data, options, ctx) {
     if (isTRUE(options$es_ci)) T(sprintf("Tama\u00f1os del efecto con su IC %s %% entre corchetes, por la distribuci\u00f3n *F* no centrada (sin correcci\u00f3n de esfericidad).", lvl_txt),
                                 sprintf("Effect sizes with their %s%% CI in brackets, from the noncentral *F* distribution (without sphericity correction).", lvl_txt)),
     if (isTRUE(options$es_ci) && any(grepl("omega", es_sel))) T(
-      "IC de \u03c9\u00b2 por inversi\u00f3n de la *F* no centrada observada (el mismo par\u00e1metro que \u03b7\u00b2); \u03c9\u00b2 negativos se truncan en 0.",
-      "\u03c9\u00b2 CIs by inverting the observed noncentral *F* (same parameter as \u03b7\u00b2); negative \u03c9\u00b2 are truncated at 0."),
+      "IC de \u03c9\u00b2: l\u00edmites de la *F* no centrada convertidos con la misma f\u00f3rmula que la estimaci\u00f3n; \u03c9\u00b2 negativos se truncan en 0.",
+      "\u03c9\u00b2 CIs: noncentral *F* limits converted with the same formula as the estimate; negative \u03c9\u00b2 are truncated at 0."),
     if ("eta2g" %in% es_sel) T(
       paste0("\u03b7\u00b2~G~ considera manipulados los factores", if (length(covariates)) " y medidas las covariables" else "", "."),
       paste0("\u03b7\u00b2~G~ treats factors as manipulated", if (length(covariates)) " and covariates as measured" else "", ".")))
@@ -501,7 +502,7 @@ anova_contrasts <- function(options, m, level, ci_title, T, lang) {
 anova_sentence <- function(effect, F, df1, df2, p, s) {
   lang <- s$lang
   fd <- function(x) if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else format_number(x, s$decimals, lang)
-  paste0(effect, ": *F*(", fd(df1), ", ", fd(df2), ") = ", format_number(F, s$decimals, lang), ", *p* ", p_text(p, s), ".")
+  paste0(effect, ": *F*(", fd(df1), list_sep(), fd(df2), ") = ", format_number(F, s$decimals, lang), ", *p* ", p_text(p, s), ".")
 }
 
 # Pendientes homogéneas: interacciones covariable x factores, tipo III.

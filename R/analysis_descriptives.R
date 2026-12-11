@@ -439,7 +439,7 @@ descriptives_report <- function(combos, options, s) {
       if (options$mean) parts <- c(parts, paste0("*M* = ", f(st$mean)))
       if (options$sd && !is.na(st$sd)) parts <- c(parts, paste0(T("*DT* = ", "*SD* = "), f(st$sd)))
       if (options$ci && !is.null(st$ci_low)) parts <- c(parts, paste0(
-        T("IC ", ""), format_number(options$ci_level, 0, lang), T(" %", "% CI"), " [", f(st$ci_low), ", ", f(st$ci_high), "]"))
+        T("IC ", ""), format_number(options$ci_level, 0, lang), T(" %", "% CI"), " [", f(st$ci_low), list_sep(), f(st$ci_high), "]"))
       if (options$median) parts <- c(parts, paste0("*Mdn* = ", f(st$median)))
       if (options$skew && !is.na(st$skew)) parts <- c(parts, paste0(T("asimetr\u00eda = ", "skewness = "), f(st$skew)))
       if (options$kurt && !is.na(st$kurt)) parts <- c(parts, paste0(T("curtosis = ", "kurtosis = "), f(st$kurt)))
