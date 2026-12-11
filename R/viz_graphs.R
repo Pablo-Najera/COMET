@@ -224,7 +224,7 @@ viz_def_box <- function(kind) {
               if (nrow(s) < 2 || stats::sd(s$y) == 0) return(NULL)
               kd <- stats::density(s$y, n = 128)
               h <- kd$y / max(kd$y) * .38 / k
-              data.frame(px = c(s$pos[1], s$pos[1] + h, s$pos[1]), py = c(min(kd$x), kd$x, max(kd$x)), grp = s$id[1], f = s$f[1])
+              data.frame(px = c(s$pos[1], s$pos[1] + h, s$pos[1]), py = c(min(kd$x), kd$x, max(kd$x)), grp = s$id[1], f = if (sub) s$f[1] else NA)
             }))
             p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$pos, y = .data$y))
             if (!is.null(dens)) {

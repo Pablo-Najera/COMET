@@ -143,16 +143,3 @@ search_index <- function(lang = "es", area = "analysis") {
   }))
 }
 
-# Asistente "¿Qué gráfico uso?": situaciones y gráficos recomendados, según
-# la clasificación por tipo de datos de data-to-viz.com.
-assistant_map <- function() {
-  list(
-    one_num = c("viz_hist", "viz_density", "viz_box", "viz_dots", "viz_qq"),
-    num_by_cat = c("viz_box", "viz_violin", "viz_dots", "viz_ridge", "viz_means"),
-    two_num = c("viz_scatter", "viz_density2d"),
-    many_num = c("viz_pairs", "viz_corrheat", "viz_profile"),
-    one_cat = c("viz_bars", "viz_lollipop", "viz_pie"),
-    two_cat = c("viz_bars", "viz_mosaic"),
-    repeated = c("viz_lines", "viz_spaghetti", "viz_interaction")
-  )
-}

@@ -253,6 +253,23 @@ Calcular de nuevo, un análisis nuevo) se hacen siempre.
   (cada elemento del estilo global se puede cambiar; «Estilo global» lo deja
   como está) y el tamaño en centímetros.
 
+## Asistentes «¿Qué análisis hago?» y «¿Qué gráfico uso?»
+
+Los dos asistentes (`R/assistant.R`) comparten el mecanismo: el usuario elige
+un objetivo y variables, en cualquier orden, y asigna papeles (resultado,
+grupos, medidas repetidas, predictores...), que se proponen solos según el
+nivel de medida. Cada análisis o gráfico disponible tiene una **firma** en
+`assistant_signatures()` o `assistant_signatures_visual()`: objetivos para los
+que sirve, una frase con la pregunta que responde y `check(ctx)`, que devuelve
+si encaja (con por qué y las opciones con las que se abre) o la razón por la
+que no. Los compatibles se ofrecen con «Abrir con estas variables»; los
+incompatibles del mismo objetivo, atenuados y con la razón. Sin objetivo, se
+muestran solo los compatibles (excepto escalas y acuerdo, que se piden
+expresamente).
+
+**Al añadir un análisis o gráfico hay que añadir su firma**: una prueba de
+`test-assistant.R` comprueba que todo lo disponible la tiene.
+
 ## 7. Convenciones
 
 - Los textos que ve el usuario siempre en los dos idiomas: lista
