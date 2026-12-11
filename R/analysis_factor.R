@@ -961,7 +961,8 @@ run_factor <- function(data, options, ctx) {
     irow <- match(if (use_syntax) lpe$rhs else unname(inames[lpe$rhs]), fx$items)
     ok <- !is.na(fcol) & !is.na(irow)
     free[cbind(irow[ok], fcol[ok])] <- TRUE
-    P[cbind(irow[ok], fcol[ok])] <- lpe$pvalue[ok]
+    # Con promax, lavaan no da errores típicos (ni *p*).
+    if (!is.null(lpe$pvalue)) P[cbind(irow[ok], fcol[ok])] <- lpe$pvalue[ok]
   }
   if (model == "reg") free <- L != 0
   stars <- function(p) if (is.na(p)) "" else if (p < .001) "\\*\\*\\*" else if (p < .01) "\\*\\*" else if (p < .05) "\\*" else ""
@@ -1022,7 +1023,10 @@ run_factor <- function(data, options, ctx) {
     report <- c(report, paste0(T("Cargas estandarizadas entre ", "Standardized loadings between "), fnum(min(L[free]), lead = FALSE),
                                T(" y ", " and "), fnum(max(L[free]), lead = FALSE), "."))
   # Informaci\u00f3n adicional: una fila por carga estimada.
-  if (extra && !is.null(lpe) && nrow(lpe)) {
+  if (extra && !is.null(lpe) && nrow(lpe) && is.null(lpe$se)) {
+    out[[length(out) + 1]] <- note(T("Con esta rotaci\u00f3n, lavaan no da errores t\u00edpicos de las cargas.",
+                                     "With this rotation, lavaan does not give standard errors of the loadings."))
+  } else if (extra && !is.null(lpe) && nrow(lpe)) {
     sgn <- fx$sign[fcol[ok]]
     ct <- data.frame(factor = colnames(fx$L)[fcol[ok]], item = fx$items[irow[ok]], std = L[cbind(irow[ok], fcol[ok])],
                      est = lpe$est[ok] * sgn, se = lpe$se[ok], z = lpe$z[ok] * sgn, p = lpe$pvalue[ok],
