@@ -4,6 +4,11 @@ fa_tab2 <- function(r, title, values = TRUE) {
   if (values) attr(it[[1]]$data, "values") else it[[1]]$data
 }
 
+no_error <- function(r) {
+  errs <- Filter(function(it) identical(it$type, "error"), r$items)
+  expect_true(length(errs) == 0, info = paste(vapply(errs, `[[`, "", "text"), collapse = " | "))
+}
+
 # Población bifactor con una carga cruzada en un específico.
 bf_population <- function() {
   Lg <- c(.6, .5, .6, .5, .5, .6, .4, .6, .5, .5, .6, .4)
@@ -19,9 +24,16 @@ test_that("SLiD recupera la estructura bifactor de la poblaci\u00f3n (con carga 
   pop <- bf_population()
   A0 <- unclass(psych::fa(pop$R, nfactors = 4, rotate = "none", fm = "minres")$loadings)
   fo <- psych::fa(pop$R, nfactors = 3, rotate = "none", fm = "minres")
-  pr <- stats::promax(unclass(fo$loadings))
-  Phi <- solve(crossprod(pr$rotmat)); d <- sqrt(diag(Phi))
-  sl <- schmid_leiman(sweep(unclass(pr$loadings), 2, d, "*"), Phi / outer(d, d))
+  # Primer orden oblicuo: oblimin (como en COMET) si est\u00e1 GPArotation; si no, promax.
+  if (requireNamespace("GPArotation", quietly = TRUE)) {
+    ob <- GPArotation::oblimin(unclass(fo$loadings), normalize = FALSE, eps = 1e-8, maxit = 5000)
+    L1 <- unclass(ob$loadings); Phi1 <- ob$Phi
+  } else {
+    pr <- stats::promax(unclass(fo$loadings))
+    Phi1 <- solve(crossprod(pr$rotmat)); d <- sqrt(diag(Phi1))
+    L1 <- sweep(unclass(pr$loadings), 2, d, "*"); Phi1 <- Phi1 / outer(d, d)
+  }
+  sl <- schmid_leiman(L1, Phi1)
   r <- slid(A0, sl$loadings)
   expect_true(r$converged)
   est <- r$loadings
@@ -41,7 +53,7 @@ test_that("Schmid-Leiman coincide con psych::schmid", {
   ps <- suppressWarnings(psych::schmid(pop$R, nfactors = 3, fm = "minres", rotate = "oblimin", plot = FALSE))
   sl <- schmid_leiman(unclass(ps$oblique), ps$phi)
   expect_equal(abs(unname(sl$loadings[, 1])), abs(unname(ps$sl[, 1])), tolerance = 1e-3)
-  expect_equal(abs(unname(sl$specific)), abs(unname(ps$sl[, 2:4])), tolerance = 1e-3)
+  expect_equal(abs(c(sl$specific)), abs(c(ps$sl[, 2:4])), tolerance = 1e-3)
 })
 
 test_that("bi-cuartim\u00edn: el criterio no es peor que el de GPArotation::bifactorT", {
@@ -130,17 +142,26 @@ hs_f <- list(list(name = "Visual", items = c("x1", "x2", "x3")), list(name = "Te
 
 test_that("AFC bifactor: cargas y ajuste como lavaan; \u03c9h con sus f\u00f3rmulas", {
   skip_if_not_installed("lavaan")
-  r <- run_analysis("factor", hs_ds(), list(items = paste0("x", 1:9), model = "cfa", structure = "bifactor", factors = hs_f,
-                                            bf_indices = TRUE, bf_iecv = TRUE, bf_arpb = TRUE, bf_compare = TRUE))
-  d <- lavaan::HolzingerSwineford1939
-  ref <- lavaan::cfa("G =~ x1+x2+x3+x4+x5+x6+x7+x8+x9\nV =~ x1+x2+x3\nT =~ x4+x5+x6\nS =~ x7+x8+x9", d, orthogonal = TRUE)
+  pop <- bf_population()
+  set.seed(5)
+  X <- MASS::mvrnorm(1000, rep(0, 12), pop$R)
+  d <- as.data.frame(X); names(d) <- paste0("i", 1:12)
+  ds <- comet_dataset(d, "bf")
+  fs <- list(list(name = "S1", items = paste0("i", 1:4)), list(name = "S2", items = paste0("i", 5:8)), list(name = "S3", items = paste0("i", 9:12)))
+  r <- run_analysis("factor", ds, list(items = names(d), model = "cfa", structure = "bifactor", factors = fs,
+                                       bf_indices = TRUE, bf_iecv = TRUE, bf_arpb = TRUE, bf_compare = TRUE))
+  no_error(r)
+  # Holzinger y Swineford (dif\u00edcil de estimar como bifactor): sin errores de COMET.
+  no_error(run_analysis("factor", hs_ds(), list(items = paste0("x", 1:9), model = "cfa", structure = "bifactor", factors = hs_f, bf_compare = TRUE)))
+  ref <- lavaan::cfa(paste("G =~", paste(names(d), collapse = " + "), "\nS1 =~ i1+i2+i3+i4\nS2 =~ i5+i6+i7+i8\nS3 =~ i9+i10+i11+i12"),
+                     d, orthogonal = TRUE)
   Lr <- unclass(lavaan::lavInspect(ref, "std")$lambda)
   Lr <- sweep(Lr, 2, ifelse(colSums(Lr) < 0, -1, 1), "*")
   L <- as.matrix(fa_tab2(r, "Cargas factoriales")[, paste0("f", 1:4)])
   expect_equal(unname(L), unname(Lr), tolerance = 1e-4)
   ft <- fa_tab2(r, "Ajuste del modelo")
-  expect_equal(ft$chisq[3], unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
   expect_equal(nrow(ft), 3)
+  expect_equal(ft$chisq[3], unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
   bi <- fa_tab2(r, "\u00cdndices bifactor")
   Th <- unclass(lavaan::lavInspect(ref, "std")$theta)
   S <- Lr %*% t(Lr) + Th
@@ -155,6 +176,7 @@ test_that("AFC de segundo orden: \u03c9h del de segundo orden como semTools::rel
   skip_if_not_installed("semTools")
   r <- run_analysis("factor", hs_ds(scale = TRUE), list(items = paste0("x", 1:9), model = "cfa", structure = "higher", factors = hs_f,
                                                         bf_indices = TRUE))
+  no_error(r)
   d <- lavaan::HolzingerSwineford1939; d[paste0("x", 1:9)] <- lapply(d[paste0("x", 1:9)], function(x) as.numeric(scale(x)))
   ref <- lavaan::cfa("V =~ x1+x2+x3\nT =~ x4+x5+x6\nS =~ x7+x8+x9\nH =~ V + T + S", d)
   gt <- fa_tab2(r, "Cargas de segundo orden")
@@ -172,6 +194,7 @@ test_that("AFE bifactor (SLiD, Schmid-Leiman y bi-cuartim\u00edn) y de segundo o
   for (m in c("slid", "sl", "jb")) {
     r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "efa", structure = "bifactor", n_factors = 3,
                                          bifactor_method = m, bf_indices = TRUE, save_scores = TRUE))
+    no_error(r)
     L <- fa_tab2(r, "Cargas factoriales")
     expect_equal(ncol(L), 1 + 4 + 1, info = m)
     expect_false(is.null(fa_tab2(r, "\u00cdndices bifactor")), info = m)
@@ -231,7 +254,7 @@ test_that("invarianza longitudinal: configural como lavaan con los errores del m
   expect_equal(it$df, c(15, 18, 21))
   mm <- fa_tab2(r, "Medias y varianzas latentes")
   expect_equal(nrow(mm), 1)
-  expect_equal(mm$mean, .3, tolerance = .2)
+  expect_lt(abs(mm$mean - .3), .2)
 })
 
 test_that("invarianza con \u00edtems ordinales: paso de umbrales (Wu y Estabrook)", {

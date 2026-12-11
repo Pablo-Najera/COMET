@@ -69,7 +69,7 @@ inv_fit_step <- function(syntax, equal, partial, setup) {
 }
 
 inv_fm <- function(fit, robust) {
-  fm <- lavaan::fitMeasures(fit)
+  fm <- suppressWarnings(lavaan::fitMeasures(fit))
   g <- function(nm) if (nm %in% names(fm)) unname(fm[[nm]]) else NA_real_
   pick <- function(base) {
     v <- if (robust) g(paste0(base, ".robust")) else NA
