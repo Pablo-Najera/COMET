@@ -74,6 +74,9 @@ opt_pick <- function(id, label, of, choices, max = Inf, placeholder = NULL, help
 #'   reparten.
 #' @param add_label Texto del botón para añadir una fila (por defecto,
 #'   "Añadir subescala").
+#' @param choices Función opcional de los valores actuales de las opciones
+#'   que devuelve los elementos que se pueden repartir (p. ej., los nombres de
+#'   los factores); por defecto, los elegidos en la opción `of`.
 #' @export
 opt_subscales <- function(id, label, of, help = NULL, add_label = NULL, show_if = NULL, choices = NULL) {
   new_option("subscales", id, label, of = of, default = list(), help = help, add_label = add_label, show_if = show_if,
