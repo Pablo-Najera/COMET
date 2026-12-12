@@ -4,7 +4,15 @@
 \alias{opt_subscales}
 \title{Subescalas de una escala}
 \usage{
-opt_subscales(id, label, of, help = NULL, add_label = NULL, show_if = NULL)
+opt_subscales(
+  id,
+  label,
+  of,
+  help = NULL,
+  add_label = NULL,
+  show_if = NULL,
+  choices = NULL
+)
 }
 \arguments{
 \item{id}{Identificador de la opción (letras, números y guion bajo).}
@@ -23,6 +31,10 @@ reparten.}
 actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
 Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
 siempre visible. Ver [option_visibility()].}
+
+\item{choices}{Función opcional de los valores actuales de las opciones
+que devuelve los elementos que se pueden repartir (p. ej., los nombres de
+los factores); por defecto, los elegidos en la opción `of`.}
 }
 \description{
 Permite agrupar los elementos elegidos en otra opción (p. ej., los ítems)

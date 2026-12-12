@@ -28,6 +28,7 @@ Imports:
     htmltools,
     jsonlite,
     lavaan,
+    semTools,
     later,
     rlang,
     MASS,
@@ -52,7 +53,6 @@ Suggests:
     pkgload,
     polycor,
     sandwich,
-    semTools,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 RoxygenNote: 7.3.1

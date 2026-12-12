@@ -14,6 +14,7 @@ analysis_factor <- function() {
   L <- function(es, en) list(es = es, en = en)
   model_in <- function(...) { m <- c(...); function(v) v$model %in% m }
   is_target <- function(v) v$rotation %in% c("target", "target_orth")
+  is_bifactor_efa <- function(v) identical(v$model, "efa") && identical(v$structure, "bifactor")
   comet_analysis(
     id = "factor", menu = "psychometrics", order = 3,
     title = L("An\u00e1lisis factorial", "Factor analysis"),
@@ -27,7 +28,12 @@ analysis_factor <- function() {
                     "factor scores", "regularized", "lasso", "mcp", "penalty", "cross-loadings", "ecfa", "bic")),
     options = list(
       opt_section("variables",
-        opt_variables("items", L("\u00cdtems", "Items"), measures = c("continuous", "ordinal"))),
+        opt_variables("items", L("\u00cdtems", "Items"), measures = c("continuous", "ordinal")),
+        opt_variables("inv_group", L("Grupos (invarianza de medida)", "Groups (measurement invariance)"),
+                      measures = c("nominal", "ordinal"), multiple = FALSE, required = FALSE,
+                      help = L("Variable con los grupos que se comparan. Se usa con el AFC y la invarianza entre grupos.",
+                               "Variable with the groups to compare. It is used with CFA and invariance across groups."),
+                      show_if = function(v) v$model == "cfa" && identical(v$inv_type, "groups"))),
       opt_section("initial",
         opt_choice("estimator", L("Estimador", "Estimator"),
                    list(auto = L("Autom\u00e1tico", "Automatic"), ML = "ML", MLR = "MLR", ULS = "ULS", ULSM = "ULSM", ULSMV = "ULSMV",
@@ -51,8 +57,30 @@ analysis_factor <- function() {
                                   "AFEC: se estima un AFE, se fijan en 0 las cargas que no son relevantes y se estima el AFC."),
                             paste("Regularized: cross-loadings are penalized, from little penalty (close to EFA) to a lot (CFA).",
                                   "ECFA: an EFA is fitted, the loadings that are not relevant are fixed at 0 and the CFA is fitted."))),
+        opt_choice("structure", L("Estructura", "Structure"),
+                   list(corr = L("Factores correlacionados", "Correlated factors"),
+                        bifactor = L("Bifactor", "Bifactor"),
+                        higher = L("Segundo orden", "Second order")),
+                   help = L(paste("Bifactor: factores generales y espec\u00edficos, ortogonales. Segundo orden: los factores de primer orden",
+                                  "dependen de factores de segundo orden. En el AFE, un general (o un factor de segundo orden)."),
+                            paste("Bifactor: general and specific factors, orthogonal. Second order: the first-order factors depend on",
+                                  "second-order factors. In EFA, one general (or one second-order) factor.")),
+                   show_if = model_in("efa", "cfa")),
         opt_number("n_factors", L("N\u00famero de factores", "Number of factors"), 1, min = 1, max = 20, step = 1,
-                   show_if = function(v) v$model %in% c("efa", "ecfa") && !is_target(v)),
+                   help = L("Con bifactor, los espec\u00edficos (adem\u00e1s del general); con segundo orden, los de primer orden (al menos tres).",
+                            "With bifactor, the specific factors (besides the general one); with second order, the first-order ones (at least three)."),
+                   show_if = function(v) v$model %in% c("efa", "ecfa") && (!is_target(v) || is_bifactor_efa(v))),
+        opt_choice("bifactor_method", L("M\u00e9todo bifactor", "Bifactor method"),
+                   list(slid = L("SLiD (target iterativa con cortes emp\u00edricos)", "SLiD (iterative target with empirical cut-offs)"),
+                        sl = L("Schmid-Leiman", "Schmid-Leiman"),
+                        jb = L("Bi-cuartim\u00edn de Jennrich y Bentler", "Jennrich and Bentler's bi-quartimin")),
+                   help = L(paste("SLiD (Garc\u00eda-Garz\u00f3n et al., 2019) parte de Schmid-Leiman y rota hacia una matriz objetivo que se",
+                                  "actualiza hasta que no cambia. Schmid-Leiman impone cargas proporcionales; el bi-cuartim\u00edn puede caer en",
+                                  "m\u00ednimos locales."),
+                            paste("SLiD (Garc\u00eda-Garz\u00f3n et al., 2019) starts from Schmid-Leiman and rotates towards a target matrix",
+                                  "that is updated until it does not change. Schmid-Leiman imposes proportional loadings; bi-quartimin",
+                                  "may fall into local minima.")),
+                   show_if = is_bifactor_efa),
         opt_choice("rotation", L("Rotaci\u00f3n", "Rotation"),
                    list(oblimin = L("Oblimin (cuartim\u00edn)", "Oblimin (quartimin)"), geomin = L("Geom\u00edn", "Geomin"),
                         promax = "Promax", target = L("Target (parcialmente especificada)", "Target (partially specified)"),
@@ -60,9 +88,11 @@ analysis_factor <- function() {
                         geomin_orth = L("(Geom\u00edn ortogonal)", "(Orthogonal geomin)"),
                         target_orth = L("(Target ortogonal)", "(Orthogonal target)"),
                         none = L("Sin rotar", "Unrotated")),
-                   help = L("Primero las oblicuas; entre par\u00e9ntesis, las ortogonales. Con target, los factores se definen abajo.",
-                            "Oblique first; orthogonal ones in parentheses. With target, the factors are defined below."),
-                   show_if = model_in("efa", "ecfa")),
+                   help = L(paste("Primero las oblicuas; entre par\u00e9ntesis, las ortogonales. Con target, los factores se definen abajo.",
+                                  "Con segundo orden o bifactor (SLiD y Schmid-Leiman), la rotaci\u00f3n oblicua de primer orden."),
+                            paste("Oblique first; orthogonal ones in parentheses. With target, the factors are defined below.",
+                                  "With second order or bifactor (SLiD and Schmid-Leiman), the oblique first-order rotation.")),
+                   show_if = function(v) v$model %in% c("efa", "ecfa") && !(is_bifactor_efa(v) && identical(v$bifactor_method, "jb"))),
         opt_subscales("factors", L("Factores y sus \u00edtems", "Factors and their items"),
                       of = "items", add_label = L("A\u00f1adir factor", "Add factor"),
                       help = L(paste("En el AFC y el regularizado, el modelo: cada factor con sus \u00edtems (en el regularizado, las dem\u00e1s",
@@ -71,14 +101,31 @@ analysis_factor <- function() {
                                paste("In CFA and the regularized model, the model: each factor with its items (in the regularized model,",
                                      "the other loadings are the cross-loadings, which are penalized). With target rotation, the target",
                                      "matrix: each item should load on its factor and not on the others.")),
-                      show_if = function(v) v$model %in% c("cfa", "reg") || (v$model %in% c("efa", "ecfa") && is_target(v))),
+                      show_if = function(v) v$model %in% c("cfa", "reg") || (v$model %in% c("efa", "ecfa") && is_target(v) && !is_bifactor_efa(v))),
+        opt_subscales("generals", L("Factores generales y sus \u00edtems", "General factors and their items"),
+                      of = "items", add_label = L("A\u00f1adir factor general", "Add general factor"),
+                      help = L(paste("Bifactor: los factores de arriba son los espec\u00edficos. Vac\u00edo: un factor general con todos los \u00edtems.",
+                                     "Puede haber varios generales, cada uno con sus \u00edtems."),
+                               paste("Bifactor: the factors above are the specific ones. Empty: one general factor with all the items.",
+                                     "There can be several general factors, each with its items.")),
+                      show_if = function(v) v$model == "cfa" && identical(v$structure, "bifactor")),
+        opt_checkbox("generals_cor", L("Factores generales correlacionados entre s\u00ed", "Correlated general factors"), FALSE,
+                     show_if = function(v) v$model == "cfa" && identical(v$structure, "bifactor") && length(v$generals) > 1),
+        opt_subscales("higher", L("Factores de segundo orden y sus factores", "Second-order factors and their factors"),
+                      of = "factors", add_label = L("A\u00f1adir factor de segundo orden", "Add second-order factor"),
+                      choices = function(v) vapply(v$factors %||% list(), function(f) f$name %||% "", ""),
+                      help = L(paste("Vac\u00edo: un factor de segundo orden con todos los factores de arriba. Con solo dos factores de primer",
+                                     "orden, sus dos cargas se igualan para identificar el modelo."),
+                               paste("Empty: one second-order factor with all the factors above. With only two first-order factors,",
+                                     "their two loadings are set equal to identify the model.")),
+                      show_if = function(v) v$model == "cfa" && identical(v$structure, "higher")),
         opt_text("syntax", L("Sintaxis de lavaan (opcional)", "lavaan syntax (optional)"), rows = 4,
                  placeholder = L("F1 =~ item1 + item2 + item3", "F1 =~ item1 + item2 + item3"),
                  help = L(paste("Si se escribe, sustituye a los factores definidos arriba. Se aplica al salir del cuadro o con Ctrl + Intro.",
                                 "Usa los nombres de las variables."),
                           paste("If written, it replaces the factors defined above. It is applied on leaving the box or with Ctrl + Enter.",
                                 "Use the variable names.")),
-                 show_if = model_in("cfa")),
+                 show_if = function(v) v$model == "cfa" && identical(v$structure, "corr")),
         opt_checkbox("reg_bic", L("Elegir la penalizaci\u00f3n por BIC", "Choose the penalty by BIC"), TRUE,
                      show_if = model_in("reg")),
         opt_slider("reg_position", L("Penalizaci\u00f3n de las cargas cruzadas", "Penalty on the cross-loadings"), 50,
@@ -126,7 +173,52 @@ analysis_factor <- function() {
           opt_checkbox("factor_cor", L("Correlaciones entre factores", "Factor correlations"), TRUE),
           opt_checkbox("simplicity", L("\u00cdndice de simplicidad de Bentler", "Bentler's simplicity index"), FALSE,
                        show_if = model_in("efa", "reg")))),
+      opt_section("custom", label = L("Invarianza de medida", "Measurement invariance"), show_if = model_in("cfa"),
+        opt_choice("inv_type", L("Invarianza", "Invariance"),
+                   list(none = L("No", "No"), groups = L("Entre grupos", "Across groups"),
+                        long = L("Longitudinal (los mismos \u00edtems en varias ocasiones)", "Longitudinal (the same items on several occasions)")),
+                   help = L(paste("Entre grupos: elige la variable de grupos en Variables (aparece al marcar esta opci\u00f3n).",
+                                  "Longitudinal: define abajo las ocasiones; el modelo, con los \u00edtems de la primera."),
+                            paste("Across groups: choose the grouping variable in Variables (it appears when this option is selected).",
+                                  "Longitudinal: define the occasions below; the model, with the items of the first one."))),
+        opt_subscales("occasions", L("Ocasiones y sus \u00edtems", "Occasions and their items"), of = "items",
+                      add_label = L("A\u00f1adir ocasi\u00f3n", "Add occasion"),
+                      help = L(paste("Una fila por ocasi\u00f3n, con sus \u00edtems en el mismo orden (el primero de cada ocasi\u00f3n es el mismo \u00edtem, etc.).",
+                                     "El modelo (factores y sus \u00edtems) se define con los \u00edtems de la primera ocasi\u00f3n."),
+                               paste("One row per occasion, with its items in the same order (the first of each occasion is the same item, etc.).",
+                                     "The model (factors and their items) is defined with the items of the first occasion.")),
+                      show_if = function(v) identical(v$inv_type, "long")),
+        opt_checkbox("inv_long_cor", L("Correlacionar los errores del mismo \u00edtem entre ocasiones", "Correlate the errors of the same item across occasions"), TRUE,
+                     show_if = function(v) identical(v$inv_type, "long")),
+        opt_group(L("Pasos (cada uno a\u00f1ade igualdades al anterior)", "Steps (each adds equalities to the previous one)"),
+                  show_if = function(v) !identical(v$inv_type, "none"),
+          opt_checkbox("inv_metric", L("M\u00e9trica (cargas)", "Metric (loadings)"), TRUE),
+          opt_checkbox("inv_scalar", L("Escalar (interceptos o umbrales)", "Scalar (intercepts or thresholds)"), TRUE),
+          opt_checkbox("inv_strict", L("Estricta (varianzas residuales)", "Strict (residual variances)"), FALSE)),
+        opt_choice("inv_criteria", L("Criterios", "Criteria"),
+                   list(chen = L("Chen (2007): \u0394CFI, \u0394RMSEA y \u0394SRMR", "Chen (2007): \u0394CFI, \u0394RMSEA and \u0394SRMR"),
+                        cheung = L("Cheung y Rensvold (2002): \u0394CFI", "Cheung and Rensvold (2002): \u0394CFI")),
+                   show_if = function(v) !identical(v$inv_type, "none")),
+        opt_pick("inv_free", L("Liberar par\u00e1metros (invarianza parcial)", "Free parameters (partial invariance)"), of = "items",
+                 choices = function(values) inv_free_choices(as.character(values$items)),
+                 placeholder = L("Cargas, interceptos o residuos\u2026", "Loadings, intercepts or residuals\u2026"),
+                 help = L("\u03bb: carga; \u03bd/\u03c4: intercepto (o umbrales, con \u00edtems ordinales); \u03b8: varianza residual. Se liberan en todos los grupos u ocasiones.",
+                          "\u03bb: loading; \u03bd/\u03c4: intercept (or thresholds, with ordinal items); \u03b8: residual variance. They are freed in all groups or occasions."),
+                 show_if = function(v) !identical(v$inv_type, "none")),
+        opt_group(L("Resultados de la invarianza", "Invariance results"), show_if = function(v) !identical(v$inv_type, "none"),
+          opt_checkbox("inv_score", L("Par\u00e1metros que m\u00e1s mejoran el ajuste al liberarlos", "Parameters whose release most improves fit"), FALSE),
+          opt_checkbox("inv_means", L("Medias y varianzas latentes", "Latent means and variances"), TRUE),
+          opt_checkbox("inv_dmacs", L("dMACS (tama\u00f1o del efecto de la no invarianza)", "dMACS (effect size of non-invariance)"), FALSE,
+                       show_if = function(v) identical(v$inv_type, "groups")),
+          opt_checkbox("inv_by_group", L("Cargas en cada grupo u ocasi\u00f3n", "Loadings in each group or occasion"), FALSE))),
       opt_section("custom", label = L("Fiabilidad y puntuaciones", "Reliability and scores"),
+        opt_group(L("Bifactor y segundo orden", "Bifactor and second order"),
+                  show_if = function(v) v$model %in% c("efa", "cfa") && !identical(v$structure, "corr"),
+          opt_checkbox("bf_indices", L("\u00cdndices bifactor (\u03c9h, \u03c9s, ECV, PUC, *H*, FDI\u00b2)", "Bifactor indices (\u03c9h, \u03c9s, ECV, PUC, *H*, FDI\u00b2)"), TRUE),
+          opt_checkbox("bf_iecv", L("I-ECV de cada \u00edtem", "I-ECV of each item"), FALSE),
+          opt_checkbox("bf_arpb", L("Sesgo de las cargas con un modelo unidimensional (ARPB)", "Loading bias with a unidimensional model (ARPB)"), FALSE),
+          opt_checkbox("bf_compare", L("Comparar con las otras estructuras", "Compare with the other structures"), FALSE,
+                       show_if = model_in("cfa"))),
         opt_checkbox("rel_alpha", L("\u03b1 de Cronbach", "Cronbach's \u03b1"), TRUE),
         opt_checkbox("rel_omega", L("\u03c9 de McDonald", "McDonald's \u03c9"), TRUE),
         opt_checkbox("rel_h", L("*H* de Hancock y Mueller", "Hancock and Mueller's *H*"), TRUE),
@@ -136,6 +228,8 @@ analysis_factor <- function() {
         opt_checkbox("haberman", L("Valor a\u00f1adido de las subpuntuaciones (Haberman)", "Added value of subscores (Haberman)"), FALSE,
                      show_if = model_in("cfa", "reg", "ecfa"))),
       opt_section("advanced",
+        opt_number("jb_starts", L("Arranques aleatorios del bi-cuartim\u00edn", "Random starts of bi-quartimin"), 30, min = 1, max = 500, step = 1,
+                   show_if = function(v) is_bifactor_efa(v) && identical(v$bifactor_method, "jb")),
         opt_group(L("AFR (regularizado)", "RFA (regularized)"), show_if = model_in("reg"),
           opt_choice("reg_penalty", L("Penalizaci\u00f3n", "Penalty"), list(lasso = L("Lazo", "Lasso"), mcp = "MCP"),
                      help = L("MCP penaliza menos las cargas grandes, por lo que las sesga menos hacia 0.",
@@ -243,12 +337,15 @@ fa_extract <- function(fit, item_names, factor_names) {
   ov <- rownames(Ls)
   # Factores con la mayoría de las cargas positivas.
   sgn <- ifelse(colSums(Ls) < 0, -1, 1)
+  sgn[is.na(sgn)] <- 1
   Ls <- sweep(Ls, 2, sgn, "*"); Lu <- sweep(Lu, 2, sgn, "*")
   Phi <- Phi * outer(sgn, sgn)
   Phi_u <- unclass(est$psi) * outer(sgn, sgn); Theta_u <- unclass(est$theta)
   pe <- lavaan::parameterEstimates(fit, standardized = TRUE)
   list(L = Ls, Lu = Lu, Phi = Phi, Theta = Theta, Phi_u = Phi_u, Theta_u = Theta_u, sign = sgn, ov = ov, items = item_names[match(ov, names(item_names))],
-       factors = factor_names, pe = pe, fm = lavaan::fitMeasures(fit), n = lavaan::lavInspect(fit, "nobs"),
+       factors = factor_names, pe = pe, n = lavaan::lavInspect(fit, "nobs"),
+       # Sin convergencia, lavaan no da los índices de ajuste: la tabla los deja en blanco.
+       fm = tryCatch(lavaan::fitMeasures(fit), error = function(e) c(npar = NA_real_)),
        S = unclass(lavaan::lavInspect(fit, "sampstat")$cov), implied = unclass(lavaan::lavInspect(fit, "implied")$cov),
        converged = lavaan::lavInspect(fit, "converged"), case_idx = lavaan::lavInspect(fit, "case.idx"))
 }
@@ -304,6 +401,15 @@ run_factor <- function(data, options, ctx) {
   errors <- errors[stats::complete.cases(errors), , drop = FALSE]
 
   inames <- stats::setNames(items, alias)
+  structure <- if (model %in% c("efa", "cfa")) options$structure %||% "corr" else "corr"
+  inv_on <- model == "cfa" && !identical(options$inv_type %||% "none", "none")
+  bif <- NULL                   # solución bifactor (o de Schmid-Leiman) para los índices
+  lat_alias <- NULL             # alias de los factores de la matriz de cargas (F1, G1...)
+  lat_extra <- character(0)     # nombres de los factores de segundo orden (por alias H1...)
+  sl_info <- NULL               # SLiD: iteraciones y convergencia
+  model_items <- items          # ítems del modelo (con la invarianza longitudinal, los de la primera ocasión)
+  if (inv_on && identical(options$inv_type, "long") && length(options$occasions))
+    model_items <- items[items %in% options$occasions[[1]]$items]
   out <- list(); report <- character(0)
   pre_out <- list()             # tablas propias del ECFA o del regularizado, antes del ajuste
   fit <- NULL; fa_warnings <- character(0); reg_robust <- FALSE
@@ -348,7 +454,66 @@ run_factor <- function(data, options, ctx) {
   fit_lavaan <- function(syntax, rot = NULL, target = NULL)
     cached("lavaan", list(syntax, Xf, estimator, ordered, miss, rot, target), fa_fit(syntax, Xf, estimator, ordered, miss, rot, target))
 
-  if (model %in% c("efa", "ecfa")) {
+  if (model == "efa" && structure == "bifactor") {
+    # AFE bifactor: un general y k específicos, ortogonales.
+    k <- options$n_factors
+    method <- options$bifactor_method %||% "slid"
+    if (efa_df(length(items), k + 1) < 0)
+      return(results(error_message(T("Demasiados factores para el n\u00famero de \u00edtems.", "Too many factors for the number of items."))))
+    if (method != "jb" && k < 3)
+      return(results(error_message(T("SLiD y Schmid-Leiman necesitan al menos tres factores espec\u00edficos (con menos, usa el bi-cuartim\u00edn).",
+                                     "SLiD and Schmid-Leiman need at least three specific factors (with fewer, use bi-quartimin)."))))
+    factor_names <- c(T("General", "General"), paste0(T("Espec\u00edfico ", "Specific "), seq_len(k)))
+    gamma <- NULL
+    if (method != "jb") {
+      rot1 <- options$rotation
+      if (!rot1 %in% c("oblimin", "geomin", "promax")) {
+        rot1 <- "oblimin"
+        notes_pre <- c(notes_pre, T("La soluci\u00f3n de primer orden se rota con oblimin (Schmid-Leiman necesita una rotaci\u00f3n oblicua).",
+                                    "The first-order solution is rotated with oblimin (Schmid-Leiman needs an oblique rotation)."))
+      }
+      f1 <- tryCatch(fit_lavaan(paste(fa_syntax("efa", alias, k, NULL, errors), collapse = "\n"), fa_rotation(rot1)), error = function(e) e)
+      if (inherits(f1, "error")) return(lav_error(f1))
+      x1 <- fa_extract(f1$fit, inames, paste0("F", seq_len(k)))
+      sl <- tryCatch(schmid_leiman(x1$L, x1$Phi), error = function(e) e)
+      if (inherits(sl, "error")) return(results(error_message(paste(T("No se pudo calcular Schmid-Leiman:", "Schmid-Leiman could not be computed:"), conditionMessage(sl)))))
+      gamma <- sl$gamma
+      rot1_txt <- c(oblimin = "oblimin", geomin = T("geom\u00edn", "geomin"), promax = "promax")[[rot1]]
+    }
+    if (method == "sl") {
+      fit <- f1$fit; fa_warnings <- f1$warnings
+      fx <- x1
+      Lb <- orient_bifactor(sl$loadings)
+      rot_txt <- T(sprintf("Bifactor por la ortogonalizaci\u00f3n de Schmid-Leiman (1957) de la soluci\u00f3n de primer orden (rotaci\u00f3n %s).", rot1_txt),
+                   sprintf("Bifactor by the Schmid-Leiman (1957) orthogonalization of the first-order solution (%s rotation).", rot1_txt))
+      fit_rows[[1]] <- list(label = T("AFE de primer orden", "First-order EFA"), fm = fx$fm)
+    } else {
+      f0 <- tryCatch(fit_lavaan(paste(fa_syntax("efa", alias, k + 1, NULL, errors), collapse = "\n"), fa_rotation("none")), error = function(e) e)
+      if (inherits(f0, "error")) return(lav_error(f0))
+      fit <- f0$fit; fa_warnings <- f0$warnings
+      fx <- fa_extract(fit, inames, factor_names)
+      A0 <- unclass(lavaan::lavInspect(fit, "std")$lambda)
+      if (method == "jb") {
+        Lb <- bifactor_jb(A0, starts = options$jb_starts)$loadings
+        rot_txt <- T(sprintf("Rotaci\u00f3n bi-cuartim\u00edn ortogonal de Jennrich y Bentler (2011), con %d arranques aleatorios.", options$jb_starts),
+                     sprintf("Jennrich and Bentler's (2011) orthogonal bi-quartimin rotation, with %d random starts.", options$jb_starts))
+      } else {
+        sl_info <- slid(A0, sl$loadings)
+        Lb <- sl_info$loadings
+        rot_txt <- T(sprintf(paste("Bifactor por SLiD (Garc\u00eda-Garz\u00f3n et al., 2019): rotaci\u00f3n target ortogonal iterativa a partir de",
+                                   "Schmid-Leiman (primer orden con rotaci\u00f3n %s); %d iteraciones%s."), rot1_txt, sl_info$iterations,
+                             if (sl_info$converged) "" else ", sin que la matriz objetivo se estabilizara"),
+                     sprintf(paste("Bifactor by SLiD (Garc\u00eda-Garz\u00f3n et al., 2019): iterative orthogonal target rotation starting from",
+                                   "Schmid-Leiman (first order with %s rotation); %d iterations%s."), rot1_txt, sl_info$iterations,
+                             if (sl_info$converged) "" else ", without the target matrix stabilizing"))
+      }
+      fit_rows[[1]] <- list(label = T(sprintf("AFE con %d factores", k + 1), sprintf("EFA with %d factors", k + 1)), fm = fx$fm)
+    }
+    Lb <- unname(Lb)
+    fx$L <- fx$Lu <- Lb; fx$Phi <- fx$Phi_u <- diag(k + 1); fx$sign <- rep(1, k + 1); fx$pe <- NULL
+    colnames(fx$L) <- colnames(fx$Lu) <- factor_names
+    bif <- list(gen = 1, spec = 1 + seq_len(k), gamma = gamma)
+  } else if (model %in% c("efa", "ecfa")) {
     es <- efa_setup()
     if (!is.null(es$error)) return(results(error_message(es$error)))
     ff <- tryCatch(fit_lavaan(es$syntax, es$rot, es$target), error = function(e) e)
@@ -361,6 +526,20 @@ run_factor <- function(data, options, ctx) {
       fx <- fa_extract(fit, inames, factor_names)
       colnames(fx$L) <- colnames(fx$Lu) <- factor_names
       fit_rows[[1]] <- list(label = T("AFE", "EFA"), fm = fx$fm)
+      if (structure == "higher") {
+        if (k < 3) return(results(error_message(T("El segundo orden necesita al menos tres factores de primer orden.",
+                                                   "Second order needs at least three first-order factors."))))
+        if (isTRUE(es$rot$orthogonal)) return(results(error_message(T("El segundo orden necesita una rotaci\u00f3n oblicua de los factores de primer orden.",
+                                                                       "Second order needs an oblique rotation of the first-order factors."))))
+        dimnames(fx$Phi) <- list(factor_names, factor_names)
+        sl <- tryCatch(schmid_leiman(fx$L, fx$Phi), error = function(e) e)
+        if (inherits(sl, "error")) return(results(error_message(paste(T("No se pudo calcular Schmid-Leiman:", "Schmid-Leiman could not be computed:"), conditionMessage(sl)))))
+        hname <- T("Segundo orden", "Second order")
+        Gam <- matrix(sl$gamma, k, 1, dimnames = list(factor_names, hname))
+        hb <- higher_to_bifactor(fx$L, Gam)
+        bif <- list(L = hb$loadings, gen = hb$gen, spec = hb$spec, Phi = hb$Phi, gamma = Gam, Phi2 = diag(1), higher = TRUE,
+                    spec_items = NULL, gen_items = NULL)
+      }
     } else {
       # ECFA: cargas relevantes del AFE y AFC con ellas.
       fe <- fa_extract(ff$fit, inames, factor_names)
@@ -488,18 +667,63 @@ run_factor <- function(data, options, ctx) {
       if (!length(options$factors))
         return(results(note(T("Define los factores y sus \u00edtems (o escribe la sintaxis de lavaan).",
                               "Define the factors and their items (or write the lavaan syntax)."))))
-      sc <- check_subscales(options$factors, items, lang)
+      sc <- check_subscales(options$factors, model_items, lang)
       if (!is.null(sc$error)) return(results(error_message(sc$error)))
       groups <- lapply(sc$subs, function(su) match(su$items, items))
       factor_names <- vapply(sc$subs, `[[`, "", "name")
       syntax <- fa_syntax("cfa", alias, length(groups), groups, errors)
+      lat_alias <- paste0("F", seq_along(groups))
+      if (structure == "bifactor") {
+        used <- items[sort(unique(unlist(groups)))]
+        gsubs <- if (length(options$generals)) {
+          gc <- check_subscales(options$generals, used, lang)
+          if (!is.null(gc$error)) return(results(error_message(gc$error)))
+          gc$subs
+        } else list(list(name = T("General", "General"), items = used))
+        ggroups <- lapply(gsubs, function(su) match(su$items, items))
+        bs <- bifactor_syntax(alias, ggroups, groups, errors, isTRUE(options$generals_cor))
+        syntax <- bs$lines; lat_alias <- bs$latents
+        factor_names <- c(vapply(gsubs, `[[`, "", "name"), factor_names)
+        bif <- list(gen = seq_along(ggroups), spec = length(ggroups) + seq_along(groups), gen_items = ggroups, spec_items = groups)
+      } else if (structure == "higher") {
+        hs <- options$higher
+        if (!length(hs)) hs <- list(list(name = T("Segundo orden", "Second order"), items = factor_names))
+        hn <- vapply(hs, `[[`, "", "name")
+        if (any(!nzchar(hn)) || anyDuplicated(c(hn, factor_names)))
+          return(results(error_message(T("Escribe un nombre distinto para cada factor de segundo orden (y distinto de los de primer orden).",
+                                         "Write a different name for each second-order factor (and different from the first-order ones)."))))
+        hgroups <- lapply(hs, function(h) match(h$items, factor_names))
+        if (any(lengths(hgroups) == 0) || anyNA(unlist(hgroups)))
+          return(results(error_message(T("Cada factor de segundo orden necesita factores de primer orden.", "Each second-order factor needs first-order factors."))))
+        if (anyDuplicated(unlist(hgroups)))
+          return(results(error_message(T("Cada factor de primer orden puede depender de un solo factor de segundo orden.",
+                                         "Each first-order factor can depend on a single second-order factor."))))
+        if (any(lengths(hgroups) < 2) || (length(hgroups) == 1 && length(hgroups[[1]]) < 2))
+          return(results(error_message(T("Cada factor de segundo orden necesita al menos dos factores de primer orden.",
+                                         "Each second-order factor needs at least two first-order factors."))))
+        syntax <- c(syntax, higher_syntax(hgroups))
+        lat_extra <- stats::setNames(hn, paste0("H", seq_along(hgroups)))
+        if (any(lengths(hgroups) == 2))
+          notes_pre <- c(notes_pre, T("Con dos factores de primer orden, sus cargas en el de segundo orden se igualan para identificar el modelo.",
+                                      "With two first-order factors, their loadings on the second-order factor are set equal to identify the model."))
+        bif <- list(higher = TRUE, hgroups = hgroups, spec_items = groups)
+      }
     }
     ff <- tryCatch(fit_lavaan(paste(syntax, collapse = "\n")), error = function(e) e)
     if (inherits(ff, "error")) return(lav_error(ff))
     fit <- ff$fit; fa_warnings <- ff$warnings
     fx <- fa_extract(fit, inames, factor_names)
+    if (structure == "higher" && !use_syntax) {
+      fx <- higher_extract(fit, fx, lat_alias, names(lat_extra))
+      Gam <- fx$Gam; dimnames(Gam) <- list(factor_names, unname(lat_extra))
+      hb <- higher_to_bifactor(stats::setNames(fx$L, NULL), Gam, fx$Phi2)
+      colnames(hb$loadings) <- c(unname(lat_extra), factor_names)
+      bif <- c(list(L = hb$loadings, gen = hb$gen, spec = hb$spec, Phi = hb$Phi, gamma = Gam, Phi2 = fx$Phi2,
+                    gen_items = lapply(bif$hgroups, function(h) sort(unique(unlist(groups[h]))))), bif)
+    }
     if (!use_syntax) colnames(fx$L) <- colnames(fx$Lu) <- factor_names
-    fit_rows[[1]] <- list(label = T("AFC", "CFA"), fm = fx$fm)
+    fit_rows[[1]] <- list(label = switch(structure, bifactor = T("AFC bifactor", "Bifactor CFA"), higher = T("AFC de segundo orden", "Second-order CFA"),
+                                         T("AFC", "CFA")), fm = fx$fm)
   } else {
     # Regularizado.
     if (!length(options$factors))
@@ -610,6 +834,14 @@ run_factor <- function(data, options, ctx) {
 
   dimnames(fx$Phi) <- list(colnames(fx$L), colnames(fx$L))
   rownames(fx$L) <- rownames(fx$Lu) <- fx$items
+  if (is.null(lat_alias)) lat_alias <- paste0("F", seq_len(ncol(fx$L)))
+  lat_names <- c(stats::setNames(colnames(fx$L), lat_alias), lat_extra)
+  # Solución bifactor de los índices (en el AFE y el AFC bifactor, las propias cargas).
+  if (!is.null(bif) && is.null(bif$L)) { bif$L <- fx$L; bif$Phi <- fx$Phi }
+  if (!is.null(bif)) {
+    bif$Theta <- fx$Theta
+    rownames(bif$L) <- fx$items
+  }
   dimnames(fx$Theta) <- list(fx$items, fx$items)
   k <- ncol(fx$L)
   n <- fx$n
@@ -618,6 +850,8 @@ run_factor <- function(data, options, ctx) {
   est_txt <- if (model == "reg") NULL else
     paste0(T("Estimador: ", "Estimator: "), estimator, if (categorical) T(" (correlaciones polic\u00f3ricas)", " (polychoric correlations)"), ".")
   base_note <- c(T(sprintf("*N* = %d.", n), sprintf("*N* = %d.", n)), est_txt, if (model == "efa") rot_txt, notes_pre,
+                 if (inv_on && identical(options$inv_type, "groups")) T("Muestra completa (sin separar por grupos).", "Whole sample (groups not separated)."),
+                 if (inv_on && identical(options$inv_type, "long")) T("Modelo de la primera ocasi\u00f3n.", "Model of the first occasion."),
                  if (model == "reg") extra_notes[1:2],
                  if (model == "ecfa") c(T("Primer paso: AFE.", "First step: EFA."), rot_txt, extra_notes),
                  if (!isTRUE(fx$converged)) T("El modelo no convergi\u00f3: interpreta los resultados con cautela.",
@@ -668,10 +902,37 @@ run_factor <- function(data, options, ctx) {
   out <- c(out, pre_out)
 
   # Ajuste: tabla ancha, una fila por modelo; los IC, en la celda del índice.
+  if (model == "cfa" && structure != "corr" && isTRUE(options$bf_compare) && !use_syntax) {
+    alt <- fa_compare_structures(structure, alias, items, groups, errors, fit_lavaan, lang)
+    fit_rows <- c(alt$rows, fit_rows)   # el modelo estimado, el último (como en el AFEC)
+    extra_fit_notes <- alt$notes
+  } else extra_fit_notes <- NULL
   if (isTRUE(options$fit) || isTRUE(options$usrmr) || isTRUE(options$fit_trad) || isTRUE(options$fit_info)) {
     ft <- fa_fit_table(fit_rows, options, robust, model, fit, s, lang)
+    if (length(extra_fit_notes)) ft$table$notes <- c(ft$table$notes, extra_fit_notes)
+    if (!isTRUE(fx$converged))
+      ft$table$notes <- c(ft$table$notes, T(paste0(
+        "Sin \u00edndices de ajuste: el modelo no convergi\u00f3 y lavaan no los calcula.",
+        if (structure == "bifactor") " En un bifactor suele indicar que alg\u00fan factor espec\u00edfico no se distingue del general (cargas extremas o casi nulas)." else
+          " Suele indicar que el modelo no se ajusta a los datos (p. ej., demasiados factores o un factor con pocos \u00edtems)."),
+        paste0("No fit indices: the model did not converge and lavaan does not compute them.",
+               if (structure == "bifactor") " In a bifactor model this usually means that some specific factor cannot be told apart from the general one (extreme or near-zero loadings)." else
+                 " It usually means that the model does not fit the data (e.g., too many factors or a factor with few items).")))
     out[[length(out) + 1]] <- ft$table
     report <- c(report, ft$report)
+  }
+  if (inv_on) {
+    fac_of <- lapply(seq_along(items), function(i) {
+      f <- which(vapply(groups %||% list(), function(g) i %in% g, TRUE))
+      if (structure == "bifactor" && !is.null(bif$gen_items))
+        f <- c(paste0("G", which(vapply(bif$gen_items, function(g) i %in% g, TRUE))), if (length(f)) paste0("F", f))
+      else if (length(f)) f <- paste0("F", f)
+      f
+    })
+    iv <- fa_invariance_output(if (use_syntax) syntax else syntax, Xf, data, keep, items, if (use_syntax) stats::setNames(items, items) else alias,
+                               inames, lat_names, fac_of, ordered, estimator, miss, options, s, lang, robust, structure, use_syntax, model_items)
+    out <- c(out, iv$items)
+    report <- c(report, iv$report)
   }
 
   # Correlaciones residuales (en negrita, las mayores que el umbral).
@@ -704,11 +965,12 @@ run_factor <- function(data, options, ctx) {
   free <- matrix(model %in% c("efa"), nrow(L), k)
   P <- matrix(NA_real_, nrow(L), k)
   if (!is.null(lpe) && nrow(lpe)) {
-    fcol <- if (use_syntax) match(lpe$lhs, colnames(fx$L)) else as.integer(sub("^F", "", lpe$lhs))
+    fcol <- if (use_syntax) match(lpe$lhs, colnames(fx$L)) else match(lpe$lhs, lat_alias)
     irow <- match(if (use_syntax) lpe$rhs else unname(inames[lpe$rhs]), fx$items)
     ok <- !is.na(fcol) & !is.na(irow)
     free[cbind(irow[ok], fcol[ok])] <- TRUE
-    P[cbind(irow[ok], fcol[ok])] <- lpe$pvalue[ok]
+    # Con promax, lavaan no da errores típicos (ni *p*).
+    if (!is.null(lpe$pvalue)) P[cbind(irow[ok], fcol[ok])] <- lpe$pvalue[ok]
   }
   if (model == "reg") free <- L != 0
   stars <- function(p) if (is.na(p)) "" else if (p < .001) "\\*\\*\\*" else if (p < .01) "\\*\\*" else if (p < .05) "\\*" else ""
@@ -769,7 +1031,10 @@ run_factor <- function(data, options, ctx) {
     report <- c(report, paste0(T("Cargas estandarizadas entre ", "Standardized loadings between "), fnum(min(L[free]), lead = FALSE),
                                T(" y ", " and "), fnum(max(L[free]), lead = FALSE), "."))
   # Informaci\u00f3n adicional: una fila por carga estimada.
-  if (extra && !is.null(lpe) && nrow(lpe)) {
+  if (extra && !is.null(lpe) && nrow(lpe) && is.null(lpe$se)) {
+    out[[length(out) + 1]] <- note(T("Con esta rotaci\u00f3n, lavaan no da errores t\u00edpicos de las cargas.",
+                                     "With this rotation, lavaan does not give standard errors of the loadings."))
+  } else if (extra && !is.null(lpe) && nrow(lpe)) {
     sgn <- fx$sign[fcol[ok]]
     ct <- data.frame(factor = colnames(fx$L)[fcol[ok]], item = fx$items[irow[ok]], std = L[cbind(irow[ok], fcol[ok])],
                      est = lpe$est[ok] * sgn, se = lpe$se[ok], z = lpe$z[ok] * sgn, p = lpe$pvalue[ok],
@@ -808,7 +1073,7 @@ run_factor <- function(data, options, ctx) {
     }
   }
   # Correlaciones entre factores.
-  if (isTRUE(options$factor_cor) && k > 1) {
+  if (isTRUE(options$factor_cor) && k > 1 && !(structure == "bifactor" && isTRUE(max(abs(fx$Phi[upper.tri(fx$Phi)])) < 1e-6))) {
     P <- fx$Phi
     tab <- data.frame(factor = paste0(seq_len(k), ". ", colnames(P)), stringsAsFactors = FALSE)
     for (j in seq_len(k - 1)) tab[[paste0("c", j)]] <- lapply(seq_len(k), function(i) if (j >= i) "" else P[i, j])
@@ -825,7 +1090,8 @@ run_factor <- function(data, options, ctx) {
   }
 
   # Fiabilidad y calidad de las puntuaciones.
-  rel_on <- any(vapply(c("rel_alpha", "rel_omega", "rel_h", "rel_fdi", "rel_sr", "rel_eptd"), function(o) isTRUE(options[[o]]), TRUE))
+  rel_on <- structure != "bifactor" &&
+    any(vapply(c("rel_alpha", "rel_omega", "rel_h", "rel_fdi", "rel_sr", "rel_eptd"), function(o) isTRUE(options[[o]]), TRUE))
   Xn <- as.matrix(Xf)[, fx$ov, drop = FALSE]; Xn <- Xn[stats::complete.cases(Xn), , drop = FALSE]
   if (rel_on) {
     fd <- tryCatch(fdi2(fx$L, fx$Phi, fx$Theta), error = function(e) rep(NA_real_, k))
@@ -865,7 +1131,12 @@ run_factor <- function(data, options, ctx) {
       if (categorical) T("Con \u00edtems ordinales, \u03c9, *H* y FDI\u00b2 se refieren a las variables de respuesta latentes; \u03b1, a los c\u00f3digos.",
                          "With ordinal items, \u03c9, *H* and FDI\u00b2 refer to the latent response variables; \u03b1, to the codes.")))
   }
-  if (isTRUE(options$haberman)) {
+  if (!is.null(bif)) out <- c(out, fa_structure_output(bif, fx, structure, model, options, s, lang, categorical,
+                                                         arpb_fit = function() fa_unidimensional(model, alias, items, model_items, inames, fit_lavaan, errors)))
+  if (isTRUE(options$haberman) && structure == "bifactor") {
+    out[[length(out) + 1]] <- note(T("Con el modelo bifactor, el valor a\u00f1adido de los factores espec\u00edficos se valora con \u03c9hs y ECV.",
+                                     "With the bifactor model, the added value of the specific factors is assessed with \u03c9hs and ECV."))
+  } else if (isTRUE(options$haberman)) {
     grp <- if (model == "reg") groups else lapply(seq_len(k), function(j) which(abs(fx$L[, j]) > 1e-8))
     if (model == "efa" || k < 2) {
       out[[length(out) + 1]] <- note(T("El valor a\u00f1adido de las subpuntuaciones se calcula con dos o m\u00e1s factores.",
@@ -898,7 +1169,7 @@ run_factor <- function(data, options, ctx) {
     if (!is.null(mi) && nrow(mi)) {
       mi <- mi[mi$op %in% c("=~", "~~") & mi$lhs != mi$rhs & mi$mi >= options$mi_min, ]
       nm <- function(x) ifelse(x %in% names(inames), unname(inames[x]),
-                               ifelse(grepl("^F[0-9]+$", x) & !use_syntax, factor_names[suppressWarnings(as.integer(sub("^F", "", x)))], x))
+                               ifelse(x %in% names(lat_names) & !use_syntax, unname(lat_names[x]), x))
       mt <- data.frame(param = paste(nm(mi$lhs), ifelse(mi$op == "=~", "\u2192", "\u2194"), nm(mi$rhs)), mi = mi$mi, epc = mi$sepc.all)
       attr(mt, "values") <- mt
       out[[length(out) + 1]] <- result_table(mt, list(res_col("param", T("Par\u00e1metro", "Parameter"), "text"), res_col("mi", "IM", "number"),
@@ -919,7 +1190,7 @@ run_factor <- function(data, options, ctx) {
   save <- NULL
   if (isTRUE(options$save_scores)) {
     sc_ <- NULL; rows_used <- NULL
-    if (model == "reg") {
+    if (model == "reg" || (model == "efa" && structure == "bifactor")) {
       Z <- scale(as.matrix(Xf))
       Ls <- fx$L; Th <- fx$Theta
       W <- if (options$score_method == "bartlett") {
@@ -938,7 +1209,8 @@ run_factor <- function(data, options, ctx) {
     if (!is.null(sc_)) {
       for (j in seq_len(k)) {
         v <- rep(NA_real_, nrow(data)); v[rows_used] <- sc_[, j]
-        nm <- if (model %in% c("efa", "ecfa") && !options$rotation %in% c("target", "target_orth")) paste0("fac", j) else paste0("fac_", save_name(colnames(fx$L)[j]))
+        nm <- if (model %in% c("efa", "ecfa") && structure == "corr" && !options$rotation %in% c("target", "target_orth")) paste0("fac", j)
+              else paste0("fac_", save_name(colnames(fx$L)[j]))
         save[[nm]] <- list(values = v, measure = "continuous",
                            label = paste0(T("Puntuaci\u00f3n factorial: ", "Factor score: "), colnames(fx$L)[j]))
       }

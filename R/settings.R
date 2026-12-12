@@ -65,8 +65,12 @@ format_p <- function(p, digits = 3, lang = "es") {
 
 # Intervalo de confianza "[a, b]" con punto decimal o "[a; b]" con coma
 # decimal (para no confundir los separadores).
+# Separador de una lista de números (IC, grados de libertad): con coma decimal,
+# punto y coma.
+list_sep <- function() if (decimal_mark() == ",") "; " else ", "
+
 format_ci <- function(lo, hi, digits, lang = "es", leading_zero = TRUE) {
-  sep <- if (decimal_mark() == ",") "; " else ", "
+  sep <- list_sep()
   paste0("[", format_number(lo, digits, lang, leading_zero), sep, format_number(hi, digits, lang, leading_zero), "]")
 }
 

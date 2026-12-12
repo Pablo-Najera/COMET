@@ -190,15 +190,19 @@ anova_effect_sizes <- function(strata, n, observed = character(0)) {
     eta2p <- r$ss / (r$ss + s$ss_e)
     obs_i <- obs[match(r$effect, all_rows$effect)]
     eta2g <- r$ss / (r$ss + sum(ss_res) + obs_ss - r$ss * obs_i)
+    # Denominadores de ω² escritos como SS_efecto + D (para el IC, ver es_ci()).
     if (rm) {
-      omega2 <- pmax(0, (r$ss - r$df * s$ms_e) / (ss_total + subj$ms_e))
-      omega2p <- pmax(0, (r$ss - r$df * s$ms_e) / (r$ss + within * s$ss_e + subj$ss_e + subj$ms_e))
+      D2 <- ss_total - r$ss + subj$ms_e
+      Dp <- within * s$ss_e + subj$ss_e + subj$ms_e
     } else {
-      omega2 <- pmax(0, (r$ss - r$df * s$ms_e) / (ss_total + s$ms_e))
-      omega2p <- pmax(0, (r$ss - r$df * s$ms_e) / (r$ss + (n - r$df) * s$ms_e))
+      D2 <- ss_total - r$ss + s$ms_e
+      Dp <- (n - r$df) * s$ms_e
     }
+    omega2 <- pmax(0, (r$ss - r$df * s$ms_e) / (r$ss + D2))
+    omega2p <- pmax(0, (r$ss - r$df * s$ms_e) / (r$ss + Dp))
     data.frame(effect = r$effect, F = r$F, df = r$df, df_e = rep(s$df_e, nrow(r)), eta2 = eta2, eta2p = eta2p, eta2g = eta2g,
-               omega2 = omega2, omega2p = omega2p, stringsAsFactors = FALSE)
+               omega2 = omega2, omega2p = omega2p, mse = rep(s$ms_e, nrow(r)), D2 = rep_len(D2, nrow(r)), Dp = rep_len(Dp, nrow(r)),
+               stringsAsFactors = FALSE)
   })
   do.call(rbind, out)
 }
@@ -208,7 +212,13 @@ anova_effect_sizes <- function(strata, n, observed = character(0)) {
 # centralidad (λ) y se convierten a λ / (λ + N). η² y ω² estiman el mismo
 # parámetro poblacional, así que, con la F observada, su IC es el mismo; con
 # ω² se usa siempre la F observada (sin apaños cuando ω² se trunca en 0).
-es_ci <- function(es, df, df_e, level, F_obs = NULL) {
+# IC de un tamaño del efecto por inversión de la *F* no centrada. Con `omega`
+# (list(mse, D)), los límites del parámetro de no centralidad se convierten en
+# la *F* equivalente, 1 + λ/gl, y esta en ω² con la misma fórmula que la
+# estimación puntual: (F − 1) gl MSe / (F gl MSe + D). Así el IC corresponde
+# al mismo índice que se estima (también en los diseños de medidas repetidas,
+# cuyo ω² incluye la varianza entre sujetos).
+es_ci <- function(es, df, df_e, level, F_obs = NULL, omega = NULL) {
   f <- if (!is.null(F_obs) && is.finite(F_obs)) F_obs else {
     es <- max(0, es)
     (es / df) / ((1 - es) / df_e)
@@ -220,6 +230,10 @@ es_ci <- function(es, df, df_e, level, F_obs = NULL) {
     stats::uniroot(g, c(0, max(10, f * df * 2)), extendInt = "downX", tol = 1e-10)$root
   }
   ncp <- c(bound((1 + level) / 2), bound((1 - level) / 2))
+  if (!is.null(omega)) {
+    Fb <- 1 + ncp / df
+    return(pmax(0, (Fb - 1) * df * omega$mse / (Fb * df * omega$mse + omega$D)))
+  }
   ncp / (ncp + df + df_e + 1)
 }
 

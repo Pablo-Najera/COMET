@@ -412,7 +412,7 @@ run_manova <- function(data, options, ctx) {
     r <- first[i, ]
     fd <- function(x) if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x)
     txt <- paste0(r$effect, ": ", tsym[[tests[1]]], " = ", format_number(r$value, s$decimals, lang, leading_zero = tests[1] %in% c("hotelling", "roy")),
-                  ", *F*(", fd(r$df1), ", ", fd(r$df2), ") = ", fnum(r$F), ", *p* ", p_text(r$p, s))
+                  ", *F*(", fd(r$df1), list_sep(), fd(r$df2), ") = ", fnum(r$F), ", *p* ", p_text(r$p, s))
     if (length(es_sel)) {
       e <- es_sel[1]
       v <- manova_effect(r$F, r$df1, r$df2)[[e]]

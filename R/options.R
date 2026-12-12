@@ -74,9 +74,19 @@ opt_pick <- function(id, label, of, choices, max = Inf, placeholder = NULL, help
 #'   reparten.
 #' @param add_label Texto del botón para añadir una fila (por defecto,
 #'   "Añadir subescala").
+#' @param choices Función opcional de los valores actuales de las opciones
+#'   que devuelve los elementos que se pueden repartir (p. ej., los nombres de
+#'   los factores); por defecto, los elegidos en la opción `of`.
 #' @export
-opt_subscales <- function(id, label, of, help = NULL, add_label = NULL, show_if = NULL) {
-  new_option("subscales", id, label, of = of, default = list(), help = help, add_label = add_label, show_if = show_if)
+opt_subscales <- function(id, label, of, help = NULL, add_label = NULL, show_if = NULL, choices = NULL) {
+  new_option("subscales", id, label, of = of, default = list(), help = help, add_label = add_label, show_if = show_if,
+             choices = choices)
+}
+
+# Elementos disponibles de unas subescalas: los de la opción `of` o, si se
+# indica `choices`, los que devuelve (p. ej., los nombres de los factores).
+subscale_choices <- function(o, values) {
+  if (is.function(o$choices)) as.character(o$choices(values)) else as.character(values[[o$of]])
 }
 
 # Normaliza el valor de unas subescalas (lista o JSON enviado por el
@@ -276,7 +286,7 @@ resolve_options <- function(analysis, values, dataset = NULL) {
       }
       v <- utils::head(v, o$max)
     } else if (o$type == "subscales") {
-      v <- normalize_subscales(v, if (!is.null(dataset)) out[[o$of]])
+      v <- normalize_subscales(v, if (!is.null(dataset) || is.function(o$choices)) subscale_choices(o, out))
     } else if (o$type == "pick") {
       v <- as.character(v)
       v <- utils::head(intersect(v[nzchar(v)], o$choices(out)), o$max)

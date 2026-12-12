@@ -116,6 +116,7 @@ list_analyses <- function(area = NULL, available_only = FALSE) {
 menu_groups <- function() {
   c(descriptives = "analysis", ttests = "analysis", anova = "analysis",
     regression = "analysis", frequencies = "analysis", psychometrics = "analysis", sem = "analysis", irt = "analysis", cdm = "analysis",
+    clustering = "analysis", classification = "analysis", single_case = "analysis",
     distribution = "visual", relation = "visual", comparison = "visual",
     composition = "visual", evolution = "visual")
 }
@@ -124,6 +125,7 @@ menu_groups <- function() {
 menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "distribute-horizontal", anova = "bar-chart-steps",
              regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3", sem = "diagram-2", irt = "bezier2", cdm = "ui-checks-grid",
+             clustering = "bounding-box-circles", classification = "diagram-3-fill", single_case = "person-lines-fill",
              distribution = "bar-chart", relation = "graph-up", comparison = "bar-chart-line",
              composition = "pie-chart", evolution = "activity")
   if (group %in% names(icons)) icons[[group]] else "puzzle"
@@ -213,7 +215,9 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   ctx <- list(dataset = view$ds, lang = lang, settings = settings)
   out <- tryCatch(
     a$run(analysis_data(view$ds), vopts, ctx),
-    error = function(e) results(error_message(conditionMessage(e)))
+    # Con options(comet.debug = TRUE), el mensaje incluye la llamada que falló.
+    error = function(e) results(error_message(paste0(conditionMessage(e), if (isTRUE(getOption("comet.debug")))
+      paste0(" [", paste(utils::head(deparse(conditionCall(e)), 3), collapse = " "), "]"))))
   )
   # Las variables que se guardan en los datos llevan el nombre (no el de los
   # resultados): prefijo + nombre de la variable de origen.

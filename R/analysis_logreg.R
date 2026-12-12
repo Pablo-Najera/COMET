@@ -144,8 +144,13 @@ multinom_fit <- function(X, y, ref, fix = NULL, start = NULL) {
     e <- exp(eta - m)
     e / (exp(-m) + rowSums(e))
   }
+  loglik <- function(beta) {
+    P <- probs(beta); P0 <- pmax(1 - rowSums(P), 1e-300)
+    sum(log(ifelse(y == ref, P0, pmax(rowSums(P * Y), 1e-300))))
+  }
   H <- NULL; converged <- FALSE
-  for (it in seq_len(100)) {
+  ll_cur <- loglik(beta)
+  for (it in seq_len(200)) {
     P <- probs(beta)
     grad <- as.vector(crossprod(X, Y - P))
     H <- matrix(0, p * K1, p * K1)
@@ -157,8 +162,17 @@ multinom_fit <- function(X, y, ref, fix = NULL, start = NULL) {
     st <- tryCatch(solve(H[free, free, drop = FALSE], grad[free]), error = function(e) NULL)
     if (is.null(st)) return(NULL)
     step[free] <- st
-    beta <- beta + matrix(step, p, K1)
-    if (max(abs(step)) < 1e-9) { converged <- TRUE; break }
+    # Newton amortiguado: se reduce el paso hasta que la verosimilitud no baje
+    # (lejos del máximo, p. ej., en el perfil de verosimilitud).
+    h <- 1
+    for (k in 0:40) {
+      cand <- beta + h * matrix(step, p, K1)
+      ll_new <- loglik(cand)
+      if (is.finite(ll_new) && ll_new >= ll_cur - 1e-10) break
+      h <- h / 2
+    }
+    beta <- cand; ll_cur <- ll_new
+    if (max(abs(h * step)) < 1e-9) { converged <- TRUE; break }
   }
   if (!converged) return(NULL)
   P <- probs(beta)
@@ -231,11 +245,11 @@ profile_ci <- function(llp, est, se, ll_max, level) {
     lo <- est; hi <- est + dir * step
     for (k in seq_len(30)) {
       fv <- f(hi)
-      if (is.na(fv)) return(dir * Inf)
+      if (is.na(fv)) return(NA_real_)   # no se pudo estimar el perfil: el que llama usa Wald
       if (fv > 0) break
       lo <- hi; step <- step * 2; hi <- est + dir * step
     }
-    if (is.na(fv) || fv <= 0) return(dir * Inf)
+    if (fv <= 0) return(dir * Inf)
     stats::uniroot(f, sort(c(lo, hi)), tol = 1e-9 * max(1, abs(est)))$root
   }
   c(side(-1), side(1))
@@ -427,15 +441,19 @@ run_logreg <- function(data, options, ctx) {
 
   # Coeficientes
   profile <- !identical(options$ci_method, "wald")
+  prof_fallback <- FALSE
   coef_table <- function(f, b) {
     se <- sqrt(diag(f$V))
     X <- designs[[b]]$X
     ci_of <- function(est, sej, idx, wald_only = FALSE) {
       if (!profile || wald_only) return(cbind(est - zq * sej, est + zq * sej))
-      t(vapply(seq_along(est), function(i) tryCatch(
-        profile_ci(profile_llp(type, X, if (type == "ordinal") factor(y, ordered = TRUE) else y, idx[i], event, ref,
-                               options$link, f), est[i], sej[i], f$ll, level),
-        error = function(e) c(est[i] - zq * sej[i], est[i] + zq * sej[i])), c(0, 0)))
+      t(vapply(seq_along(est), function(i) {
+        w <- c(est[i] - zq * sej[i], est[i] + zq * sej[i])
+        ci <- tryCatch(profile_ci(profile_llp(type, X, if (type == "ordinal") factor(y, ordered = TRUE) else y, idx[i], event, ref,
+                                              options$link, f), est[i], sej[i], f$ll, level), error = function(e) c(NA, NA))
+        if (anyNA(ci)) { prof_fallback <<- TRUE; ci[is.na(ci)] <- w[is.na(ci)] }
+        ci
+      }, c(0, 0)))
     }
     if (type == "multinomial") {
       B <- f$B; p <- nrow(B)
@@ -453,8 +471,10 @@ run_logreg <- function(data, options, ctx) {
       ci <- rbind(if (k) ci_of(est[seq_len(k)], sej[seq_len(k)], seq_len(k)),
                   if (profile) t(vapply(seq_along(f$zeta), function(j) {
                     e <- est[k + j]; sj <- sej[k + j]
-                    tryCatch(profile_ci(ordinal_threshold_llp(X, factor(y, ordered = TRUE), j, options$link, f), e, sj, f$ll, level),
-                             error = function(err) c(e - zq * sj, e + zq * sj))
+                    ci <- tryCatch(profile_ci(ordinal_threshold_llp(X, factor(y, ordered = TRUE), j, options$link, f), e, sj, f$ll, level),
+                                   error = function(err) c(NA, NA))
+                    if (anyNA(ci)) { prof_fallback <<- TRUE; ci[is.na(ci)] <- c(e - zq * sj, e + zq * sj)[is.na(ci)] }
+                    ci
                   }, c(0, 0))) else ci_of(est[-seq_len(k)], sej[-seq_len(k)], NULL, wald_only = TRUE))
       data.frame(model = b, cat = c(rep("", k), rep("", length(f$zeta))), term = lab, B = est, se = sej,
                  z = est / sej, p = 2 * stats::pnorm(-abs(est / sej)), low = ci[, 1], high = ci[, 2],
@@ -486,6 +506,8 @@ run_logreg <- function(data, options, ctx) {
   items[[length(items) + 1]] <- result_table(shown, cols, title = T("Coeficientes", "Coefficients"),
     notes = c(if (profile) T("*z* de Wald; IC por verosimilitud perfilada.", "Wald *z*; profile likelihood CIs.") else
                 T("*z* de Wald; IC de Wald.", "Wald *z*; Wald CIs."),
+              if (profile && prof_fallback) T("Alg\u00fan l\u00edmite por verosimilitud perfilada no se pudo calcular: en su lugar, el de Wald.",
+                                              "Some profile likelihood limit could not be computed: the Wald one is used instead."),
               if (type == "multinomial") T(sprintf("Cada bloque de filas compara esa categor\u00eda de %s con %s.", dv, ref),
                                            sprintf("Each block of rows compares that category of %s with %s.", dv, ref)),
               if (type == "ordinal") T("Modelo logit(*P*(*Y* \u2264 *j*)) = umbral~*j*~ \u2212 *XB*: un *B* positivo indica categor\u00edas m\u00e1s altas.",

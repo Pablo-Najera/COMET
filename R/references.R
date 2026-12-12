@@ -133,6 +133,19 @@ ref_db <- function() c(
   ferrando2018 = "Ferrando, P. J., & Lorenzo-Seva, U. (2018). Assessing the quality and appropriateness of factor solutions and factor score estimates in exploratory item factor analysis. *Educational and Psychological Measurement, 78*(5), 762\u2013780.",
   hancock2001 = "Hancock, G. R., & Mueller, R. O. (2001). Rethinking construct reliability within latent variable systems. In R. Cudeck, S. du Toit, & D. S\u00f6rbom (Eds.), *Structural equation modeling: Present and future* (pp. 195\u2013216). Scientific Software International.",
   bentler1977 = "Bentler, P. M. (1977). Factor simplicity index and transformations. *Psychometrika, 42*(2), 277\u2013295.",
+  schmid1957 = "Schmid, J., & Leiman, J. M. (1957). The development of hierarchical factor solutions. *Psychometrika, 22*(1), 53\u201361.",
+  jennrich2011 = "Jennrich, R. I., & Bentler, P. M. (2011). Exploratory bi-factor analysis. *Psychometrika, 76*(4), 537\u2013549.",
+  abad2017 = "Abad, F. J., Garcia-Garzon, E., Garrido, L. E., & Barrada, J. R. (2017). Iteration of partially specified target matrices: Application to the bi-factor case. *Multivariate Behavioral Research, 52*(4), 416\u2013429.",
+  garciagarzon2019 = "Garcia-Garzon, E., Abad, F. J., & Garrido, L. E. (2019). Improving bi-factor exploratory modeling: Empirical target rotation based on loading differences. *Methodology, 15*(2), 45. https://doi.org/10.1027/1614-2241/a000163",
+  rodriguez2016a = "Rodriguez, A., Reise, S. P., & Haviland, M. G. (2016). Evaluating bifactor models: Calculating and interpreting statistical indices. *Psychological Methods, 21*(2), 137\u2013150.",
+  rodriguez2016b = "Rodriguez, A., Reise, S. P., & Haviland, M. G. (2016). Applying bifactor statistical indices in the evaluation of psychological measures. *Journal of Personality Assessment, 98*(3), 223\u2013237.",
+  yung1999 = "Yung, Y.-F., Thissen, D., & McLeod, L. D. (1999). On the relationship between the higher-order factor model and the hierarchical factor model. *Psychometrika, 64*(2), 113\u2013128.",
+  meredith1993 = "Meredith, W. (1993). Measurement invariance, factor analysis and factorial invariance. *Psychometrika, 58*(4), 525\u2013543.",
+  chen2007 = "Chen, F. F. (2007). Sensitivity of goodness of fit indexes to lack of measurement invariance. *Structural Equation Modeling, 14*(3), 464\u2013504.",
+  cheung2002 = "Cheung, G. W., & Rensvold, R. B. (2002). Evaluating goodness-of-fit indexes for testing measurement invariance. *Structural Equation Modeling, 9*(2), 233\u2013255.",
+  wu2016 = "Wu, H., & Estabrook, R. (2016). Identification of confirmatory factor analysis models of different levels of invariance for ordered categorical outcomes. *Psychometrika, 81*(4), 1014\u20131045.",
+  satorra2001 = "Satorra, A., & Bentler, P. M. (2001). A scaled difference chi-square test statistic for moment structure analysis. *Psychometrika, 66*(4), 507\u2013514.",
+  nye2011 = "Nye, C. D., & Drasgow, F. (2011). Effect size indices for analyses of measurement equivalence: Understanding the practical importance of differences between groups. *Journal of Applied Psychology, 96*(5), 966\u2013980.",
   haberman2008 = "Haberman, S. J. (2008). When can subscores have value? *Journal of Educational and Behavioral Statistics, 33*(2), 204\u2013229.",
   tibshirani1996 = "Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. *Journal of the Royal Statistical Society: Series B, 58*(1), 267\u2013288.",
   zhang2010 = "Zhang, C.-H. (2010). Nearly unbiased variable selection under minimax concave penalty. *The Annals of Statistics, 38*(2), 894\u2013942.",
@@ -388,6 +401,23 @@ analysis_references <- function(id, o) {
       add(on("simplicity"), "bentler1977")
       add(on("haberman"), "haberman2008")
       add(on("save_scores"), "grice2001")
+      st <- if (o$model %in% c("efa", "cfa")) o$structure %||% "corr" else "corr"
+      if (st != "corr") {
+        add(on("bf_indices", "bf_iecv"), "rodriguez2016a")
+        add(on("bf_arpb"), "rodriguez2016b")
+        add(st == "higher" || (o$model == "efa" && !identical(o$bifactor_method, "jb")), "schmid1957")
+        add(st == "higher", "yung1999")
+        if (o$model == "efa" && st == "bifactor") {
+          add(identical(o$bifactor_method, "jb"), "jennrich2011")
+          add(identical(o$bifactor_method, "slid"), c("abad2017", "garciagarzon2019", "browne2001"))
+        }
+      }
+      if (identical(o$model, "cfa") && !identical(o$inv_type %||% "none", "none")) {
+        add(TRUE, c("meredith1993", if (identical(o$inv_criteria, "cheung")) "cheung2002" else "chen2007"), "semTools")
+        add(o$estimator %in% c("MLR", "ULSM", "ULSMV", "WLSM", "WLSMV"), "satorra2001")
+        add(o$estimator %in% c("ULS", "ULSM", "ULSMV", "WLS", "WLSM", "WLSMV"), "wu2016")
+        add(on("inv_dmacs") && identical(o$inv_type, "groups"), "nye2011")
+      }
     },
     agreement = {
       add(on("fleiss", "kripp"), c("hayes2007", "efron1987"))
