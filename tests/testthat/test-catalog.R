@@ -1,7 +1,7 @@
 test_that("el cat\u00e1logo sigue la estructura de men\u00fas acordada", {
   a <- list_analyses("analysis")
   menus <- vapply(a, `[[`, "", "menu")
-  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics", "sem", "irt", "cdm", "clustering", "classification"))
+  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics", "sem", "irt", "cdm", "clustering", "classification", "single_case"))
   expect_equal(sum(menus == "ttests"), 3)
   expect_equal(sum(menus == "anova"), 2)
   expect_equal(sum(menus == "regression"), 3)  # Path analysis pasa a SEM
@@ -38,7 +38,7 @@ test_that("los m\u00f3dulos previstos enteros son un solo bot\u00f3n en gris, si
   shiny::testServer(comet:::app_server, {
     html <- as.character(output$ribbon_analysis$html %||% "")
     if (!nzchar(html)) skip("sin cinta renderizada")
-    for (m in c("SEM", "TRI", "CDM", "Agrupaci\u00f3n", "Clasificaci\u00f3n"))
+    for (m in c("SEM", "TRI", "CDM", "Agrupaci\u00f3n", "Clasificaci\u00f3n", "Caso \u00fanico \\(N = 1\\)"))
       expect_match(html, paste0('is-planned[^>]*>\\s*<i[^>]*></i>\\s*<span>', m, '</span>'), info = m)
     expect_false(grepl("Modelos de TRI</button>|cm-badge", html))
   })

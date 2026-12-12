@@ -910,6 +910,14 @@ run_factor <- function(data, options, ctx) {
   if (isTRUE(options$fit) || isTRUE(options$usrmr) || isTRUE(options$fit_trad) || isTRUE(options$fit_info)) {
     ft <- fa_fit_table(fit_rows, options, robust, model, fit, s, lang)
     if (length(extra_fit_notes)) ft$table$notes <- c(ft$table$notes, extra_fit_notes)
+    if (!isTRUE(fx$converged))
+      ft$table$notes <- c(ft$table$notes, T(paste0(
+        "Sin \u00edndices de ajuste: el modelo no convergi\u00f3 y lavaan no los calcula.",
+        if (structure == "bifactor") " En un bifactor suele indicar que alg\u00fan factor espec\u00edfico no se distingue del general (cargas extremas o casi nulas)." else
+          " Suele indicar que el modelo no se ajusta a los datos (p. ej., demasiados factores o un factor con pocos \u00edtems)."),
+        paste0("No fit indices: the model did not converge and lavaan does not compute them.",
+               if (structure == "bifactor") " In a bifactor model this usually means that some specific factor cannot be told apart from the general one (extreme or near-zero loadings)." else
+                 " It usually means that the model does not fit the data (e.g., too many factors or a factor with few items).")))
     out[[length(out) + 1]] <- ft$table
     report <- c(report, ft$report)
   }

@@ -86,6 +86,11 @@ catalog <- function() {
             kw(c("clasificacion", "discriminante", "arboles de decision", "prediccion de grupos"),
                c("classification", "discriminant", "decision trees", "group prediction"))),
 
+    # Diseños de caso único (módulo previsto)
+    planned("single_case", ttl("Dise\u00f1os de caso \u00fanico (N = 1)", "Single-case designs (N = 1)"), "single_case", order = 1,
+            kw(c("caso unico", "n = 1", "n=1", "n de 1", "ab", "abab", "linea base multiple", "tau-u", "nap", "pnd", "analisis visual", "series temporales"),
+               c("single case", "single-case", "n-of-1", "n = 1", "ab", "abab", "multiple baseline", "tau-u", "nap", "pnd", "visual analysis"))),
+
     # Visualización: distribución
     viz_entry("viz_hist", ttl("Histograma", "Histogram"), "distribution", area = "visual", order = 1,
             kw(c("distribucion", "frecuencias"), c("distribution", "frequencies"))),

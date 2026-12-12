@@ -40,6 +40,7 @@ menu:
   irt: "IRT"
   cdm: "CDM"
   clustering: "Clustering"
+  single_case: "Single case (N = 1)"
   classification: "Classification"
   distribution: "Distribution"
   relation: "Relationship"

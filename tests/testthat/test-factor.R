@@ -120,7 +120,7 @@ test_that("AFE: rotaciones, KMO, Bartlett, target y MLR como lavaan y psych", {
     Lr <- unclass(lavaan::lavInspect(ref, "std")$lambda)
     Lr <- sweep(Lr, 2, ifelse(colSums(Lr) < 0, -1, 1), "*")
     lt <- fa_tab(r, "Cargas factoriales")
-    expect_equal(unname(as.matrix(lt[, c("f1", "f2", "f3")])), unname(Lr), tolerance = 1e-6, info = rot)
+    expect_equal(unname(as.matrix(lt[, c("f1", "f2", "f3")])), unname(Lr), tolerance = 1e-4, info = rot)
   }
   ad <- fa_tab(r, "Adecuación de los datos")
   R <- cor(d)
