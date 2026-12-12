@@ -182,11 +182,15 @@ assistant:
   no_data: "First open or create a dataset."
   title: "Which chart should I use?"
   open: "Open"
+manual:
+  title: "COMET manual"
+  open: "Open the manual"
+  drawer_text: "The manual explains the program and each analysis: its options, how it is computed and how to read the results, with examples. It is only available in Spanish for now."
+  about: "See this analysis in the manual"
 settings:
   options_tab: "Options"
   manual_tab: "Manual"
   manual_title: "Program manual"
-  manual_soon: "The COMET manual will be here: every analysis with all its options, its references and the R packages it uses. Meanwhile, each analysis can show its references (\"Show the references\" box, in Initial specifications)."
   close: "Close"
   title: "Settings"
   language: "Program language"

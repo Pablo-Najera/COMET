@@ -182,11 +182,15 @@ assistant:
   no_data: "Primero abre o crea una base de datos."
   title: "¿Qué gráfico uso?"
   open: "Abrir"
+manual:
+  title: "Manual de COMET"
+  open: "Abrir el manual"
+  drawer_text: "El manual explica el programa y cada análisis: sus opciones, cómo se calcula y cómo se leen los resultados, con ejemplos."
+  about: "Ver este análisis en el manual"
 settings:
   options_tab: "Opciones"
   manual_tab: "Manual"
   manual_title: "Manual del programa"
-  manual_soon: "Aquí estará el manual de COMET: cada análisis con todas sus opciones, sus referencias y los paquetes de R que usa. Mientras tanto, cada análisis puede mostrar sus referencias (casilla «Mostrar las referencias», en Especificaciones iniciales)."
   close: "Cerrar"
   title: "Opciones"
   language: "Idioma del programa"

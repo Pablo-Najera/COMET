@@ -1,0 +1,20 @@
+# Capítulos del manual, en orden. «analyses»: los análisis que explica cada
+# capítulo (el programa enlaza desde ellos con el botón del manual).
+chapters:
+  - id: primeros-pasos
+    title: "Primeros pasos"
+    part: "El programa"
+    file: "01-primeros-pasos.md"
+  - id: interfaz
+    title: "La interfaz"
+    part: "El programa"
+    file: "02-interfaz.md"
+  - id: datos
+    title: "Datos"
+    part: "El programa"
+    file: "03-datos.md"
+  - id: pruebas-t
+    title: "Pruebas t"
+    part: "Análisis"
+    file: "analisis/pruebas-t.md"
+    analyses: [ttest_one, ttest_ind, ttest_paired]

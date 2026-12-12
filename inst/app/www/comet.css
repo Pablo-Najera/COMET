@@ -708,3 +708,68 @@ body.cm-var-dragging, body.cm-var-dragging * { cursor: grabbing !important; }
 .cm-varlist-toggle-hide, html.cm-varlist-open .cm-varlist-toggle-show { display: none !important; }
 html.cm-varlist-open .cm-varlist-toggle-hide { display: inline-flex !important; }
 html:not(.cm-varlist-open) .cm-varlist { display: none; }
+
+/* Manual (R/manual.R) --------------------------------------------------------------- */
+.cm-man { font-size: .95rem; line-height: 1.6; color: var(--cm-text); max-width: 860px; }
+.cm-man h1, .cm-man-print h1 { font-family: var(--cm-font-serif); font-weight: 600; color: var(--cm-slate); font-size: 2rem;
+  margin: 0 0 1.1rem; padding-bottom: .45rem; border-bottom: 3px solid var(--cm-hi); display: inline-block; }
+.cm-man h2, .cm-man-print h2 { font-family: var(--cm-font-serif); font-weight: 600; color: var(--cm-slate); font-size: 1.4rem;
+  margin: 2rem 0 .6rem; }
+.cm-man h3, .cm-man-print h3 { font-weight: 650; color: var(--cm-ink); font-size: 1.05rem; margin: 1.5rem 0 .45rem; }
+.cm-man p, .cm-man li, .cm-man-print p, .cm-man-print li { max-width: 46rem; }
+.cm-man code, .cm-man-print code { font-size: .86em; background: var(--cm-slate-faint); border: 1px solid var(--cm-line-soft);
+  border-radius: 3px; padding: 0 .25em; color: var(--cm-slate); }
+.cm-man pre, .cm-man-print pre { background: var(--cm-slate-faint); border-left: 3px solid var(--cm-slate-mid); padding: .6rem .9rem;
+  border-radius: 0 4px 4px 0; font-size: .86rem; }
+.cm-man pre code, .cm-man-print pre code { background: none; border: 0; padding: 0; }
+.cm-man img, .cm-man-print .cm-man-chapter > p > img { max-width: 100%; border: 1px solid var(--cm-line); border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(31, 42, 53, .08); margin: .4rem 0 1rem; }
+.cm-man table:not(.res-table), .cm-man-print table:not(.res-table) { border-collapse: collapse; margin: .6rem 0 1.2rem; font-size: .9rem; width: 100%; }
+.cm-man table:not(.res-table) th, .cm-man-print table:not(.res-table) th { text-align: left; font-weight: 650; color: var(--cm-slate);
+  border-bottom: 2px solid var(--cm-slate); padding: .35rem .6rem .35rem 0; }
+.cm-man table:not(.res-table) td, .cm-man-print table:not(.res-table) td { border-bottom: 1px solid var(--cm-line-soft); padding: .35rem .6rem .35rem 0;
+  vertical-align: top; }
+.cm-man-options .cm-man-sec th { background: var(--cm-slate-faint); color: var(--cm-slate); border-bottom: 1px solid var(--cm-line) !important;
+  padding: .4rem .6rem !important; font-family: var(--cm-font-serif); font-size: .98rem; }
+.cm-man-options { table-layout: fixed; }
+.cm-man-options th:nth-child(1) { width: 22%; } .cm-man-options th:nth-child(2) { width: 50%; }
+.cm-man-options th:nth-child(3) { width: 16%; } .cm-man-options th:nth-child(4) { width: 12%; }
+.cm-man-options td.cm-man-opt { font-weight: 600; color: var(--cm-ink); }
+.cm-man-options td:nth-child(3), .cm-man-options td:nth-child(4) { color: var(--cm-muted); font-size: .84rem; }
+.cm-man-group { display: block; font-weight: 400; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--cm-muted); }
+.cm-man-choices { margin: .25rem 0 0; padding-left: 1.1rem; font-size: .86rem; color: var(--cm-muted); }
+div.cm-man-choices { padding-left: 0; }
+.cm-man-result { border: 1px solid var(--cm-line); border-left: 4px solid var(--cm-slate-mid); border-radius: 4px; background: var(--cm-white);
+  padding: .4rem 1.2rem 1rem; margin: .8rem 0 1.4rem; overflow-x: auto; }
+.cm-man-result .cm-copy-obj { display: none; }
+.cm-man-error { color: var(--cm-error); }
+.cm-man-toc { padding-left: 1.2rem; }
+.cm-man-toc a { color: var(--cm-slate); text-decoration: none; }
+
+/* Ventana del manual en el programa */
+.cm-manual-modal .modal-dialog { max-width: min(1240px, 96vw); }
+.cm-manual-modal .modal-content { height: 92vh; }
+.cm-manual-modal .modal-body { padding: 0; display: flex; min-height: 0; }
+.cm-manual-modal .modal-header { background: var(--cm-slate); color: #fff; border-bottom: 3px solid var(--cm-hi); padding: .55rem 1rem; }
+.cm-manual-modal .modal-header img { height: 20px; margin-right: .7rem; }
+.cm-manual-modal .modal-title { font-family: var(--cm-font-serif); font-weight: 600; display: flex; align-items: center; flex: 1; }
+.cm-manual-modal .modal-title .btn-close { margin-left: auto; font-size: .8rem; }
+.cm-manual-modal .modal-header .btn-close { filter: invert(1); }
+.cm-manual-nav { flex: 0 0 240px; border-right: 1px solid var(--cm-line); background: var(--cm-slate-faint); overflow: auto; padding: .8rem 0; }
+.cm-manual-part { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cm-muted); padding: .7rem 1rem .3rem; }
+.cm-manual-link { display: block; width: 100%; border: 0; border-left: 3px solid transparent; background: none; text-align: left;
+  padding: .35rem 1rem .35rem .85rem; color: var(--cm-text); font-size: .88rem; }
+.cm-manual-link:hover { background: var(--cm-slate-soft); }
+.cm-manual-link.is-active { border-left-color: var(--cm-hi); background: var(--cm-white); color: var(--cm-slate); font-weight: 600; }
+.cm-manual-page { flex: 1 1 auto; overflow: auto; padding: 1.6rem 2.4rem 3rem; background: var(--cm-white); }
+.cm-manual-download { display: block; margin: 1rem 1rem 0; font-size: .82rem; }
+.cm-stack-manual .cm-ico { font-size: .95rem; }
+.cm-man-result .res-plot-box { display: block; }
+.cm-man-result .res-plot-box img, .cm-man-result .res-figure img { width: auto; max-width: min(100%, 560px); height: auto; }
+.cm-man-print .cm-man-result { font-size: 8pt; overflow: visible; padding: .2rem .8rem .6rem; }
+.cm-man-print .cm-man-result * { overflow: visible !important; }
+.cm-man-print .cm-man-result table { font-size: 8pt; }
+.cm-man-print .cm-man-result figure, .cm-man-print .cm-man-options tr, .cm-man-print img { break-inside: avoid; }
+.cm-man-print h2, .cm-man-print h3 { break-after: avoid; }
+.cm-man-print .cm-man-result table { font-size: 7.5pt; }
+.cm-man h2#referencias ~ p, .cm-man-print h2#referencias ~ p { padding-left: 2em; text-indent: -2em; }

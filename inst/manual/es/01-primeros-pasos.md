@@ -1,0 +1,53 @@
+# Primeros pasos
+
+COMET es un programa de análisis estadístico basado en R, con una interfaz de menús. Cada análisis se calcula con R y con paquetes de R contrastados; el programa muestra los resultados en formato APA y puede mostrar la sintaxis de R que los reproduce.
+
+Este capítulo recorre el flujo de trabajo completo: abrir unos datos, hacer un análisis, leer el resultado y guardar el trabajo.
+
+## Abrir los datos
+
+Al arrancar, COMET muestra la pantalla de bienvenida con tres opciones:
+
+- **Abrir:** un archivo CSV, TSV o TXT, Excel (.xlsx, .xls) o SPSS (.sav).
+- **Ejemplo:** los datos de ejemplo que se usan en este manual.
+- **Hoja vacía:** para escribir los datos a mano.
+
+![Pantalla de bienvenida](img/bienvenida.png)
+
+Los datos de ejemplo son 120 participantes de un estudio ficticio de intervención (grupo control y grupo de tratamiento) con medidas de ansiedad antes, después y en el seguimiento, y tres cuestionarios:
+
+| Variables | Contenido |
+|---|---|
+| `id`, `grupo`, `sexo`, `edad` | Identificador, condición experimental, sexo y edad. |
+| `ansiedad_pre`, `ansiedad_post`, `ansiedad_seguimiento` | Ansiedad en los tres momentos (puntuaciones continuas). |
+| `satisfaccion` | Satisfacción con la intervención (ordinal: baja, media, alta). |
+| `ans1`–`ans6` | Escala de ansiedad, unidimensional (ítems de 1 a 5). |
+| `apo1`–`evi4` | Cuestionario de afrontamiento: apoyo social, resolución de problemas y evitación (tres factores correlacionados). |
+| `bie_emo1`–`bie_psi4` | Escala de bienestar, con estructura bifactor: un factor general y tres específicos (emocional, social y psicológico). |
+
+Hay algunos valores perdidos, como en unos datos reales, y en `ans4` el código 9 está definido como «no contesta».
+
+## Hacer un análisis
+
+1. Pulsa la pestaña **Análisis** y elige el análisis en la cinta (por ejemplo, **Pruebas t → Prueba t para muestras independientes**). También puedes escribir su nombre, o un término como «Welch», en el buscador de la derecha.
+2. En el panel **Opciones**, a la izquierda, lleva las variables a sus cajas: `ansiedad_post` a **Variables dependientes** y `grupo` a **Variable de agrupación**.
+3. El resultado aparece a la derecha en cuanto las opciones obligatorias están completas, y se actualiza con cada cambio.
+
+Si no sabes qué análisis corresponde a tu pregunta, el botón **¿Qué análisis hago?** propone los análisis que encajan con tu objetivo y tus variables, y explica por qué los demás no encajan.
+
+## Leer y usar los resultados
+
+Cada análisis produce un bloque de resultados con tablas y notas en formato APA:
+
+- Las tablas llevan título en cursiva y notas debajo que explican lo necesario para interpretarlas (qué se contrasta, cómo se calcula el tamaño del efecto, qué se ha excluido).
+- El botón **Copiar** de cada tabla la copia con su formato, lista para pegar en un procesador de textos.
+- La casilla **Mostrar el informe APA**, en Especificaciones iniciales, añade al final un párrafo de resultados redactado y las referencias de los procedimientos y de los paquetes de R usados.
+
+## Guardar el trabajo
+
+En el menú **Archivo**:
+
+- **Guardar proyecto** guarda en un archivo `.comet` los datos (con la información de las variables), los análisis con sus opciones y sus resultados. **Abrir proyecto…** lo recupera tal cual.
+- **Exportar resultados (HTML)** guarda todos los resultados en una página web.
+
+Un proyecto guardado con otra versión de COMET se abre recalculando los análisis, para que los resultados correspondan a la versión instalada.

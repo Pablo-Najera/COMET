@@ -677,6 +677,27 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     session$sendCustomMessage("cm-fonts", list(ui = s$ui_font %||% "plex", res = clean_plot_style(s$plot_style)$font))
   })
 
+  # Manual (R/manual.R): ventana con el índice y el capítulo elegido ----------------------
+  manual_at <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$open_manual, {
+    a <- input$open_manual$analysis
+    ch <- if (is.character(a) && nzchar(a)) manual_chapter_of(a) else NULL
+    if (is.null(ch)) ch <- shiny::isolate(manual_at()) %||% manual_index()[[1]]$id
+    manual_at(ch)
+    shiny::showModal(manual_modal(L))
+  })
+  shiny::observeEvent(input$manual_chapter, {
+    ch <- input$manual_chapter$id
+    if (is.character(ch) && ch %in% vapply(manual_index(), `[[`, "", "id")) manual_at(ch)
+  })
+  output$manual_nav <- shiny::renderUI(manual_nav_ui(manual_at()))
+  output$manual_page <- shiny::renderUI({
+    ch <- manual_at()
+    if (is.null(ch)) return(NULL)
+    session$onFlushed(function() session$sendCustomMessage("cm-manual-top", list()), once = TRUE)
+    htmltools::tags$article(class = "cm-man", htmltools::HTML(manual_chapter_html(ch)))
+  })
+
   # Asistentes «¿Qué análisis hago?» y «¿Qué gráfico uso?» (R/assistant.R) -------------
   asst <- shiny::reactiveValues(area = "analysis", nonce = 0)
   show_assistant <- function(area) {
@@ -848,8 +869,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           htmltools::tags$p(class = "cm-muted cm-small cm-drawer-live", htmltools::tags$i(class = "bi bi-lightning-charge"), " ",
                             L("settings.applied_live"))),
         htmltools::tags$div(class = "tab-pane fade", id = "cm-drawer-manual", role = "tabpanel",
-          htmltools::tags$h6(htmltools::tags$i(class = "bi bi-book"), " ", L("settings.manual_title")),
-          htmltools::tags$p(class = "cm-muted", L("settings.manual_soon")))
+          htmltools::tags$h6(cm_icon("book-open"), " ", L("settings.manual_title")),
+          htmltools::tags$p(class = "cm-muted", L("manual.drawer_text")),
+          htmltools::tags$button(type = "button", class = "btn btn-primary", `data-cm-manual` = "", L("manual.open")))
       )
     )
   })
@@ -926,7 +948,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   output$header_actions <- shiny::renderUI({
     htmltools::tagList(
       htmltools::tags$button(
-        type = "button", class = "btn cm-iconbtn", `data-cm-drawer-tab` = "manual",
+        type = "button", class = "btn cm-iconbtn", `data-cm-manual` = "",
         title = L("settings.manual_title"), `aria-label` = L("settings.manual_title"),
         cm_icon("book-open")),
       htmltools::tags$button(
@@ -1201,6 +1223,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             htmltools::tags$span(class = "cm-stack-title", instance_title(inst, a, lang)),
             htmltools::tags$span(
               class = "cm-stack-actions",
+              if (!is.null(manual_chapter_of(inst$analysis)))
+                htmltools::tags$button(type = "button", class = "cm-stack-manual", `data-cm-manual` = inst$analysis,
+                                       title = tr("manual.about", lang), `aria-label` = tr("manual.about", lang), cm_icon("book-open")),
               htmltools::tags$button(type = "button", class = "cm-stack-dup", `data-id` = iid,
                                      title = tr("results.duplicate", lang), htmltools::tags$i(class = "bi bi-copy")),
               htmltools::tags$button(type = "button", class = "cm-remove", `data-id` = iid,
