@@ -79,16 +79,18 @@ app_ui <- function(lang = "es") {
               splitter("#pane-variable", "variable", "after", 260, 640),
               htmltools::tags$aside(id = "pane-variable", class = "cm-pane cm-var-pane",
                                     shiny::uiOutput("variable_panel"))
-            ),
-            shiny::uiOutput("status_data", class = "cm-statusbar")
+            )
           )
         ),
         work_area()
       ),
+      # Barra de estado, común a las tres pestañas.
+      shiny::uiOutput("status_data", class = "cm-statusbar"),
       # Panel lateral (a la derecha) con las opciones del programa y el manual.
       htmltools::tags$div(class = "offcanvas offcanvas-end cm-drawer", tabindex = "-1", id = "cm-drawer",
                           `aria-labelledby` = "cm-drawer-title",
-                          shiny::uiOutput("drawer_panel", class = "cm-drawer-inner"))
+                          shiny::uiOutput("drawer_panel", class = "cm-drawer-inner")),
+      manual_window_ui()
     )
   )
 }
@@ -166,6 +168,9 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
           options = list(
             placeholder = tr(if (o$multiple) "analysis.select_placeholder" else "analysis.select_one_placeholder", lang),
             plugins = if (o$multiple) list("remove_button") else NULL,
+            # Las elegidas siguen en la lista (marcadas), para que no se
+            # descoloque al ir añadiendo variables (comet.js).
+            hideSelected = if (o$multiple) FALSE else NULL,
             render = I(sprintf(
               "{option: function(d, esc) { return CometUI.renderVariable(d, esc, %s, 'option'); }, item: function(d, esc) { return CometUI.renderVariable(d, esc, %s, 'item'); }}",
               jsonlite_lite(as.list(measure_of)), jsonlite_lite(as.list(measure_of))
@@ -185,7 +190,7 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
       lv <- if (!is.null(dataset) && length(of) == 1 && of %in% names(dataset$vars)) variable_levels(dataset, of) else character(0)
       wrap("cm-opt-full cm-opt-levels", shiny::selectizeInput(
         id, label, choices = lv, selected = value, multiple = TRUE,
-        options = list(maxItems = o$max, plugins = list("remove_button"),
+        options = list(maxItems = o$max, plugins = list("remove_button"), hideSelected = FALSE,
                        placeholder = tr("analysis.select_levels_placeholder", lang))
       ))
     },
@@ -194,7 +199,7 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
       ch <- c(intersect(value, ch), setdiff(ch, value))
       wrap(paste("cm-opt-full cm-opt-pick", if (!length(ch)) "is-empty"), shiny::selectizeInput(
         id, label, choices = ch, selected = value, multiple = TRUE,
-        options = list(maxItems = if (is.finite(o$max)) o$max else NULL, plugins = list("remove_button"),
+        options = list(maxItems = if (is.finite(o$max)) o$max else NULL, plugins = list("remove_button"), hideSelected = FALSE,
                        placeholder = if (is.null(o$placeholder)) tr("analysis.select_pick_placeholder", lang)
                                      else localize(o$placeholder, lang))
       ))
@@ -301,7 +306,10 @@ variable_list_ui <- function(dataset, lang) {
                            htmltools::tags$span(class = "cm-varlist-name", v),
                            if (nzchar(lab)) htmltools::tags$span(class = "cm-varlist-label", lab))
       })),
-    htmltools::tags$div(class = "cm-varlist-msg", role = "status", `aria-live` = "polite")
+    htmltools::tags$div(class = "cm-varlist-msg", role = "status", `aria-live` = "polite"),
+    # Asa para cambiar la altura de la lista (comet.js).
+    htmltools::tags$div(class = "cm-varlist-grip", role = "separator", `aria-orientation` = "horizontal",
+                        title = tr("analysis.varlist_resize", lang))
   ))
 }
 

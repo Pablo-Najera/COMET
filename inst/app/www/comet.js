@@ -141,10 +141,11 @@
         el.textContent = el.getAttribute('data-done');
         setTimeout(function () { el.textContent = label; }, 1500);
       };
-      var report = el.closest('.res-report');
+      var report = el.closest('.res-report') || el.closest('.cm-about-cite');
       if (report) {
-        // El informe APA se copia con formato (cursivas) para pegarlo en Word.
-        var body = report.querySelector('.res-report-body');
+        // El informe APA (y la cita de COMET) se copia con formato (cursivas)
+        // para pegarlo en Word.
+        var body = report.querySelector('.res-report-body, .cm-about-cite-text');
         var html = body.innerHTML, text = body.innerText;
         if (window.ClipboardItem && navigator.clipboard.write) {
           navigator.clipboard.write([new ClipboardItem({
@@ -257,6 +258,7 @@
       markActive();
       Object.keys(msg).forEach(function (area) {
         var r = msg[area] && document.querySelector('.cm-result[data-id="' + msg[area] + '"]');
+        if (window.CometStability && CometStability.gotoPending()) return;
         if (r && !r.dataset.seen) { r.dataset.seen = '1'; r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
       });
     });
@@ -606,8 +608,15 @@
       b.disabled = (st < 0 && zoom <= 50) || (st > 0 && zoom >= 200);
     });
   }
+  // Con zoom, 100vh no cambia: el alto de la ventana se da en las unidades
+  // del zoom con la variable --cm-vh.
+  function setVh() {
+    document.documentElement.style.setProperty('--cm-vh', (window.innerHeight * 100 / zoom) + 'px');
+  }
+  window.addEventListener('resize', setVh);
   function apply() {
     document.documentElement.style.zoom = zoom === 100 ? '' : (zoom / 100);
+    setVh();
     show();
     if (window.CometGrid && CometGrid.redraw) setTimeout(CometGrid.redraw, 50);
   }
@@ -733,7 +742,7 @@
     box.querySelector('.cm-subscale-rows').appendChild(row);
     var items = (s && s.items) || [];
     $(sel).selectize({
-      plugins: ['remove_button'], placeholder: box.getAttribute('data-items-ph') || '',
+      plugins: ['remove_button'], placeholder: box.getAttribute('data-items-ph') || '', hideSelected: false,
       options: items.map(function (v) { return { value: v, text: v }; }), items: items,
       onChange: function () { refreshOptions(box); send(box); },
       onDropdownOpen: function () { refreshOptions(box); }
@@ -1004,3 +1013,360 @@
     });
   });
 })();
+
+/* Estabilidad de la interfaz ------------------------------------------------------
+ * La interfaz no se mueve sola: tras cualquier cambio, la posición de
+ * desplazamiento y lo que está abierto quedan donde los dejó el usuario. */
+(function () {
+  'use strict';
+  if (!window.jQuery) return;
+  var $ = window.jQuery;
+
+  // 1. Paneles que el servidor vuelve a dibujar: se conserva su desplazamiento.
+  var PANES = {
+    drawer_panel: function () { return document.querySelector('#drawer_panel .offcanvas-body'); },
+    options_analysis: function () { return document.getElementById('pane-options-analysis'); },
+    variable_panel: function () { return document.getElementById('pane-variable'); },
+    results_analysis: function () { return document.querySelector('.cm-results'); }
+  };
+  var saved = {}, lastOpen = null;
+  $(document).on('shiny:value', function (ev) {
+    var get = PANES[ev.name];
+    if (!get) return;
+    var el = get();
+    if (!el) return;
+    saved[ev.name] = el.scrollTop;
+    var restore = function () {
+      var now = get();
+      if (!now || saved[ev.name] === undefined) return;
+      if (ev.name === 'results_analysis' && goto.id) return;
+      now.scrollTop = saved[ev.name];
+      // Si se ha abierto otro análisis en el índice, que se vea su cabecera.
+      if (ev.name === 'options_analysis') {
+        var open = now.querySelector('.cm-stack-item.is-open');
+        var oid = open ? open.getAttribute('data-id') : null;
+        if (open && oid !== lastOpen) open.querySelector('.cm-stack-head').scrollIntoView({ block: 'nearest' });
+        lastOpen = oid;
+      }
+    };
+    setTimeout(restore, 0);
+    // El visor recibe el contenido de cada análisis poco después.
+    if (ev.name === 'results_analysis') { keepUntil = Date.now() + 1500; keepTop = saved[ev.name]; }
+  });
+  var keepUntil = 0, keepTop = 0;
+
+  // 2. Nuevo análisis: el visor va directamente a él (y se mantiene ahí
+  // mientras llegan los resultados, salvo que el usuario se desplace).
+  var goto = { id: null, until: 0 };
+  function results() { return document.querySelector('.cm-results'); }
+  function applyGoto() {
+    if (!goto.id) return;
+    if (Date.now() > goto.until) { goto.id = null; return; }
+    var pane = results();
+    var art = pane && pane.querySelector('.cm-result[data-id="' + goto.id + '"]');
+    if (!art) return;
+    art.dataset.seen = '1';
+    // Si lo que hay desde el nuevo análisis hasta el final no llena el visor,
+    // se añade justo el hueco necesario para que quede arriba; el hueco se va
+    // quitando solo (spacerShrink) a medida que deja de hacer falta.
+    var doc = pane.querySelector('.cm-document');
+    if (doc) {
+      var pad = parseFloat(doc.style.paddingBottom) || 0;
+      var below = doc.getBoundingClientRect().bottom - pad - art.getBoundingClientRect().top;
+      doc.style.paddingBottom = Math.max(0, pane.clientHeight - below - 16) + 'px';
+    }
+    var top = art.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 8;
+    pane.scrollTop = Math.max(0, top);
+  }
+  function cancelGoto() { goto.id = null; keepUntil = 0; }
+  // El hueco del final solo se mantiene mientras se está viendo: nunca deja
+  // espacio en blanco que no haga falta y nunca mueve lo que se ve.
+  function spacerShrink() {
+    var pane = results(), doc = pane && pane.querySelector('.cm-document');
+    if (!doc) return;
+    var pad = parseFloat(doc.style.paddingBottom) || 0;
+    if (!pad) return;
+    // Alto del contenido sin el hueco y parte de él que hace falta para que la
+    // vista actual siga siendo posible.
+    var content = doc.getBoundingClientRect().bottom - pad - pane.getBoundingClientRect().top + pane.scrollTop;
+    var need = Math.max(0, pane.scrollTop + pane.clientHeight - Math.max(content, pane.clientHeight));
+    if (need < pad) doc.style.paddingBottom = need ? need + 'px' : '';
+  }
+  document.addEventListener('scroll', function (ev) {
+    if (ev.target && ev.target.classList && ev.target.classList.contains('cm-results') && !goto.id) spacerShrink();
+  }, true);
+  document.addEventListener('wheel', cancelGoto, { passive: true, capture: true });
+  document.addEventListener('touchstart', cancelGoto, { passive: true, capture: true });
+  document.addEventListener('keydown', function (ev) {
+    if (/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End| )$/.test(ev.key)) cancelGoto();
+  }, true);
+  document.addEventListener('mousedown', function (ev) { if (ev.target === results()) cancelGoto(); }, true);
+  // Al llegar el contenido de un análisis, lo que se está viendo no se mueve:
+  // se toma como referencia el primer análisis visible y se mantiene su sitio.
+  function anchorOf(pane) {
+    var arts = pane.querySelectorAll('.cm-result'), top = pane.getBoundingClientRect().top;
+    for (var i = 0; i < arts.length; i++) {
+      var r = arts[i].getBoundingClientRect();
+      if (r.bottom > top + 40) return { el: arts[i], off: r.top - top };
+    }
+    return null;
+  }
+  $(document).on('shiny:value', function (ev) {
+    if (!/^res_/.test(ev.name) || goto.id) return;
+    var pane = results();
+    if (!pane) return;
+    var a = anchorOf(pane);
+    if (!a) return;
+    var fix = function () {
+      if (goto.id || !a.el.isConnected) return;
+      var d = (a.el.getBoundingClientRect().top - pane.getBoundingClientRect().top) - a.off;
+      if (Math.abs(d) >= 1) pane.scrollTop += d;
+    };
+    setTimeout(fix, 0);
+    setTimeout(fix, 120);
+  });
+  $(document).on('shiny:value', function (ev) {
+    if (!/^res_|^results_analysis$/.test(ev.name)) return;
+    setTimeout(function () {
+      if (goto.id) { applyGoto(); return; }
+      spacerShrink();
+      if (Date.now() < keepUntil) { var p = results(); if (p) p.scrollTop = keepTop; }
+    }, 0);
+  });
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cm-goto-result', function (msg) {
+      goto.id = msg.id; goto.until = Date.now() + 4000; keepUntil = 0;
+      setTimeout(applyGoto, 0);
+    });
+  });
+  window.CometStability = { gotoPending: function () { return !!goto.id; } };
+
+  // 3. Desplegables de selección (selectize): al añadir o quitar una variable,
+  // la opción pulsada se queda bajo el ratón. Las elegidas siguen en la lista,
+  // marcadas; pulsarlas otra vez las quita.
+  function patchSelectize() {
+    var S = window.Selectize;
+    if (!S || S.prototype.cmPatched) return;
+    S.prototype.cmPatched = true;
+    var orig = S.prototype.onOptionSelect;
+    S.prototype.onOptionSelect = function (e) {
+      var self = this, dc = self.$dropdown_content;
+      var target = e && e.currentTarget ? $(e.currentTarget) : null;
+      var value = target ? target.attr('data-value') : undefined;
+      var before = target && target.length ? target[0].getBoundingClientRect().top : null;
+      var ddBefore = self.$dropdown && self.$dropdown[0] ? self.$dropdown[0].getBoundingClientRect().top : null;
+      var scroll = dc ? dc.scrollTop() : 0;
+      // Selectize llama a esta función con mouseup y otra vez con click: el
+      // segundo aviso de la misma pulsación no hace nada.
+      var nowT = Date.now();
+      if (e && e.type === 'click' && self.cmLast && self.cmLast.v === value && nowT - self.cmLast.t < 600) {
+        if (e.preventDefault) { e.preventDefault(); e.stopPropagation(); }
+        return;
+      }
+      if (e && e.type) self.cmLast = { v: value, t: nowT };
+      var toggle = self.settings.mode === 'multi' && self.settings.hideSelected === false &&
+        value !== undefined && self.items.indexOf(String(value)) !== -1;
+      if (toggle) {
+        if (e.preventDefault) { e.preventDefault(); e.stopPropagation(); }
+        self.removeItem(value);
+        self.refreshOptions(false);
+      } else {
+        orig.apply(this, arguments);
+      }
+      if (!dc || !self.isOpen) return;
+      dc.stop(true, true);
+      dc.scrollTop(scroll);
+      // Se corrige al momento y durante un instante más (el control crece al
+      // añadir la variable, y el panel puede cambiar al responder el servidor).
+      var fix = function () {
+        if (!self.isOpen) return;
+        var now = value !== undefined ? self.getOption(value) : null;
+        var delta = 0;
+        if (now && now.length && before !== null) delta = now[0].getBoundingClientRect().top - before;
+        else if (ddBefore !== null) delta = self.$dropdown[0].getBoundingClientRect().top - ddBefore;
+        if (Math.abs(delta) >= 1) {
+          // Si la lista no tiene recorrido suficiente (opciones del final), se
+          // le da un margen inferior mientras esté abierta.
+          var want = dc.scrollTop() + delta, el = dc[0];
+          var room = el.scrollHeight - el.clientHeight;
+          if (want > room) {
+            var pad = (parseFloat(el.style.paddingBottom) || 0) + (want - room);
+            el.style.paddingBottom = pad + 'px';
+            if (!self.cmPadReset) { self.cmPadReset = true; self.on('dropdown_close', function () { el.style.paddingBottom = ''; }); }
+          }
+          dc.scrollTop(want);
+        }
+        if (now && now.length && !now.hasClass('active')) {
+          if (self.$activeOption) self.$activeOption.removeClass('active');
+          self.$activeOption = now.addClass('active');
+        }
+      };
+      fix();
+      var t0 = Date.now(), stop = false;
+      var off = function () { stop = true; };
+      dc.one('wheel', off);
+      (function loop() { if (stop || Date.now() - t0 > 600) return; fix(); requestAnimationFrame(loop); })();
+    };
+  }
+  // Selectize se carga con el primer control que lo usa: se parchea en cuanto
+  // está disponible (y siempre antes de una pulsación).
+  patchSelectize();
+  document.addEventListener('DOMContentLoaded', patchSelectize);
+  $(document).on('shiny:value shiny:bound', function () { setTimeout(patchSelectize, 0); });
+  document.addEventListener('pointerdown', patchSelectize, true);
+
+  // 4. Lista de variables: su altura se cambia arrastrando el borde inferior
+  // (doble clic: altura inicial). Es la misma en todos los análisis y se
+  // recuerda entre sesiones.
+  var KEY_H = 'comet.varlist.height';
+  function setHeight(px) {
+    if (px) document.documentElement.style.setProperty('--cm-varlist-h', px + 'px');
+    else document.documentElement.style.removeProperty('--cm-varlist-h');
+    try { if (px) localStorage.setItem(KEY_H, String(px)); else localStorage.removeItem(KEY_H); } catch (e) { /* sin almacenamiento */ }
+  }
+  try { var h0 = parseInt(localStorage.getItem(KEY_H), 10); if (h0 > 0) document.documentElement.style.setProperty('--cm-varlist-h', h0 + 'px'); } catch (e) { /* nada */ }
+  var drag = null;
+  document.addEventListener('pointerdown', function (ev) {
+    var g = ev.target.closest && ev.target.closest('.cm-varlist-grip');
+    if (!g) return;
+    var items = g.parentNode.querySelector('.cm-varlist-items');
+    if (!items) return;
+    ev.preventDefault();
+    var z = parseFloat(document.documentElement.style.zoom || '1') || 1;
+    drag = { y: ev.clientY, h: items.getBoundingClientRect().height / z, z: z, items: items };
+    items.style.maxHeight = 'none';
+    items.style.height = drag.h + 'px';
+    document.body.classList.add('cm-resizing-v');
+    if (g.setPointerCapture) g.setPointerCapture(ev.pointerId);
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!drag) return;
+    var h = Math.max(60, Math.min(window.innerHeight * 0.75 / drag.z, drag.h + (ev.clientY - drag.y) / drag.z));
+    drag.items.style.height = h + 'px';
+    drag.nh = Math.round(h);
+  });
+  document.addEventListener('pointerup', function () {
+    if (!drag) return;
+    var d = drag; drag = null;
+    document.body.classList.remove('cm-resizing-v');
+    d.items.style.maxHeight = ''; d.items.style.height = '';
+    if (d.nh) setHeight(d.nh);
+  });
+  document.addEventListener('dblclick', function (ev) {
+    if (ev.target.closest && ev.target.closest('.cm-varlist-grip')) setHeight(null);
+  });
+})();
+
+/* Ventana del manual: flotante y no modal ------------------------------------------
+ * Siempre dentro de la ventana del programa; se mueve arrastrando la barra
+ * superior, cambia de tamaño por los bordes y las esquinas, se maximiza con
+ * doble clic en la barra y recuerda su posición y tamaño. */
+(function () {
+  'use strict';
+  var KEY = 'comet.manual.geom', MARGIN = 8, MIN_W = 420, MIN_H = 280;
+  function win() { return document.getElementById('cm-manual-win'); }
+  function zoom() { return parseFloat(document.documentElement.style.zoom || '1') || 1; }
+  function vw() { return window.innerWidth / zoom(); }
+  function vh() { return window.innerHeight / zoom(); }
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function store(g) { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) { /* sin almacenamiento */ } }
+  function defaults() {
+    // A la derecha, para leer mientras se marcan las opciones a la izquierda.
+    var w = Math.min(900, Math.round(vw() * 0.58)), h = vh() - 2 * MARGIN - 48;
+    return { x: vw() - w - 16, y: 48, w: w, h: h, max: false };
+  }
+  var geom = null;
+  function clamp(g) {
+    var W = vw(), H = vh();
+    g.w = Math.max(Math.min(MIN_W, W - 2 * MARGIN), Math.min(g.w, W - 2 * MARGIN));
+    g.h = Math.max(Math.min(MIN_H, H - 2 * MARGIN), Math.min(g.h, H - 2 * MARGIN));
+    g.x = Math.min(Math.max(MARGIN, g.x), W - g.w - MARGIN);
+    g.y = Math.min(Math.max(MARGIN, g.y), H - g.h - MARGIN);
+    return g;
+  }
+  function apply() {
+    var w = win();
+    if (!w || !geom) return;
+    if (geom.max) {
+      w.classList.add('is-max');
+      w.style.left = '0px'; w.style.top = '0px'; w.style.width = vw() + 'px'; w.style.height = vh() + 'px';
+    } else {
+      w.classList.remove('is-max');
+      clamp(geom);
+      w.style.left = geom.x + 'px'; w.style.top = geom.y + 'px';
+      w.style.width = geom.w + 'px'; w.style.height = geom.h + 'px';
+    }
+  }
+  function show() {
+    var w = win();
+    if (!w) return;
+    if (!geom) geom = load() || defaults();
+    w.hidden = false;
+    apply();
+  }
+  function hide() { var w = win(); if (w) w.hidden = true; }
+  window.CometManualWin = { show: show, hide: hide };
+
+  var drag = null;
+  document.addEventListener('pointerdown', function (ev) {
+    var w = win();
+    if (!w || w.hidden || !w.contains(ev.target) || ev.button !== 0) return;
+    var edge = ev.target.closest('.cm-win-edge');
+    var bar = ev.target.closest('.cm-manual-bar');
+    if (!edge && (!bar || ev.target.closest('button'))) return;
+    if (geom.max && !edge) return;
+    ev.preventDefault();
+    drag = { edge: edge ? edge.getAttribute('data-edge') : null, x: ev.clientX, y: ev.clientY,
+             g: { x: geom.x, y: geom.y, w: geom.w, h: geom.h }, z: zoom() };
+    document.body.classList.add('cm-win-dragging');
+    (edge || bar).setPointerCapture && (edge || bar).setPointerCapture(ev.pointerId);
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!drag) return;
+    var dx = (ev.clientX - drag.x) / drag.z, dy = (ev.clientY - drag.y) / drag.z, g0 = drag.g, e = drag.edge;
+    var g = { x: g0.x, y: g0.y, w: g0.w, h: g0.h, max: false };
+    if (!e) { g.x = g0.x + dx; g.y = g0.y + dy; }
+    else {
+      if (e.indexOf('e') >= 0) g.w = Math.max(MIN_W, Math.min(g0.w + dx, vw() - MARGIN - g0.x));
+      if (e.indexOf('s') >= 0) g.h = Math.max(MIN_H, Math.min(g0.h + dy, vh() - MARGIN - g0.y));
+      if (e.indexOf('w') >= 0) { var nx = Math.max(MARGIN, Math.min(g0.x + dx, g0.x + g0.w - MIN_W)); g.w = g0.w + (g0.x - nx); g.x = nx; }
+      if (e.indexOf('n') >= 0) { var ny = Math.max(MARGIN, Math.min(g0.y + dy, g0.y + g0.h - MIN_H)); g.h = g0.h + (g0.y - ny); g.y = ny; }
+    }
+    geom = g; apply();
+  });
+  document.addEventListener('pointerup', function () {
+    if (!drag) return;
+    drag = null;
+    document.body.classList.remove('cm-win-dragging');
+    store(geom);
+  });
+  function toggleMax() { geom.max = !geom.max; apply(); store(geom); }
+  document.addEventListener('dblclick', function (ev) {
+    var w = win();
+    if (w && !w.hidden && ev.target.closest && ev.target.closest('.cm-manual-bar') && !ev.target.closest('button')) toggleMax();
+  });
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.cm-win-btn');
+    if (!b || !win() || !win().contains(b)) return;
+    if (b.getAttribute('data-win') === 'close') hide(); else toggleMax();
+  });
+  document.addEventListener('keydown', function (ev) {
+    var w = win();
+    if (ev.key === 'Escape' && w && !w.hidden && w.contains(document.activeElement)) hide();
+  });
+  window.addEventListener('resize', function () { if (win() && !win().hidden) apply(); });
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cm-manual-show', function (msg) { show(); });
+  });
+})();
+
+/* Exportar resultados: «Todos» y «Ninguno» en la lista de análisis. */
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest && ev.target.closest('[data-export-all]');
+  if (!b) return;
+  var on = b.getAttribute('data-export-all') === '1';
+  document.querySelectorAll('#export_ids input[type=checkbox]').forEach(function (c) { c.checked = on; });
+  if (window.jQuery) jQuery('#export_ids input[type=checkbox]').first().trigger('change');
+});

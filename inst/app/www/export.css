@@ -1,0 +1,62 @@
+/* Resultados exportados de COMET (página web y PDF). Archivo independiente:
+   la página exportada no depende del programa. */
+:root { --ink: #1f2328; --muted: #5b6470; --line: #d8dbe0; --slate: #2f3d4c; --hi: #e0a526; }
+* { box-sizing: border-box; }
+body.cm-export { font-family: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--ink);
+  max-width: 980px; margin: 32px auto 64px; padding: 0 24px; font-size: 15px; line-height: 1.45; }
+.cm-export-head { border-bottom: 3px solid var(--hi); padding-bottom: 10px; margin-bottom: 26px; }
+.cm-export-doc { font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 28px; font-weight: 600; color: var(--slate); }
+.cm-export-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.cm-export-analysis { margin: 0 0 44px; }
+.cm-export-title { font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 21px; color: var(--slate);
+  border-bottom: 1px solid var(--line); padding-bottom: 4px; margin: 0 0 12px; }
+.res-heading { font-size: 16px; font-weight: 650; margin: 20px 0 6px; }
+.res-note { font-size: 14px; margin: 6px 0; }
+.res-error { background: #fef3f2; border-left: 3px solid #b42318; color: #912018; padding: 9px 12px; font-size: 14px; margin: 8px 0; }
+.res-copyable { position: relative; }
+.res-label { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+.res-table { margin: 18px 0 18px; width: fit-content; max-width: 100%; }
+.res-table figcaption, .res-figure figcaption { font-style: italic; font-size: 14px; margin-bottom: 8px; }
+.res-table-scroll { overflow-x: auto; }
+.res-table table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.res-table thead tr { border-top: 1.5px solid #000; border-bottom: 1px solid #000; }
+.res-table tbody tr:last-child { border-bottom: 1.5px solid #000; }
+.res-table th, .res-table td { padding: 4px 10px; white-space: nowrap; }
+.res-table th:first-child, .res-table td:first-child { padding-left: 2px; }
+.res-table th { font-weight: 600; }
+.res-table .num { text-align: right; }
+.res-table .txt { text-align: left; }
+.res-table-note, .res-figure-note { font-size: 13px; margin-top: 6px; line-height: 1.4; max-width: 100%; }
+.res-figure { margin: 18px 0; }
+.res-plot-box { display: inline-block; max-width: 100%; }
+.res-plot-box img { display: block; max-width: 100%; height: auto; }
+.res-resize-handle { display: none; }
+.res-report { margin: 4px 0 18px; border-left: 3px solid #8a97a6; background: #f5f7f9; border-radius: 0 4px 4px 0; }
+.res-report-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 0; font-size: 12px;
+  text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+.res-report-head .bi { display: none; }
+.res-report-body { padding: 2px 12px 8px; font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 15.5px; }
+.res-report-body p { margin: 4px 0; }
+.res-refs { margin-top: 16px; }
+.res-refs-sub { font-size: 14px; font-weight: 650; margin: 10px 0 4px; }
+.res-ref { padding-left: 2em; text-indent: -2em; margin: 0 0 4px; font-size: 14px; line-height: 1.45; }
+.cm-syntax { display: none; }
+/* Botones de copiar (página web). */
+.cm-copy-obj, .cm-copy { font: inherit; font-size: 12px; border: 1px solid var(--line); background: #fff; border-radius: 4px;
+  padding: 2px 8px; cursor: pointer; color: var(--muted); }
+.cm-copy-obj { position: absolute; top: 0; right: -4px; opacity: 0; transition: opacity .15s; }
+.cm-copy-obj .bi { display: none; }
+.res-copyable:hover .cm-copy-obj, .cm-copy-obj:focus-visible, .cm-copy-obj.is-done { opacity: 1; }
+.cm-copy-obj:hover, .cm-copy:hover { color: var(--slate); border-color: #9aa3ad; }
+/* Versión para imprimir (PDF): A4, número de página y sin botones. */
+@page { size: A4; margin: 22mm 20mm 20mm; @bottom-right { content: counter(page); font-size: 9pt; color: #5b6470; } }
+.cm-export-print { max-width: none; margin: 0; padding: 0; font-size: 10.5pt; }
+.cm-export-print .cm-copy-obj, .cm-export-print .cm-copy { display: none !important; }
+.cm-export-print .cm-export-analysis + .cm-export-analysis { break-before: page; }
+.cm-export-print .res-table, .cm-export-print .res-figure, .cm-export-print .res-report { break-inside: avoid; }
+.cm-export-print .res-heading, .cm-export-print .res-label, .cm-export-print figcaption { break-after: avoid; }
+.cm-export-print .res-table-scroll { overflow: visible; }
+.cm-export-print .res-table table, .cm-export-print .res-table-note, .cm-export-print .res-figure-note { font-size: 9.5pt; }
+.cm-export-print .res-table th, .cm-export-print .res-table td { padding: 2.5pt 7pt; }
+.cm-export-print .res-report { background: none; border-left-color: #c4ccd5; }
+@media print { body.cm-export { max-width: none; margin: 0; padding: 0; } .cm-copy-obj, .cm-copy { display: none !important; } }

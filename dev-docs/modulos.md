@@ -364,6 +364,63 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
   cada análisis (su capítulo). **PDF**: `manual_standalone()` escribe un HTML
   autónomo y `dev-docs/manual/pdf.sh` lo imprime con Chrome.
 
+## Estabilidad de la interfaz
+
+Criterio: la interfaz no se mueve sola. Tras cualquier cambio, la posición de
+desplazamiento, el foco y lo que está abierto quedan donde los dejó el usuario.
+
+- Los paneles que dibuja el servidor (`renderUI`) dependen solo de lo que de
+  verdad cambia: `ui_lang()` y `res_view()` (en `app_server.R`) solo avisan si
+  cambia su valor, así que cambiar, p. ej., la letra no redibuja el panel de
+  opciones ni el de resultados. Las Preferencias se dibujan de nuevo solo al
+  cambiar el idioma o al leer los ajustes recordados.
+- `comet.js` («Estabilidad de la interfaz») conserva el desplazamiento de los
+  paneles que se vuelven a dibujar, lleva el visor al análisis nuevo
+  (`cm-goto-result`) y, cuando cambian otros resultados, mantiene en su sitio
+  el que se está viendo.
+- Para que el análisis nuevo pueda quedar arriba, el visor añade al final solo
+  el hueco necesario, y lo va quitando en cuanto deja de hacer falta (al
+  desplazarse o al llegar más contenido): nunca queda espacio en blanco fijo.
+- Zoom: se aplica con `zoom` en `<html>`, y `100vh` no se ajusta al zoom. Las
+  alturas usan `var(--cm-vh)`, el alto de la ventana en unidades del zoom
+  (comet.js lo actualiza al cambiar el zoom o el tamaño de la ventana).
+- Desplegables de selectize: las opciones elegidas siguen en la lista
+  (`hideSelected = FALSE`), marcadas; pulsarlas otra vez las quita. Un parche
+  de `onOptionSelect` mantiene bajo el ratón la opción pulsada aunque el
+  control crezca.
+- Pruebas en el navegador (Playwright): preferencias, cajas de variables,
+  factores y sus ítems, altura de la lista de variables, visor con análisis
+  nuevos y recálculo de todo.
+
+## Ventana del manual, barra de estado y «Acerca de COMET»
+
+- La ventana del manual (`manual_window_ui()`) es flotante y no modal: se
+  mueve por la barra, cambia de tamaño por los bordes, se maximiza con doble
+  clic y recuerda su posición (`comet.manual.geom`).
+- La barra de estado es común a las tres pestañas; a la derecha, la versión
+  abre «Acerca de COMET» (`R/about.R`): versión y fecha (de DESCRIPTION),
+  grupo, autoría, mención de Claude, licencia AGPL-3, cita (`comet_citation()`,
+  también en `inst/CITATION` y en las referencias de los análisis), enlace para
+  informar de un problema (issue de GitHub con versión, sistema operativo y R)
+  y componentes de terceros. Lo mismo sale en el manual con la directiva
+  `<!-- comet:acerca -->` y en la segunda página del PDF del manual.
+
+## Exportar resultados
+
+`R/export.R`. Ventana en Archivo → Exportar resultados: formato y análisis.
+
+- Word: WordprocessingML escrito a mano (sin officer; solo `zip`). Tablas APA
+  con número, título en cursiva, líneas horizontales y nota; anchos de columna
+  según el contenido (las numéricas no se parten; si no cabe, letra de 9
+  puntos); figuras con número, título y nota; informe APA y referencias; A4,
+  número de página arriba a la derecha y cada análisis en una página nueva.
+- PDF: la versión para imprimir de la página web (`print = TRUE`), impresa
+  con Chrome o Edge sin ventana (`pdf_browser()`); con las letras de COMET.
+- Página web: un archivo con `export.css` y `export.js` incluidos (botones de
+  copiar). La cabecera `<head>` se escribe a mano: htmltools la pierde al
+  convertir una página completa en texto (era la causa de que la exportación
+  anterior perdiera los estilos).
+
 ## 7. Convenciones
 
 - Los textos que ve el usuario siempre en los dos idiomas: lista

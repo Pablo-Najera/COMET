@@ -1,0 +1,11 @@
+bibentry(
+  bibtype = "Manual",
+  title = "{COMET}: Menu-Driven Statistical and Psychometric Analysis Built on {R}",
+  author = person("Pablo", "Nájera"),
+  year = format(as.Date(meta$Date), "%Y"),
+  note = paste("Version", meta$Version),
+  url = "https://github.com/Pablo-Najera/Comet",
+  textVersion = paste0("Nájera, P. (", format(as.Date(meta$Date), "%Y"),
+                       "). COMET: Menu-driven statistical and psychometric analysis built on R (Version ",
+                       meta$Version, ") [Computer software]. https://github.com/Pablo-Najera/Comet")
+)

@@ -48,6 +48,9 @@ Cada análisis produce un **resultado** con tablas, notas y, si se piden, gráfi
 En el menú **Archivo**:
 
 - **Guardar proyecto** guarda en un archivo `.comet` los datos (con la información de las variables), los análisis con sus opciones y sus resultados. **Abrir proyecto…** lo recupera tal cual.
-- **Exportar resultados (HTML)** guarda todos los resultados en una página web.
+- **Exportar resultados…** guarda los resultados en un documento. Se elige el formato y qué análisis y gráficos se exportan (todos, por defecto):
+  - **Word (.docx):** tablas APA editables, con su número, título y nota; figuras con su número, título y nota; informes APA y referencias. Cada análisis empieza en una página nueva.
+  - **PDF:** lo mismo, maquetado en A4 con números de página. Para crearlo, COMET usa Google Chrome o Microsoft Edge (Edge viene con Windows).
+  - **Página web (.html):** un único archivo que se abre en cualquier navegador, con los botones de copiar de cada tabla, figura e informe.
 
 Un proyecto guardado con otra versión de COMET se abre recalculando los análisis, para que los resultados correspondan a la versión instalada.

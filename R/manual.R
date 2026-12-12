@@ -16,6 +16,9 @@
 #     cada opción.
 #   <!-- comet:resultado {"analysis": "ttest_ind", "options": {...}} -->
 #     El resultado real del análisis con los datos de ejemplo.
+#   <!-- comet:acerca -->
+#     Versión, créditos, licencia y cita de COMET (R/about.R), como en la
+#     ventana «Acerca de COMET».
 # Una prueba (test-manual.R) comprueba que toda opción de los análisis del
 # manual tiene descripción.
 
@@ -243,7 +246,7 @@ manual_chapter_html <- function(id, lang = "es", img_prefix = "comet-manual/img/
   # Directivas: se guardan aparte y se reponen después de convertir el Markdown.
   blocks <- character(0)
   for (i in seq_along(md)) {
-    m <- regmatches(md[i], regexec("^\\s*<!--\\s*comet:(opciones|resultado)\\s+(.*?)\\s*-->\\s*$", md[i]))[[1]]
+    m <- regmatches(md[i], regexec("^\\s*<!--\\s*comet:(opciones|resultado|acerca)\\s*(.*?)\\s*-->\\s*$", md[i]))[[1]]
     if (!length(m)) next
     html <- tryCatch(switch(m[2],
       opciones = {
@@ -251,7 +254,8 @@ manual_chapter_html <- function(id, lang = "es", img_prefix = "comet-manual/img/
         manual_options_html(tk[!grepl("^[+-]", tk)], lang, only = sub("^\\+", "", tk[grepl("^\\+", tk)]),
                             skip = sub("^-", "", tk[grepl("^-", tk)]))
       },
-      resultado = manual_result_html(m[3], lang)),
+      resultado = manual_result_html(m[3], lang),
+      acerca = manual_about_html(lang)),
       error = function(e) sprintf("<p class=\"cm-man-error\">%s</p>", htmltools::htmlEscape(conditionMessage(e))))
     blocks <- c(blocks, html)
     md[i] <- sprintf("\n<div data-cm-block=\"%d\"></div>\n", length(blocks))
@@ -331,6 +335,8 @@ manual_standalone <- function(file, lang = "es") {
     "\n", manual_print_css(), "</style></head><body class=\"cm-man-print\">",
     "<header class=\"cm-man-cover\"><img src=\"", logo, "\" alt=\"COMET\"><h1>", title, "</h1><p>",
     if (lang == "es") "Versi\u00f3n " else "Version ", version, "</p></header>",
+    # Segunda página: créditos, licencia y cita.
+    "<section class=\"cm-man-colophon\">", manual_about_html(lang, short = TRUE), "</section>",
     "<nav class=\"cm-man-print-toc\"><h2>", if (lang == "es") "\u00cdndice" else "Contents", "</h2>", toc, "</nav>",
     paste(chapters, collapse = "\n"), "<script>", manual_fit_js(), "</script></body></html>")
   writeLines(enc2utf8(doc), file, useBytes = TRUE)
@@ -376,21 +382,66 @@ manual_print_css <- function() {
     ".cm-man-cover h1 { font-family: var(--cm-font-serif); font-size: 30pt; color: var(--cm-slate); margin: 0 0 4mm; }",
     ".cm-man-cover p { color: var(--cm-muted); font-size: 12pt; }",
     ".cm-man-print-toc { page-break-after: always; }",
+    ".cm-man-colophon { height: 240mm; display: flex; flex-direction: column; justify-content: flex-end; page-break-after: always;",
+    "  font-size: 9.5pt; color: var(--cm-ink); }",
+    ".cm-man-colophon p { margin: 0 0 3mm; }",
     ".cm-man-chapter { page-break-before: always; }",
     ".cm-man-print .cm-copy-obj, .cm-man-print .cm-result-actions { display: none !important; }",
     sep = "\n")
 }
 
+# Créditos de COMET para el manual: versión, grupo, autoría, licencia, cita e
+# incidencias (los mismos datos que «Acerca de COMET»).
+manual_about_html <- function(lang = "es", short = FALSE) {
+  info <- comet_info()
+  L <- function(key, ...) tr(key, lang, ...)
+  esc <- htmltools::htmlEscape
+  md <- function(x) gsub("\\*([^*]+)\\*", "<em>\\1</em>", esc(x))
+  url <- comet_repo_url()
+  parts <- c(
+    sprintf("<p><strong>COMET</strong> \u00b7 %s</p>", esc(L("about.version", version = info$version, date = comet_date_text(info$date, lang)))),
+    sprintf("<p>%s</p>", esc(L("about.group"))),
+    sprintf("<p><strong>%s</strong> %s.</p>", esc(L("about.authors")), esc(paste(comet_authors()$full, collapse = ", "))),
+    sprintf("<p>%s</p>", esc(L("about.ai"))),
+    sprintf("<p><strong>%s.</strong> %s <a href=\"https://www.gnu.org/licenses/agpl-3.0.html\">https://www.gnu.org/licenses/agpl-3.0.html</a></p>",
+            esc(L("about.license")), esc(L("about.license_text"))),
+    sprintf("<p><strong>%s:</strong> %s</p>", esc(L("about.cite")), md(comet_citation(info))),
+    sprintf("<p><strong>%s:</strong> <a href=\"%s/issues\">%s/issues</a></p>", esc(L("about.report")), url, url))
+  if (!short) {
+    tp <- third_party_components()
+    parts <- c(parts, sprintf("<p>%s</p>", esc(L("about.methods_code"))),
+               sprintf("<p>%s: %s.</p>", esc(L("about.third_party")),
+                       esc(paste0(tp$bundled$name, " (", tp$bundled$license, ")", collapse = "; "))))
+  }
+  paste(parts, collapse = "\n")
+}
+
 # Ventana del manual en el programa.
-manual_modal <- function(L) {
-  m <- shiny::modalDialog(
-    title = htmltools::tagList(htmltools::tags$img(src = "comet-www/comet-logo-white.png", alt = "COMET"), L("manual.title"),
-                               htmltools::tags$button(type = "button", class = "btn-close", `data-bs-dismiss` = "modal",
-                                                      `aria-label` = L("common.close"))),
-    htmltools::tags$nav(class = "cm-manual-nav", shiny::uiOutput("manual_nav")),
-    htmltools::tags$div(class = "cm-manual-page", shiny::uiOutput("manual_page")),
-    size = "xl", easyClose = TRUE, footer = NULL)
-  htmltools::tagAppendAttributes(m, class = "cm-manual-modal")
+manual_window_ui <- function() {
+  # Ventana flotante y no modal: se puede seguir usando el programa con el
+  # manual abierto. Se mueve por la barra superior y cambia de tamaño por los
+  # bordes (comet.js). La cabecera (título y botones) llega del servidor.
+  edges <- c("n", "s", "e", "w", "ne", "nw", "se", "sw")
+  htmltools::tags$div(
+    class = "cm-manual-win", id = "cm-manual-win", role = "dialog", `aria-modal` = "false",
+    `aria-labelledby` = "cm-manual-title", hidden = NA,
+    htmltools::tags$div(class = "cm-manual-bar", shiny::uiOutput("manual_head", class = "cm-manual-head")),
+    htmltools::tags$div(class = "cm-manual-body",
+      htmltools::tags$nav(class = "cm-manual-nav", shiny::uiOutput("manual_nav")),
+      htmltools::tags$div(class = "cm-manual-page", shiny::uiOutput("manual_page"))),
+    lapply(edges, function(e) htmltools::tags$div(class = paste0("cm-win-edge cm-win-", e), `data-edge` = e))
+  )
+}
+
+# Cabecera de la ventana del manual.
+manual_head_ui <- function(L) {
+  htmltools::tagList(
+    htmltools::tags$img(src = "comet-www/comet-logo-white.png", alt = "COMET"),
+    htmltools::tags$span(id = "cm-manual-title", class = "cm-manual-wintitle", L("manual.title")),
+    htmltools::tags$button(type = "button", class = "cm-win-btn", `data-win` = "max",
+                           title = L("manual.maximize"), `aria-label` = L("manual.maximize"), cm_icon("corners-out")),
+    htmltools::tags$button(type = "button", class = "cm-win-btn", `data-win` = "close",
+                           title = L("common.close"), `aria-label` = L("common.close"), cm_icon("x")))
 }
 
 # Índice de la ventana del manual, por partes.
