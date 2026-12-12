@@ -608,8 +608,15 @@
       b.disabled = (st < 0 && zoom <= 50) || (st > 0 && zoom >= 200);
     });
   }
+  // Con zoom, 100vh no cambia: el alto de la ventana se da en las unidades
+  // del zoom con la variable --cm-vh.
+  function setVh() {
+    document.documentElement.style.setProperty('--cm-vh', (window.innerHeight * 100 / zoom) + 'px');
+  }
+  window.addEventListener('resize', setVh);
   function apply() {
     document.documentElement.style.zoom = zoom === 100 ? '' : (zoom / 100);
+    setVh();
     show();
     if (window.CometGrid && CometGrid.redraw) setTimeout(CometGrid.redraw, 50);
   }
@@ -1059,12 +1066,35 @@
     var art = pane && pane.querySelector('.cm-result[data-id="' + goto.id + '"]');
     if (!art) return;
     art.dataset.seen = '1';
+    // Si lo que hay desde el nuevo análisis hasta el final no llena el visor,
+    // se añade justo el hueco necesario para que quede arriba; el hueco se va
+    // quitando solo (spacerShrink) a medida que deja de hacer falta.
     var doc = pane.querySelector('.cm-document');
-    if (doc) doc.style.paddingBottom = Math.max(0, pane.clientHeight - 24) + 'px';
+    if (doc) {
+      var pad = parseFloat(doc.style.paddingBottom) || 0;
+      var below = doc.getBoundingClientRect().bottom - pad - art.getBoundingClientRect().top;
+      doc.style.paddingBottom = Math.max(0, pane.clientHeight - below - 16) + 'px';
+    }
     var top = art.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 8;
     pane.scrollTop = Math.max(0, top);
   }
   function cancelGoto() { goto.id = null; keepUntil = 0; }
+  // El hueco del final solo se mantiene mientras se está viendo: nunca deja
+  // espacio en blanco que no haga falta y nunca mueve lo que se ve.
+  function spacerShrink() {
+    var pane = results(), doc = pane && pane.querySelector('.cm-document');
+    if (!doc) return;
+    var pad = parseFloat(doc.style.paddingBottom) || 0;
+    if (!pad) return;
+    // Alto del contenido sin el hueco y parte de él que hace falta para que la
+    // vista actual siga siendo posible.
+    var content = doc.getBoundingClientRect().bottom - pad - pane.getBoundingClientRect().top + pane.scrollTop;
+    var need = Math.max(0, pane.scrollTop + pane.clientHeight - Math.max(content, pane.clientHeight));
+    if (need < pad) doc.style.paddingBottom = need ? need + 'px' : '';
+  }
+  document.addEventListener('scroll', function (ev) {
+    if (ev.target && ev.target.classList && ev.target.classList.contains('cm-results') && !goto.id) spacerShrink();
+  }, true);
   document.addEventListener('wheel', cancelGoto, { passive: true, capture: true });
   document.addEventListener('touchstart', cancelGoto, { passive: true, capture: true });
   document.addEventListener('keydown', function (ev) {
@@ -1099,6 +1129,7 @@
     if (!/^res_|^results_analysis$/.test(ev.name)) return;
     setTimeout(function () {
       if (goto.id) { applyGoto(); return; }
+      spacerShrink();
       if (Date.now() < keepUntil) { var p = results(); if (p) p.scrollTop = keepTop; }
     }, 0);
   });

@@ -378,6 +378,12 @@ desplazamiento, el foco y lo que está abierto quedan donde los dejó el usuario
   paneles que se vuelven a dibujar, lleva el visor al análisis nuevo
   (`cm-goto-result`) y, cuando cambian otros resultados, mantiene en su sitio
   el que se está viendo.
+- Para que el análisis nuevo pueda quedar arriba, el visor añade al final solo
+  el hueco necesario, y lo va quitando en cuanto deja de hacer falta (al
+  desplazarse o al llegar más contenido): nunca queda espacio en blanco fijo.
+- Zoom: se aplica con `zoom` en `<html>`, y `100vh` no se ajusta al zoom. Las
+  alturas usan `var(--cm-vh)`, el alto de la ventana en unidades del zoom
+  (comet.js lo actualiza al cambiar el zoom o el tamaño de la ventana).
 - Desplegables de selectize: las opciones elegidas siguen en la lista
   (`hideSelected = FALSE`), marcadas; pulsarlas otra vez las quita. Un parche
   de `onOptionSelect` mantiene bajo el ratón la opción pulsada aunque el

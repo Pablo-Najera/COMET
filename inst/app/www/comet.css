@@ -58,7 +58,9 @@
 html, body { height: 100%; }
 html body { background: var(--cm-chrome); color: var(--cm-ink); font-size: .875rem; font-family: var(--cm-font-ui); }
 body .btn, body .form-control, body .form-select, body .selectize-input, body .selectize-dropdown, body .dropdown-menu, body input, body button, body select, body textarea { font-family: inherit; }
-.cm-app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+/* --cm-vh: alto de la ventana en las unidades del zoom (comet.js); con zoom,
+   100vh no se ajusta y la ventana de COMET quedaba corta o se salía. */
+.cm-app { display: flex; flex-direction: column; height: var(--cm-vh, 100vh); overflow: hidden; }
 .cm-muted { color: var(--cm-muted); }
 :focus-visible { outline: 2px solid var(--cm-accent-strong) !important; outline-offset: 1px; }
 body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-select: none !important; }
@@ -87,7 +89,7 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-iconbtn:hover { color: #fff; background: rgba(255, 255, 255, .08); border-color: transparent; }
 
 /* Cinta de herramientas ---------------------------------------------------------- */
-.cm-view { display: flex; flex-direction: column; height: calc(100vh - 44px - 25px); }
+.cm-view { display: flex; flex-direction: column; height: calc(var(--cm-vh, 100vh) - 44px - 25px); }
 .cm-ribbon {
   display: flex; align-items: stretch; gap: 0; min-height: 64px; flex: 0 0 auto;
   padding: 4px 8px; background: var(--cm-slate-faint); border-bottom: 1px solid var(--cm-line);
@@ -126,7 +128,7 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-search-results {
   position: absolute; top: 36px; right: 0; left: 0; z-index: 1050; background: var(--cm-white);
   border: 1px solid var(--cm-line); border-radius: var(--cm-radius); box-shadow: 0 8px 24px rgba(31, 35, 40, .15);
-  padding: 4px; max-height: 60vh; overflow: auto;
+  padding: 4px; max-height: calc(var(--cm-vh, 100vh) * .6); overflow: auto;
 }
 .cm-search-hit {
   display: block; width: 100%; text-align: left; border: 0; background: none; border-radius: 4px;
@@ -791,8 +793,6 @@ body.cm-resizing-v, body.cm-resizing-v * { cursor: ns-resize !important; user-se
 .selectize-dropdown .option.selected.active { background: var(--cm-hi, #f2c14e); }
 /* El visor no se mueve solo (comet.js se encarga de mantener lo que se ve). */
 .cm-results { overflow-anchor: none; }
-/* Espacio al final del visor: así el último análisis puede quedar arriba. */
-.cm-results .cm-document { padding-bottom: calc(100vh - 160px); }
 
 /* Ventana del manual: flotante, no modal; se mueve y cambia de tamaño. */
 .cm-manual-win { position: fixed; z-index: 1040; display: flex; flex-direction: column; background: var(--cm-white, #fff);
