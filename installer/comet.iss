@@ -1,7 +1,8 @@
 ﻿; Instalador de COMET para Windows (Inno Setup 6). Lo compila la integración
 ; continua (.github/workflows/instalador-windows.yaml) con la carpeta
-; build\COMET ya preparada: R con todos los paquetes, launch.R, COMET.vbs e
-; icono. Se instala para el usuario, sin permisos de administrador.
+; build\COMET ya preparada: R con todos los paquetes, launch.R, COMET.vbs,
+; pantalla de carga (splash.html y splash.gif) e iconos. Se instala para el
+; usuario, sin permisos de administrador, y asocia los proyectos .comet.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -26,6 +27,9 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+ChangesAssociations=yes
+; Si COMET está abierto, se pide cerrarlo antes de instalar.
+CloseApplications=yes
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -40,6 +44,13 @@ Type: filesandordirs; Name: "{app}\R"
 
 [Files]
 Source: "..\build\COMET\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Registry]
+; Proyectos .comet: se abren con COMET con doble clic y tienen su icono.
+Root: HKA; Subkey: "Software\Classes\.comet"; ValueType: string; ValueName: ""; ValueData: "COMET.Proyecto"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\COMET.Proyecto"; ValueType: string; ValueName: ""; ValueData: "Proyecto de COMET"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\COMET.Proyecto\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\comet-proyecto.ico,0"
+Root: HKA; Subkey: "Software\Classes\COMET.Proyecto\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{sys}\wscript.exe"" ""{app}\COMET.vbs"" ""%1"""
 
 [Icons]
 Name: "{autoprograms}\COMET"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\comet.ico"

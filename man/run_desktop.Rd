@@ -4,15 +4,29 @@
 \alias{run_desktop}
 \title{Abre COMET como programa de escritorio}
 \usage{
-run_desktop(lang = "es", port = NULL)
+run_desktop(
+  lang = "es",
+  port = NULL,
+  open_window = TRUE,
+  project = NULL,
+  timeout = 120
+)
 }
 \arguments{
 \item{lang}{Idioma inicial ("es" o "en").}
 
 \item{port}{Puerto; por defecto, uno libre al azar.}
+
+\item{open_window}{Abrir la ventana desde R. `FALSE` cuando ya la ha abierto
+el lanzador (con la pantalla de carga).}
+
+\item{project}{Proyecto `.comet` que se abre al arrancar.}
+
+\item{timeout}{Segundos que se espera a que se abra la aplicación antes de
+cerrar R (si se cerró la pantalla de carga).}
 }
 \description{
-Lo usa el instalador de Windows: sirve la aplicación en un puerto local
-libre y la muestra en una ventana propia (Edge o Chrome en modo
-aplicación). Al cerrar la ventana, se cierra R.
+Lo usa el instalador de Windows: sirve la aplicación en un puerto local y
+la muestra en una ventana propia (Edge o Chrome en modo aplicación). Al
+cerrar la ventana, se cierra R.
 }

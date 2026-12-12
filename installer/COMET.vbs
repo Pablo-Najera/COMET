@@ -1,8 +1,97 @@
-' Abre COMET sin ventana de consola: ejecuta launch.R con el R incluido.
+' Lanzador de COMET (Windows). Sin ventana de consola.
+' 1. Si COMET ya está abierto (o abriéndose), no abre otro: trae su ventana
+'    al frente y, si se ha pedido un proyecto (doble clic en un .comet), se
+'    lo pasa por el archivo de avisos abrir.txt.
+' 2. Si no, muestra al instante la pantalla de carga en una ventana propia
+'    (Edge o Chrome en modo aplicación, maximizada) y arranca R con launch.R
+'    en el puerto elegido; la pantalla pasa a COMET en cuanto R responde.
+Option Explicit
+Dim fso, sh, dir, appdata, lockFile, inbox, project, port, browser, url, rscript, env
+Dim f, linea, partes, viejoPuerto, edad, cand, c
 Set fso = CreateObject("Scripting.FileSystemObject")
-dir = fso.GetParentFolderName(WScript.ScriptFullName)
 Set sh = CreateObject("WScript.Shell")
-sh.CurrentDirectory = dir
+dir = fso.GetParentFolderName(WScript.ScriptFullName)
+appdata = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\COMET"
+If Not fso.FolderExists(appdata) Then fso.CreateFolder appdata
+lockFile = appdata & "\instancia.txt"
+inbox = appdata & "\abrir.txt"
+project = ""
+If WScript.Arguments.Count > 0 Then project = WScript.Arguments(0)
+
+' ¿Responde COMET en este puerto?
+Function Responde(p)
+  Dim http
+  Responde = False
+  On Error Resume Next
+  Set http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
+  http.setTimeouts 500, 500, 800, 800
+  http.Open "GET", "http://127.0.0.1:" & p & "/comet-www/favicon-32.png", False
+  http.Send
+  If Err.Number = 0 Then
+    If http.Status = 200 Then Responde = True
+  End If
+  On Error GoTo 0
+End Function
+
+' Escribe texto en UTF-8 (rutas con tildes).
+Sub EscribirUTF8(ruta, texto)
+  Dim st
+  Set st = CreateObject("ADODB.Stream")
+  st.Type = 2: st.Charset = "utf-8": st.Open
+  st.WriteText texto
+  st.SaveToFile ruta, 2
+  st.Close
+End Sub
+
+' 1. ¿Ya está abierto o abriéndose?
+If fso.FileExists(lockFile) Then
+  Set f = fso.OpenTextFile(lockFile, 1)
+  linea = ""
+  If Not f.AtEndOfStream Then linea = f.ReadLine
+  f.Close
+  partes = Split(linea, vbTab)
+  If UBound(partes) >= 0 Then
+    viejoPuerto = partes(0)
+    edad = DateDiff("s", fso.GetFile(lockFile).DateLastModified, Now)
+    If edad < 120 Or Responde(viejoPuerto) Or Responde(CStr(CInt(viejoPuerto) + 1)) Then
+      If project <> "" Then EscribirUTF8 inbox, project
+      sh.AppActivate "COMET"
+      WScript.Quit
+    End If
+  End If
+End If
+
+' 2. Nueva instancia: puerto al azar, bloqueo, pantalla de carga y R.
+Randomize
+port = CStr(47000 + Int(Rnd * 900))
+If fso.FileExists(inbox) Then fso.DeleteFile inbox, True
+Set f = fso.CreateTextFile(lockFile, True)
+f.WriteLine port & vbTab & CStr(Now)
+f.Close
+
+browser = ""
+cand = Array(sh.ExpandEnvironmentStrings("%ProgramFiles(x86)%") & "\Microsoft\Edge\Application\msedge.exe", _
+             sh.ExpandEnvironmentStrings("%ProgramFiles%") & "\Microsoft\Edge\Application\msedge.exe", _
+             sh.ExpandEnvironmentStrings("%ProgramFiles%") & "\Google\Chrome\Application\chrome.exe", _
+             sh.ExpandEnvironmentStrings("%ProgramFiles(x86)%") & "\Google\Chrome\Application\chrome.exe", _
+             sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\Google\Chrome\Application\chrome.exe")
+For Each c In cand
+  If browser = "" Then
+    If fso.FileExists(c) Then browser = c
+  End If
+Next
+
+Set env = sh.Environment("Process")
+env("COMET_PORT") = port
+env("COMET_PROJECT") = project
+If browser <> "" Then
+  url = "file:///" & Replace(dir & "\splash.html", "\", "/") & "?port=" & port
+  env("COMET_WINDOW") = "0"
+  sh.Run """" & browser & """ --app=""" & url & """ --user-data-dir=""" & appdata & "\ventana"" --no-first-run --no-default-browser-check --start-maximized", 1, False
+Else
+  env("COMET_WINDOW") = "1"
+End If
+
 rscript = dir & "\R\bin\x64\Rscript.exe"
 If Not fso.FileExists(rscript) Then rscript = dir & "\R\bin\Rscript.exe"
 sh.Run """" & rscript & """ --vanilla """ & dir & "\launch.R""", 0, False

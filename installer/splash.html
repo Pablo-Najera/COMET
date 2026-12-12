@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>COMET</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  html, body { height: 100%; margin: 0; background: #fff; font-family: "Segoe UI", system-ui, sans-serif; color: #5b6470; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; user-select: none; }
+  img { width: min(520px, 70vw); height: auto; }
+  p { margin: 0; font-size: 15px; letter-spacing: .02em; }
+  .err { color: #912018; max-width: 560px; text-align: center; line-height: 1.5; display: none; }
+</style>
+</head>
+<body>
+<img src="splash.gif" alt="COMET">
+<p id="msg">Abriendo COMET…</p>
+<p class="err" id="err">COMET está tardando más de lo normal en abrirse. Si no se abre, cierra esta ventana y vuelve a abrirlo. El registro está en %LOCALAPPDATA%\COMET\comet.log.</p>
+<script>
+/* Pantalla de carga del programa de escritorio (COMET.vbs). Espera a que R
+   sirva COMET en el puerto indicado y entonces pasa a la aplicación en esta
+   misma ventana. */
+(function () {
+  var m = /[?&]port=(\d+)/.exec(location.search);
+  if (!m) return;
+  // R usa el puerto indicado o, si está ocupado, uno de los cuatro siguientes.
+  var ports = [0, 1, 2, 3, 4].map(function (k) { return parseInt(m[1], 10) + k; });
+  var t0 = Date.now(), done = false;
+  function probe() {
+    ports.forEach(function (p) {
+      var img = new Image(), base = 'http://127.0.0.1:' + p + '/';
+      img.onload = function () { if (!done) { done = true; location.replace(base); } };
+      img.src = base + 'comet-www/favicon-32.png?t=' + Date.now();
+    });
+    if (Date.now() - t0 > 90000) document.getElementById('err').style.display = 'block';
+    if (!done) setTimeout(probe, 400);
+  }
+  probe();
+})();
+</script>
+</body>
+</html>

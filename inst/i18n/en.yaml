@@ -230,6 +230,9 @@ common:
   close: "Close"
 project:
   loaded: "Project opened: {name}."
+  open_title: "Open project"
+  open_confirm: "Open the project {name}? The data and analyses currently open will be closed; to keep them, save the current project first."
+  open_button: "Open"
   recomputed: "The project was saved with another version of COMET: the analyses have been recomputed."
   unknown: "Analyses that do not exist in this version and were not opened: {ids}."
   bad: "The file is not a COMET project."
