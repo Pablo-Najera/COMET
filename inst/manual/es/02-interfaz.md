@@ -9,18 +9,18 @@ Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el program
 | Nº | Nombre | Qué es |
 |---|---|---|
 | 1 | **Barra superior** | La franja oscura de arriba, siempre visible: el logo, el menú Archivo, las pestañas, el manual y las preferencias. |
-| 2 | **Menú Archivo** | Proyectos (nuevo, abrir, guardar), importar datos y exportar resultados. |
+| 2 | **Menú Archivo** | Proyectos (nuevo, abrir, guardar), importar datos, exportar resultados (Word, PDF o página web) y *Acerca de COMET*. |
 | 3 | **Pestañas** | *Datos*, *Análisis* y *Visualización*. Cada pestaña tiene su cinta. |
 | 4 | **Cinta** | La franja de botones bajo la barra superior. Cambia con la pestaña. |
 | 5 | **Menú** | Botón de la cinta que despliega una lista de análisis de la misma familia (por ejemplo, el menú *Pruebas t*). En la pestaña Visualización, los menús despliegan gráficos. |
 | 6 | **Análisis previsto** | Menú o análisis en gris: estará disponible en próximas versiones. |
 | 7 | **Asistente** | *¿Qué análisis hago?* (en Análisis) o *¿Qué gráfico uso?* (en Visualización): propone análisis o gráficos según el objetivo y las variables. |
 | 8 | **Buscador** | Encuentra un análisis o un gráfico por su nombre o por términos relacionados. |
-| 9 | **Manual** | Abre la ventana de este manual. |
+| 9 | **Manual** | Abre la ventana de este manual. La ventana no bloquea el programa: se puede leer mientras se eligen las opciones, moverla por su barra superior, cambiar su tamaño por los bordes y maximizarla con doble clic en la barra. |
 | 10 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, estilo de los gráficos… |
 | 11 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
 | 12 | **Cabecera del análisis** | Título del análisis en el panel de opciones, con los botones del manual, duplicar y eliminar. El **análisis activo** es el que está desplegado, marcado con una barra amarilla. |
-| 13 | **Lista de variables** | Las variables de los datos, para llevarlas a las cajas. Aparece plegada; se despliega con su botón. |
+| 13 | **Lista de variables** | Las variables de los datos, para llevarlas a las cajas. Aparece plegada; se despliega con su botón. Su altura se cambia arrastrando el borde inferior. |
 | 14 | **Caja de variables** | Donde se ponen las variables de un papel concreto (por ejemplo, *Variables dependientes*). |
 | 15 | **Sección** | Cada bloque plegable de opciones del análisis (*Especificaciones iniciales*, *Hipótesis*…). |
 | 16 | **Panel de resultados** | A la derecha: los resultados de todos los análisis abiertos, como un único documento. |
@@ -43,7 +43,7 @@ Dos distinciones que conviene tener presentes:
 | 3 | **Cabecera de columna** | Nombre de la variable, con el icono de su nivel de medida. Al pulsarla se selecciona la variable. |
 | 4 | **Número de caso** | Número de fila. |
 | 5 | **Panel de variable** | Información de la variable seleccionada: nombre, descripción, nivel de medida, etiquetas, perdidos… |
-| 6 | **Barra de estado** | Nombre de los datos, número de casos y de variables y, si lo hay, el filtro activo. |
+| 6 | **Barra de estado** | Nombre de los datos, número de casos y de variables y, si lo hay, el filtro activo. A la derecha, la versión de COMET, que abre *Acerca de COMET*. Se ve en las tres pestañas. |
 
 Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana Calcular, la ventana Filtrar…), que se cierran con *Aceptar* o *Cancelar*.
 
@@ -76,7 +76,7 @@ Dentro de una sección, las opciones pueden estar en **grupos** con título (por
 
 Las variables se llevan a sus cajas de dos formas:
 
-- Escribiendo o eligiendo en la propia caja.
+- Escribiendo o eligiendo en la propia caja. Las variables ya elegidas siguen en la lista desplegable, marcadas: se pueden ir pulsando varias seguidas, y pulsar otra vez una elegida la quita.
 - Con la lista de variables (botón *Mostrar lista de variables*), que permite seleccionar varias a la vez (Ctrl o Cmd y Mayús, como en un explorador de archivos; Ctrl + A, todas) y llevarlas a una caja arrastrándolas o con la flecha de la caja. Con doble clic, una variable va a la primera caja que la admite. El programa recuerda si la lista se dejó desplegada.
 
 Cada caja admite solo variables de determinados niveles de medida, indicados con iconos junto a su nombre. Si se intenta llevar una variable que no admite, la lista lo indica.
@@ -90,6 +90,8 @@ Los resultados de todos los análisis abiertos forman un único documento, en el
 - **El título** se puede cambiar pulsando sobre él.
 - **Copiar, duplicar y eliminar:** con los botones del resultado o con el botón derecho del ratón. *Copiar* copia una tabla o un gráfico con su formato, listo para pegar en un procesador de textos.
 - **Plegar:** la flecha junto al título pliega el resultado.
+
+Al abrir un análisis o un gráfico nuevo, el panel de resultados va directamente a él. Cuando cambian otros resultados (porque se recalculan), lo que se está viendo no se mueve. Los resultados se pueden exportar a Word, PDF o página web desde el menú Archivo (véase [Primeros pasos](#cap-primeros-pasos)).
 
 Si cambian los datos (se corrige un valor, se recalcula una variable o se aplica un filtro), los análisis afectados se vuelven a calcular. Mientras un análisis se calcula, su resultado lo indica y el cálculo se puede cancelar.
 

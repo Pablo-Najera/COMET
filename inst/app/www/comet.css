@@ -87,7 +87,7 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-iconbtn:hover { color: #fff; background: rgba(255, 255, 255, .08); border-color: transparent; }
 
 /* Cinta de herramientas ---------------------------------------------------------- */
-.cm-view { display: flex; flex-direction: column; height: calc(100vh - 44px); }
+.cm-view { display: flex; flex-direction: column; height: calc(100vh - 44px - 25px); }
 .cm-ribbon {
   display: flex; align-items: stretch; gap: 0; min-height: 64px; flex: 0 0 auto;
   padding: 4px 8px; background: var(--cm-slate-faint); border-bottom: 1px solid var(--cm-line);
@@ -657,7 +657,7 @@ body.cm-resizing { cursor: nwse-resize; user-select: none; }
 .cm-varlist { border: 1px solid var(--cm-border, #d8dbe0); border-radius: 6px; background: #fff; margin: 0 0 .7rem; }
 .cm-varlist-head { display: flex; align-items: center; gap: .35rem; padding: .25rem .45rem; border-bottom: 1px solid #eceef1; color: #6b7280; }
 .cm-varlist-search { flex: 1; border: 0; outline: none; font-size: .88em; padding: .15rem 0; background: transparent; min-width: 0; }
-.cm-varlist-items { list-style: none; margin: 0; padding: .15rem 0; max-height: calc(8 * 1.62em + .3rem); overflow-y: auto; outline: none; user-select: none; }
+.cm-varlist-items { list-style: none; margin: 0; padding: .15rem 0; max-height: var(--cm-varlist-h, calc(8 * 1.62em + .3rem)); overflow-y: auto; outline: none; user-select: none; }
 .cm-varlist-items:focus-visible { box-shadow: inset 0 0 0 2px rgba(179, 122, 0, .35); }
 .cm-varlist-item { display: flex; align-items: center; gap: .35rem; padding: .12rem .5rem; line-height: 1.38; cursor: default; font-size: .9em; white-space: nowrap; overflow: hidden; }
 .cm-varlist-item:hover { background: #f5f6f8; }
@@ -748,14 +748,6 @@ div.cm-man-choices::before { content: "\2192\00a0"; }
 .cm-man-toc a { color: var(--cm-slate); text-decoration: none; }
 
 /* Ventana del manual en el programa */
-.cm-manual-modal .modal-dialog { max-width: min(1240px, 96vw); }
-.cm-manual-modal .modal-content { height: 92vh; }
-.cm-manual-modal .modal-body { padding: 0; display: flex; min-height: 0; }
-.cm-manual-modal .modal-header { background: var(--cm-slate); color: #fff; border-bottom: 3px solid var(--cm-hi); padding: .55rem 1rem; }
-.cm-manual-modal .modal-header img { height: 20px; margin-right: .7rem; }
-.cm-manual-modal .modal-title { font-family: var(--cm-font-serif); font-weight: 600; display: flex; align-items: center; flex: 1; }
-.cm-manual-modal .modal-title .btn-close { margin-left: auto; font-size: .8rem; }
-.cm-manual-modal .modal-header .btn-close { filter: invert(1); }
 .cm-manual-nav { flex: 0 0 240px; border-right: 1px solid var(--cm-line); background: var(--cm-slate-faint); overflow: auto; padding: .8rem 0; }
 .cm-manual-part { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cm-muted); padding: .7rem 1rem .3rem; }
 .cm-manual-link { display: block; width: 100%; border: 0; border-left: 3px solid transparent; background: none; text-align: left;
@@ -783,3 +775,72 @@ div.cm-man-choices::before { content: "\2192\00a0"; }
 .cm-drawer .cm-settings-heading .cm-ico { font-size: 1rem; }
 .cm-drawer .cm-settings-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
 .cm-drawer .cm-settings-grid .form-group { margin-bottom: .7rem; }
+
+/* Lista de variables: asa para cambiar su altura. */
+.cm-varlist { position: relative; }
+.cm-varlist-grip { height: 9px; cursor: ns-resize; border-top: 1px solid #eceef1; border-radius: 0 0 6px 6px; background: #fafbfc;
+  display: flex; align-items: center; justify-content: center; touch-action: none; }
+.cm-varlist-grip::before { content: ""; width: 28px; height: 3px; border-radius: 2px; background: #c9ced6; }
+.cm-varlist-grip:hover::before { background: var(--cm-slate, #2f3d4c); }
+body.cm-resizing-v, body.cm-resizing-v * { cursor: ns-resize !important; user-select: none !important; }
+
+/* Desplegables: las variables ya elegidas siguen en la lista, marcadas
+   (pulsarlas otra vez las quita). */
+.selectize-dropdown .option.selected { background: var(--cm-hi-soft, #fff4d6); }
+.selectize-dropdown .option.selected::after { content: "\2713"; float: right; color: var(--cm-slate, #2f3d4c); font-weight: 600; margin-left: .5rem; }
+.selectize-dropdown .option.selected.active { background: var(--cm-hi, #f2c14e); }
+/* El visor no se mueve solo (comet.js se encarga de mantener lo que se ve). */
+.cm-results { overflow-anchor: none; }
+/* Espacio al final del visor: así el último análisis puede quedar arriba. */
+.cm-results .cm-document { padding-bottom: calc(100vh - 160px); }
+
+/* Ventana del manual: flotante, no modal; se mueve y cambia de tamaño. */
+.cm-manual-win { position: fixed; z-index: 1040; display: flex; flex-direction: column; background: var(--cm-white, #fff);
+  border: 1px solid #b9c4cf; border-radius: 8px; box-shadow: 0 18px 48px rgba(20, 30, 40, .28), 0 2px 6px rgba(20, 30, 40, .12);
+  min-width: 420px; min-height: 280px; overflow: hidden; }
+.cm-manual-win[hidden] { display: none; }
+.cm-manual-win.is-max { border-radius: 0; }
+.cm-manual-bar { flex: none; background: var(--cm-slate); color: #fff; border-bottom: 3px solid var(--cm-hi); cursor: move; user-select: none; touch-action: none; }
+.cm-manual-head { display: flex; align-items: center; gap: .6rem; padding: .45rem .5rem .45rem 1rem; }
+.cm-manual-head img { height: 20px; }
+.cm-manual-wintitle { font-family: var(--cm-font-serif); font-weight: 600; font-size: 1.05rem; flex: 1; }
+.cm-win-btn { border: 0; background: transparent; color: #fff; width: 30px; height: 28px; border-radius: 5px; display: inline-flex;
+  align-items: center; justify-content: center; cursor: pointer; font-size: 1.05rem; }
+.cm-win-btn:hover { background: rgba(255, 255, 255, .16); }
+.cm-manual-body { flex: 1 1 auto; display: flex; min-height: 0; }
+.cm-win-edge { position: absolute; z-index: 2; touch-action: none; }
+.cm-win-n, .cm-win-s { left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.cm-win-n { top: 0; } .cm-win-s { bottom: 0; }
+.cm-win-e, .cm-win-w { top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.cm-win-e { right: 0; } .cm-win-w { left: 0; }
+.cm-win-ne, .cm-win-nw, .cm-win-se, .cm-win-sw { width: 12px; height: 12px; }
+.cm-win-ne { top: 0; right: 0; cursor: nesw-resize; } .cm-win-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.cm-win-nw { top: 0; left: 0; cursor: nwse-resize; } .cm-win-se { bottom: 0; right: 0; cursor: nwse-resize; }
+.cm-manual-win.is-max .cm-win-edge { display: none; }
+body.cm-win-dragging, body.cm-win-dragging * { user-select: none !important; }
+body.cm-win-dragging iframe { pointer-events: none; }
+
+/* Barra de estado: la versión, a la derecha. */
+.cm-status-version { margin-left: auto; border: 0; background: transparent; color: inherit; font: inherit; padding: 0 .35rem;
+  border-radius: 3px; cursor: pointer; }
+.cm-status-version:hover { color: var(--cm-slate); background: var(--cm-slate-soft); }
+
+/* Acerca de COMET. */
+.cm-about-head { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1rem; }
+.cm-about-logo { height: 44px; }
+.cm-about-version { font-weight: 600; color: var(--cm-slate); }
+.cm-about-tagline { color: var(--cm-muted); }
+.cm-about-ai { background: var(--cm-slate-faint); border-left: 3px solid var(--cm-hi); padding: .5rem .75rem; border-radius: 0 4px 4px 0; font-size: .92em; }
+.cm-about-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .8rem 0 .3rem; }
+.cm-about-cite { display: flex; gap: .8rem; align-items: flex-start; background: #fafbfc; border: 1px solid var(--cm-line); border-radius: 5px; padding: .6rem .8rem; }
+.cm-about-cite-text { flex: 1; padding-left: 1.5em; text-indent: -1.5em; font-family: var(--cm-font-res); }
+.cm-about h6.cm-settings-heading { margin-top: 1.2rem; }
+.cm-about-third summary { cursor: pointer; font-weight: 600; margin-top: 1rem; }
+.cm-about-table { width: 100%; font-size: .85em; margin: .5rem 0 1rem; border-collapse: collapse; }
+.cm-about-table th { text-align: left; border-bottom: 1px solid #9aa3ad; padding: .2rem .4rem; }
+.cm-about-table td { border-bottom: 1px solid #eceef1; padding: .2rem .4rem; }
+/* Ventana de exportar. */
+.cm-export-which { display: flex; align-items: center; justify-content: space-between; margin-top: .6rem; }
+.cm-export-which .control-label { font-weight: 600; margin: 0; }
+.cm-export-all .btn-link { padding: 0 .3rem; font-size: .8rem; }
+#export_ids { max-height: 40vh; overflow-y: auto; border: 1px solid var(--cm-line); border-radius: 5px; padding: .4rem .7rem; margin-top: .3rem; }

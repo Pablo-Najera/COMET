@@ -256,6 +256,7 @@ render_plot <- function(it, lang, ui_lang = lang) {
   htmltools::tags$figure(
     class = paste("res-figure res-copyable", if (resizable) "res-resizable"),
     copy_button(ui_lang),
+    if (!is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.figure", lang, n = it$number)),
     if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
     htmltools::tags$div(
       class = "res-plot-box",
@@ -299,6 +300,8 @@ render_table <- function(it, settings) {
     htmltools::tags$figure(
       class = "res-table res-copyable",
       copy_button(if (is.null(settings$ui_lang)) lang else settings$ui_lang),
+      # Al exportar, las tablas y las figuras van numeradas (APA).
+      if (!is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.table", lang, n = it$number)),
       if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
       htmltools::tags$div(class = "res-table-scroll",
                           htmltools::tags$table(htmltools::tags$thead(header), htmltools::tags$tbody(body))),

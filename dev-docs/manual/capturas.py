@@ -85,7 +85,7 @@ async def main():
             [".cm-iconbtn[data-cm-drawer-tab]", 10, "bl", False], ["#pane-options-analysis", 11, "bl", True],
             [".cm-stack-item.is-open .cm-stack-head", 12, "tr", False], [".cm-varlist-toggle", 13, "tr", False],
             [".cm-opt-variables", 14, "tr", False], [".cm-opt-section:not(.cm-opt-section-variables)", 15, "tr", False],
-            [".cm-results", 16, "br", True], [".cm-result", 17, "tr", False], [".cm-result figure", 18, "tl", False]])
+            [".cm-results", 16, "bl", True], [".cm-result", 17, "tr", False], [".cm-result figure", 18, "tl", False]])
         await pg.wait_for_timeout(400)
         await pg.screenshot(path=os.path.join(OUT, "partes-analisis.png"))
         await pg.evaluate("document.querySelectorAll('.m-ann').forEach(e => e.remove())")

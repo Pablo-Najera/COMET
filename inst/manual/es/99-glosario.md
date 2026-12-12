@@ -11,7 +11,7 @@ Los nombres que usan el programa y este manual (véanse las capturas numeradas d
 | Análisis activo | El análisis abierto que está desplegado en el panel de opciones, marcado con una barra amarilla. |
 | Análisis previsto | Menú o análisis en gris, que estará disponible en próximas versiones. |
 | Asistente | *¿Qué análisis hago?* o *¿Qué gráfico uso?*. |
-| Barra de estado | Franja inferior de la pestaña Datos: nombre de los datos, casos, variables y filtro. |
+| Barra de estado | Franja inferior, en las tres pestañas: nombre de los datos, casos, variables, filtro y versión de COMET. |
 | Barra superior | Franja oscura de arriba: logo, menú Archivo, pestañas, manual y preferencias. |
 | Botón | Cada elemento de la cinta que hace una acción directa (*Abrir*, *Calcular*…). |
 | Buscador | Cuadro de la cinta que encuentra análisis y gráficos por su nombre o por términos relacionados. |
@@ -23,7 +23,7 @@ Los nombres que usan el programa y este manual (véanse las capturas numeradas d
 | Hoja de datos | Tabla de la pestaña Datos: un caso por fila y una variable por columna. |
 | Lista de variables | Lista plegable de las variables, en la sección Variables, para llevarlas a las cajas. |
 | Menú | Botón de la cinta que despliega una lista de análisis o de gráficos de una familia. |
-| Menú Archivo | Proyectos, importar datos y exportar resultados. |
+| Menú Archivo | Proyectos, importar datos, exportar resultados y *Acerca de COMET*. |
 | Opciones del análisis | Las opciones de cada análisis, en el panel de opciones. |
 | Panel de opciones | Panel izquierdo de las pestañas Análisis y Visualización. |
 | Panel de resultados | Panel derecho de las pestañas Análisis y Visualización. |
@@ -33,7 +33,7 @@ Los nombres que usan el programa y este manual (véanse las capturas numeradas d
 | Proyecto | Archivo `.comet` con los datos, los análisis abiertos y sus resultados. |
 | Resultado | Lo que produce un análisis o un gráfico en el panel de resultados: tablas, notas, gráficos e informe APA. |
 | Sección | Bloque plegable de opciones de un análisis (*Variables*, *Especificaciones iniciales*…). |
-| Ventana | Cuadro que se abre sobre el programa (*Calcular*, *Transformar*, *Filtrar*, los asistentes, el manual…). |
+| Ventana | Cuadro que se abre sobre el programa (*Calcular*, *Transformar*, *Filtrar*, los asistentes, *Exportar resultados*, *Acerca de COMET*…). La ventana del manual es flotante: no bloquea el programa. |
 
 ## Abreviaturas de los resultados
 

@@ -434,13 +434,7 @@ analysis_references <- function(id, o) {
 
 # Cita de un paquete con su versión instalada (citation(); *cursiva*).
 package_reference <- function(pkg) {
-  if (pkg == "comet") {
-    ver <- tryCatch(as.character(utils::packageVersion("comet")), error = function(e) "")
-    year <- tryCatch(format(utils::packageDate("comet"), "%Y"), error = function(e) NA)
-    if (is.na(year)) year <- format(Sys.Date(), "%Y")
-    return(paste0("N\u00e1jera, P. (", year, "). *COMET: Statistical analysis for psychology built on R* (version ", ver,
-                  ") [Computer software]. https://github.com/Pablo-Najera/Comet"))
-  }
+  if (pkg == "comet") return(comet_citation())
   cit <- tryCatch(suppressWarnings(utils::citation(pkg)), error = function(e) NULL)
   ver <- tryCatch(as.character(utils::packageVersion(pkg)), error = function(e) NULL)
   if (is.null(cit) || !length(cit)) return(paste0(pkg, if (!is.null(ver)) paste0(" (", ver, ")"), "."))

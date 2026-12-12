@@ -3,83 +3,84 @@
 <img src="inst/app/www/comet-logo.png" alt="COMET" width="260">
 
 **COMET** (*Comillas + Metodología*) es un programa de análisis estadístico y
-psicométrico basado en R, pensado para la docencia en el Grado en Psicología.
-Funciona como Jamovi o JASP: se cargan los datos, se eligen los análisis en un
-menú y los resultados aparecen ordenados, con formato APA y en español o en
-inglés.
+psicométrico con menús, construido sobre R. Está pensado para investigadores
+en Psicología y disciplinas afines, y también lo pueden usar estudiantes.
+Funciona como jamovi o JASP: se cargan los datos, se eligen los análisis en
+los menús y los resultados aparecen ordenados, en formato APA y en español o
+en inglés.
 
-> **Estado:** en desarrollo (versión 0.0.0.9000). Por ahora están la estructura
-> del programa, la importación de datos y un análisis de descriptivos
-> provisional para probar el funcionamiento.
+Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
+(MECC), Departamento de Psicología, Universidad Pontificia Comillas.
 
-## Instalación y uso (desarrollo)
-
-Necesitas R ≥ 4.2 y, recomendado, RStudio.
-
-1. Descarga el repositorio (en GitHub: botón **Code → Download ZIP**, y
-   descomprímelo) o clónalo con GitHub Desktop.
-2. Abre R en la carpeta del repositorio y ejecuta:
-
-```r
-install.packages(c("devtools", "shiny", "bslib", "haven", "readxl", "yaml"))
-devtools::load_all()   # carga el código sin instalarlo
-run_app()              # abre COMET en el navegador
-```
-
-Para instalarlo como paquete: `devtools::install()`, y después
-`comet::run_app()`.
-
-Para ejecutar las pruebas automáticas: `devtools::test()`.
+> **Estado:** versión 0.1.0, para pruebas con usuarios.
 
 ## Qué incluye
 
-- **Datos:** hoja tipo hoja de cálculo, con desplazamiento continuo,
-  edición directa (escribir sobre una celda, doble clic o Intro), navegación
-  con el teclado, copiar y pegar rangos y menú contextual para insertar o
-  eliminar casos y variables. Escribir en la columna "+" o en la fila vacía
-  final crea variables o casos nuevos.
-- **Editor de variables** (panel derecho): nombre, descripción, nivel de
-  medida, etiquetas de valores (que fijan el orden de las categorías) y
-  valores perdidos definidos por el usuario, como en SPSS. Los datos se
-  guardan tal cual; los análisis reciben los perdidos como `NA` y las
-  categorías con sus etiquetas.
-- **Importación:** CSV/TXT (detecta el separador y la coma decimal), Excel y
-  SPSS (conserva etiquetas y perdidos).
-- **Análisis:** cinta con Descriptivos, Pruebas t, ANOVA, Regresión,
-  Frecuencias y Psicometría, y **buscador** por nombre o término (p. ej.,
-  "riesgo relativo" → Frecuencias › Prueba χ² de independencia). Los análisis
-  aún no programados aparecen como "Próximamente".
-- **Visualización:** menús por propósito (Distribución, Relación,
-  Comparación, Composición, Evolución) y asistente "¿Qué gráfico uso?" según
-  el tipo de variables (clasificación de data-to-viz.com).
-- **Resultados:** documento con tablas en formato APA, coma decimal en
-  español, valores p del tipo "< ,001", decimales configurables y sintaxis de
-  R equivalente para reproducir cada análisis desde la consola.
-- **Paneles redimensionables:** se arrastra el separador (doble clic para
-  restablecerlo); el tamaño se recuerda.
-- **Módulos:** los análisis pueden añadirse desde paquetes de R externos. Ver
-  [dev-docs/modulos.md](dev-docs/modulos.md).
+- **Datos:** hoja de datos con edición directa, etiquetas de valores y
+  perdidos definidos por el usuario (como en SPSS), importación de CSV, Excel
+  y SPSS, y las ventanas Calcular, Transformar y Filtrar.
+- **Análisis:** descriptivos, pruebas *t*, ANOVA, MANOVA, correlación,
+  regresión lineal y logística, frecuencias y psicometría (análisis de ítems y
+  escalas, dimensionalidad, análisis factorial exploratorio, confirmatorio,
+  regularizado y bifactor, invarianza de medida, baremos y acuerdo entre
+  jueces).
+- **Visualización:** 20 gráficos por propósito, con un estilo común
+  configurable.
+- **Resultados:** tablas y notas en formato APA, informe APA, referencias de
+  los procedimientos y de los paquetes de R, y la sintaxis de R de cada
+  análisis. Se exportan a Word (tablas APA editables), PDF o página web.
+- **Asistentes:** «¿Qué análisis hago?» y «¿Qué gráfico uso?».
+- **Manual** completo dentro del programa (y en PDF).
 
-## Estructura del código
+## Instalación
 
-| Archivo | Contenido |
-|---|---|
-| `R/dataset.R`, `R/import.R` | Conjuntos de datos, edición, etiquetas y perdidos, lectura de archivos |
-| `R/catalog.R` | Estructura de menús, análisis previstos, palabras clave y asistente de gráficos |
-| `R/options.R` | Tipos de opción de los análisis |
-| `R/registry.R` | Registro de análisis, módulos externos, `run_analysis()` |
-| `R/results.R`, `R/settings.R` | Objetos de resultados, HTML y formato de números |
-| `R/analysis_*.R` | Un archivo por análisis |
-| `R/app_ui.R`, `R/app_server.R` | Interfaz Shiny |
-| `inst/i18n/` | Textos de la interfaz en español e inglés |
-| `inst/app/www/` | Estilos, JavaScript (`comet-grid.js`: hoja de datos), logo |
-| `inst/app/www/vendor/` | Tabulator y Bootstrap Icons (licencia MIT) |
-| `tests/testthat/` | Pruebas automáticas |
+Para Windows habrá un instalador con R y todos los paquetes incluidos (en
+[Releases](https://github.com/Pablo-Najera/Comet/releases)).
+
+Como paquete de R (R ≥ 4.2):
+
+```r
+# install.packages("remotes")
+remotes::install_github("Pablo-Najera/Comet")
+comet::run_app()
+```
+
+Para desarrollar: `devtools::load_all()` y `run_app()`; las pruebas, con
+`devtools::test()`. La arquitectura y cómo añadir análisis están en
+[dev-docs/modulos.md](dev-docs/modulos.md).
+
+## Informar de un problema
+
+En el programa: menú **Archivo → Acerca de COMET → Informar de un problema**
+(se abre una incidencia con la versión de COMET, el sistema operativo y la
+versión de R ya escritos). También directamente en
+[Issues](https://github.com/Pablo-Najera/Comet/issues). No adjuntes datos
+confidenciales.
+
+## Cómo citar COMET
+
+Nájera, P. (2026). *COMET: Menu-driven statistical and psychometric analysis
+built on R* (Version 0.1.0) [Computer software].
+https://github.com/Pablo-Najera/Comet
+
+Cita también los procedimientos y los paquetes de R que uses: con «Mostrar el
+informe APA», cada análisis da sus referencias.
+
+## Desarrollo con ayuda de IA
+
+El código se ha desarrollado con la ayuda de Claude (Anthropic), un asistente
+de IA, bajo la dirección y supervisión de los autores. Los resultados se
+validan frente a R, SPSS y jamovi (`tests/testthat/`).
 
 ## Licencia
 
-GPL-3. © Pablo Nájera, Universidad Pontificia Comillas.
+COMET es software libre bajo la [Licencia Pública General Affero de GNU,
+versión 3 o posterior](LICENSE) (AGPL-3). © Pablo Nájera, Universidad
+Pontificia Comillas.
 
-Incluye [Tabulator](https://tabulator.info) y
-[Bootstrap Icons](https://icons.getbootstrap.com), ambos con licencia MIT
-(ver `inst/app/www/vendor/`).
+Incluye componentes de terceros con sus propias licencias (en
+`inst/app/www/vendor/` y en la ventana «Acerca de COMET»): Tabulator,
+Bootstrap Icons y Phosphor Icons (MIT), y las letras IBM Plex Sans, Source
+Serif 4, Source Sans 3 y Atkinson Hyperlegible (SIL OFL 1.1). El método
+*comparison data* es una adaptación del código publicado por Ruscio y Roche
+(2012).

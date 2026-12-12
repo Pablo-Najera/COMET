@@ -59,23 +59,3 @@ read_project <- function(path) {
        unknown = unique(vapply(proj$analyses[!known], function(a) as.character(a$analysis)[1], "")),
        same_version = same, comet_version = proj$comet_version, saved = proj$saved)
 }
-
-# Resultados de todos los análisis en una página HTML independiente (con los
-# estilos de COMET), para exportarlos.
-export_results_html <- function(items, settings, title = "COMET") {
-  css <- tryCatch(paste(readLines(system.file("app", "www", "comet.css", package = "comet"), warn = FALSE), collapse = "\n"),
-                  error = function(e) "")
-  body <- lapply(items, function(x) htmltools::tags$section(
-    class = "cm-export-analysis",
-    htmltools::tags$h2(x$title),
-    render_results(x$result, settings)))
-  page <- htmltools::tags$html(
-    lang = settings$lang,
-    htmltools::tags$head(htmltools::tags$meta(charset = "utf-8"), htmltools::tags$title(title),
-                         htmltools::tags$style(htmltools::HTML(css)),
-                         htmltools::tags$style(htmltools::HTML(paste(
-                           "body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; color: #1f2328; }",
-                           ".cm-export-analysis { margin-bottom: 40px; } .cm-copy-obj { display: none !important; }")))),
-    htmltools::tags$body(body))
-  paste0("<!DOCTYPE html>\n", as.character(page))
-}
