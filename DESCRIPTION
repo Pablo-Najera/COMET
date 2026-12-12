@@ -23,6 +23,7 @@ Imports:
     nortest,
     psych,
     ragg,
+    systemfonts,
     readxl,
     yaml,
     htmltools,

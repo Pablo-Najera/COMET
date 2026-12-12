@@ -30,7 +30,7 @@ analysis_dimensionality <- function() {
         opt_checkbox("show_spec", L("Columna de detalles en la tabla de resumen", "Details column in the summary table"), TRUE),
         opt_number("seed", L("Semilla (m\u00e9todos con simulaci\u00f3n)", "Seed (simulation-based methods)"), 1234, min = 1, max = 1e9, step = 1),
         opt_report()),
-      opt_section("custom", label = L("M\u00e9todos", "Methods"), open = TRUE,
+      opt_section("custom", label = L("M\u00e9todos", "Methods"),
         opt_checkbox("pa", L("An\u00e1lisis paralelo", "Parallel analysis"), TRUE),
         opt_checkbox("map", L("MAP de Velicer", "Velicer's MAP"), TRUE),
         opt_checkbox("ekc", L("Empirical Kaiser criterion", "Empirical Kaiser criterion"), TRUE),

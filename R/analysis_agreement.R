@@ -43,7 +43,7 @@ analysis_agreement <- function() {
                    list(none = L("Sin ponderar", "Unweighted"), linear = L("Lineal", "Linear"), quadratic = L("Cuadr\u00e1tica", "Quadratic"))),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
         opt_report()),
-      opt_section("custom", label = L("Coeficientes", "Coefficients"), open = TRUE,
+      opt_section("custom", label = L("Coeficientes", "Coefficients"),
         opt_group(L("Categor\u00edas", "Categories"),
           opt_checkbox("pct", L("Porcentaje de acuerdo", "Percent agreement"), TRUE),
           opt_checkbox("cohen", L("Kappa de Cohen", "Cohen's kappa"), TRUE),

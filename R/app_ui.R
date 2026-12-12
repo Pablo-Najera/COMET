@@ -35,11 +35,11 @@ app_ui <- function(lang = "es") {
     gap = 0,
     theme = bslib::bs_theme(
       version = 5,
-      primary = "#ffb81c",
+      primary = "#2f3d4c",
       "body-color" = "#1f2328",
       "border-color" = "#d8dbe0",
       "font-size-base" = "0.875rem",
-      base_font = bslib::font_collection("system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"),
+      base_font = bslib::font_collection("IBM Plex Sans", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"),
       code_font = bslib::font_collection("ui-monospace", "SFMono-Regular", "Consolas", "monospace")
     ),
     htmltools::tags$head(
@@ -57,7 +57,7 @@ app_ui <- function(lang = "es") {
       htmltools::tags$header(
         class = "cm-appbar",
         htmltools::tags$div(class = "cm-brand",
-                            htmltools::tags$img(src = "comet-www/comet-logo.png", alt = "COMET")),
+                            htmltools::tags$img(src = "comet-www/comet-logo-white.png", alt = "COMET")),
         shiny::uiOutput("header_file", class = "cm-filemenu"),
         shiny::uiOutput("header_tabs", class = "cm-tabs"),
         shiny::uiOutput("header_actions", class = "cm-actions")
@@ -269,10 +269,17 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
 
 # Lista de variables de la sección Variables: se seleccionan varias (Ctrl,
 # Mayús) y se arrastran a las cajas o se envían con la flecha de cada caja
-# (varlist.js). Solo rellena las cajas: el servidor no cambia.
+# (varlist.js). Solo rellena las cajas: el servidor no cambia. Está plegada
+# hasta que se pulsa su botón; el navegador recuerda si se dejó desplegada
+# (clase cm-varlist-open en <html>).
 variable_list_ui <- function(dataset, lang) {
   vars <- names(dataset$vars)
-  htmltools::tags$div(
+  toggle <- htmltools::tags$button(
+    type = "button", class = "cm-varlist-toggle", `aria-expanded` = "false",
+    htmltools::tags$span(class = "cm-varlist-toggle-show", cm_icon("list-bullets"), tr("analysis.varlist_show", lang)),
+    htmltools::tags$span(class = "cm-varlist-toggle-hide", cm_icon("caret-up"), tr("analysis.varlist_hide", lang)),
+    htmltools::tags$span(class = "cm-varlist-count", tr("analysis.varlist_count", lang, n = length(vars))))
+  htmltools::tagList(toggle, htmltools::tags$div(
     class = "cm-varlist",
     `data-msg-measure` = tr("analysis.varlist_rejected_measure", lang),
     `data-msg-single` = tr("analysis.varlist_rejected_single", lang),
@@ -295,7 +302,7 @@ variable_list_ui <- function(dataset, lang) {
                            if (nzchar(lab)) htmltools::tags$span(class = "cm-varlist-label", lab))
       })),
     htmltools::tags$div(class = "cm-varlist-msg", role = "status", `aria-live` = "polite")
-  )
+  ))
 }
 
 # JSON de las subescalas y de los ítems disponibles para el navegador.

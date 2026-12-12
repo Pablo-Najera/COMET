@@ -612,6 +612,34 @@
     if (window.CometGrid && CometGrid.redraw) setTimeout(CometGrid.redraw, 50);
   }
   apply();
+  // Letras del programa y de los resultados (R/fonts.R, ajustes ui_font y
+  // plot_style$font). Se aplican ya con los ajustes guardados, sin esperar al
+  // servidor, para que no cambien al arrancar.
+  var UI_FONTS = {
+    plex: '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    atkinson: '"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    source: '"Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    system: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+  };
+  var RES_FONTS = {
+    plex: '"IBM Plex Sans", Arial, Helvetica, sans-serif',
+    sourceserif: '"Source Serif 4", "Times New Roman", Times, serif',
+    sans: 'Arial, Helvetica, sans-serif',
+    serif: '"Times New Roman", Times, serif',
+    mono: 'ui-monospace, Consolas, "Courier New", monospace',
+    Calibri: 'Calibri, Carlito, Arial, sans-serif',
+    Georgia: 'Georgia, "Times New Roman", serif',
+    Verdana: 'Verdana, Arial, sans-serif'
+  };
+  function applyFonts(ui, res) {
+    var st = document.documentElement.style;
+    if (UI_FONTS[ui]) st.setProperty('--cm-font-ui', UI_FONTS[ui]);
+    if (RES_FONTS[res]) st.setProperty('--cm-font-res', RES_FONTS[res]);
+  }
+  try {
+    var savedFonts = JSON.parse(get(KEY_SETTINGS) || 'null');
+    if (savedFonts) applyFonts(savedFonts.ui_font, savedFonts.plot_style && savedFonts.plot_style.font);
+  } catch (e) { /* sin ajustes guardados */ }
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('.cm-zoom-step');
     if (!b) return;
@@ -626,6 +654,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     apply();
     Shiny.addCustomMessageHandler('store-settings', function (msg) { put(KEY_SETTINGS, JSON.stringify(msg)); });
+    Shiny.addCustomMessageHandler('cm-fonts', function (msg) { applyFonts(msg.ui, msg.res); });
     $(document).on('shiny:connected', function () {
       var saved = null;
       try { saved = JSON.parse(get(KEY_SETTINGS) || 'null'); } catch (e) { saved = null; }

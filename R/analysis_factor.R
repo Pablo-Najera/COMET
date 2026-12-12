@@ -47,7 +47,7 @@ analysis_factor <- function() {
                         fiml = L("M\u00e1xima verosimilitud con informaci\u00f3n completa (ML y MLR)", "Full-information maximum likelihood (ML and MLR)")),
                    show_if = function(v) v$model != "reg"),
         opt_report()),
-      opt_section("custom", label = L("Especificaci\u00f3n del modelo", "Model specification"), open = TRUE,
+      opt_section("custom", label = L("Especificaci\u00f3n del modelo", "Model specification"),
         opt_choice("model", L("Tipo de an\u00e1lisis", "Type of analysis"),
                    list(efa = L("An\u00e1lisis factorial exploratorio (AFE)", "Exploratory factor analysis (EFA)"),
                         cfa = L("An\u00e1lisis factorial confirmatorio (AFC)", "Confirmatory factor analysis (CFA)"),
@@ -140,7 +140,7 @@ analysis_factor <- function() {
                    cb <- utils::combn(v, 2)
                    paste(cb[1, ], cb[2, ], sep = " \u2013 ")
                  }, placeholder = L("Parejas de \u00edtems\u2026", "Pairs of items\u2026"))),
-      opt_section("custom", label = L("Resultados", "Results"), open = TRUE,
+      opt_section("custom", label = L("Resultados", "Results"),
         opt_group(L("Adecuaci\u00f3n de los datos", "Data adequacy"),
           opt_checkbox("kmo", L("KMO global", "Overall KMO"), TRUE),
           opt_checkbox("kmo_items", L("KMO de cada \u00edtem", "KMO of each item"), FALSE),

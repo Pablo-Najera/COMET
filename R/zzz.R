@@ -3,6 +3,7 @@ builtin_analyses <- function() catalog()
 
 .onLoad <- function(libname, pkgname) {
   for (a in builtin_analyses()) register_analysis(a)
+  register_comet_fonts()
 }
 
 #' @importFrom ggplot2 .data

@@ -8,5 +8,7 @@ example_dataset()
 }
 \description{
 Datos simulados de un estudio ficticio sobre ansiedad, con un grupo de
-tratamiento y uno de control, y una escala de seis ítems.
+tratamiento y uno de control y tres cuestionarios: una escala de ansiedad
+unidimensional, un cuestionario de afrontamiento con tres factores
+correlacionados y una escala de bienestar con estructura bifactor.
 }

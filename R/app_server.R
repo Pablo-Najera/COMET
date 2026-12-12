@@ -673,6 +673,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
   shiny::observeEvent(settings(), {
     if (restored) session$sendCustomMessage("store-settings", stored_settings(settings()))
+    s <- settings()
+    session$sendCustomMessage("cm-fonts", list(ui = s$ui_font %||% "plex", res = clean_plot_style(s$plot_style)$font))
   })
 
   # Asistentes «¿Qué análisis hago?» y «¿Qué gráfico uso?» (R/assistant.R) -------------
@@ -686,7 +688,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     labels <- if (is.null(ds)) character(0) else vapply(vars, function(v) {
       lab <- ds$vars[[v]]$label; if (!is.null(lab) && nzchar(lab)) paste0(v, " \u2014 ", lab) else v }, "")
     shiny::showModal(shiny::modalDialog(
-      title = htmltools::tagList(htmltools::tags$i(class = paste0("bi bi-", if (area == "visual") "signpost-split" else "signpost-2")), " ",
+      title = htmltools::tagList(cm_icon("signpost"), " ",
                                  L(if (area == "visual") "assistant.title" else "assistant.analysis_title")),
       size = "xl", easyClose = TRUE,
       if (is.null(ds)) htmltools::tags$p(L("assistant.no_data")) else htmltools::tags$div(
@@ -768,7 +770,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         htmltools::tags$div(
           class = paste("cm-asst-card", if (!isTRUE(cnd$ok)) "is-unfit"),
           htmltools::tags$div(class = "cm-asst-card-head",
-            htmltools::tags$i(class = paste0("bi bi-", menu_icon(a$menu))),
+            cm_icon(menu_icon(a$menu)),
             htmltools::tags$strong(localize(a$title, lang)),
             htmltools::tags$small(class = "cm-muted", tr(paste0("menu.", a$menu), lang))),
           htmltools::tags$p(class = "cm-asst-desc", localize(cnd$desc, lang)),
@@ -832,6 +834,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
               )
             )
           ),
+          htmltools::tags$div(class = "cm-settings-grid",
+            font_select("set_ui_font", L("settings.ui_font"), ui_font_choices(), s$ui_font %||% "plex", s$lang),
+            font_select("set_st_font", L("settings.results_font"), plot_style_choices()$font,
+                        clean_plot_style(s$plot_style)$font, s$lang)),
           shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
           shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1),
           shiny::checkboxInput("set_syntax", L("settings.show_syntax"), isTRUE(s$show_syntax)),
@@ -854,7 +860,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # ajustes recordados al iniciar.
   drawer_shown <- NULL
   last_seen <- new.env(parent = emptyenv())
-  settings_ids <- c("set_lang", "set_results_lang", "set_decimal", "set_decimals", "set_p_decimals", "set_syntax",
+  settings_ids <- c("set_lang", "set_results_lang", "set_decimal", "set_decimals", "set_p_decimals", "set_ui_font", "set_syntax",
                     "set_auto_update", paste0("set_st_", c("font", "size", "theme", "grid", "legend", "palette", "fill", "accent")))
   settings_inputs <- shiny::reactive(lapply(settings_ids, function(i) input[[i]]))
   settings_debounced <- shiny::debounce(settings_inputs, 400)
@@ -882,6 +888,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       lang = pick("set_lang", "lang", function(v) v %in% comet_languages()),
       results_lang = pick("set_results_lang", "results_lang", function(v) v %in% comet_languages()),
       decimal = pick("set_decimal", "decimal", function(v) v %in% c(".", ",")),
+      ui_font = pick("set_ui_font", "ui_font", function(v) v %in% names(ui_font_choices())),
       decimals = clamp(pick("set_decimals", "decimals"), 0, 6, s$decimals),
       p_decimals = clamp(pick("set_p_decimals", "p_decimals"), 2, 6, s$p_decimals),
       show_syntax = isTRUE(as.logical(pick("set_syntax", "show_syntax"))),
@@ -907,11 +914,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   output$header_tabs <- shiny::renderUI({
     view <- if (is.null(input$view)) "data" else input$view
     if (view == "analyses" && ribbon_mode() == "visual") view <- "visual"
-    tabs <- c(data = "table", analyses = "calculator", visual = "bar-chart-line")
+    tabs <- c(data = "database", analyses = "sigma", visual = "presentation-chart")
     lapply(names(tabs), function(v) {
       htmltools::tags$button(
         type = "button", class = paste("cm-tab", if (view == v) "is-active"), `data-view` = v,
-        htmltools::tags$i(class = paste0("bi bi-", tabs[[v]])), L(paste0("tabs.", v))
+        cm_icon(tabs[[v]]), htmltools::tags$span(L(paste0("tabs.", v)))
       )
     })
   })
@@ -921,11 +928,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       htmltools::tags$button(
         type = "button", class = "btn cm-iconbtn", `data-cm-drawer-tab` = "manual",
         title = L("settings.manual_title"), `aria-label` = L("settings.manual_title"),
-        htmltools::tags$i(class = "bi bi-book")),
+        cm_icon("book-open")),
       htmltools::tags$button(
         type = "button", class = "btn cm-iconbtn", `data-cm-drawer-tab` = "options",
         title = L("toolbar.settings"), `aria-label` = L("toolbar.settings"),
-        htmltools::tags$i(class = "bi bi-gear"))
+        cm_icon("gear-six"))
     )
   })
 
@@ -933,21 +940,21 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   output$header_file <- shiny::renderUI({
     item <- function(icon, label, action) htmltools::tags$li(htmltools::tags$button(
       type = "button", class = "dropdown-item cm-ribbon-action", `data-action` = action,
-      htmltools::tags$i(class = paste0("bi bi-", icon)), " ", label))
+      cm_icon(icon), " ", label))
     dl <- function(id, icon, label) htmltools::tags$li(htmltools::tags$a(
       id = id, class = "dropdown-item shiny-download-link", href = "", target = "_blank", download = NA,
-      htmltools::tags$i(class = paste0("bi bi-", icon)), " ", label))
+      cm_icon(icon), " ", label))
     htmltools::tags$div(
       class = "dropdown",
       htmltools::tags$button(type = "button", class = "cm-filebtn", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
-                             htmltools::tags$i(class = "bi bi-list"), htmltools::tags$span(L("toolbar.file"))),
+                             cm_icon("list"), htmltools::tags$span(L("toolbar.file"))),
       htmltools::tags$ul(class = "dropdown-menu",
-        item("file-earmark", L("toolbar.new_project"), "new_project"),
-        item("folder2-open", L("toolbar.open_project"), "open_project"),
-        dl("save_project", "save", L("toolbar.save_project")),
+        item("file", L("toolbar.new_project"), "new_project"),
+        item("folder-open", L("toolbar.open_project"), "open_project"),
+        dl("save_project", "floppy-disk", L("toolbar.save_project")),
         htmltools::tags$li(htmltools::tags$hr(class = "dropdown-divider")),
-        item("box-arrow-in-down", L("toolbar.import_data"), "open"),
-        dl("export_results", "box-arrow-up-right", L("toolbar.export_results"))),
+        item("tray-arrow-down", L("toolbar.import_data"), "open"),
+        dl("export_results", "export", L("toolbar.export_results"))),
       htmltools::tags$input(id = "project_file", type = "file", class = "cm-file-input", accept = ".comet")
     )
   })
@@ -1015,7 +1022,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     htmltools::tags$button(
       type = "button", class = paste("cm-rbtn", if (!is.null(action)) "cm-ribbon-action", class),
       `data-action` = action, disabled = if (disabled) NA else NULL, title = title, ...,
-      htmltools::tags$i(class = paste0("bi bi-", icon)), htmltools::tags$span(label)
+      cm_icon(icon), htmltools::tags$span(label)
     )
   }
   rgroup <- function(...) htmltools::tags$div(class = "cm-rgroup", ...)
@@ -1027,24 +1034,24 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       rgroup(
         htmltools::tags$label(
           class = "cm-rbtn", title = L("toolbar.open"),
-          htmltools::tags$i(class = "bi bi-folder2-open"), htmltools::tags$span(L("toolbar.open")),
+          cm_icon("folder-open"), htmltools::tags$span(L("toolbar.open")),
           htmltools::tags$input(id = "file", type = "file", class = "cm-file-input",
                                 accept = paste0(".", supported_extensions(), collapse = ","))
         ),
-        rbtn("journal-text", L("toolbar.example"), "example"),
-        rbtn("file-earmark-plus", L("app.new_sheet"), "blank")
+        rbtn("book-open-text", L("toolbar.example"), "example"),
+        rbtn("file-plus", L("app.new_sheet"), "blank")
       ),
       rgroup(
-        rbtn("layout-split", L("toolbar.new_variable"), "new_variable", disabled = !has_data),
-        rbtn("distribute-vertical", L("toolbar.new_case"), "new_case", disabled = !has_data)
+        rbtn("columns-plus-right", L("toolbar.new_variable"), "new_variable", disabled = !has_data),
+        rbtn("rows-plus-bottom", L("toolbar.new_case"), "new_case", disabled = !has_data)
       ),
       rgroup(
         htmltools::tags$button(type = "button", class = "cm-rbtn cm-toggle-labels", `aria-pressed` = "false",
-                               htmltools::tags$i(class = "bi bi-tags"), htmltools::tags$span(L("toolbar.value_labels")))
+                               cm_icon("tag"), htmltools::tags$span(L("toolbar.value_labels")))
       ),
       rgroup(
-        rbtn("calculator", L("toolbar.compute"), "compute", disabled = !has_data),
-        rbtn("arrow-left-right", L("toolbar.recode"), "recode", disabled = !has_data),
+        rbtn("function", L("toolbar.compute"), "compute", disabled = !has_data),
+        rbtn("swap", L("toolbar.recode"), "recode", disabled = !has_data),
         rbtn("funnel", L("toolbar.filter"), "filter", disabled = !has_data,
              class = if (has_data && filter_active(dataset())) "is-on")
       )
@@ -1060,7 +1067,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       members <- Filter(function(a) a$menu == g, all)
       title <- if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang)
         else localize(members[[1]]$menu_title %||% g, lang)
-      icon <- htmltools::tags$i(class = paste0("bi bi-", menu_icon(g)))
+      icon <- cm_icon(menu_icon(g))
       # Módulo previsto entero: un solo botón en gris, sin desplegable.
       if (all(vapply(members, function(a) a$status != "available", TRUE))) {
         return(htmltools::tags$button(
@@ -1095,8 +1102,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     })
     htmltools::tagList(
       rgroup(menus),
-      if (area == "visual") rgroup(rbtn("signpost-split", tr("toolbar.assistant", lang), "assistant")),
-      if (area == "analysis") rgroup(rbtn("signpost-2", tr("toolbar.assistant_analysis", lang), "assistant_analysis")),
+      if (area == "visual") rgroup(rbtn("signpost", tr("toolbar.assistant", lang), "assistant")),
+      if (area == "analysis") rgroup(rbtn("signpost", tr("toolbar.assistant_analysis", lang), "assistant_analysis")),
       htmltools::tags$div(
         class = "cm-search",
         htmltools::tags$i(class = "bi bi-search"),
@@ -1115,17 +1122,17 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (!is.null(dataset())) return(NULL)
     htmltools::tags$div(
       class = "cm-welcome",
-      htmltools::tags$img(src = "comet-www/favicon.png", alt = ""),
+      htmltools::tags$img(src = "comet-www/comet-logo.png", alt = "COMET", class = "cm-welcome-logo"),
       htmltools::tags$h2(L("app.welcome_title")),
       htmltools::tags$p(L("app.welcome_text")),
       htmltools::tags$div(
         class = "cm-welcome-actions",
         htmltools::tags$button(type = "button", class = "btn btn-primary cm-ribbon-action", `data-action` = "open",
-                               htmltools::tags$i(class = "bi bi-folder2-open"), " ", L("toolbar.open")),
+                               cm_icon("folder-open"), " ", L("toolbar.open")),
         htmltools::tags$button(type = "button", class = "btn btn-outline-secondary cm-ribbon-action", `data-action` = "example",
-                               htmltools::tags$i(class = "bi bi-journal-text"), " ", L("toolbar.example")),
+                               cm_icon("book-open-text"), " ", L("toolbar.example")),
         htmltools::tags$button(type = "button", class = "btn btn-outline-secondary cm-ribbon-action", `data-action` = "blank",
-                               htmltools::tags$i(class = "bi bi-file-earmark-plus"), " ", L("app.new_sheet"))
+                               cm_icon("file-plus"), " ", L("app.new_sheet"))
       )
     )
   })
@@ -1216,7 +1223,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       if (!length(current)) {
         return(htmltools::tags$div(
           class = "cm-results-empty",
-          htmltools::tags$i(class = paste0("bi bi-", if (ar == "visual") "bar-chart-line" else "file-earmark-bar-graph")),
+          cm_icon(if (ar == "visual") "presentation-chart" else "sigma"),
           tr(if (ar == "visual") "results.empty_visual" else "results.empty", lang)
         ))
       }
@@ -1274,7 +1281,7 @@ instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title e
 # Ajustes que se recuerdan entre sesiones y comprobación de los leídos del
 # navegador (se descarta lo que no sea válido).
 stored_settings <- function(s) {
-  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "show_syntax", "auto_update", "plot_style"), names(s))]
+  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font", "show_syntax", "auto_update", "plot_style"), names(s))]
 }
 
 clean_settings <- function(x) {
@@ -1283,6 +1290,7 @@ clean_settings <- function(x) {
   if (isTRUE(x$lang %in% comet_languages())) out$lang <- x$lang
   if (isTRUE(x$results_lang %in% comet_languages())) out$results_lang <- x$results_lang
   if (isTRUE(x$decimal %in% c(".", ","))) out$decimal <- x$decimal
+  if (isTRUE(x$ui_font %in% names(ui_font_choices()))) out$ui_font <- x$ui_font
   int <- function(v, lo, hi) { v <- suppressWarnings(as.integer(v)); if (length(v) == 1 && !is.na(v) && v >= lo && v <= hi) v }
   out$decimals <- int(x$decimals, 0, 6)
   out$p_decimals <- int(x$p_decimals, 2, 6)
@@ -1292,7 +1300,14 @@ clean_settings <- function(x) {
   Filter(Negate(is.null), out)
 }
 
-# Controles del estilo de los gráficos en el panel de opciones.
+# Desplegable de letra en el panel de opciones.
+font_select <- function(id, label, choices, selected, lang) {
+  shiny::selectInput(id, label, choices = stats::setNames(names(choices), vapply(choices, localize, "", lang = lang)),
+                     selected = selected, selectize = FALSE)
+}
+
+# Controles del estilo de los gráficos en el panel de opciones. La letra está
+# arriba, con la del programa ("Letra de los resultados y gráficos").
 plot_style_controls <- function(st, lang) {
   ch <- plot_style_choices()
   sel <- function(k, label) {
@@ -1305,7 +1320,6 @@ plot_style_controls <- function(st, lang) {
     htmltools::tags$h6(class = "cm-settings-heading", htmltools::tags$i(class = "bi bi-palette"), " ", tr("settings.plot_style", lang)),
     htmltools::tags$p(class = "cm-muted cm-small", tr("settings.plot_style_help", lang)),
     htmltools::tags$div(class = "cm-settings-grid",
-      sel("font", "settings.st_font"),
       shiny::numericInput("set_st_size", tr("settings.st_size", lang), st$size, min = 6, max = 24, step = 1),
       sel("theme", "settings.st_theme"), sel("grid", "settings.st_grid"),
       sel("legend", "settings.st_legend"), sel("palette", "settings.st_palette"),

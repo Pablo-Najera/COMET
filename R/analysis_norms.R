@@ -36,7 +36,7 @@ analysis_norms <- function() {
         psy_subscales_option(L),
         psy_reverse_options(L)[[1]], psy_reverse_options(L)[[2]], psy_reverse_options(L)[[3]],
         opt_report()),
-      opt_section("custom", label = L("Puntuaciones derivadas", "Derived scores"), open = TRUE,
+      opt_section("custom", label = L("Puntuaciones derivadas", "Derived scores"),
         opt_checkbox("pct", L("Percentiles", "Percentiles"), TRUE),
         opt_checkbox("z", L("Puntuaciones *z*", "*z* scores"), TRUE),
         opt_checkbox("t", L("Puntuaciones *T*", "*T* scores"), TRUE),

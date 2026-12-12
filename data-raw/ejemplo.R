@@ -65,5 +65,26 @@ colnames(X) <- c(paste0("apo", 1:4), paste0("pro", 1:4), paste0("evi", 1:4))
 X[sample(n, 1), "pro3"] <- NA
 datos <- cbind(d, X)
 
+# Escala de bienestar: 12 ítems (1-5) con estructura bifactor, para probar los
+# modelos bifactor y de segundo orden del análisis factorial:
+#   un factor general (bienestar) y tres específicos ortogonales: emocional
+#   (bie_emo1-bie_emo4), social (bie_soc1-bie_soc4) y psicológico
+#   (bie_psi1-bie_psi4). Cargas generales de ,55 a ,70 y específicas de ,35 a
+#   ,50. El factor general se relaciona con la ansiedad previa (r ≈ -,40).
+#   Un valor perdido en bie_soc2.
+set.seed(20261212)
+n <- nrow(datos)
+z_anx <- as.numeric(scale(datos$ansiedad_pre))
+G <- -.40 * z_anx + sqrt(1 - .40^2) * rnorm(n)
+S <- matrix(rnorm(n * 3), n)
+lg <- c(.70, .65, .60, .70, .65, .60, .70, .55, .60, .65, .55, .70)
+ls <- c(.45, .50, .40, .35, .50, .40, .45, .45, .40, .45, .50, .35)
+sp <- rep(1:3, each = 4)
+Y <- sapply(1:12, function(j) lg[j] * G + ls[j] * S[, sp[j]] + sqrt(1 - lg[j]^2 - ls[j]^2) * rnorm(n))
+X <- apply(Y, 2, function(y) findInterval(y, cuts) + 1L)
+colnames(X) <- c(paste0("bie_emo", 1:4), paste0("bie_soc", 1:4), paste0("bie_psi", 1:4))
+X[sample(n, 1), "bie_soc2"] <- NA
+datos <- cbind(datos, X)
+
 dir.create("inst/extdata", showWarnings = FALSE, recursive = TRUE)
 write.csv(datos, "inst/extdata/ejemplo.csv", row.names = FALSE, na = "", fileEncoding = "UTF-8")

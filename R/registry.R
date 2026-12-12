@@ -121,14 +121,14 @@ menu_groups <- function() {
     composition = "visual", evolution = "visual")
 }
 
-# Icono (Bootstrap Icons) de cada grupo del menú.
+# Icono de cada grupo del men\u00fa (R/icons.R, inst/app/icons/).
 menu_icon <- function(group) {
-  icons <- c(descriptives = "table", ttests = "distribute-horizontal", anova = "bar-chart-steps",
-             regression = "graph-up", frequencies = "grid-3x3", psychometrics = "diagram-3", sem = "diagram-2", irt = "bezier2", cdm = "ui-checks-grid",
-             clustering = "bounding-box-circles", classification = "diagram-3-fill", single_case = "person-lines-fill",
-             distribution = "bar-chart", relation = "graph-up", comparison = "bar-chart-line",
-             composition = "pie-chart", evolution = "activity")
-  if (group %in% names(icons)) icons[[group]] else "puzzle"
+  icons <- c(descriptives = "table", ttests = "scales", anova = "boxplots",
+             regression = "regression", frequencies = "grid-four", psychometrics = "ruler", sem = "graph", irt = "irt-curve", cdm = "cdm-bars",
+             clustering = "circles-three", classification = "tree-structure", single_case = "user-focus",
+             distribution = "chart-bar", relation = "chart-scatter", comparison = "chart-bar-horizontal",
+             composition = "chart-pie-slice", evolution = "chart-line")
+  if (group %in% names(icons)) icons[[group]] else "puzzle-piece"
 }
 
 #' Carga los módulos externos instalados

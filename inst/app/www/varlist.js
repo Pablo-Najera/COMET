@@ -13,6 +13,25 @@
 
   var DRAG_THRESHOLD = 4;
 
+  // Lista plegada o desplegada: se recuerda en el navegador.
+  var KEY_OPEN = 'comet.varlist.open';
+  function storedOpen() { try { return localStorage.getItem(KEY_OPEN) === '1'; } catch (e) { return false; } }
+  function setOpen(open) {
+    document.documentElement.classList.toggle('cm-varlist-open', open);
+    try { localStorage.setItem(KEY_OPEN, open ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+    syncToggles();
+  }
+  function syncToggles() {
+    var open = document.documentElement.classList.contains('cm-varlist-open') ? 'true' : 'false';
+    document.querySelectorAll('.cm-varlist-toggle').forEach(function (b) { b.setAttribute('aria-expanded', open); });
+  }
+  document.documentElement.classList.toggle('cm-varlist-open', storedOpen());
+  document.addEventListener('click', function (ev) {
+    if (!closest(ev.target, '.cm-varlist-toggle')) return;
+    setOpen(!document.documentElement.classList.contains('cm-varlist-open'));
+  });
+  if (window.jQuery) jQuery(document).on('shiny:value', function () { setTimeout(syncToggles, 0); });
+
   function norm(s) {
     return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   }
