@@ -230,6 +230,9 @@ common:
   close: "Cerrar"
 project:
   loaded: "Proyecto abierto: {name}."
+  open_title: "Abrir proyecto"
+  open_confirm: "¿Abrir el proyecto {name}? Se cerrarán los datos y los análisis que hay ahora abiertos; si quieres conservarlos, guarda antes el proyecto actual."
+  open_button: "Abrir"
   recomputed: "El proyecto se guardó con otra versión de COMET: los análisis se han recalculado."
   unknown: "Análisis que no existen en esta versión y no se han abierto: {ids}."
   bad: "El archivo no es un proyecto de COMET."

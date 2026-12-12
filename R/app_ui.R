@@ -43,7 +43,10 @@ app_ui <- function(lang = "es") {
       code_font = bslib::font_collection("ui-monospace", "SFMono-Regular", "Consolas", "monospace")
     ),
     htmltools::tags$head(
-      htmltools::tags$link(rel = "icon", type = "image/png", href = "comet-www/favicon.png"),
+      # Iconos nítidos a cada tamaño (pestaña, barra de tareas de la ventana).
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "32x32", href = "comet-www/favicon-32.png"),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = "comet-www/favicon-192.png"),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = "comet-www/favicon.png"),
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/tabulator/tabulator.min.css"),
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/comet.css"),

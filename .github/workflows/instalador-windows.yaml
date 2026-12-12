@@ -3,7 +3,9 @@
 # 1. Compila COMET como paquete binario de Windows (con Rtools).
 # 2. Instala en build/COMET/R un R propio (el instalador oficial de CRAN, en
 #    silencio) con COMET y todas sus dependencias binarias de CRAN.
-# 3. Añade el arranque (COMET.vbs + launch.R) y el icono, y compila el
+# 3. Quita de R y de los paquetes lo que COMET no usa (documentación, ayuda,
+#    pruebas, cabeceras, Tcl/Tk), comprueba que COMET funciona, añade el
+#    arranque (COMET.vbs, launch.R, pantalla de carga e iconos) y compila el
 #    instalador con Inno Setup (installer/comet.iss).
 # El resultado (COMET-<versión>-windows.exe) queda como artefacto de la
 # ejecución, para descargarlo desde la pestaña Actions de GitHub.
@@ -12,7 +14,7 @@ name: instalador-windows
 
 on:
   push:
-    branches: [instalador]
+    branches: [instalador, instalador-010]
     tags: ['v*']
   workflow_dispatch:
 
@@ -63,17 +65,35 @@ jobs:
           $rs = Join-Path $env:GITHUB_WORKSPACE "build\COMET\R\bin\x64\Rscript.exe"
           & $rs --vanilla installer\packages.R
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          # Comprobación: COMET carga y calcula, también en segundo plano.
+
+      - name: Quitar lo que COMET no usa
+        shell: pwsh
+        run: |
+          function Size { "{0:N0} MB" -f ((Get-ChildItem build\COMET -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB) }
+          "Antes: $(Size)"
+          $r = "build\COMET\R"
+          Remove-Item -Recurse -Force "$r\doc", "$r\tests", "$r\include", "$r\Tcl" -ErrorAction SilentlyContinue
+          Get-ChildItem "$r\library" -Directory | ForEach-Object {
+            foreach ($d in 'doc', 'help', 'html', 'tests', 'include', 'demo', 'examples', 'unitTests') {
+              $p = Join-Path $_.FullName $d
+              if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+            }
+          }
+          "Después: $(Size)"
+
+      - name: Comprobar COMET
+        shell: pwsh
+        run: |
+          # COMET carga, calcula (también en segundo plano), exporta y arranca.
+          $rs = Join-Path $env:GITHUB_WORKSPACE "build\COMET\R\bin\x64\Rscript.exe"
           & $rs --vanilla installer\smoke.R
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Arranque, icono y limpieza
+      - name: Arranque, pantalla de carga e iconos
         shell: pwsh
         run: |
-          Copy-Item installer\launch.R, installer\COMET.vbs, installer\comet.ico build\COMET\
-          Remove-Item -Recurse -Force build\COMET\R\doc\manual, build\COMET\R\tests -ErrorAction SilentlyContinue
-          $size = (Get-ChildItem build\COMET -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB
-          "Tamaño sin comprimir: {0:N0} MB" -f $size
+          Copy-Item installer\launch.R, installer\COMET.vbs, installer\comet.ico, installer\comet-proyecto.ico, `
+                    installer\splash.html, installer\splash.gif, installer\favicon.png build\COMET\
 
       - name: Instalador (Inno Setup)
         shell: pwsh

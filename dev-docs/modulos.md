@@ -421,6 +421,34 @@ desplazamiento, el foco y lo que está abierto quedan donde los dejó el usuario
   convertir una página completa en texto (era la causa de que la exportación
   anterior perdiera los estilos).
 
+## Instalador de Windows
+
+`installer/` y `.github/workflows/instalador-windows.yaml` (se ejecuta al
+empujar a las ramas `instalador*`, con etiquetas `v*` o a mano). El
+instalador (Inno Setup) lleva un R propio con todos los paquetes, sin lo que
+COMET no usa (documentación, ayuda, pruebas, cabeceras y Tcl/Tk).
+
+- `COMET.vbs` (lanzador, sin consola):
+  - Si COMET ya está abierto o abriéndose, según el bloqueo
+    `%LOCALAPPDATA%\COMET\instancia.txt`, trae su ventana al frente y no abre
+    otro.
+  - Si no, abre al instante la pantalla de carga (`splash.html` con
+    `splash.gif`) en una ventana de Edge o Chrome en modo aplicación,
+    maximizada, y arranca R con `launch.R` en el puerto elegido.
+  - La pantalla de carga pasa a COMET en cuanto R responde (prueba ese puerto
+    y los cuatro siguientes).
+- Proyectos `.comet`: el instalador asocia la extensión, con su icono
+  (`comet-proyecto.ico`).
+  - Con doble clic, el proyecto llega como argumento al arrancar.
+  - Si COMET ya está abierto, el proyecto llega por `abrir.txt`, que la sesión
+    lee cada segundo (`desktop_inbox_read()`). Si hay trabajo abierto, COMET
+    pregunta antes de abrirlo.
+- Iconos (`comet.ico`, `favicon*.png`): dibujados en vectorial a cada tamaño
+  (16 a 256 px), con fondo blanco para que se vean en la barra de tareas
+  oscura.
+- Si se cierra la pantalla de carga antes de que R responda, R se cierra solo
+  (`run_desktop(timeout = 120)`).
+
 ## 7. Convenciones
 
 - Los textos que ve el usuario siempre en los dos idiomas: lista

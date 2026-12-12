@@ -1083,10 +1083,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       if (isTRUE(res)) shiny::removeModal()
     }
   )
-  shiny::observeEvent(input$project_file, {
-    f <- input$project_file
-    p <- tryCatch(read_project(f$datapath), error = function(e) NULL)
-    if (is.null(p)) { shiny::showNotification(L("project.bad"), type = "error"); return() }
+  load_project_file <- function(path, name = basename(path)) {
+    p <- tryCatch(read_project(path), error = function(e) NULL)
+    if (is.null(p)) { shiny::showNotification(L("project.bad"), type = "error"); return(invisible(FALSE)) }
     for (id in names(st$inst)) remove_analysis(id)
     selected_var(NULL)
     st$skip_rerun <- length(p$analyses) > 0 && all(vapply(p$analyses, function(a) !is.null(a$result), TRUE))
@@ -1098,10 +1097,44 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       add_analysis(a$analysis, options = resolve_options(an, a$options, p$dataset), title = a$title,
                    result = a$result, collapsed = a$collapsed)
     }
-    shiny::showNotification(L("project.loaded", name = f$name), type = "message", duration = 4)
+    shiny::showNotification(L("project.loaded", name = name), type = "message", duration = 4)
     if (!p$same_version && length(p$analyses)) shiny::showNotification(L("project.recomputed"), type = "message", duration = 6)
     if (length(p$unknown)) shiny::showNotification(L("project.unknown", ids = paste(p$unknown, collapse = ", ")), type = "warning", duration = 8)
+    invisible(TRUE)
+  }
+  shiny::observeEvent(input$project_file, {
+    f <- input$project_file
+    load_project_file(f$datapath, f$name)
   })
+  # Programa de escritorio: proyectos .comet abiertos con doble clic. El
+  # primero llega al arrancar; los siguientes, con COMET ya abierto, por el
+  # archivo de avisos (R/desktop.R). Si hay trabajo abierto, se pregunta antes.
+  pending_project <- shiny::reactiveVal(NULL)
+  ask_open_project <- function(path) {
+    if (!file.exists(path)) { shiny::showNotification(L("project.bad"), type = "error"); return() }
+    busy <- !is.null(shiny::isolate(dataset())) || length(st$inst) > 0
+    if (!busy) return(load_project_file(path))
+    pending_project(path)
+    shiny::showModal(shiny::modalDialog(
+      title = L("project.open_title"), easyClose = TRUE,
+      htmltools::tags$p(L("project.open_confirm", name = basename(path))),
+      footer = htmltools::tagList(shiny::modalButton(L("common.cancel")),
+                                  shiny::actionButton("confirm_open_project", L("project.open_button"), class = "btn-primary"))))
+  }
+  shiny::observeEvent(input$confirm_open_project, {
+    shiny::removeModal()
+    path <- pending_project(); pending_project(NULL)
+    if (!is.null(path)) load_project_file(path)
+  })
+  if (isTRUE(getOption("comet.desktop"))) {
+    first <- desktop_take_project()
+    if (!is.null(first)) session$onFlushed(function() shiny::isolate(ask_open_project(first)), once = TRUE)
+    shiny::observe({
+      shiny::invalidateLater(1000)
+      path <- desktop_inbox_read()
+      if (!is.null(path)) shiny::isolate(ask_open_project(path))
+    })
+  }
   new_project <- function() {
     for (id in names(st$inst)) remove_analysis(id)
     selected_var(NULL)
