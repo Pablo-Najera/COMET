@@ -29,9 +29,10 @@ test_that("la aplicaci\u00f3n se construye y responde a los flujos b\u00e1sicos"
       # Acciones del menú contextual.
       session$setInputs(grid_action = list(action = "delete_case", row = 1, nonce = 1))
       expect_equal(nrow(dataset()$data), 119)
+      nv <- paste0("V", ncol(dataset()$data) + 1)
       session$setInputs(grid_action = list(action = "new_variable_with_value", row = 2, value = "hola", nonce = 2))
-      expect_equal(utils::tail(names(dataset()$data), 1), "V27")
-      expect_equal(dataset()$vars$V27$measure, "nominal")
+      expect_equal(utils::tail(names(dataset()$data), 1), nv)
+      expect_equal(dataset()$vars[[nv]]$measure, "nominal")
 
       # Duplicar un análisis (menú del botón derecho): mismas opciones, justo detrás.
       session$setInputs(new_analysis = list(id = "descriptives", nonce = 3))
@@ -83,7 +84,9 @@ test_that("los ajustes recordados se comprueban antes de aplicarse", {
   expect_equal(clean_settings(list(lang = "en", decimal = ",", decimals = 3, p_decimals = 9, show_syntax = TRUE, x = 1)),
                list(lang = "en", decimal = ",", decimals = 3L, show_syntax = TRUE))
   expect_equal(clean_settings(NULL), list())
-  expect_equal(names(stored_settings(default_settings())), c("lang", "results_lang", "decimal", "decimals", "p_decimals"))
+  expect_equal(clean_settings(list(ui_font = "atkinson", plot_style = list(font = "sourceserif")))[c("ui_font")], list(ui_font = "atkinson"))
+  expect_null(clean_settings(list(ui_font = "comic"))$ui_font)
+  expect_equal(names(stored_settings(default_settings())), c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font"))
 })
 
 test_that("proyecto .comet: datos, análisis y resultados se guardan y se recuperan", {

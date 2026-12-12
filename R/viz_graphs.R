@@ -509,7 +509,7 @@ viz_def_pairs <- function() list(
         ymin = .data$ymin, ymax = .data$ymax), fill = style_fill(style), colour = "white", linewidth = .2)
     }
     if (length(tx)) p <- p + ggplot2::geom_text(data = lv(do.call(rbind, tx)), ggplot2::aes(.data$x, .data$y, label = .data$label, size = .data$size),
-                                                family = style$font) + ggplot2::scale_size_identity()
+                                                family = plot_family(style$font)) + ggplot2::scale_size_identity()
     # Paneles vacíos para fijar los rangos de cada variable.
     blank <- lv(do.call(rbind, lapply(seq_len(k), function(i) data.frame(x = rng[[vars[i]]], y = rng[[vars[i]]], xv = vars[i], yv = vars[i]))))
     p <- p + ggplot2::geom_blank(data = blank, ggplot2::aes(.data$x, .data$y)) +
@@ -565,7 +565,7 @@ viz_def_corrheat <- function() list(
     p <- p + if (is.null(cols)) ggplot2::scale_fill_gradient(low = "white", high = "#252525", limits = c(0, 1), na.value = "grey95", name = "|r|")
              else ggplot2::scale_fill_gradient2(low = cols[1], mid = cols[2], high = cols[3], midpoint = 0, limits = c(-1, 1), na.value = "grey95",
                                                 name = c(pearson = "r", spearman = "rs", kendall = "\u03c4b")[[options$method]])
-    if (isTRUE(options$values)) p <- p + ggplot2::geom_text(ggplot2::aes(label = .data$label), size = style$size / 3.2, family = style$font)
+    if (isTRUE(options$values)) p <- p + ggplot2::geom_text(ggplot2::aes(label = .data$label), size = style$size / 3.2, family = plot_family(style$font))
     p <- p + ggplot2::scale_x_discrete(position = "top") + ggplot2::coord_fixed()
     list(list(plot = p, x = NULL, y = NULL, own_coord = TRUE, aspect = 1, title = T("Mapa de calor de correlaciones", "Correlation heatmap"),
               theme = ggplot2::theme(axis.line = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(), legend.position = "right",
@@ -661,7 +661,7 @@ viz_def_means <- function(kind) {
         }
         if (isTRUE(options$values)) p <- p + ggplot2::geom_text(ggplot2::aes(label = format_number(.data$mean, ctx$settings$decimals, lang),
           group = .data$g, y = .data$label_y), position = if (grp) dodge else "identity",
-          vjust = -.6, size = style$size / 3.3, family = style$font)
+          vjust = -.6, size = style$size / 3.3, family = plot_family(style$font))
         if (length(options$panel)) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$pn))
         if (geom == "bars") p <- p + num_scale("y", lang, expand = ggplot2::expansion(mult = c(0, .08))) else p <- p + num_scale("y", lang)
         list(plot = p, x = xlab, y = ylab, legend = if (grp) options$group, suffix = suffix, title = title, flip_ok = kind == "means",
@@ -727,7 +727,7 @@ viz_def_lollipop <- function() list(
       ggplot2::geom_segment(ggplot2::aes(xend = .data$cat, y = 0, yend = .data$v), colour = "grey45", linewidth = .7) +
       ggplot2::geom_point(size = 3.6, colour = "black", fill = style_fill(style), shape = 21, stroke = .6)
     if (isTRUE(options$labels)) p <- p + ggplot2::geom_text(ggplot2::aes(label = format_number(.data$v, if (!has_v && options$count_scale == "count") 0
-      else ctx$settings$decimals, lang)), nudge_y = diff(range(c(0, df$v))) * .06, size = style$size / 3.3, family = style$font,
+      else ctx$settings$decimals, lang)), nudge_y = diff(range(c(0, df$v))) * .06, size = style$size / 3.3, family = plot_family(style$font),
       hjust = if (isTRUE(options$horizontal)) 0 else .5)
     p <- p + num_scale("y", lang, expand = ggplot2::expansion(mult = c(0, .12)))
     if (isTRUE(options$horizontal)) p <- p + ggplot2::coord_flip()
@@ -837,9 +837,9 @@ viz_def_bars <- function() list(
     if (isTRUE(options$labels)) {
       dec <- if (options$scale == "count" && pos != "fill") 0 else 1
       lab <- ggplot2::aes(label = format_number(.data$v, dec, lang), group = if (grp) .data$g else NULL)
-      p <- p + if (pos %in% c("stack", "fill")) ggplot2::geom_text(lab, position = ggplot2::position_stack(vjust = .5), size = style$size / 3.3, family = style$font)
+      p <- p + if (pos %in% c("stack", "fill")) ggplot2::geom_text(lab, position = ggplot2::position_stack(vjust = .5), size = style$size / 3.3, family = plot_family(style$font))
                else ggplot2::geom_text(lab, position = if (grp) ggplot2::position_dodge(width = .8) else "identity", vjust = -.4,
-                                       size = style$size / 3.3, family = style$font)
+                                       size = style$size / 3.3, family = plot_family(style$font))
     }
     if (length(options$panel)) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$pn))
     p <- p + num_scale("y", lang, expand = ggplot2::expansion(mult = c(0, .06)))
@@ -884,7 +884,7 @@ viz_def_mosaic <- function() list(
              else ggplot2::geom_rect(ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax, ymin = .data$ymin, ymax = .data$ymax, fill = .data$ycat),
                                      colour = "white", linewidth = .6)
     if (isTRUE(options$labels)) p <- p + ggplot2::geom_text(data = df[df$pct > 0, ], ggplot2::aes(x = .data$xc, y = .data$yc,
-      label = paste0(format_number(.data$pct, 0, lang), "\u00a0%")), size = style$size / 3.4, family = style$font)
+      label = paste0(format_number(.data$pct, 0, lang), "\u00a0%")), size = style$size / 3.4, family = plot_family(style$font))
     p <- p + ggplot2::scale_x_continuous(breaks = (x0 + x1) / 2, labels = rownames(tab), expand = c(0, 0)) +
       ggplot2::scale_y_continuous(labels = function(b) paste0(format_number(100 * b, 0, lang), "\u00a0%"), expand = c(0, 0))
     list(list(plot = p, x = options$x, y = paste0(options$y, T(" (% en cada columna)", " (% in each column)")),
@@ -922,7 +922,7 @@ viz_def_pie <- function() list(
     p <- ggplot2::ggplot(df, ggplot2::aes(x = x, y = .data$n, fill = .data$cat)) +
       ggplot2::geom_col(width = 1, colour = "white", linewidth = .6)
     if (options$labels != "none") p <- p + ggplot2::geom_text(ggplot2::aes(label = .data$lab), position = ggplot2::position_stack(vjust = .5),
-                                                              size = style$size / 3.3, family = style$font)
+                                                              size = style$size / 3.3, family = plot_family(style$font))
     if (isTRUE(options$donut)) p <- p + ggplot2::xlim(.5, 2.5)
     p <- p + ggplot2::coord_polar(theta = "y", direction = -1)
     list(list(plot = p, x = NULL, y = NULL, legend = options$var, own_coord = TRUE, no_axes = TRUE, aspect = .8,

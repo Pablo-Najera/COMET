@@ -280,7 +280,38 @@ Ctrl + A) y se llevan a las cajas arrastrando, con la flecha de cada caja o
 con doble clic (a la primera caja compatible). Solo rellena las cajas
 (selectize); el servidor no cambia. Una caja acepta una variable si la tiene
 entre sus opciones, es decir, si su nivel de medida está entre los `measures`
-de la opción; las rechazadas se indican bajo la lista.
+de la opción; las rechazadas se indican bajo la lista. La lista sale plegada,
+con un botón para desplegarla; el navegador recuerda si se dejó desplegada
+(clase `cm-varlist-open` en `<html>`, clave `comet.varlist.open`).
+
+## Identidad visual: colores, iconos y letras
+
+- **Colores** (`comet.css`, variables `--cm-slate*` y `--cm-hi*`): gris
+  pizarra como color principal (barra superior, iconos, foco, menús) y el
+  amarillo institucional solo para resaltar: pestaña activa, barra lateral
+  del análisis activo, selección en la hoja de datos (casillas, cabeceras y
+  números de fila), botón de menú abierto y opción bajo el ratón.
+- **Iconos** (`R/icons.R`, `inst/app/icons/*.svg`): SVG en línea con
+  `cm_icon(nombre)`, que toman el color del texto. Casi todos son de Phosphor
+  (estilo duotone, MIT); `boxplots`, `regression`, `irt-curve` y `cdm-bars`
+  están dibujados para COMET con el mismo trazo (rejilla de 256, trazo 16,
+  relleno al 20 %). El icono de cada grupo del menú está en `menu_icon()`;
+  un grupo sin icono (módulo externo) recibe `puzzle-piece`. Para añadir uno:
+  copiar el SVG (duotone) a `inst/app/icons/`.
+- **Logo:** `comet-logo-white.png` en la barra oscura y `comet-logo.png`
+  (letras oscuras) sobre fondo claro.
+- **Letras** (`inst/app/www/vendor/fonts`, SIL OFL 1.1; `R/fonts.R`): la del
+  programa (`settings$ui_font`: IBM Plex Sans, Atkinson Hyperlegible, Source
+  Sans 3 o la del sistema) y la de los resultados y gráficos
+  (`plot_style$font`, por defecto IBM Plex Sans; también Source Serif 4 y las
+  del sistema). Las incluidas se registran al cargar el paquete en
+  systemfonts para que ragg las use en los gráficos (`plot_family()`); los
+  títulos de los resultados y el informe APA van con Source Serif 4.
+  `comet.js` aplica las letras (variables CSS `--cm-font-ui` y
+  `--cm-font-res`) con los ajustes guardados, antes de que responda el
+  servidor.
+- **Secciones de opciones:** todas salen plegadas, salvo Variables (no usar
+  `open = TRUE` en `opt_section()`).
 
 ## Bifactor, segundo orden e invarianza de medida (Análisis factorial)
 

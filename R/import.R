@@ -91,12 +91,16 @@ read_spss_file <- function(path, name) {
 #' Conjunto de datos de ejemplo
 #'
 #' Datos simulados de un estudio ficticio sobre ansiedad, con un grupo de
-#' tratamiento y uno de control, y una escala de seis ítems.
+#' tratamiento y uno de control y tres cuestionarios: una escala de ansiedad
+#' unidimensional, un cuestionario de afrontamiento con tres factores
+#' correlacionados y una escala de bienestar con estructura bifactor.
 #' @export
-# Datos de ejemplo: un estudio de intervención con dos cuestionarios, la
-# Escala de ansiedad (ans1-ans6; unidimensional) y el Cuestionario de
+# Datos de ejemplo: un estudio de intervención con tres cuestionarios, la
+# Escala de ansiedad (ans1-ans6; unidimensional), el Cuestionario de
 # afrontamiento (apoyo social, apo1-apo4; resolución de problemas, pro1-pro4;
-# evitación, evi1-evi4), generado con dev-docs/datos/generar_afrontamiento.R.
+# evitación, evi1-evi4) y la Escala de bienestar (bifactor: general y
+# emocional, bie_emo1-4; social, bie_soc1-4; psicológico, bie_psi1-4),
+# generados con data-raw/ejemplo.R.
 example_dataset <- function() {
   ds <- read_data(system.file("extdata", "ejemplo.csv", package = "comet"), name = "ejemplo")
   labels <- c(
@@ -125,7 +129,19 @@ example_dataset <- function() {
     evi1 = "Afrontamiento, evitaci\u00f3n: Intento no pensar en el problema",
     evi2 = "Afrontamiento, evitaci\u00f3n: Hago como si no hubiera pasado nada",
     evi3 = "Afrontamiento, evitaci\u00f3n: Me distraigo con otras cosas para no pensar en ello",
-    evi4 = "Afrontamiento, evitaci\u00f3n: Evito las situaciones que me lo recuerdan"
+    evi4 = "Afrontamiento, evitaci\u00f3n: Evito las situaciones que me lo recuerdan",
+    bie_emo1 = "Bienestar, emocional: Me siento alegre la mayor parte del tiempo",
+    bie_emo2 = "Bienestar, emocional: Disfruto de las cosas que hago",
+    bie_emo3 = "Bienestar, emocional: Me siento tranquilo/a",
+    bie_emo4 = "Bienestar, emocional: Me siento satisfecho/a con mi vida",
+    bie_soc1 = "Bienestar, social: Siento que pertenezco a una comunidad",
+    bie_soc2 = "Bienestar, social: Me siento cercano/a a otras personas",
+    bie_soc3 = "Bienestar, social: Siento que aporto algo valioso a la sociedad",
+    bie_soc4 = "Bienestar, social: Conf\u00edo en las personas de mi entorno",
+    bie_psi1 = "Bienestar, psicol\u00f3gico: Tengo claro el sentido de mi vida",
+    bie_psi2 = "Bienestar, psicol\u00f3gico: Siento que sigo creciendo como persona",
+    bie_psi3 = "Bienestar, psicol\u00f3gico: Me acepto como soy",
+    bie_psi4 = "Bienestar, psicol\u00f3gico: Soy capaz de manejar mis responsabilidades"
   )
   for (v in names(labels)) ds <- set_variable_info(ds, v, label = labels[[v]])
   ds <- set_variable_info(ds, "sexo", values = data.frame(value = c("1", "2"), label = c("Mujer", "Hombre")))

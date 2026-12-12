@@ -22,7 +22,7 @@
 #'   una sola serie (`fill`) y el de las líneas de referencia (`accent`).
 #' @export
 plot_style_defaults <- function() {
-  list(font = "sans", size = 11, theme = "apa", grid = "none", legend = "bottom",
+  list(font = "plex", size = 11, theme = "apa", grid = "none", legend = "bottom",
        palette = "okabe", fill = "grey", accent = "ochre")
 }
 
@@ -30,8 +30,10 @@ plot_style_defaults <- function() {
 plot_style_choices <- function() {
   L <- function(es, en) list(es = es, en = en)
   list(
-    font = list(sans = L("Sin serifa (Arial, Helvetica)", "Sans serif (Arial, Helvetica)"),
-                serif = L("Con serifa (Times New Roman)", "Serif (Times New Roman)"),
+    font = list(plex = L("IBM Plex Sans (predeterminada)", "IBM Plex Sans (default)"),
+                sourceserif = L("Source Serif 4 (con serifa)", "Source Serif 4 (serif)"),
+                sans = L("Arial o Helvetica (sin serifa)", "Arial or Helvetica (sans serif)"),
+                serif = L("Times New Roman (con serifa)", "Times New Roman (serif)"),
                 mono = L("Monoespaciada", "Monospaced"),
                 Calibri = "Calibri", Georgia = "Georgia", Verdana = "Verdana"),
     theme = list(apa = L("APA (ejes, sin marco)", "APA (axes, no frame)"),
@@ -118,7 +120,7 @@ style_accent <- function(style = current_style()) colour_hex(style$accent)
 comet_theme <- function(style = current_style(), base_size = NULL) {
   style <- clean_plot_style(style)
   size <- if (is.null(base_size)) style$size else base_size
-  family <- style$font
+  family <- plot_family(style$font)
   base <- switch(style$theme,
     minimal = ggplot2::theme_minimal(base_size = size, base_family = family),
     bw = ggplot2::theme_bw(base_size = size, base_family = family),

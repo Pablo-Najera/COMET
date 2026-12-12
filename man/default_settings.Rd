@@ -9,8 +9,10 @@ default_settings()
 \value{
 Lista con el idioma del programa (`lang`), el de los resultados
   (`results_lang`), el separador decimal (`decimal`, punto por defecto,
-  como en APA) y los decimales para estadísticos y para valores p. El
-  zoom de la interfaz lo guarda el navegador.
+  como en APA), los decimales para estadísticos y para valores p y la
+  letra del programa (`ui_font`). La de los resultados y gráficos es la
+  del estilo de los gráficos. El zoom de la interfaz lo guarda el
+  navegador.
 }
 \description{
 Ajustes por defecto

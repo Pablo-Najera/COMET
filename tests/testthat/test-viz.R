@@ -76,7 +76,7 @@ test_that("estilo: global, cambios de cada gr\u00e1fico y paletas", {
   expect_s3_class(th$panel.grid.major, "element_line")
   # Ajustes recordados: el estilo se valida.
   expect_equal(clean_settings(list(plot_style = list(palette = "viridis", font = "x")))$plot_style$palette, "viridis")
-  expect_equal(clean_settings(list(plot_style = list(font = "x")))$plot_style$font, "sans")
+  expect_equal(clean_settings(list(plot_style = list(font = "x")))$plot_style$font, plot_style_defaults()$font)
 })
 
 test_that("el estilo global se aplica a los gr\u00e1ficos de los an\u00e1lisis", {
@@ -90,9 +90,13 @@ test_that("el estilo global se aplica a los gr\u00e1ficos de los an\u00e1lisis",
 
 test_that("los controles del estilo se dibujan en el panel de opciones", {
   html <- as.character(plot_style_controls(plot_style_defaults(), "es"))
-  for (k in c("font", "size", "theme", "grid", "legend", "palette", "fill", "accent"))
+  for (k in c("size", "theme", "grid", "legend", "palette", "fill", "accent"))
     expect_match(html, paste0("set_st_", k), fixed = TRUE)
   expect_match(html, "Estilo de los gr", fixed = TRUE)
+  # La letra de los resultados y gr\u00e1ficos est\u00e1 con la del programa.
+  sel <- as.character(font_select("set_st_font", "Letra", plot_style_choices()$font, "plex", "es"))
+  expect_match(sel, '<option value="plex" selected>', fixed = TRUE)
+  expect_match(sel, "Source Serif 4", fixed = TRUE)
 })
 
 test_that("Q-Q: banda simult\u00e1nea con la cobertura pedida", {
