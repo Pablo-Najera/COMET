@@ -1,0 +1,15 @@
+analyses: [norms]
+options:
+  group: "Variable nominal u ordinal; un baremo por cada categoría."
+  method: "Puntuaciones típicas lineales (conservan la forma de la distribución) o normalizadas (a partir del percentil)."
+  scale_min: "Mínimo de la escala de respuesta, para invertir ítems (en blanco, el observado)."
+  scale_max: "Máximo de la escala de respuesta, para invertir ítems (en blanco, el observado)."
+  pct: "Rango percentil del punto medio, de 1 a 99."
+  z: "Puntuaciones típicas *z*."
+  t: "Puntuaciones *T* (media 50, *DT* 10)."
+  iq: "Escala CI (media 100, *DT* 15)."
+  stanine: "Eneatipos (de 1 a 9), equivalentes a los estaninos."
+  sten: "Decatipos (de 1 a 10)."
+  desc: "Tabla con el *n*, la media, la *DT*, el mínimo, el máximo, la asimetría y la curtosis del grupo normativo."
+  freq: "Añade al baremo la frecuencia de cada puntuación directa."
+  save: "Guarda en los datos las puntuaciones derivadas marcadas (`pc_`, `z_`, `T_`, `ci_`, `en_` y `dec_` seguidos del nombre de la puntuación)."

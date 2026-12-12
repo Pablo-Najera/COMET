@@ -327,6 +327,43 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
   invarianza longitudinal, sufijo `_o<t>` por ocasión. `lat_alias` y
   `lat_names` en `run_factor()` los traducen.
 
+## Manual
+
+- **Fuentes** (`inst/manual/es/`): `indice.yaml` (capítulos, partes y los
+  análisis que explica cada uno), un Markdown por capítulo
+  (`analisis/<familia>.md` para los análisis) y `opciones/<familia>.yaml` con
+  la descripción de cada opción (comunes y, en `overrides`, las que cambian
+  en un análisis). Imágenes en `inst/manual/img/`, generadas con
+  `dev-docs/manual/capturas.py`.
+- **Directivas** (una línea propia): `<!-- comet:opciones id1 id2 -->` genera
+  la tabla de opciones desde la definición de los análisis (secciones,
+  etiquetas, alternativas y valores por defecto) con las descripciones del
+  YAML; `<!-- comet:resultado {"analysis": ..., "options": {...}} -->` inserta
+  el resultado real con los datos de ejemplo. Así, lo que depende del
+  programa no se desfasa.
+- **Al añadir un análisis** al manual: su capítulo en `indice.yaml` (con
+  `analyses`) y la descripción de todas sus opciones; `test-manual.R`
+  comprueba que no falta ninguna y que los valores citados en el texto
+  coinciden con el resultado.
+- **Una opción con ayuda** (`help`) no necesita descripción en el YAML: el
+  manual usa la ayuda. Varios archivos pueden describir el mismo análisis (p.
+  ej., `viz-comun.yaml` y los de cada menú de Visualización). En YAML, las
+  claves `n` e `y` deben ir entre comillas (si no, se leen como lógicos).
+- **Filtros de secciones** en la directiva de opciones: `+titulos-y-ejes`
+  (solo esa sección) o `-estilo` (todas menos esa), con el nombre de la
+  sección como en `manual_slug()`.
+- **Enlaces entre capítulos:** `[texto](#cap-<id>)`. Los títulos de nivel 2
+  con `{#id}` (p. ej., el id de un análisis) son anclas: el libro de la
+  cabecera de un análisis abre su capítulo en ese punto.
+- **Terminología:** los nombres de las partes de la interfaz están en el
+  capítulo *La interfaz* y en el glosario; el programa y el manual deben
+  usar siempre esos (por ejemplo, *preferencias* para las opciones generales
+  y *opciones del análisis* para las de cada análisis).
+- **En el programa** (`R/manual.R`, `manual_modal()`): ventana con el índice;
+  se abre con el libro de la barra superior, desde Opciones o con el libro de
+  cada análisis (su capítulo). **PDF**: `manual_standalone()` escribe un HTML
+  autónomo y `dev-docs/manual/pdf.sh` lo imprime con Chrome.
+
 ## 7. Convenciones
 
 - Los textos que ve el usuario siempre en los dos idiomas: lista

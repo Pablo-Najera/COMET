@@ -677,6 +677,31 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     session$sendCustomMessage("cm-fonts", list(ui = s$ui_font %||% "plex", res = clean_plot_style(s$plot_style)$font))
   })
 
+  # Manual (R/manual.R): ventana con el índice y el capítulo elegido ----------------------
+  manual_at <- shiny::reactiveVal(NULL)
+  manual_anchor <- NULL
+  shiny::observeEvent(input$open_manual, {
+    a <- input$open_manual$analysis
+    ch <- if (is.character(a) && nzchar(a)) manual_chapter_of(a) else NULL
+    manual_anchor <<- if (is.null(ch)) NULL else a
+    if (is.null(ch)) ch <- shiny::isolate(manual_at()) %||% manual_index()[[1]]$id
+    manual_at(ch)
+    shiny::showModal(manual_modal(L))
+  })
+  shiny::observeEvent(input$manual_chapter, {
+    ch <- input$manual_chapter$id
+    if (is.character(ch) && ch %in% vapply(manual_index(), `[[`, "", "id")) manual_at(ch)
+  })
+  output$manual_nav <- shiny::renderUI(manual_nav_ui(manual_at()))
+  output$manual_page <- shiny::renderUI({
+    ch <- manual_at()
+    if (is.null(ch)) return(NULL)
+    anchor <- manual_anchor
+    manual_anchor <<- NULL
+    session$onFlushed(function() session$sendCustomMessage("cm-manual-top", list(anchor = anchor)), once = TRUE)
+    htmltools::tags$article(class = "cm-man", htmltools::HTML(manual_chapter_html(ch)))
+  })
+
   # Asistentes «¿Qué análisis hago?» y «¿Qué gráfico uso?» (R/assistant.R) -------------
   asst <- shiny::reactiveValues(area = "analysis", nonce = 0)
   show_assistant <- function(area) {
@@ -794,63 +819,58 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
 
   # Ajustes ---------------------------------------------------------------------------
-  # Panel lateral: opciones del programa y manual (se abre con la rueda dentada
-  # o con el libro de la cabecera).
+  # Preferencias: opciones generales del programa, en un panel lateral que se
+  # abre con la rueda dentada de la barra superior. (Las opciones de cada
+  # análisis están en el panel de opciones; véase el glosario del manual.)
   output$drawer_panel <- shiny::renderUI({
     s <- settings()
     drawer_shown <<- s
-    tab <- function(id, label, active = FALSE) htmltools::tags$li(class = "nav-item", role = "presentation",
-      htmltools::tags$button(class = paste("nav-link", if (active) "active"), id = paste0("cm-drawer-tab-", id), type = "button",
-                             `data-bs-toggle` = "tab", `data-bs-target` = paste0("#cm-drawer-", id), role = "tab", label))
+    heading <- function(icon, key) htmltools::tags$h6(class = "cm-settings-heading", cm_icon(icon), " ", L(key))
     htmltools::tagList(
       htmltools::tags$div(class = "offcanvas-header",
-        htmltools::tags$h5(class = "offcanvas-title", id = "cm-drawer-title", "COMET"),
+        htmltools::tags$h5(class = "offcanvas-title", id = "cm-drawer-title", cm_icon("gear-six"), " ", L("settings.title")),
         htmltools::tags$button(type = "button", class = "btn-close", `data-bs-dismiss` = "offcanvas", `aria-label` = L("settings.close"))),
-      htmltools::tags$ul(class = "nav nav-tabs cm-drawer-tabs", role = "tablist",
-                         tab("options", L("settings.options_tab"), TRUE), tab("manual", L("settings.manual_tab"))),
-      htmltools::tags$div(class = "offcanvas-body tab-content",
-        htmltools::tags$div(class = "tab-pane fade show active", id = "cm-drawer-options", role = "tabpanel",
-          htmltools::tags$div(class = "cm-settings-grid",
-            shiny::radioButtons("set_lang", L("settings.language"),
-                                choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
-                                selected = s$lang, inline = TRUE),
-            shiny::radioButtons("set_results_lang", L("settings.results_language"),
-                                choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
-                                selected = if (is.null(s$results_lang)) s$lang else s$results_lang, inline = TRUE),
-            shiny::radioButtons("set_decimal", L("settings.decimal_mark"),
-                                choiceNames = c(L("settings.decimal_point"), L("settings.decimal_comma")), choiceValues = c(".", ","),
-                                selected = if (is.null(s$decimal)) "." else s$decimal, inline = TRUE),
-            # Zoom de toda la interfaz: lo aplica el navegador al momento (comet.js).
-            htmltools::tags$div(
-              class = "form-group cm-zoom",
-              htmltools::tags$label(class = "control-label", L("settings.zoom")),
-              htmltools::tags$div(
-                class = "cm-zoom-control",
-                htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "-10", title = L("settings.zoom_out"),
-                                       htmltools::tags$i(class = "bi bi-dash-lg")),
-                htmltools::tags$span(class = "cm-zoom-value", "100\u00a0%"),
-                htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "10", title = L("settings.zoom_in"),
-                                       htmltools::tags$i(class = "bi bi-plus-lg"))
-              )
-            )
-          ),
-          htmltools::tags$div(class = "cm-settings-grid",
-            font_select("set_ui_font", L("settings.ui_font"), ui_font_choices(), s$ui_font %||% "plex", s$lang),
-            font_select("set_st_font", L("settings.results_font"), plot_style_choices()$font,
-                        clean_plot_style(s$plot_style)$font, s$lang)),
+      htmltools::tags$div(class = "offcanvas-body",
+        heading("translate", "settings.group_language"),
+        htmltools::tags$div(class = "cm-settings-grid",
+          shiny::radioButtons("set_lang", L("settings.language"),
+                              choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
+                              selected = s$lang, inline = TRUE),
+          shiny::radioButtons("set_results_lang", L("settings.results_language"),
+                              choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
+                              selected = if (is.null(s$results_lang)) s$lang else s$results_lang, inline = TRUE)),
+        heading("hash", "settings.group_numbers"),
+        htmltools::tags$div(class = "cm-settings-grid",
+          shiny::radioButtons("set_decimal", L("settings.decimal_mark"),
+                              choiceNames = c(L("settings.decimal_point"), L("settings.decimal_comma")), choiceValues = c(".", ","),
+                              selected = if (is.null(s$decimal)) "." else s$decimal, inline = TRUE)),
+        htmltools::tags$div(class = "cm-settings-grid",
           shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
-          shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1),
-          shiny::checkboxInput("set_syntax", L("settings.show_syntax"), isTRUE(s$show_syntax)),
-          shiny::checkboxInput("set_auto_update", htmltools::tagList(L("settings.auto_update"),
-            htmltools::tags$span(class = "cm-help-tip", tabindex = "0", `data-tip` = L("settings.auto_update_help"),
-                                 htmltools::tags$i(class = "bi bi-question-circle"))), !isFALSE(s$auto_update)),
-          plot_style_controls(clean_plot_style(s$plot_style), s$lang),
-          htmltools::tags$p(class = "cm-muted cm-small cm-drawer-live", htmltools::tags$i(class = "bi bi-lightning-charge"), " ",
-                            L("settings.applied_live"))),
-        htmltools::tags$div(class = "tab-pane fade", id = "cm-drawer-manual", role = "tabpanel",
-          htmltools::tags$h6(htmltools::tags$i(class = "bi bi-book"), " ", L("settings.manual_title")),
-          htmltools::tags$p(class = "cm-muted", L("settings.manual_soon")))
-      )
+          shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1)),
+        heading("text-aa", "settings.group_appearance"),
+        htmltools::tags$div(class = "cm-settings-grid",
+          font_select("set_ui_font", L("settings.ui_font"), ui_font_choices(), s$ui_font %||% "plex", s$lang),
+          font_select("set_st_font", L("settings.results_font"), plot_style_choices()$font,
+                      clean_plot_style(s$plot_style)$font, s$lang),
+          # Zoom de toda la interfaz: lo aplica el navegador al momento (comet.js).
+          htmltools::tags$div(
+            class = "form-group cm-zoom",
+            htmltools::tags$label(class = "control-label", L("settings.zoom")),
+            htmltools::tags$div(
+              class = "cm-zoom-control",
+              htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "-10", title = L("settings.zoom_out"),
+                                     htmltools::tags$i(class = "bi bi-dash-lg")),
+              htmltools::tags$span(class = "cm-zoom-value", "100\u00a0%"),
+              htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "10", title = L("settings.zoom_in"),
+                                     htmltools::tags$i(class = "bi bi-plus-lg"))))),
+        heading("calculator", "settings.group_results"),
+        shiny::checkboxInput("set_syntax", L("settings.show_syntax"), isTRUE(s$show_syntax)),
+        shiny::checkboxInput("set_auto_update", htmltools::tagList(L("settings.auto_update"),
+          htmltools::tags$span(class = "cm-help-tip", tabindex = "0", `data-tip` = L("settings.auto_update_help"),
+                               htmltools::tags$i(class = "bi bi-question-circle"))), !isFALSE(s$auto_update)),
+        plot_style_controls(clean_plot_style(s$plot_style), s$lang),
+        htmltools::tags$p(class = "cm-muted cm-small cm-drawer-live", htmltools::tags$i(class = "bi bi-lightning-charge"), " ",
+                          L("settings.applied_live")))
     )
   })
   shiny::outputOptions(output, "drawer_panel", suspendWhenHidden = FALSE)
@@ -926,7 +946,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   output$header_actions <- shiny::renderUI({
     htmltools::tagList(
       htmltools::tags$button(
-        type = "button", class = "btn cm-iconbtn", `data-cm-drawer-tab` = "manual",
+        type = "button", class = "btn cm-iconbtn", `data-cm-manual` = "",
         title = L("settings.manual_title"), `aria-label` = L("settings.manual_title"),
         cm_icon("book-open")),
       htmltools::tags$button(
@@ -1201,6 +1221,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             htmltools::tags$span(class = "cm-stack-title", instance_title(inst, a, lang)),
             htmltools::tags$span(
               class = "cm-stack-actions",
+              if (!is.null(manual_chapter_of(inst$analysis)))
+                htmltools::tags$button(type = "button", class = "cm-stack-manual", `data-cm-manual` = inst$analysis,
+                                       title = tr("manual.about", lang), `aria-label` = tr("manual.about", lang), cm_icon("book-open")),
               htmltools::tags$button(type = "button", class = "cm-stack-dup", `data-id` = iid,
                                      title = tr("results.duplicate", lang), htmltools::tags$i(class = "bi bi-copy")),
               htmltools::tags$button(type = "button", class = "cm-remove", `data-id` = iid,
@@ -1317,7 +1340,7 @@ plot_style_controls <- function(st, lang) {
                        selected = st[[k]], selectize = FALSE)
   }
   htmltools::tags$div(class = "cm-style-settings",
-    htmltools::tags$h6(class = "cm-settings-heading", htmltools::tags$i(class = "bi bi-palette"), " ", tr("settings.plot_style", lang)),
+    htmltools::tags$h6(class = "cm-settings-heading", cm_icon("palette"), " ", tr("settings.plot_style", lang)),
     htmltools::tags$p(class = "cm-muted cm-small", tr("settings.plot_style_help", lang)),
     htmltools::tags$div(class = "cm-settings-grid",
       shiny::numericInput("set_st_size", tr("settings.st_size", lang), st$size, min = 6, max = 24, step = 1),

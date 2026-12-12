@@ -1,0 +1,23 @@
+# Opciones comunes de todos los gráficos de Visualización (secciones
+# «Títulos y ejes» y «Estilo»), en el capítulo visualizacion.md.
+analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq, viz_scatter, viz_pairs, viz_corrheat, viz_density2d, viz_means, viz_interaction, viz_lollipop, viz_profile, viz_bars, viz_mosaic, viz_pie, viz_lines, viz_spaghetti]
+options:
+  viz_title: "Título de la figura, en cursiva sobre el gráfico (en blanco, el que propone COMET)."
+  viz_note: "Nota de la figura, que se añade bajo el gráfico tras «*Nota.*»."
+  viz_xlab: "Nombre del eje horizontal (en blanco, el de la variable)."
+  viz_ylab: "Nombre del eje vertical."
+  viz_legend_title: "Título de la leyenda."
+  viz_xlim: "Límites del eje horizontal, separados por punto y coma (por ejemplo, `0; 100`)."
+  viz_ylim: "Límites del eje vertical, separados por punto y coma."
+  viz_y0: "Hace que el eje vertical empiece en 0."
+  viz_flip: "Intercambia los ejes, de modo que las barras o cajas quedan horizontales."
+  st_font: "Letra de este gráfico; *Estilo global* usa la de las preferencias."
+  st_size: "Tamaño de la letra de este gráfico."
+  st_theme: "Tema del gráfico: APA (solo ejes, sin marco ni fondo), minimalista, blanco y negro con marco, claro o el gris de ggplot2."
+  st_grid: "Líneas de cuadrícula."
+  st_legend: "Posición de la leyenda."
+  st_palette: "Paleta de colores de los grupos; Okabe-Ito se distingue con cualquier tipo de daltonismo."
+  st_fill: "Color de relleno cuando hay una sola serie (sin grupos)."
+  st_accent: "Color de las líneas de referencia (medias, curvas normales, rectas de ajuste…)."
+  viz_width: "Ancho de la figura en centímetros (también al copiarla o exportarla). Se puede cambiar arrastrando la esquina del gráfico."
+  viz_height: "Alto de la figura en centímetros."

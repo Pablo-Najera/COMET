@@ -1,0 +1,10 @@
+analyses: [agreement]
+options:
+  weights: "Pesos de los desacuerdos en la kappa de Cohen: sin ponderar (todos iguales), lineales o cuadráticos (para categorías ordenadas)."
+  ci_level: "Nivel de los intervalos de confianza."
+  pct: "Porcentaje de casos en los que todos los jueces coinciden."
+  cohen: "Kappa de Cohen (de cada pareja de jueces y su media, si hay más de dos)."
+  fleiss: "Kappa de Fleiss para varios jueces."
+  kripp: "Alfa de Krippendorff, que admite valores perdidos."
+  icc: "Correlación intraclase, en la forma que fijan el modelo, el tipo y la unidad."
+  kendall: "Coeficiente de concordancia *W* de Kendall, sobre los rangos."

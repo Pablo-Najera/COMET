@@ -970,3 +970,37 @@
                                                  { priority: 'event' });
   });
 })();
+
+/* Manual (R/manual.R) ----------------------------------------------------------------- */
+(function () {
+  'use strict';
+  // Botones con data-cm-manual: el libro de la barra, el del panel de opciones
+  // y el de cada análisis (con su id, para abrir su capítulo).
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-cm-manual]');
+    if (b) {
+      ev.preventDefault(); ev.stopPropagation();
+      var dr = document.querySelector('.offcanvas.show');
+      if (dr && window.bootstrap) bootstrap.Offcanvas.getOrCreateInstance(dr).hide();
+      Shiny.setInputValue('open_manual', { analysis: b.getAttribute('data-cm-manual') || '', nonce: Math.random() }, { priority: 'event' });
+      return;
+    }
+    // Enlaces entre capítulos del manual (#cap-<id>[#ancla]).
+    var x = ev.target.closest && ev.target.closest('.cm-man a[href^="#cap-"]');
+    if (x) {
+      ev.preventDefault();
+      Shiny.setInputValue('manual_chapter', { id: x.getAttribute('href').slice(5).split('#')[0], nonce: Math.random() }, { priority: 'event' });
+      return;
+    }
+    var l = ev.target.closest && ev.target.closest('.cm-manual-link');
+    if (l) Shiny.setInputValue('manual_chapter', { id: l.getAttribute('data-chapter'), nonce: Math.random() }, { priority: 'event' });
+  }, true);
+  document.addEventListener('DOMContentLoaded', function () {
+    Shiny.addCustomMessageHandler('cm-manual-top', function (msg) {
+      var p = document.querySelector('.cm-manual-page');
+      if (!p) return;
+      var t = msg && msg.anchor ? document.getElementById(msg.anchor) : null;
+      p.scrollTop = t ? t.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop - 12 : 0;
+    });
+  });
+})();

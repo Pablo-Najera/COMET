@@ -31,6 +31,7 @@ comet_app <- function(data = NULL, lang = "es") {
       else comet_dataset(data, "datos")
   }
   shiny::addResourcePath("comet-www", system.file("app", "www", package = "comet"))
+  shiny::addResourcePath("comet-manual", system.file("manual", package = "comet"))
   shiny::shinyApp(
     ui = app_ui(lang),
     server = function(input, output, session) app_server(input, output, session, initial, lang)

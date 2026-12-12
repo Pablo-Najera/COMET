@@ -1,0 +1,55 @@
+# Descripción de las opciones de las pruebas t (capítulo analisis/pruebas-t.md).
+# «options»: textos comunes; «overrides»: los que cambian en un análisis.
+# Markdown de una línea; *cursiva*, ~subíndice~.
+analyses: [ttest_one, ttest_ind, ttest_paired]
+short:
+  ttest_one: "Una muestra"
+  ttest_ind: "Independientes"
+  ttest_paired: "Relacionadas"
+options:
+  vars: "Variables continuas que se analizan; cada una da una fila en las tablas."
+  group: "Variable nominal u ordinal que define los grupos."
+  levels: "Las dos categorías que se comparan, si la variable de agrupación tiene más de dos. El grupo 1 es el primero en el orden de las categorías."
+  vars1: "Primera medida de cada pareja."
+  vars2: "Segunda medida de cada pareja. Se empareja por orden con la lista de la primera medida."
+  missing: "Variable a variable (o pareja a pareja), cada fila usa todos sus casos válidos. Excluyendo los casos con algún perdido, todas las filas usan los mismos casos: los completos en todas las variables del análisis."
+  descriptives: "Tabla con *n*, media, *DT*, error típico e intervalo de confianza de la media (y la mediana si hay alguna prueba no paramétrica)."
+  mean_diff: "Añade a la tabla de la prueba la diferencia de medias, su error típico y su intervalo de confianza."
+  ci_level: "Nivel de todos los intervalos de confianza del análisis: de las medias, de la diferencia y de los tamaños del efecto."
+  apa_report: "Añade al final un párrafo de resultados en formato APA y las referencias de los procedimientos y de los paquetes de R usados."
+  alternative: "Hipótesis alternativa. Con una unilateral, los *p* y los intervalos de confianza también son unilaterales."
+  mu: "Valor con el que se compara la media (y, en Wilcoxon, la localización)."
+  shapiro: "Prueba de normalidad de Shapiro-Wilk."
+  levene: "Prueba de homogeneidad de varianzas entre los dos grupos."
+  levene_center: "Centro desde el que se miden las desviaciones absolutas. La mediana (Brown-Forsythe) es más robusta ante la falta de normalidad que la media (Levene original)."
+  welch: "*t* que no supone varianzas iguales, con los *gl* de Welch-Satterthwaite."
+  student: "*t* clásica; en muestras independientes, con la varianza combinada."
+  wilcoxon: "Prueba no paramétrica de rangos con signo."
+  mann_whitney: "Prueba no paramétrica de suma de rangos (equivalente a la de Wilcoxon para dos muestras)."
+  sign: "Prueba binomial exacta sobre el signo de las diferencias no nulas."
+  p_asymptotic: "Añade una columna con el *p* de la aproximación normal de las pruebas no paramétricas (el que dan por defecto otros programas)."
+  es_d: "Diferencia de medias estandarizada; el estandarizador depende del diseño y de la prueba (véase *Tamaños del efecto*)."
+  es_g: "*d* con la corrección exacta del sesgo en muestras pequeñas."
+  es_rb: "Tamaño del efecto de las pruebas no paramétricas, entre −1 y 1."
+  es_ci: "Intervalos de confianza de los tamaños del efecto."
+  es_standardizer: "Desviación típica por la que se divide la diferencia de medias. El IC de *d*~av~ se obtiene por bootstrap BCa."
+  pair_cor: "Correlación de Pearson entre las dos medidas de cada pareja, con *n* y *p*."
+  p_method: "Cómo se obtiene el *p* de las pruebas no paramétricas. El exacto recorre la distribución de permutación completa; Monte Carlo lo estima con permutaciones aleatorias. En automático, si el exacto no es viable se usa Monte Carlo, con un aviso."
+  perm_n: "Número de permutaciones aleatorias del *p* de Monte Carlo."
+  perm_seed: "Semilla de las permutaciones, para que el *p* de Monte Carlo sea reproducible."
+  mc_ci_level: "Nivel del intervalo de confianza del *p* de Monte Carlo, que indica la precisión de la simulación (no es un IC de un efecto)."
+  zero_method: "Tratamiento de las diferencias nulas (iguales al valor de prueba) en Wilcoxon. Con el método de Pratt (1959) cuentan al ordenar los valores absolutos, pero no en la suma."
+  plot_means: "Medias con barras de error del intervalo de confianza de la media. En una muestra, una línea discontinua marca el valor de prueba."
+  plot_qq: "Gráfico Q-Q de cada variable (de las diferencias, en relacionadas), para valorar la normalidad."
+  plot_y0: "Hace que el eje vertical del gráfico de medias empiece en 0."
+  plot_lines: "Añade al gráfico de medias una línea por caso, que une sus dos medidas."
+overrides:
+  ttest_one:
+    shapiro: "Prueba de normalidad de Shapiro-Wilk de cada variable."
+  ttest_ind:
+    shapiro: "Prueba de normalidad de Shapiro-Wilk de cada variable en cada grupo."
+    descriptives: "Tabla por grupo con *n*, media, *DT*, error típico e intervalo de confianza de la media (y la mediana si hay alguna prueba no paramétrica)."
+    mean_diff: "Añade a la tabla de la prueba la diferencia de medias (grupo 1 − grupo 2), su error típico y su intervalo de confianza."
+  ttest_paired:
+    shapiro: "Prueba de normalidad de Shapiro-Wilk de las diferencias de cada pareja."
+    mean_diff: "Añade a la tabla de la prueba la diferencia de medias (primera − segunda medida), su error típico y su intervalo de confianza."
