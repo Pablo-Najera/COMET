@@ -1,20 +1,28 @@
-# Capítulos del manual, en orden. «analyses»: los análisis que explica cada
-# capítulo (el programa enlaza desde ellos con el botón del manual).
+# Capítulos del manual, en orden. «analyses»: los análisis y gráficos que
+# explica cada capítulo (el programa enlaza desde ellos con el botón del
+# manual de la cabecera del análisis).
 chapters:
-  - id: primeros-pasos
-    title: "Primeros pasos"
-    part: "El programa"
-    file: "01-primeros-pasos.md"
-  - id: interfaz
-    title: "La interfaz"
-    part: "El programa"
-    file: "02-interfaz.md"
-  - id: datos
-    title: "Datos"
-    part: "El programa"
-    file: "03-datos.md"
-  - id: pruebas-t
-    title: "Pruebas t"
-    part: "Análisis"
-    file: "analisis/pruebas-t.md"
-    analyses: [ttest_one, ttest_ind, ttest_paired]
+  - {id: primeros-pasos, title: "Primeros pasos", part: "El programa", file: "01-primeros-pasos.md"}
+  - {id: interfaz, title: "La interfaz", part: "El programa", file: "02-interfaz.md"}
+  - {id: datos, title: "Datos", part: "El programa", file: "03-datos.md"}
+  - {id: asistentes, title: "Asistentes", part: "El programa", file: "04-asistentes.md"}
+  - {id: descriptivos, title: "Descriptivos", part: "Análisis", file: "analisis/descriptivos.md", analyses: [descriptives]}
+  - {id: pruebas-t, title: "Pruebas t", part: "Análisis", file: "analisis/pruebas-t.md", analyses: [ttest_one, ttest_ind, ttest_paired]}
+  - {id: anova, title: "ANOVA", part: "Análisis", file: "analisis/anova.md", analyses: [anova]}
+  - {id: manova, title: "MANOVA", part: "Análisis", file: "analisis/manova.md", analyses: [manova]}
+  - {id: correlacion, title: "Correlación", part: "Análisis", file: "analisis/correlacion.md", analyses: [correlation]}
+  - {id: regresion-lineal, title: "Regresión lineal", part: "Análisis", file: "analisis/regresion-lineal.md", analyses: [linreg]}
+  - {id: regresion-logistica, title: "Regresión logística", part: "Análisis", file: "analisis/regresion-logistica.md", analyses: [logreg]}
+  - {id: frecuencias, title: "Frecuencias", part: "Análisis", file: "analisis/frecuencias.md", analyses: [binomial, chisq_gof, chisq_ind, mcnemar]}
+  - {id: items, title: "Análisis de ítems y escalas", part: "Análisis", file: "analisis/items.md", analyses: [items]}
+  - {id: dimensionalidad, title: "Análisis de la dimensionalidad", part: "Análisis", file: "analisis/dimensionalidad.md", analyses: [dimensionality]}
+  - {id: factorial, title: "Análisis factorial", part: "Análisis", file: "analisis/factorial.md", analyses: [factor]}
+  - {id: baremos, title: "Baremos", part: "Análisis", file: "analisis/baremos.md", analyses: [norms]}
+  - {id: acuerdo, title: "Acuerdo entre jueces y test-retest", part: "Análisis", file: "analisis/acuerdo.md", analyses: [agreement]}
+  - {id: visualizacion, title: "Visualización", part: "Visualización", file: "visualizacion/visualizacion.md"}
+  - {id: distribucion, title: "Distribución", part: "Visualización", file: "visualizacion/distribucion.md", analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq]}
+  - {id: relacion, title: "Relación", part: "Visualización", file: "visualizacion/relacion.md", analyses: [viz_scatter, viz_pairs, viz_corrheat, viz_density2d]}
+  - {id: comparacion, title: "Comparación", part: "Visualización", file: "visualizacion/comparacion.md", analyses: [viz_means, viz_interaction, viz_lollipop, viz_profile]}
+  - {id: composicion, title: "Composición", part: "Visualización", file: "visualizacion/composicion.md", analyses: [viz_bars, viz_mosaic, viz_pie]}
+  - {id: evolucion, title: "Evolución", part: "Visualización", file: "visualizacion/evolucion.md", analyses: [viz_lines, viz_spaghetti]}
+  - {id: glosario, title: "Glosario", part: "Apéndices", file: "99-glosario.md"}

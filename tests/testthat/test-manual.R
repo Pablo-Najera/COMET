@@ -15,14 +15,13 @@ test_that("toda opci\u00f3n de los an\u00e1lisis del manual tiene descripci\u00f
   texts <- manual_option_texts()
   for (ch in manual_index()) for (a in ch$analyses) {
     expect_false(is.null(texts[[a]]), info = a)
-    ids <- vapply(manual_option_rows(a), `[[`, "", "id")
-    for (id in ids) expect_true(nzchar(texts[[a]]$texts[[id]] %||% ""), info = paste(a, id))
+    for (r in manual_option_rows(a)) expect_true(nzchar(manual_option_text(texts, a, r$option)), info = paste(a, r$id))
   }
   # Descripciones de opciones que ya no existen en ningún análisis del archivo.
   for (f in list.files(file.path(manual_dir(), "opciones"), full.names = TRUE)) {
     y <- yaml::read_yaml(f)
     all_ids <- unique(unlist(lapply(unlist(y$analyses), function(a) vapply(manual_option_rows(a), `[[`, "", "id"))))
-    expect_equal(setdiff(names(y$options), all_ids), character(0), info = basename(f))
+    expect_equal(setdiff(c(names(y$options), unlist(lapply(y$overrides, names))), all_ids), character(0), info = basename(f))
   }
 })
 

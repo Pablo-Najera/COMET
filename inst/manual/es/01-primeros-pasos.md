@@ -2,11 +2,11 @@
 
 COMET es un programa de análisis estadístico basado en R, con una interfaz de menús. Cada análisis se calcula con R y con paquetes de R contrastados; el programa muestra los resultados en formato APA y puede mostrar la sintaxis de R que los reproduce.
 
-Este capítulo recorre el flujo de trabajo completo: abrir unos datos, hacer un análisis, leer el resultado y guardar el trabajo.
+Este capítulo recorre el flujo de trabajo completo: abrir unos datos, hacer un análisis, leer el resultado y guardar el trabajo. Los nombres de cada parte de la ventana (cinta, menú, panel de opciones…) se explican en el capítulo [La interfaz](#cap-interfaz).
 
 ## Abrir los datos
 
-Al arrancar, COMET muestra la pantalla de bienvenida con tres opciones:
+Al arrancar, COMET muestra la pantalla de bienvenida, con tres botones:
 
 - **Abrir:** un archivo CSV, TSV o TXT, Excel (.xlsx, .xls) o SPSS (.sav).
 - **Ejemplo:** los datos de ejemplo que se usan en este manual.
@@ -29,19 +29,19 @@ Hay algunos valores perdidos, como en unos datos reales, y en `ans4` el código 
 
 ## Hacer un análisis
 
-1. Pulsa la pestaña **Análisis** y elige el análisis en la cinta (por ejemplo, **Pruebas t → Prueba t para muestras independientes**). También puedes escribir su nombre, o un término como «Welch», en el buscador de la derecha.
-2. En el panel **Opciones**, a la izquierda, lleva las variables a sus cajas: `ansiedad_post` a **Variables dependientes** y `grupo` a **Variable de agrupación**.
-3. El resultado aparece a la derecha en cuanto las opciones obligatorias están completas, y se actualiza con cada cambio.
+1. Pulsa la pestaña **Análisis** y elige el análisis en un menú de la cinta (por ejemplo, en el menú **Pruebas t**, la **Prueba t para muestras independientes**). También puedes escribir su nombre, o un término como «Welch», en el buscador de la cinta.
+2. El análisis se abre en el **panel de opciones**, a la izquierda. Lleva las variables a sus cajas: `ansiedad_post` a **Variables dependientes** y `grupo` a **Variable de agrupación**.
+3. El resultado aparece en el **panel de resultados**, a la derecha, en cuanto las opciones obligatorias están completas, y se actualiza con cada cambio.
 
-Si no sabes qué análisis corresponde a tu pregunta, el botón **¿Qué análisis hago?** propone los análisis que encajan con tu objetivo y tus variables, y explica por qué los demás no encajan.
+Si no sabes qué análisis corresponde a tu pregunta, el asistente **¿Qué análisis hago?**, en la cinta, propone los análisis que encajan con tu objetivo y tus variables, y explica por qué los demás no encajan.
 
 ## Leer y usar los resultados
 
-Cada análisis produce un bloque de resultados con tablas y notas en formato APA:
+Cada análisis produce un **resultado** con tablas, notas y, si se piden, gráficos, en formato APA:
 
 - Las tablas llevan título en cursiva y notas debajo que explican lo necesario para interpretarlas (qué se contrasta, cómo se calcula el tamaño del efecto, qué se ha excluido).
 - El botón **Copiar** de cada tabla la copia con su formato, lista para pegar en un procesador de textos.
-- La casilla **Mostrar el informe APA**, en Especificaciones iniciales, añade al final un párrafo de resultados redactado y las referencias de los procedimientos y de los paquetes de R usados.
+- La opción **Mostrar el informe APA**, en la sección Especificaciones iniciales, añade al final un párrafo de resultados redactado y las referencias de los procedimientos y de los paquetes de R usados.
 
 ## Guardar el trabajo
 

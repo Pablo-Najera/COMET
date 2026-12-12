@@ -1,0 +1,29 @@
+analyses: [viz_scatter, viz_pairs, viz_corrheat, viz_density2d]
+short: {viz_scatter: "Dispersión", viz_pairs: "Matriz", viz_corrheat: "Mapa de calor", viz_density2d: "Densidad 2D"}
+options:
+  x: "Variable del eje horizontal."
+  "y": "Variable del eje vertical."
+  vars: "Variables que se relacionan entre sí."
+  group: "Variable nominal u ordinal cuyos grupos se distinguen por color."
+  panel: "Variable nominal u ordinal; un panel por categoría."
+  fit: "Línea de ajuste: recta de mínimos cuadrados o curva suavizada (loess)."
+  fit_by_group: "Con grupos, una línea de ajuste por grupo."
+  fit_se: "Banda del intervalo de confianza de la línea."
+  show_r: "Añade a la nota la correlación de Pearson de todos los casos, con su *p* y su *n*."
+  jitter: "Dispersa ligeramente los puntos, útil con variables de pocos valores (por ejemplo, ítems Likert)."
+  alpha: "Opacidad de los puntos."
+  size: "Tamaño de los puntos."
+  diag: "Qué se dibuja en la diagonal: la distribución de cada variable."
+  upper: "Qué se dibuja encima de la diagonal."
+  method: "Coeficiente de correlación."
+  triangle: "Muestra solo el triángulo inferior o toda la matriz."
+  order: "Orden de las variables: el elegido o agrupadas por similitud (conglomerado jerárquico de 1 − |*r*|)."
+  values: "Escribe el valor de cada correlación."
+  stars: "Marca con asteriscos las correlaciones significativas."
+  colours: "Escala de colores de −1 a 1."
+  type: "Tipo de representación de la densidad conjunta."
+  bins: "Número de celdas por eje de la rejilla."
+  points: "Dibuja también los casos."
+overrides:
+  viz_pairs:
+    fit: "Recta de regresión en cada diagrama de dispersión."

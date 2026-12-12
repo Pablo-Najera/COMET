@@ -1,0 +1,13 @@
+analyses: [viz_lines, viz_spaghetti]
+short: {viz_lines: "Líneas", viz_spaghetti: "Trayectorias"}
+options:
+  measures: "Las variables de cada momento, en orden."
+  group: "Variable nominal u ordinal cuyos grupos se distinguen por color."
+  labels: "Nombres de los momentos, separados por punto y coma y en el orden de las medidas (en blanco, los de las variables)."
+  error: "Qué representan las barras de error."
+  ci_level: "Nivel del intervalo de confianza de las barras de error."
+  error_within: "Barras intra-sujetos (Cousineau-Morey), que eliminan las diferencias individuales y permiten comparar los momentos, o entre sujetos."
+  points_cases: "Dibuja también los casos."
+  mean_line: "Añade la trayectoria media (de cada grupo)."
+  alpha: "Opacidad de las trayectorias individuales."
+  facet: "Un panel por cada grupo."

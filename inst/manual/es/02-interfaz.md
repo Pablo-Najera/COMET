@@ -1,28 +1,67 @@
 # La interfaz
 
-![La ventana de COMET con un análisis](img/interfaz.png)
+Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el programa y en todo este manual. Las dos capturas siguientes los numeran; las tablas que las acompañan dicen qué es cada parte.
 
-## Barra superior y cinta
+## Pestañas Análisis y Visualización {#partes-analisis}
 
-La barra superior tiene el menú **Archivo** y tres pestañas:
+![Partes de la ventana en la pestaña Análisis](img/partes-analisis.png)
 
-- **Datos:** la hoja de datos y la información de cada variable.
-- **Análisis:** los análisis estadísticos.
-- **Visualización:** los gráficos.
+| Nº | Nombre | Qué es |
+|---|---|---|
+| 1 | **Barra superior** | La franja oscura de arriba, siempre visible: el logo, el menú Archivo, las pestañas, el manual y las preferencias. |
+| 2 | **Menú Archivo** | Proyectos (nuevo, abrir, guardar), importar datos y exportar resultados. |
+| 3 | **Pestañas** | *Datos*, *Análisis* y *Visualización*. Cada pestaña tiene su cinta. |
+| 4 | **Cinta** | La franja de botones bajo la barra superior. Cambia con la pestaña. |
+| 5 | **Menú** | Botón de la cinta que despliega una lista de análisis de la misma familia (por ejemplo, el menú *Pruebas t*). En la pestaña Visualización, los menús despliegan gráficos. |
+| 6 | **Análisis previsto** | Menú o análisis en gris: estará disponible en próximas versiones. |
+| 7 | **Asistente** | *¿Qué análisis hago?* (en Análisis) o *¿Qué gráfico uso?* (en Visualización): propone análisis o gráficos según el objetivo y las variables. |
+| 8 | **Buscador** | Encuentra un análisis o un gráfico por su nombre o por términos relacionados. |
+| 9 | **Manual** | Abre la ventana de este manual. |
+| 10 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, estilo de los gráficos… |
+| 11 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
+| 12 | **Cabecera del análisis** | Título del análisis en el panel de opciones, con los botones del manual, duplicar y eliminar. El **análisis activo** es el que está desplegado, marcado con una barra amarilla. |
+| 13 | **Lista de variables** | Las variables de los datos, para llevarlas a las cajas. Aparece plegada; se despliega con su botón. |
+| 14 | **Caja de variables** | Donde se ponen las variables de un papel concreto (por ejemplo, *Variables dependientes*). |
+| 15 | **Sección** | Cada bloque plegable de opciones del análisis (*Especificaciones iniciales*, *Hipótesis*…). |
+| 16 | **Panel de resultados** | A la derecha: los resultados de todos los análisis abiertos, como un único documento. |
+| 17 | **Resultado** | Lo que produce un análisis: sus tablas, notas, gráficos e informe APA. |
+| 18 | **Tabla** | Cada tabla del resultado, con su título, sus notas y el botón *Copiar*. |
 
-A la derecha están el **manual** (el libro) y las **opciones del programa** (la rueda dentada).
+Dos distinciones que conviene tener presentes:
 
-Bajo la barra, la **cinta** reúne los botones de la pestaña activa. En Análisis, cada botón abre un menú con los análisis de una familia; los análisis previstos para próximas versiones aparecen en gris. El **buscador** encuentra un análisis por su nombre o por términos relacionados (por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA).
+- **Preferencias** son las opciones generales del programa (rueda dentada de la barra superior). **Opciones del análisis** son las de cada análisis, en el panel de opciones.
+- Un **análisis** es un procedimiento de un menú (por ejemplo, la *Prueba t para muestras independientes*). Un **análisis abierto** es cada uso de ese procedimiento en el panel de opciones; se pueden abrir varios del mismo tipo, con opciones distintas. En la pestaña Visualización, lo equivalente son los **gráficos**.
 
-## Panel de opciones
+## Pestaña Datos {#partes-datos}
 
-El panel de la izquierda muestra los análisis abiertos, uno debajo de otro. El que se está editando (el análisis activo) aparece desplegado y marcado con una barra amarilla; al pulsar sobre otro análisis o sobre su resultado, pasa a ser el activo.
+![Partes de la ventana en la pestaña Datos](img/partes-datos.png)
 
-Las opciones de cada análisis se agrupan en secciones, que aparecen plegadas salvo **Variables**:
+| Nº | Nombre | Qué es |
+|---|---|---|
+| 1 | **Cinta** de Datos | Botones para abrir datos, añadir variables y casos, mostrar etiquetas, calcular, transformar y filtrar. |
+| 2 | **Hoja de datos** | Un caso por fila y una variable por columna. |
+| 3 | **Cabecera de columna** | Nombre de la variable, con el icono de su nivel de medida. Al pulsarla se selecciona la variable. |
+| 4 | **Número de caso** | Número de fila. |
+| 5 | **Panel de variable** | Información de la variable seleccionada: nombre, descripción, nivel de medida, etiquetas, perdidos… |
+| 6 | **Barra de estado** | Nombre de los datos, número de casos y de variables y, si lo hay, el filtro activo. |
+
+Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana Calcular, la ventana Filtrar…), que se cierran con *Aceptar* o *Cancelar*.
+
+## La cinta y los menús
+
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias y Psicometría. Un menú con un solo análisis (Descriptivos) lo abre directamente. Los menús previstos (SEM, TRI, CDM, Agrupación, Clasificación y Caso único) aparecen en gris; al pasar el ratón se ven los análisis que incluirán.
+
+El buscador encuentra los análisis por su nombre y por términos relacionados: por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA, y «omega» al análisis de ítems y escalas y al análisis factorial.
+
+## El panel de opciones
+
+Al elegir un análisis en un menú, se abre en el panel de opciones y pasa a ser el análisis activo. Pulsar la cabecera de otro análisis, o su resultado, lo convierte en el activo. Las cabeceras se pueden arrastrar para cambiar el orden de los análisis, que es también el orden de sus resultados.
+
+Las opciones del análisis se agrupan en **secciones**, que aparecen plegadas salvo *Variables*. Las secciones son las mismas en todos los análisis, aunque cada uno usa solo las que necesita:
 
 | Sección | Contenido |
 |---|---|
-| Variables | Las variables del análisis. |
+| Variables | Las cajas de variables del análisis. |
 | Especificaciones iniciales | Valores perdidos, nivel de confianza, tablas descriptivas e informe APA. |
 | Hipótesis | Hipótesis alternativa y valores de prueba. |
 | Supuestos | Comprobación de supuestos y pruebas alternativas. |
@@ -31,45 +70,44 @@ Las opciones de cada análisis se agrupan en secciones, que aparecen plegadas sa
 | Gráficos | Gráficos del análisis. |
 | Guardar | Variables que el análisis añade a los datos (puntuaciones, residuos…). |
 
-Algunas opciones solo aparecen cuando tienen sentido: por ejemplo, el centro de la prueba de Levene solo se muestra si la prueba de Levene está marcada. El icono **?** junto a una opción explica qué hace.
+Dentro de una sección, las opciones pueden estar en **grupos** con título (por ejemplo, *Comprobación* y *Pruebas* en Supuestos). Algunas opciones solo aparecen cuando tienen sentido: el centro de la prueba de Levene, por ejemplo, solo se muestra si la prueba de Levene está marcada. El icono **?** junto a una opción explica qué hace.
 
 ### Elegir las variables
 
 Las variables se llevan a sus cajas de dos formas:
 
 - Escribiendo o eligiendo en la propia caja.
-- Con la **lista de variables** (botón *Mostrar lista de variables*), que permite seleccionar varias a la vez (Ctrl o Cmd y Mayús, como en un explorador de archivos; Ctrl + A, todas) y llevarlas a una caja arrastrándolas o con la flecha de la caja. Con doble clic, una variable va a la primera caja que la admite.
+- Con la lista de variables (botón *Mostrar lista de variables*), que permite seleccionar varias a la vez (Ctrl o Cmd y Mayús, como en un explorador de archivos; Ctrl + A, todas) y llevarlas a una caja arrastrándolas o con la flecha de la caja. Con doble clic, una variable va a la primera caja que la admite. El programa recuerda si la lista se dejó desplegada.
 
 Cada caja admite solo variables de determinados niveles de medida, indicados con iconos junto a su nombre. Si se intenta llevar una variable que no admite, la lista lo indica.
 
 ![Lista de variables desplegada](img/lista-variables.png)
 
-## Resultados
+## El panel de resultados
 
-Los resultados de todos los análisis forman un único documento, en el orden del panel de opciones. En cada análisis:
+Los resultados de todos los análisis abiertos forman un único documento, en el orden del panel de opciones. En cada resultado:
 
 - **El título** se puede cambiar pulsando sobre él.
-- **Copiar, duplicar y eliminar:** con los botones del análisis o con el botón derecho del ratón.
+- **Copiar, duplicar y eliminar:** con los botones del resultado o con el botón derecho del ratón. *Copiar* copia una tabla o un gráfico con su formato, listo para pegar en un procesador de textos.
 - **Plegar:** la flecha junto al título pliega el resultado.
-- **Reordenar:** arrastrando el análisis en el panel de opciones.
 
-Si se cambian los datos (por ejemplo, se corrige un valor o se aplica un filtro), los análisis afectados se vuelven a calcular.
+Si cambian los datos (se corrige un valor, se recalcula una variable o se aplica un filtro), los análisis afectados se vuelven a calcular. Mientras un análisis se calcula, su resultado lo indica y el cálculo se puede cancelar.
 
-## Opciones del programa
+## Preferencias {#preferencias}
 
-La rueda dentada abre las opciones generales, que se aplican al momento y se recuerdan entre sesiones:
+La rueda dentada de la barra superior abre las preferencias. Se aplican al momento y se recuerdan entre sesiones.
 
-| Opción | Efecto |
+| Preferencia | Efecto |
 |---|---|
 | Idioma del programa | Español o inglés. |
 | Idioma de los resultados y gráficos | Puede ser distinto del idioma del programa. |
 | Separador decimal | Punto (APA) o coma. |
-| Zoom | Tamaño de toda la interfaz. |
-| Letra del programa | IBM Plex Sans, Atkinson Hyperlegible (diseñada para facilitar la lectura), Source Sans 3 o la del sistema. |
-| Letra de los resultados y gráficos | La de las tablas, las notas y los gráficos. |
 | Decimales y decimales de los valores *p* | Decimales con que se muestran los estadísticos (2 por defecto) y los *p* (3 por defecto). |
-| Mostrar la sintaxis de R | Añade a cada análisis el código de R que reproduce el resultado. |
+| Letra del programa | IBM Plex Sans, Atkinson Hyperlegible (diseñada para facilitar la lectura), Source Sans 3 o la del sistema. |
+| Letra de los resultados y gráficos | La de las tablas, las notas y los gráficos. Los títulos de los resultados y el informe APA van siempre con serifa. |
+| Zoom | Tamaño de toda la interfaz. |
+| Mostrar la sintaxis de R de cada análisis | Añade a cada resultado el código de R que lo reproduce. |
 | Actualizar los resultados automáticamente | Si se desactiva, cada análisis se calcula al pulsar *Actualizar*; útil con bases de datos grandes o análisis lentos. |
-| Estilo de los gráficos | Tamaño de la letra, tema, cuadrícula, leyenda, paleta y colores de todos los gráficos, con vista previa. |
+| Estilo de los gráficos | Tamaño de la letra, tema, cuadrícula, leyenda, paleta y colores de todos los gráficos, con vista previa (capítulo [Visualización](#cap-visualizacion)). |
 
-![Opciones del programa](img/opciones.png)
+![Preferencias](img/preferencias.png)

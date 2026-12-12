@@ -22,7 +22,7 @@ En los tres se pueden analizar varias variables a la vez: cada variable (o parej
 
 - ***t* de Student:** con la varianza combinada en muestras independientes; *gl* = *n*~1~ + *n*~2~ − 2.
 - ***t* de Welch** (muestras independientes): no supone varianzas iguales; los *gl* se calculan por la aproximación de Welch-Satterthwaite y no suelen ser enteros. COMET muestra Welch y Student por defecto, Welch primero, porque Welch mantiene la tasa de error tipo I cuando las varianzas y los tamaños de los grupos difieren y apenas pierde potencia cuando son iguales (Delacre, Lakens y Leys, 2017). No es recomendable elegir entre ambas según la prueba de Levene (Zimmerman, 2004).
-- **Wilcoxon de rangos con signo** (una muestra y relacionadas), **U de Mann-Whitney** (independientes) y **prueba de los signos** (relacionadas). En una muestra, Wilcoxon contrasta las diferencias respecto al valor de prueba. Su *p* es **exacto** por defecto (distribución de permutación completa) o, si el cálculo exacto no es viable, de **Monte Carlo**, con su intervalo de confianza. Otros programas dan por defecto la aproximación normal; la casilla *Mostrar también el p asintótico* la añade en otra columna. La prueba de los signos es una binomial exacta sobre las diferencias no nulas.
+- **Wilcoxon de rangos con signo** (una muestra y relacionadas), **U de Mann-Whitney** (independientes) y **prueba de los signos** (relacionadas). En una muestra, Wilcoxon contrasta las diferencias respecto al valor de prueba. Su *p* es **exacto** por defecto (distribución de permutación completa) o, si el cálculo exacto no es viable, de **Monte Carlo**, con su intervalo de confianza. Otros programas dan por defecto la aproximación normal; la opción *Mostrar también el p asintótico* la añade en otra columna. La prueba de los signos es una binomial exacta sobre las diferencias no nulas.
 
 Los resultados se han validado contra `t.test()`, `wilcox.test()` y `binom.test()` de R, contra el paquete coin (*p* exactos con empates) y contra effectsize (tamaños del efecto).
 
@@ -66,7 +66,7 @@ Cómo se leen las tablas:
 2. **Comprobación de supuestos:** ni Shapiro-Wilk ni Levene dan evidencia contra los supuestos, pero, como Welch no los necesita, el resultado no depende de ellos.
 3. **Prueba t:** cada fila es una prueba. La *diferencia* es la media del grupo 1 menos la del grupo 2, con su error típico y su intervalo de confianza. La *d* de cada fila usa el estandarizador de su prueba (por eso pueden diferir ligeramente).
 
-Una forma de informarlo: «La ansiedad tras la intervención fue menor en el grupo de tratamiento que en el grupo control, *t* de Welch(104.55) = 2.46, *p* = .015, *d* = 0.46, IC 95 % [0.09, 0.82]». La casilla *Mostrar el informe APA* redacta un párrafo así con las referencias.
+Una forma de informarlo: «La ansiedad tras la intervención fue menor en el grupo de tratamiento que en el grupo control, *t* de Welch(104.55) = 2.46, *p* = .015, *d* = 0.46, IC 95 % [0.09, 0.82]». La opción *Mostrar el informe APA* redacta un párrafo así con las referencias.
 
 ### Ejemplo: muestras relacionadas
 

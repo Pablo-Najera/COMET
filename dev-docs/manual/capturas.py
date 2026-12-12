@@ -13,6 +13,29 @@ async def shot(pg, name, clip=None):
     await pg.wait_for_timeout(600)
     await pg.screenshot(path=os.path.join(OUT, name + ".png"), clip=clip)
 
+# Marca partes de la interfaz con números (y un recuadro en las zonas grandes).
+ANNOTATE = """(items) => {
+  document.querySelectorAll('.m-ann').forEach(e => e.remove());
+  for (const [sel, n, pos, outline] of items) {
+    const el = document.querySelector(sel); if (!el) continue;
+    const r = el.getBoundingClientRect();
+    if (outline) {
+      const o = document.createElement('div'); o.className = 'm-ann';
+      o.style.cssText = `position:fixed;left:${r.left+2}px;top:${r.top+2}px;width:${r.width-4}px;height:${r.height-4}px;` +
+        'border:2px dashed #e3a92b;border-radius:6px;pointer-events:none;z-index:9998';
+      document.body.appendChild(o);
+    }
+    const b = document.createElement('div'); b.className = 'm-ann'; b.textContent = n;
+    const x = pos.includes('r') ? r.right - 14 : pos.includes('c') ? r.left + r.width / 2 - 13 : r.left - 4;
+    const y = pos.includes('b') ? r.bottom - 14 : pos.includes('m') ? r.top + r.height / 2 - 13 : r.top - 6;
+    const cx = Math.min(Math.max(x, 2), innerWidth - 30), cy = Math.min(Math.max(y, 2), innerHeight - 30);
+    b.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;width:26px;height:26px;border-radius:50%;` +
+      'background:#e3a92b;color:#1f2a35;font:700 13px/22px "IBM Plex Sans",sans-serif;text-align:center;' +
+      'border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);z-index:9999;pointer-events:none';
+    document.body.appendChild(b);
+  }
+}"""
+
 async def fresh(b):
     pg = await b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1.25)
     await pg.goto(URL); await pg.wait_for_timeout(3500)
@@ -49,12 +72,37 @@ async def main():
         await pg.wait_for_timeout(2500)
         await pg.evaluate("$('select[id$=_vars]')[0].selectize.setValue(['ansiedad_post']); $('select[id$=_group]')[0].selectize.setValue('grupo')")
         await pg.wait_for_timeout(6000)
-        await shot(pg, "interfaz")
         await pg.locator(".cm-varlist-toggle").first.click(); await pg.wait_for_timeout(600)
         await shot(pg, "lista-variables", clip={"x": 0, "y": 100, "width": 400, "height": 520})
-        await pg.locator(".cm-varlist-toggle").first.click()
+        await pg.locator(".cm-varlist-toggle").first.click(); await pg.wait_for_timeout(500)
+        # Partes de la interfaz, numeradas (capítulo «La interfaz»).
+        await pg.mouse.move(2, 890)
+        await pg.evaluate(ANNOTATE, [
+            [".cm-appbar", 1, "cm", True], [".cm-filebtn", 2, "tr", False], [".cm-tabs", 3, "tr", False],
+            [".cm-ribbon-analysis", 4, "bl", True], [".cm-ribbon-analysis .dropdown:nth-of-type(1) .cm-rbtn", 5, "tr", False],
+            [".cm-ribbon-analysis .cm-rbtn.is-planned", 6, "tr", False], ["[data-action=assistant_analysis]", 7, "tr", False],
+            [".cm-ribbon-analysis .cm-search", 8, "tr", False], [".cm-iconbtn[data-cm-manual]", 9, "bl", False],
+            [".cm-iconbtn[data-cm-drawer-tab]", 10, "bl", False], ["#pane-options-analysis", 11, "bl", True],
+            [".cm-stack-item.is-open .cm-stack-head", 12, "tr", False], [".cm-varlist-toggle", 13, "tr", False],
+            [".cm-opt-variables", 14, "tr", False], [".cm-opt-section:not(.cm-opt-section-variables)", 15, "tr", False],
+            [".cm-results", 16, "br", True], [".cm-result", 17, "tr", False], [".cm-result figure", 18, "tl", False]])
+        await pg.wait_for_timeout(400)
+        await pg.screenshot(path=os.path.join(OUT, "partes-analisis.png"))
+        await pg.evaluate("document.querySelectorAll('.m-ann').forEach(e => e.remove())")
         await pg.locator(".cm-iconbtn[data-cm-drawer-tab=options]").click(); await pg.wait_for_timeout(1500)
-        await shot(pg, "opciones")
+        await shot(pg, "preferencias")
+        await pg.locator(".offcanvas .btn-close").click(); await pg.wait_for_timeout(800)
+        # Vista de datos numerada.
+        await pg.locator(".cm-tab[data-view=data]").click(); await pg.wait_for_timeout(1200)
+        await pg.locator("#cm-grid .tabulator-col[tabulator-field=f5]").click(); await pg.wait_for_timeout(800)
+        await pg.mouse.move(2, 890)
+        await pg.evaluate(ANNOTATE, [
+            [".cm-view:not([style*=none]) .cm-ribbon", 1, "bl", True], [".cm-grid-pane", 2, "bl", True],
+            ["#cm-grid .tabulator-col[tabulator-field=f5]", 3, "tr", False], ["#cm-grid .tabulator-row:nth-child(3) .tabulator-row-header", 4, "tl", False],
+            ["#pane-variable", 5, "br", True], [".cm-statusbar", 6, "cm", False]])
+        await pg.wait_for_timeout(400)
+        await pg.screenshot(path=os.path.join(OUT, "partes-datos.png"))
+        await pg.evaluate("document.querySelectorAll('.m-ann').forEach(e => e.remove())")
         await b.close()
 
 asyncio.run(main())

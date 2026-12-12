@@ -45,28 +45,49 @@ manual_chapter_of <- function(analysis, lang = "es") {
   NULL
 }
 
-# Descripciones de las opciones (todas las de opciones/*.yaml).
+# Descripciones de las opciones (todas las de opciones/*.yaml). Un análisis
+# puede aparecer en varios archivos (p. ej., las opciones comunes de los
+# gráficos de Visualización y las propias de cada gráfico).
 manual_option_texts <- function(lang = "es") {
   files <- list.files(file.path(manual_dir(lang), "opciones"), pattern = "\\.yaml$", full.names = TRUE)
   out <- list()
   for (f in files) {
     y <- yaml::read_yaml(f)
     for (a in as.character(unlist(y$analyses))) {
-      txt <- y$options
+      txt <- y$options %||% list()
       if (!is.null(y$overrides[[a]])) txt <- utils::modifyList(txt, y$overrides[[a]])
-      out[[a]] <- list(texts = txt, short = y$short[[a]] %||% a)
+      prev <- out[[a]] %||% list(texts = list(), short = NULL)
+      out[[a]] <- list(texts = utils::modifyList(prev$texts, txt), short = y$short[[a]] %||% prev$short)
     }
+  }
+  for (a in names(out)) if (is.null(out[[a]]$short)) {
+    an <- tryCatch(get_analysis(a), error = function(e) NULL)
+    out[[a]]$short <- if (is.null(an)) a else localize(an$title, lang)
   }
   out
 }
 
-# Opciones de un análisis, en orden, con su sección y su grupo.
-manual_option_rows <- function(analysis, lang = "es") {
+# Descripción de una opción: la del manual o, si no hay, su ayuda en el programa.
+manual_option_text <- function(texts, analysis, option, lang = "es") {
+  x <- texts[[analysis]]$texts[[option$id]]
+  if (is.null(x) || !nzchar(x)) x <- if (is.null(option$help)) "" else localize(option$help, lang)
+  x
+}
+
+# Opciones de un análisis, en orden, con su sección y su grupo. `only` y
+# `skip`: secciones (por su nombre, como en manual_slug()) que se incluyen o
+# se excluyen.
+manual_option_rows <- function(analysis, lang = "es", only = NULL, skip = NULL) {
   a <- get_analysis(analysis)
   rows <- list()
   walk <- function(opts, section, group = NULL) {
     for (o in opts) {
-      if (identical(o$type, "section")) walk(o$options, localize(o$label, lang))
+      if (identical(o$type, "section")) {
+        lab <- localize(o$label, lang)
+        sl <- manual_slug(lab)
+        if ((length(only) && !sl %in% only) || sl %in% skip) next
+        walk(o$options, lab)
+      }
       else if (identical(o$type, "group")) walk(o$options, section, localize(o$label, lang))
       else rows[[length(rows) + 1]] <<- list(id = o$id, section = section, group = group, option = o)
     }
@@ -81,8 +102,8 @@ manual_default <- function(o, lang = "es") {
   no <- "No"
   switch(o$type,
     checkbox = if (isTRUE(o$default)) yes else no,
-    choice = if (is.null(o$default) || !o$default %in% names(o$choices)) "\u2014" else localize(o$choices[[o$default]], lang),
-    number = format_manual_number(o$default, lang),
+    choice = if (is.null(o$default) || !o$default %in% names(o$choices)) "\u2014" else paste(localize(o$choices[[o$default]], lang), collapse = " / "),
+    number = , slider = format_manual_number(o$default, lang),
     text = if (nzchar(o$default %||% "")) o$default else "\u2014",
     "\u2014")
 }
@@ -101,7 +122,7 @@ manual_inline <- function(x) {
 }
 
 # Tabla HTML de las opciones de uno o varios análisis.
-manual_options_html <- function(analyses, lang = "es") {
+manual_options_html <- function(analyses, lang = "es", only = NULL, skip = NULL) {
   texts <- manual_option_texts(lang)
   multi <- length(analyses) > 1
   # Unión de las opciones: cada una nueva va detrás de la anterior de su
@@ -109,7 +130,7 @@ manual_options_html <- function(analyses, lang = "es") {
   rows <- list()
   for (an in analyses) {
     prev <- NULL
-    for (r in manual_option_rows(an, lang)) {
+    for (r in manual_option_rows(an, lang, only, skip)) {
       k <- paste(r$section, r$id, sep = "\u0001")
       if (is.null(rows[[k]])) {
         r$in_analyses <- an; r$by <- list(); r$by[[an]] <- r$option
@@ -137,14 +158,18 @@ manual_options_html <- function(analyses, lang = "es") {
       section <- r$section
       body <- c(body, sprintf("<tr class=\"cm-man-sec\"><th colspan=\"%d\">%s</th></tr>", ncol, htmltools::htmlEscape(section)))
     }
-    descs <- stats::setNames(vapply(r$in_analyses, function(x) texts[[x]]$texts[[r$id]] %||% "", ""), r$in_analyses)
+    descs <- stats::setNames(vapply(r$in_analyses, function(x) manual_option_text(texts, x, r$by[[x]], lang), ""), r$in_analyses)
     desc_html <- manual_by_analysis(descs, texts, manual_md_inline, "<br>")
     label <- manual_inline(localize(r$option$label, lang))
     if (!is.null(r$group)) label <- paste0("<span class=\"cm-man-group\">", manual_inline(r$group), "</span> ", label)
     choices <- if (identical(r$option$type, "choice")) manual_choices_html(r$by, texts, lang) else ""
     where <- if (multi) {
-      if (setequal(r$in_analyses, analyses)) if (lang == "es") "Todas" else "All"
-      else paste(vapply(r$in_analyses, function(x) texts[[x]]$short %||% x, ""), collapse = ", ")
+      short <- function(x) vapply(x, function(a) texts[[a]]$short %||% a, "")
+      missing_in <- setdiff(analyses, r$in_analyses)
+      if (!length(missing_in)) if (lang == "es") "Todos" else "All"
+      else if (length(missing_in) < length(r$in_analyses) && length(r$in_analyses) > 3)
+        paste(if (lang == "es") "Todos salvo" else "All but", paste(short(missing_in), collapse = ", "))
+      else paste(short(r$in_analyses), collapse = ", ")
     }
     body <- c(body, paste0("<tr><td class=\"cm-man-opt\">", label, "</td><td>", desc_html, choices, "</td><td>",
                            manual_inline(manual_default(r$option, lang)), "</td>",
@@ -167,11 +192,10 @@ manual_by_analysis <- function(x, texts, fmt, sep) {
 
 # Alternativas de una opción de elección (las de cada análisis, si cambian).
 manual_choices_html <- function(by, texts, lang) {
-  lab <- vapply(by, function(o) paste(vapply(o$choices, function(ch) manual_inline(localize(ch, lang)), ""), collapse = "\u0001"), "")
-  if (length(unique(lab)) == 1) return(paste0("<ul class=\"cm-man-choices\">",
-    paste0("<li>", strsplit(lab[[1]], "\u0001", fixed = TRUE)[[1]], "</li>", collapse = ""), "</ul>"))
-  paste0("<div class=\"cm-man-choices\">", manual_by_analysis(lab, texts, function(v) paste0(gsub("\u0001", "; ", v, fixed = TRUE), "."), "<br>"),
-         "</div>")
+  lab <- vapply(by, function(o) paste(vapply(o$choices, function(ch) manual_inline(paste(localize(ch, lang), collapse = " / ")), ""),
+                                       collapse = "\u0001"), "")
+  fmt <- function(v) gsub("\u0001", " \u00b7 ", v, fixed = TRUE)
+  paste0("<div class=\"cm-man-choices\">", manual_by_analysis(lab, texts, fmt, "<br>"), "</div>")
 }
 
 # Markdown de una línea (las descripciones de las opciones) a HTML sin <p>.
@@ -194,7 +218,13 @@ manual_cache <- new.env(parent = emptyenv())
 manual_result_html <- function(spec, lang = "es") {
   key <- paste(lang, spec)
   if (!is.null(manual_cache[[key]])) return(manual_cache[[key]])
-  s <- jsonlite::fromJSON(spec, simplifyVector = TRUE)
+  # Sin simplificar las listas de objetos (p. ej., los factores y sus ítems).
+  simplify <- function(x) {
+    if (!is.list(x)) return(x)
+    if (length(x) && is.null(names(x)) && all(vapply(x, function(e) !is.list(e) && length(e) == 1, TRUE))) return(unlist(x))
+    lapply(x, simplify)
+  }
+  s <- simplify(jsonlite::fromJSON(spec, simplifyVector = FALSE))
   ds <- example_dataset()
   st <- utils::modifyList(default_settings(), list(lang = lang, results_lang = lang))
   res <- run_analysis(s$analysis, ds, s$options %||% list(), lang = lang, settings = results_settings(st))
@@ -216,7 +246,11 @@ manual_chapter_html <- function(id, lang = "es", img_prefix = "comet-manual/img/
     m <- regmatches(md[i], regexec("^\\s*<!--\\s*comet:(opciones|resultado)\\s+(.*?)\\s*-->\\s*$", md[i]))[[1]]
     if (!length(m)) next
     html <- tryCatch(switch(m[2],
-      opciones = manual_options_html(strsplit(trimws(m[3]), "\\s+")[[1]], lang),
+      opciones = {
+        tk <- strsplit(trimws(m[3]), "\\s+")[[1]]
+        manual_options_html(tk[!grepl("^[+-]", tk)], lang, only = sub("^\\+", "", tk[grepl("^\\+", tk)]),
+                            skip = sub("^-", "", tk[grepl("^-", tk)]))
+      },
       resultado = manual_result_html(m[3], lang)),
       error = function(e) sprintf("<p class=\"cm-man-error\">%s</p>", htmltools::htmlEscape(conditionMessage(e))))
     blocks <- c(blocks, html)
@@ -246,7 +280,8 @@ manual_heading_ids <- function(html) {
 }
 
 manual_slug <- function(x) {
-  x <- tolower(iconv(x, "UTF-8", "ASCII//TRANSLIT", sub = ""))
+  x <- chartr("\u00e1\u00e9\u00ed\u00f3\u00fa\u00fc\u00f1\u00c1\u00c9\u00cd\u00d3\u00da\u00dc\u00d1", "aeiouunAEIOUUN", enc2utf8(x))
+  x <- tolower(iconv(x, "UTF-8", "ASCII", sub = ""))
   x <- gsub("[^a-z0-9]+", "-", x)
   gsub("^-|-$", "", x)
 }
@@ -271,7 +306,8 @@ manual_standalone <- function(file, lang = "es") {
       f <- file.path(img_dir, sub("^src=\"img/(.*)\"$", "\\1", src))
       if (file.exists(f)) h <- gsub(src, paste0("src=\"", data_uri(f, "image/png"), "\""), h, fixed = TRUE)
     }
-    sprintf("<section class=\"cm-man-chapter\" id=\"cap-%s\">%s</section>", ch$id, h)
+    sprintf("<section class=\"cm-man-chapter\" id=\"cap-%s\"><p class=\"cm-man-part\">%s</p><article class=\"cm-man\">%s</article></section>",
+            ch$id, htmltools::htmlEscape(ch$part %||% ""), h)
   }, "")
   css <- paste(readLines(file.path(www, "comet.css"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   # Letras incrustadas, para que el documento no dependa de otros archivos.
@@ -280,8 +316,14 @@ manual_standalone <- function(file, lang = "es") {
     if (file.exists(path)) css <- gsub(f, data_uri(path, if (grepl("woff2$", f)) "font/woff2" else "font/ttf"), css, fixed = TRUE)
   }
   logo <- data_uri(file.path(www, "comet-logo.png"), "image/png")
-  toc <- paste0("<ol class=\"cm-man-toc\">", paste0("<li><a href=\"#cap-", vapply(idx, `[[`, "", "id"), "\">",
-                vapply(idx, function(ch) htmltools::htmlEscape(ch$title), ""), "</a></li>", collapse = ""), "</ol>")
+  parts <- unique(vapply(idx, function(ch) ch$part %||% "", ""))
+  ids <- vapply(idx, `[[`, "", "id")
+  toc <- paste0(vapply(parts, function(pt) {
+    chs <- Filter(function(ch) identical(ch$part %||% "", pt), idx)
+    paste0("<h3>", htmltools::htmlEscape(pt), "</h3><ol class=\"cm-man-toc\" start=\"", match(chs[[1]]$id, ids), "\">",
+           paste0("<li><a href=\"#cap-", vapply(chs, `[[`, "", "id"), "\">", vapply(chs, function(ch) htmltools::htmlEscape(ch$title), ""),
+                  "</a></li>", collapse = ""), "</ol>")
+  }, ""), collapse = "")
   version <- as.character(utils::packageVersion("comet"))
   title <- if (lang == "es") "Manual de COMET" else "COMET manual"
   doc <- paste0(
@@ -290,15 +332,42 @@ manual_standalone <- function(file, lang = "es") {
     "<header class=\"cm-man-cover\"><img src=\"", logo, "\" alt=\"COMET\"><h1>", title, "</h1><p>",
     if (lang == "es") "Versi\u00f3n " else "Version ", version, "</p></header>",
     "<nav class=\"cm-man-print-toc\"><h2>", if (lang == "es") "\u00cdndice" else "Contents", "</h2>", toc, "</nav>",
-    paste(chapters, collapse = "\n"), "</body></html>")
+    paste(chapters, collapse = "\n"), "<script>", manual_fit_js(), "</script></body></html>")
   writeLines(enc2utf8(doc), file, useBytes = TRUE)
   invisible(file)
+}
+
+# Ajusta al ancho de la página los resultados más anchos que ella (antes de imprimir).
+manual_fit_js <- function() {
+  paste(
+    "document.querySelectorAll('.cm-man-result').forEach(function (r) {",
+    "  var w = r.scrollWidth, c = r.clientWidth;",
+    "  if (w > c + 2) r.style.zoom = (c / w).toFixed(3);",
+    "});", sep = "\n")
 }
 
 # Estilos de impresión del manual (además de comet.css).
 manual_print_css <- function() {
   paste(
-    "@page { size: A4; margin: 22mm 20mm 20mm 20mm; }",
+    "@page { size: A4; margin: 20mm 18mm 22mm 18mm;",
+    "  @bottom-right { content: counter(page); font: 8.5pt 'IBM Plex Sans', sans-serif; color: #6b7684; }",
+    "  @bottom-left { content: 'COMET \u00b7 Manual'; font: 8.5pt 'IBM Plex Sans', sans-serif; color: #6b7684; } }",
+    "@page :first { @bottom-right { content: none; } @bottom-left { content: none; } }",
+    ".cm-man-print .cm-man { max-width: none; font-size: 10pt; line-height: 1.5; }",
+    ".cm-man-print .cm-man h1 { font-size: 22pt; margin-top: 0; }",
+    ".cm-man-print .cm-man h2 { font-size: 14pt; margin-top: 1.4em; }",
+    ".cm-man-print .cm-man h3 { font-size: 11pt; }",
+    ".cm-man-print .cm-man p, .cm-man-print .cm-man li { max-width: none; }",
+    ".cm-man-part { margin: 0 0 2mm; font-size: 8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cm-muted); }",
+    ".cm-man-print .cm-man > p > img { max-height: 120mm; width: auto; max-width: 100%; display: block; margin-left: auto; margin-right: auto; }",
+    ".cm-man-print .cm-man-options { font-size: 9pt; }",
+    ".cm-man-print .cm-man-options thead { display: table-header-group; }",
+    ".cm-man-print .cm-man table tr, .cm-man-print .cm-man img, .cm-man-print .res-figure, .cm-man-print .res-table-wrap { break-inside: avoid; }",
+    ".cm-man-print .cm-man h2, .cm-man-print .cm-man h3 { break-after: avoid; }",
+    ".cm-man-print .cm-man p { orphans: 3; widows: 3; }",
+    ".cm-man-print-toc h3 { font-family: var(--cm-font-serif); color: var(--cm-slate); font-size: 12pt; margin: 6mm 0 2mm; }",
+    ".cm-man-print-toc ol { columns: 1; margin: 0 0 2mm; }",
+    ".cm-man-print-toc li { margin: 1mm 0; }",
     "html, body, html body.cm-man-print { height: auto; overflow: visible; background: #fff; }",
     "body.cm-man-print { font-family: var(--cm-font-ui); color: var(--cm-ink); font-size: 10.5pt; }",
     ".cm-man-cover { height: 240mm; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;",

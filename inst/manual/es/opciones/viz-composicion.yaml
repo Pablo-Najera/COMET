@@ -1,0 +1,19 @@
+analyses: [viz_bars, viz_mosaic, viz_pie]
+short: {viz_bars: "Barras", viz_mosaic: "Mosaico", viz_pie: "Sectores"}
+options:
+  var: "Variable nominal u ordinal que se representa."
+  group: "Segunda variable, que se distingue por color."
+  panel: "Variable nominal u ordinal; un panel por categoría."
+  position: "Cómo se colocan las barras de los grupos: agrupadas, apiladas o apiladas al 100 %."
+  scale: "Qué representa la altura de las barras."
+  labels: "Escribe el valor de cada barra."
+  sort: "Ordena las categorías de mayor a menor frecuencia."
+  x: "Variable de las columnas; su anchura es proporcional a la frecuencia de cada categoría."
+  "y": "Variable de las filas; su altura, a la proporción dentro de cada columna."
+  fill_by: "Color de las casillas: la categoría de las filas o el residuo tipificado de Pearson de la tabla (azul, menos casos de los esperados; rojo, más)."
+  donut: "Dibuja un anillo en lugar de un círculo."
+overrides:
+  viz_mosaic:
+    labels: "Escribe el porcentaje de cada casilla."
+  viz_pie:
+    labels: "Qué se escribe en cada sector."

@@ -1,0 +1,45 @@
+analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq]
+short: {viz_hist: "Histograma", viz_density: "Densidad", viz_box: "Caja", viz_violin: "Violín", viz_dots: "Puntos", viz_ridge: "Crestas", viz_qq: "Q-Q"}
+options:
+  vars: "Variables que se representan, una figura por variable."
+  var: "Variable que se representa."
+  group: "Variable nominal u ordinal cuyos grupos se distinguen por color."
+  fill_by: "Segunda variable de agrupación, que distingue subgrupos por color dentro de cada grupo del eje."
+  mean_point: "Marca la media de cada grupo con un rombo blanco."
+  adjust: "Multiplica el ancho de banda de la densidad: menos de 1, curvas más detalladas; más de 1, más suaves."
+  alpha: "Opacidad de las barras o de los puntos."
+  group_mode: "Cómo se muestran los grupos."
+  bins_method: "Cómo se decide el número de intervalos: Freedman-Diaconis (según la amplitud intercuartil), Sturges o un número fijo."
+  bins: "Número de intervalos, con el método fijo."
+  y_scale: "Qué representa la altura de las barras."
+  curve_density: "Superpone una estimación de la densidad."
+  curve_normal: "Superpone la curva normal con la media y la *DT* de los datos."
+  filled: "Rellena el área bajo la curva."
+  rug: "Marca cada caso con una raya en el eje horizontal."
+  mean_line: "Línea vertical en la media."
+  notch: "Muescas alrededor de la mediana con su intervalo de confianza aproximado; si las muescas de dos cajas no se solapan, las medianas difieren."
+  points: "Qué casos se dibujan sobre las cajas."
+  whisker: "Longitud máxima de los bigotes, en múltiplos de la amplitud intercuartil (1,5 por defecto, la de Tukey)."
+  varwidth: "Anchura de cada caja proporcional a la raíz del tamaño de su grupo."
+  inner: "Qué se dibuja dentro de cada violín."
+  show_points: "Dibuja los casos sobre los violines."
+  trim: "Recorta cada violín en el mínimo y el máximo observados."
+  dots_style: "Tipo de gráfico: nube de lluvia (densidad, caja y casos; Allen et al., 2021), puntos dispersos o apilados."
+  jitter: "Dispersión horizontal de los puntos, para que no se oculten los repetidos."
+  overlap: "Altura de cada cresta respecto a la separación entre grupos; más de 1, las crestas se solapan."
+  by_group: "Un color por cresta."
+  median_line: "Marca la mediana de cada cresta."
+  band: "Banda de confianza alrededor de la recta: los puntos fuera de ella señalan desviaciones de la normal."
+  band_level: "Nivel de confianza de la banda."
+  detrended: "Representa las desviaciones respecto a la recta, que facilitan ver los patrones."
+overrides:
+  viz_qq:
+    group: "Un panel por cada grupo."
+  viz_ridge:
+    group: "Una cresta por cada grupo."
+  viz_box:
+    group: "Variable de agrupación del eje horizontal: una caja por grupo."
+  viz_violin:
+    group: "Variable de agrupación del eje horizontal: un violín por grupo."
+  viz_dots:
+    group: "Variable de agrupación del eje horizontal."
