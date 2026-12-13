@@ -590,6 +590,102 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$inst[[id]]$options$estimate <- sem_key(ro)
     request(id)
   })
+  # Botones de acción de las opciones. SEM: «Pasar a sintaxis de lavaan».
+  shiny::observeEvent(input$option_action, {
+    ac <- input$option_action
+    id <- ac$id; inst <- st$inst[[id]]
+    if (is.null(inst)) return()
+    lang <- ui_lang()
+    T <- function(es, en) if (lang == "es") es else en
+    if (identical(ac$action, "sem_to_syntax")) {
+      a <- get_analysis(inst$analysis)
+      ds <- shiny::isolate(dataset())
+      opts <- resolve_options(a, inst$options, ds)
+      if (any(vapply(sem_products(sem_spec(opts)), `[[`, TRUE, "latent"))) {
+        shiny::showNotification(T("Las interacciones con variables latentes no se pueden escribir en sintaxis de lavaan (necesitan indicadores producto): para pasar a sintaxis, qu\u00edtalas antes.",
+                                  "Interactions with latent variables cannot be written in lavaan syntax (they need product indicators): remove them before switching to syntax."),
+                                type = "warning", duration = 8)
+        return()
+      }
+      txt <- sem_builder_syntax(opts)
+      if (is.null(txt)) {
+        shiny::showNotification(T("Para pasar a sintaxis, los nombres de las variables deben valer como nombres de lavaan (letras, n\u00fameros, punto o gui\u00f3n bajo).",
+                                  "To switch to syntax, the variable names must be valid lavaan names (letters, digits, dot or underscore)."),
+                                type = "warning", duration = 6)
+        return()
+      }
+      opts$syntax <- txt
+      st$inst[[id]]$options <- opts
+      panel_rev[[inst$area]] <- shiny::isolate(panel_rev[[inst$area]]) + 1
+      request(id)
+    }
+  })
+  # SEM: importar el modelo de medida de un Análisis factorial del proyecto.
+  sem_import_target <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$sem_import, {
+    id <- input$sem_import$id
+    lang <- ui_lang()
+    T <- function(es, en) if (lang == "es") es else en
+    afs <- Filter(function(i) identical(i$analysis, "factor"), st$inst)
+    if (!length(afs)) {
+      shiny::showNotification(T("No hay ning\u00fan An\u00e1lisis factorial en el proyecto.", "There is no Factor analysis in the project."),
+                              type = "warning", duration = 4)
+      return()
+    }
+    a <- get_analysis("factor")
+    ch <- stats::setNames(vapply(afs, `[[`, "", "id"), vapply(afs, function(i) instance_title(i, a, lang), ""))
+    sem_import_target(id)
+    shiny::showModal(shiny::modalDialog(
+      title = T("Importar el modelo de medida", "Import the measurement model"),
+      shiny::radioButtons("sem_import_from", T("An\u00e1lisis factorial", "Factor analysis"), choices = ch, selected = ch[[1]]),
+      htmltools::tags$p(class = "cm-muted", T(paste("Del AFC se copian sus factores; del AFE, cada \u00edtem en el factor en el que m\u00e1s carga (si es al menos ,30).",
+                                                   "Tambi\u00e9n las correlaciones entre errores y el estimador. Las variables latentes que ya hubiera se sustituyen."),
+                                             paste("From a CFA, its factors are copied; from an EFA, each item in the factor where it loads most (if at least .30).",
+                                                   "The error correlations and the estimator too. Any existing latent variables are replaced."))),
+      footer = htmltools::tagList(shiny::modalButton(T("Cancelar", "Cancel")),
+                                  shiny::actionButton("sem_import_go", T("Importar", "Import"), class = "btn-primary")),
+      easyClose = TRUE))
+  })
+  shiny::observeEvent(input$sem_import_go, {
+    id <- sem_import_target(); src <- input$sem_import_from
+    shiny::removeModal()
+    inst <- st$inst[[id]]; af <- st$inst[[src]]
+    if (is.null(inst) || is.null(af)) return()
+    lang <- ui_lang()
+    T <- function(es, en) if (lang == "es") es else en
+    res <- if (!is.null(st$res[[src]])) shiny::isolate(st$res[[src]]()) else NULL
+    imp <- sem_import_measurement(af$options, res, names(shiny::isolate(dataset())$data))
+    if (is.null(imp)) {
+      shiny::showNotification(T("Ese An\u00e1lisis factorial no tiene un modelo de medida que copiar (en un AFE, calc\u00falalo antes).",
+                                "That Factor analysis has no measurement model to copy (for an EFA, run it first)."), type = "warning", duration = 5)
+      return()
+    }
+    a <- get_analysis(inst$analysis)
+    # Asignación directa: modifyList fusionaría las listas sin nombres (y perdería los factores).
+    opts <- inst$options
+    for (k in c("items", "factors", "error_cors", "estimator")) opts[k] <- list(imp[[k]])
+    st$inst[[id]]$options <- resolve_options(a, opts, shiny::isolate(dataset()))
+    panel_rev[[inst$area]] <- shiny::isolate(panel_rev[[inst$area]]) + 1
+    shiny::showNotification(T(sprintf("Importadas %d variables latentes.", length(imp$factors)), sprintf("%d latent variables imported.", length(imp$factors))),
+                            type = "message", duration = 3)
+    request(id)
+  })
+  # SEM: variable movida en el diagrama (modo Mover) o «Recolocar».
+  shiny::observeEvent(input$sem_move, {
+    m <- input$sem_move
+    id <- m$id; inst <- st$inst[[id]]
+    if (is.null(inst)) return()
+    opts <- inst$options
+    if (isTRUE(m$reset)) opts[[".sem_pos"]] <- NULL
+    else {
+      pos <- opts[[".sem_pos"]] %||% list()
+      old <- as.numeric(unlist(pos[[m$name]] %||% c(0, 0)))
+      pos[[m$name]] <- round(old + c(as.numeric(m$dx), as.numeric(m$dy)), 2)
+      opts[[".sem_pos"]] <- pos
+    }
+    st$inst[[id]]$options <- opts
+    request(id)
+  })
   # SEM: efecto creado arrastrando de una variable a otra en el diagrama.
   shiny::observeEvent(input$sem_edit, {
     e <- input$sem_edit
@@ -617,7 +713,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       return()
     }
     st$inst[[id]]$options <- opts
-    session$sendCustomMessage("paths-update", list(id = option_input_id(id, "paths"), roles = lapply(roles, I),
+    session$sendCustomMessage("paths-update", list(id = option_input_id(id, "paths"), roles = lapply(roles, I), multigroup = length(opts$group) > 0,
                                                    value = jsonlite::fromJSON(paths_json(new), simplifyVector = FALSE)))
     request(id)
   })
@@ -628,7 +724,19 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     inst <- st$inst[[id]]
     if (is.null(inst)) return()
     a <- get_analysis(inst$analysis)
-    if (!all(c("viz_width", "viz_height") %in% vapply(flatten_options(a$options), `[[`, "", "id"))) return()
+    if (!all(c("viz_width", "viz_height") %in% vapply(flatten_options(a$options), `[[`, "", "id"))) {
+      # Gráficos de los análisis: el tamaño (pulgadas) se guarda en el análisis,
+      # por número de gráfico y con su título.
+      if (is.null(r$index)) return()
+      inch <- function(px) round(as.numeric(px) / 96, 2)
+      opts <- inst$options
+      sz <- opts[[".plot_sizes"]] %||% list()
+      sz[[as.character(r$index)]] <- list(w = inch(r$width), h = inch(r$height), title = as.character(r$title %||% ""))
+      opts[[".plot_sizes"]] <- sz
+      st$inst[[id]]$options <- opts
+      request(id)
+      return()
+    }
     cm <- function(px, lo, hi) min(hi, max(lo, round(as.numeric(px) / 96 * 2.54 * 2) / 2))
     w <- cm(r$width, 5, 40); h <- cm(r$height, 4, 40)
     opts <- inst$options
@@ -690,7 +798,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                 if (dep$type == "paths") {
                   # Los papeles cambian los efectos posibles (y quitan los que ya no tienen sentido).
                   session$sendCustomMessage("paths-update", list(
-                    id = option_input_id(id, dep$id), roles = lapply(sem_roles(updated), I),
+                    id = option_input_id(id, dep$id), roles = lapply(sem_roles(updated), I), multigroup = length(updated$group) > 0,
                     value = jsonlite::fromJSON(paths_json(updated[[dep$id]]), simplifyVector = FALSE)))
                   next
                 }

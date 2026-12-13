@@ -852,6 +852,9 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .cm-paths-type button + button { border-left: 1px solid #c9ced4; }
 .cm-paths-type button.is-on { background: var(--cm-ink, #23251f); color: #fff; }
 .cm-paths-pick { display: grid; grid-template-columns: 1fr 1fr auto; gap: .4rem; align-items: start; }
+.cm-paths-pick > .cm-paths-mod + .selectize-control { display: none; }
+.cm-paths-pick.is-int { grid-template-columns: 1fr 1fr 1fr auto; }
+.cm-paths-pick.is-int > .cm-paths-mod + .selectize-control { display: block; }
 .cm-paths-pick .selectize-control { margin: 0; }
 .cm-paths-pick.is-disabled { opacity: .5; pointer-events: none; }
 .cm-paths-needroles, .cm-paths-empty { font-size: .85rem; color: #6b7280; }
@@ -864,6 +867,7 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .cm-paths-label { flex: 1; }
 .cm-paths-row.is-cov .cm-paths-label { color: #4a5058; }
 .cm-paths-eq { font-style: italic; color: #fff; background: #5f6670; border-radius: 4px; padding: 0 .35rem; font-size: .78rem; }
+.cm-paths-geq-badge { color: #fff; background: #ba9450; border-radius: 4px; padding: 0 .35rem; font-size: .78rem; font-weight: 600; }
 .cm-paths-remove { border: 0; background: none; color: #8d949c; padding: 0 .2rem; line-height: 1; }
 .cm-paths-remove:hover { color: #b4574b; }
 .cm-paths-actions { display: flex; gap: .4rem; }
@@ -877,3 +881,8 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .cm-sem-drag { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .cm-sem-drag line { stroke: var(--cm-hi-line, #ba9450); stroke-width: 2; stroke-dasharray: 5 4; display: none; }
 .cm-sem-layer.is-dragging .cm-sem-drag line { display: block; }
+.cm-sem-layer.is-move .cm-sem-node { cursor: move; }
+.cm-sem-tools { position: absolute; top: -2px; right: 0; display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+.res-sem:hover .cm-sem-tools, .cm-sem-tools:focus-within { opacity: 1; }
+.cm-sem-tools button { border: 1px solid #c9ced4; background: #fff; border-radius: 5px; font-size: .75rem; padding: .05rem .45rem; color: #4a5058; }
+.cm-sem-tools button.is-on { background: var(--cm-ink, #23251f); color: #fff; border-color: var(--cm-ink, #23251f); }

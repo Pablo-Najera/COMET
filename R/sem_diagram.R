@@ -22,7 +22,7 @@ sem_wrap <- function(x, at = 14) {
 }
 sem_width <- function(label) max(nchar(strsplit(label, "\n", fixed = TRUE)[[1]]))
 
-sem_layout <- function(spec, show_items = TRUE, cw = .215) {
+sem_layout <- function(spec, show_items = TRUE, cw = .215, pos = list()) {
   roles <- spec$roles
   vars <- spec$vars
   if (!length(vars)) return(NULL)
@@ -128,6 +128,11 @@ sem_layout <- function(spec, show_items = TRUE, cw = .215) {
       nodes$y[in_col] <- nodes$y[in_col] + lift
     }
   }
+  # Posiciones movidas a mano (desplazamiento en cm desde la autom\u00e1tica).
+  for (v in intersect(names(pos), nodes$name)) {
+    d <- as.numeric(unlist(pos[[v]]))
+    if (length(d) == 2 && all(is.finite(d))) { i <- match(v, nodes$name); nodes$x[i] <- nodes$x[i] + d[1]; nodes$y[i] <- nodes$y[i] + d[2] }
+  }
   # Ítems.
   items <- list()
   for (i in which(nodes$latent)) {
@@ -172,10 +177,10 @@ sem_border <- function(x, y, w, h, ellipse, tx, ty) {
 # (por clave: "reg:<desde>><hacia>", "load:<latente>><ítem>", "cov:<a>|<b>")
 # y `r2` (por variable). `bad`: claves en rojo (no identificadas) y `bad_nodes`.
 sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad = character(0), bad_nodes = character(0),
-                        lang = "es", max_width = 19) {
+                        lang = "es", max_width = 19, pos = list()) {
   style <- current_style()
   cw <- style$size * .0196
-  lay <- sem_layout(spec, show_items, cw)
+  lay <- sem_layout(spec, show_items, cw, pos)
   if (is.null(lay)) return(NULL)
   nodes <- lay$nodes; items <- lay$items
   ink <- "black"; red <- "#c0392b"; grey <- "#5f6670"
@@ -210,6 +215,26 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     skip <- abs(nodes$col[match(p$to, nodes$name)] - nodes$col[match(p$from, nodes$name)]) > 1
     add_seg(a, b, paste0("reg:", p$from, ">", p$to), if (skip) .27 else .5)
   }
+  # Interacciones: flecha de la moderadora al centro del efecto que modera (si
+  # ese efecto no est\u00e1 en el modelo, se dibuja discontinuo y sin punta).
+  dashed <- list()
+  for (p in Filter(function(p) p$type == "reg" && length(p$from) == 2, spec$paths)) {
+    a <- box(p$from[1]); w <- box(p$from[2]); b <- box(p$to)
+    if (is.null(a) || is.null(w) || is.null(b)) next
+    p1 <- sem_border(a$x, a$y, a$w, a$h, a$e, b$x, b$y)
+    p2 <- sem_border(b$x, b$y, b$w, b$h, b$e, a$x, a$y)
+    has_main <- any(vapply(spec$paths, function(q) q$type == "reg" && length(q$from) == 1 && q$from == p$from[1] && q$to == p$to, TRUE))
+    if (!has_main) dashed[[length(dashed) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2])
+    mid <- (p1 + p2) / 2
+    s1 <- sem_border(w$x, w$y, w$w, w$h, w$e, mid[1], mid[2])
+    key <- paste0("reg:", paste(p$from, collapse = " \u00d7 "), ">", p$to)
+    colr <- if (key %in% bad) red else ink
+    segs[[length(segs) + 1]] <- data.frame(x = s1[1], y = s1[2], xend = mid[1], yend = mid[2], colour = colr)
+    if (!is.null(coef[[key]]))
+      labs[[length(labs) + 1]] <- data.frame(x = s1[1] + (mid[1] - s1[1]) * .5, y = s1[2] + (mid[2] - s1[2]) * .5,
+                                             label = paste0("\u00d7 ", coef[[key]]), colour = colr)
+  }
+  dashed <- if (length(dashed)) do.call(rbind, dashed) else NULL
   # Covarianzas: arcos por el lado izquierdo (exógenas) o derecho (las demás).
   cov_pairs <- lapply(Filter(function(p) p$type == "cov", spec$paths), function(p) c(p$from, p$to))
   exo <- spec$roles$exo
@@ -300,6 +325,9 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   if (!is.null(ell))
     g <- g + ggplot2::geom_polygon(data = ell, ggplot2::aes(.data$x, .data$y, group = .data$id, colour = I(.data$colour)),
                                    fill = "white", linewidth = lw)
+  if (!is.null(dashed))
+    g <- g + ggplot2::geom_segment(data = dashed, ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend),
+                                   colour = grey, linewidth = lw * .8, linetype = "22")
   if (!is.null(segs))
     g <- g + ggplot2::geom_segment(data = segs, ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend,
                                                              colour = I(.data$colour)), linewidth = lw, arrow = arrow)
@@ -324,5 +352,5 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     name = nodes$name[i], role = nodes$role[i],
     x = (nodes$x[i] - nodes$w[i] / 2 - xmin) / width, y = (ymax - nodes$y[i] - nodes$h[i] / 2) / height,
     w = nodes$w[i] / width, h = nodes$h[i] / height))
-  list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot)
+  list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot, wcm = width, hcm = height)
 }

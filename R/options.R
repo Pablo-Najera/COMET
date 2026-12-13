@@ -122,6 +122,27 @@ opt_paths <- function(id, label, of, help = NULL, show_if = NULL) {
   new_option("paths", id, label, of = of, default = list(), help = help, show_if = show_if)
 }
 
+#' Botón de importar el modelo de medida de otro análisis (SEM)
+#'
+#' Abre una ventana con los análisis factoriales del proyecto; el elegido se
+#' copia en las opciones (ver el servidor, `sem_import`). No guarda valor.
+#' @inheritParams opt_variables
+#' @export
+opt_import <- function(id, label, help = NULL) {
+  new_option("import", id, label, default = "", help = help)
+}
+
+#' Botón de una acción del servidor
+#'
+#' Envía `option_action` con el análisis y la acción (p. ej., "sem_to_syntax").
+#' No guarda valor.
+#' @inheritParams opt_variables
+#' @param action Nombre de la acción.
+#' @export
+opt_action <- function(id, label, action, help = NULL, show_if = NULL) {
+  new_option("action", id, label, default = "", action = action, help = help, show_if = show_if)
+}
+
 #' Botón de estimar
 #'
 #' Para los análisis que no se estiman con cada cambio (SEM). El valor es la
@@ -323,6 +344,9 @@ resolve_options <- function(analysis, values, dataset = NULL) {
     }
     out[[o$id]] <- v
   }
+  # Datos internos del análisis que no son opciones (empiezan por un punto,
+  # como los tamaños de los gráficos): se conservan.
+  for (k in grep("^\\.", names(values), value = TRUE)) out[[k]] <- values[[k]]
   out
 }
 

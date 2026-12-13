@@ -193,6 +193,9 @@ ref_db <- function() c(
   lecessie1991 = "le Cessie, S., & van Houwelingen, J. C. (1991). A goodness-of-fit test for binary regression models, based on smoothing methods. *Biometrics, 47*(4), 1267\u20131282.",
   hosmer1997 = "Hosmer, D. W., Hosmer, T., le Cessie, S., & Lemeshow, S. (1997). A comparison of goodness-of-fit tests for the logistic regression model. *Statistics in Medicine, 16*(9), 965\u2013980.",
   chalmers2018 = "Chalmers, R. P. (2018). On misconceptions and the limited usefulness of ordinal alpha. *Educational and Psychological Measurement, 78*(6), 1056\u20131071.",
+  lin2010 = "Lin, G.-C., Wen, Z., Marsh, H. W., & Lin, H.-S. (2010). Structural equation models of latent interactions: Clarification of orthogonalizing and double-mean-centering strategies. *Structural Equation Modeling, 17*(3), 374\u2013391. https://doi.org/10.1080/10705511.2010.488999",
+  marsh2004 = "Marsh, H. W., Wen, Z., & Hau, K.-T. (2004). Structural equation models of latent interactions: Evaluation of alternative estimation strategies and indicator construction. *Psychological Methods, 9*(3), 275\u2013300. https://doi.org/10.1037/1082-989X.9.3.275",
+  hayes2015 = "Hayes, A. F. (2015). An index and test of linear moderated mediation. *Multivariate Behavioral Research, 50*(1), 1\u201322. https://doi.org/10.1080/00273171.2014.962683",
   bollen1989 = "Bollen, K. A. (1989). *Structural equations with latent variables*. Wiley.",
   preacher2008 = "Preacher, K. J., & Hayes, A. F. (2008). Asymptotic and resampling strategies for assessing and comparing indirect effects in multiple mediator models. *Behavior Research Methods, 40*(3), 879\u2013891. https://doi.org/10.3758/BRM.40.3.879",
   sobel1982 = "Sobel, M. E. (1982). Asymptotic confidence intervals for indirect effects in structural equation models. *Sociological Methodology, 13*, 290\u2013312. https://doi.org/10.2307/270723",
@@ -376,6 +379,13 @@ analysis_references <- function(id, o) {
       add(on("usrmr"), "maydeu2017")
       add(on("reliability"), "mcdonald1999")
       add(on("indirect"), if (isTRUE(o$boot)) "preacher2008" else "sobel1982")
+      add(isTRUE(o$boot) && identical(o$boot_type, "bca"), "efron1987")
+      if (sem_has_int(o)) add(TRUE, c("lin2010", "marsh2004", "hayes2015"), "semTools")
+      if (length(o$group)) {
+        add(TRUE, NULL, "semTools")
+        add(isTRUE(o$invariance), if (identical(o$inv_criteria, "cheung")) "cheung2002" else "chen2007")
+        add(isTRUE(o$inv_dmacs), "nye2011")
+      }
     },
     factor = {
       add(TRUE, NULL, "psych")

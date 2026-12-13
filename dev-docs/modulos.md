@@ -361,6 +361,18 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
 - Pruebas: `tests/testthat/test-sem.R` (PoliticalDemocracy contra lavaan,
   rutas con igualdades y *bootstrap*, identificación, ciclos, diagrama).
 
+### Segunda parte (interacciones, multigrupo, importación, sintaxis)
+
+- **Interacciones:** efecto `reg` con `from` de dos variables. `sem_products()` crea `I<k>` (observadas, columna producto centrada) o la latente `FI<k>` con indicadores `q<k>_<j>` (doble centrado; emparejados o todos con todos). Solo se correlacionan los errores de los productos que comparten un indicador **de una latente** (una observada no tiene error; hacerlo dejaría el modelo sin identificar). `sem_syntax()` define los efectos condicionados (`cs<k>lo/mid/hi`), indirectos condicionados (`ci<n>…`) y el índice de mediación moderada (`imm<n>`).
+- **Multigrupo:** opción `group`; las etiquetas llevan `_g<g>` salvo los efectos con `geq`. Invarianza con `fa_invariance_output()` sobre la sintaxis de medida; el modelo final usa `group.equal` según `inv_level`. Comparación: Wald por efecto (Holm) y LRT conjunto.
+- **Importar de AF:** `sem_import_measurement()`; el servidor asigna los campos uno a uno (no `modifyList`, que borra las listas sin nombres).
+- **Sintaxis:** `syntax` no vacía sustituye al constructor (`sem_from_syntax()`, `spec$user_syntax`). «Pasar a sintaxis» (`sem_builder_syntax()`) no se permite con interacciones latentes.
+- **Diagrama:** los desplazamientos manuales se guardan en `.sem_pos` (cm); herramientas Conectar/Mover/Recolocar en `comet.js`.
+
+## Tamaño de los gráficos de los análisis
+
+`result_plot()` numera los gráficos de cada ejecución (`options("comet.plot_ctx")`, que pone `run_analysis()`) y aplica el tamaño guardado en la opción interna `.plot_sizes` (lista por índice, con el título para no aplicarlo a otro gráfico si cambia la salida). Las opciones que empiezan por punto las conserva `resolve_options()` y no se muestran. El asa de la esquina envía `plot_resize` (índice, título, píxeles), y el servidor guarda pulgadas (px/96). `keep_aspect = TRUE` (diagrama de SEM) conserva la proporción.
+
 ## Manual
 
 - **Fuentes** (`inst/manual/es/`): `indice.yaml` (capítulos, partes y los

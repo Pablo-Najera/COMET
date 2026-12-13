@@ -948,7 +948,7 @@
   });
 })();
 
-/* Gráficos de Visualización: cambiar el tamaño arrastrando la esquina ------- */
+/* Gráficos: cambiar el tamaño arrastrando la esquina -------------------------- */
 (function () {
   'use strict';
   var drag = null;
@@ -961,8 +961,10 @@
     ev.preventDefault();
     var r = img.getBoundingClientRect();
     var z = parseFloat(document.documentElement.style.zoom || '1') || 1;
+    var fig = h.closest('figure');
     drag = { img: img, id: res.getAttribute('data-id'), x: ev.clientX, y: ev.clientY,
-             w: r.width / z, h: r.height / z, z: z };
+             w: r.width / z, h: r.height / z, z: z,
+             index: fig && fig.getAttribute('data-plot-index'), title: fig && fig.getAttribute('data-plot-title') };
     img.style.maxWidth = 'none';
     img.style.width = drag.w + 'px'; img.style.height = drag.h + 'px';
     document.body.classList.add('cm-resizing');
@@ -979,7 +981,8 @@
     if (!drag) return;
     var d = drag; drag = null;
     document.body.classList.remove('cm-resizing');
-    if (d.nw && window.Shiny) Shiny.setInputValue('plot_resize', { id: d.id, width: d.nw, height: d.nh, nonce: Date.now() },
+    if (d.nw && window.Shiny) Shiny.setInputValue('plot_resize', { id: d.id, width: d.nw, height: d.nh, index: d.index,
+                                                                   title: d.title || '', nonce: Date.now() },
                                                  { priority: 'event' });
   });
 })();
@@ -1537,6 +1540,7 @@ document.addEventListener('click', function (ev) {
     if (a.type !== b.type) return false;
     var fa = arr(a.from).join('\t'), fb = arr(b.from).join('\t');
     if (a.type === 'cov') return (fa === fb && a.to === b.to) || (fa === b.to && a.to === fb);
+    if (arr(a.from).length === 2 && arr(b.from).length === 2) return arr(a.from).slice().sort().join('\t') === arr(b.from).slice().sort().join('\t') && a.to === b.to;
     return fa === fb && a.to === b.to;
   }
   function label(p) { return arr(p.from).join(' × ') + (p.type === 'cov' ? ' ↔ ' : ' → ') + p.to; }
@@ -1561,6 +1565,8 @@ document.addEventListener('click', function (ev) {
     var to = type === 'cov' ? allVars(r) : r.med.concat(r.endo);
     setChoices(box._from, from);
     setChoices(box._to, to);
+    setChoices(box._mod, r.exo.concat(r.med));
+    box.querySelector('.cm-paths-pick').classList.toggle('is-int', type === 'int');
     box.querySelector('.cm-paths-pick').classList.toggle('is-disabled', !from.length || !to.length);
     box.querySelector('.cm-paths-needroles').hidden = !!(from.length && to.length) || box._value.length > 0;
   }
@@ -1588,6 +1594,11 @@ document.addEventListener('click', function (ev) {
         eq.className = 'cm-paths-eq'; eq.textContent = p.eq;
         row.appendChild(eq);
       }
+      if (p.geq && box._mg) {
+        var ge = document.createElement('span');
+        ge.className = 'cm-paths-geq-badge'; ge.textContent = '='; ge.title = t.geqbadge;
+        row.appendChild(ge);
+      }
       var rm = document.createElement('button');
       rm.type = 'button'; rm.className = 'cm-paths-remove'; rm.title = t.remove;
       rm.innerHTML = '<i class="bi bi-x-lg"></i>';
@@ -1613,6 +1624,8 @@ document.addEventListener('click', function (ev) {
     var sel = selectedReg(box);
     box.querySelector('.cm-paths-equal').disabled = sel.length < 2;
     box.querySelector('.cm-paths-free').disabled = !sel.some(function (i) { return box._value[i].eq; });
+    var gb = box.querySelector('.cm-paths-geq');
+    gb.hidden = !box._mg; gb.disabled = !sel.length;
     box.querySelector('.cm-paths-actions').hidden = !box._value.some(function (p) { return p.type === 'reg'; });
   }
   function nextLetter(box) {
@@ -1629,24 +1642,37 @@ document.addEventListener('click', function (ev) {
     box.dataset.sent = JSON.stringify(box._value);
     box.innerHTML =
       '<div class="cm-paths-type" role="group">' +
-        '<button type="button" class="is-on" data-type="reg"></button><button type="button" data-type="cov"></button></div>' +
-      '<div class="cm-paths-pick"><select class="cm-paths-from" multiple></select><select class="cm-paths-to" multiple></select>' +
+        '<button type="button" class="is-on" data-type="reg"></button><button type="button" data-type="cov"></button>' +
+        '<button type="button" data-type="int"></button></div>' +
+      '<div class="cm-paths-pick"><select class="cm-paths-from" multiple></select><select class="cm-paths-mod"></select>' +
+        '<select class="cm-paths-to" multiple></select>' +
         '<button type="button" class="btn btn-outline-secondary btn-sm cm-paths-add"></button></div>' +
       '<div class="cm-paths-needroles"></div>' +
       '<input type="search" class="form-control cm-paths-search" autocomplete="off" spellcheck="false">' +
       '<div class="cm-paths-list"></div><div class="cm-paths-empty"></div>' +
-      '<div class="cm-paths-actions"><button type="button" class="cm-paths-equal"></button><button type="button" class="cm-paths-free"></button></div>';
+      '<div class="cm-paths-actions"><button type="button" class="cm-paths-equal"></button><button type="button" class="cm-paths-free"></button>' +
+        '<button type="button" class="cm-paths-geq"></button></div>';
     var btns = box.querySelectorAll('.cm-paths-type button');
-    btns[0].textContent = t.reg; btns[1].textContent = t.cov;
+    btns[0].textContent = t.reg; btns[1].textContent = t.cov; btns[2].textContent = t['int'];
     box.querySelector('.cm-paths-add').innerHTML = '<i class="bi bi-plus-lg"></i> ' + t.add;
     box.querySelector('.cm-paths-needroles').textContent = t.needroles;
     box.querySelector('.cm-paths-search').placeholder = t.search;
     box.querySelector('.cm-paths-equal').textContent = t.equal;
     box.querySelector('.cm-paths-free').textContent = t.unequal;
+    box.querySelector('.cm-paths-geq').textContent = t.geq;
+    box._mg = box.getAttribute('data-multigroup') === 'true';
+    box.querySelector('.cm-paths-geq').addEventListener('click', function () {
+      var sel = selectedReg(box);
+      var all = sel.every(function (i) { return box._value[i].geq; });
+      sel.forEach(function (i) { box._value[i].geq = !all; });
+      box._selected = {}; renderList(box); send(box);
+    });
     box._from = box.querySelector('.cm-paths-from');
     box._to = box.querySelector('.cm-paths-to');
     $(box._from).selectize({ plugins: ['remove_button'], hideSelected: false, placeholder: t.from });
     $(box._to).selectize({ plugins: ['remove_button'], hideSelected: false, placeholder: t.to });
+    box._mod = box.querySelector('.cm-paths-mod');
+    $(box._mod).selectize({ placeholder: t.mod, allowEmptyOption: true });
     btns.forEach(function (b) {
       b.addEventListener('click', function () {
         box._type = b.getAttribute('data-type');
@@ -1659,12 +1685,24 @@ document.addEventListener('click', function (ev) {
     box.querySelector('.cm-paths-add').addEventListener('click', function () {
       var from = box._from.selectize.getValue() || [], to = box._to.selectize.getValue() || [];
       var added = 0;
+      function push(p) {
+        if (box._value.some(function (q) { return same(p, q); })) return;
+        box._value.push(p); added++;
+      }
+      var mod = box._type === 'int' ? box._mod.selectize.getValue() : '';
+      if (box._type === 'int' && !mod) return;
       from.forEach(function (f) {
         to.forEach(function (d) {
-          var p = { from: [f], to: d, type: box._type, eq: '' };
+          if (box._type === 'int') {
+            // Interacción: con sus efectos principales (si faltan, se añaden).
+            if (f === mod || d === mod || !allowed(box._roles, f, d, 'reg') || !allowed(box._roles, mod, d, 'reg')) return;
+            push({ from: [f], to: d, type: 'reg', eq: '' });
+            push({ from: [mod], to: d, type: 'reg', eq: '' });
+            push({ from: [f, mod], to: d, type: 'reg', eq: '' });
+            return;
+          }
           if (!allowed(box._roles, f, d, box._type)) return;
-          if (box._value.some(function (q) { return same(p, q); })) return;
-          box._value.push(p); added++;
+          push({ from: [f], to: d, type: box._type, eq: '' });
         });
       });
       box._to.selectize.clear(true);
@@ -1695,6 +1733,7 @@ document.addEventListener('click', function (ev) {
     var info = parse(fig.getAttribute('data-sem'), null);
     var boxEl = fig.querySelector('.res-plot-box');
     if (!info || !boxEl) return;
+    var es = (document.documentElement.lang || 'es').slice(0, 2) !== 'en';
     var layer = document.createElement('div');
     layer.className = 'cm-sem-layer';
     var svgNS = 'http://www.w3.org/2000/svg';
@@ -1712,6 +1751,33 @@ document.addEventListener('click', function (ev) {
       layer.appendChild(d);
     });
     boxEl.appendChild(layer);
+    // Modo: conectar (arrastrar crea un efecto) o mover (arrastrar coloca la variable).
+    var bar = document.createElement('div');
+    bar.className = 'cm-sem-tools';
+    bar.innerHTML = '<button type="button" data-mode="link" class="is-on"><i class="bi bi-arrow-right"></i> ' + (es ? 'Conectar' : 'Connect') + '</button>' +
+      '<button type="button" data-mode="move"><i class="bi bi-arrows-move"></i> ' + (es ? 'Mover' : 'Move') + '</button>' +
+      (info.moved ? '<button type="button" data-mode="reset"><i class="bi bi-arrow-counterclockwise"></i> ' + (es ? 'Recolocar' : 'Reset layout') + '</button>' : '');
+    boxEl.appendChild(bar);
+    var res = fig.closest('.cm-result');
+    var key = 'comet.semmode.' + (res ? res.getAttribute('data-id') : '');
+    var mode = (window.sessionStorage && sessionStorage.getItem(key)) || 'link';
+    function setMode(m) {
+      mode = m;
+      bar.querySelectorAll('[data-mode=link],[data-mode=move]').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-mode') === m); });
+      layer.classList.toggle('is-move', m === 'move');
+      try { sessionStorage.setItem(key, m); } catch (e) { /* sin almacenamiento */ }
+    }
+    setMode(mode);
+    bar.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button');
+      if (!b) return;
+      var m = b.getAttribute('data-mode');
+      if (m === 'reset') {
+        if (res && window.Shiny) Shiny.setInputValue('sem_move', { id: res.getAttribute('data-id'), reset: true, nonce: Math.random() }, { priority: 'event' });
+        return;
+      }
+      setMode(m);
+    });
     var drag = null;
     function center(el) {
       var r = el.getBoundingClientRect(), L = layer.getBoundingClientRect();
@@ -1722,14 +1788,21 @@ document.addEventListener('click', function (ev) {
       if (!node || ev.button !== 0) return;
       ev.preventDefault();
       var c = center(node);
-      drag = { from: node, x: c[0], y: c[1] };
-      line.setAttribute('x1', c[0]); line.setAttribute('y1', c[1]);
-      line.setAttribute('x2', c[0]); line.setAttribute('y2', c[1]);
-      layer.classList.add('is-dragging'); node.classList.add('is-source');
+      drag = { from: node, x: c[0], y: c[1], sx: ev.clientX, sy: ev.clientY, mode: mode };
+      if (mode === 'link') {
+        line.setAttribute('x1', c[0]); line.setAttribute('y1', c[1]);
+        line.setAttribute('x2', c[0]); line.setAttribute('y2', c[1]);
+        layer.classList.add('is-dragging');
+      }
+      node.classList.add('is-source');
       layer.setPointerCapture(ev.pointerId);
     });
     layer.addEventListener('pointermove', function (ev) {
       if (!drag) return;
+      if (drag.mode === 'move') {
+        drag.from.style.transform = 'translate(' + (ev.clientX - drag.sx) + 'px,' + (ev.clientY - drag.sy) + 'px)';
+        return;
+      }
       var L = layer.getBoundingClientRect();
       line.setAttribute('x2', ev.clientX - L.left); line.setAttribute('y2', ev.clientY - L.top);
       layer.querySelectorAll('.cm-sem-node').forEach(function (n) { n.classList.remove('is-target'); });
@@ -1740,15 +1813,24 @@ document.addEventListener('click', function (ev) {
     });
     function end(ev) {
       if (!drag) return;
-      var target = layer.querySelector('.cm-sem-node.is-target');
+      var d = drag; drag = null;
       layer.classList.remove('is-dragging');
+      if (d.mode === 'move') {
+        var L = layer.getBoundingClientRect();
+        var fx = (ev.clientX - d.sx) / L.width, fy = (ev.clientY - d.sy) / L.height;
+        d.from.classList.remove('is-source');
+        if ((Math.abs(fx) > .003 || Math.abs(fy) > .003) && res && window.Shiny) {
+          Shiny.setInputValue('sem_move', { id: res.getAttribute('data-id'), name: d.from.dataset.name,
+                                            dx: fx * (info.wcm || 0), dy: -fy * (info.hcm || 0), nonce: Math.random() }, { priority: 'event' });
+        } else d.from.style.transform = '';
+        return;
+      }
+      var target = layer.querySelector('.cm-sem-node.is-target');
       layer.querySelectorAll('.cm-sem-node').forEach(function (n) { n.classList.remove('is-target', 'is-source'); });
-      var res = fig.closest('.cm-result');
       if (target && res && window.Shiny) {
-        Shiny.setInputValue('sem_edit', { id: res.getAttribute('data-id'), from: drag.from.dataset.name, to: target.dataset.name,
+        Shiny.setInputValue('sem_edit', { id: res.getAttribute('data-id'), from: d.from.dataset.name, to: target.dataset.name,
                                           nonce: Math.random() }, { priority: 'event' });
       }
-      drag = null;
     }
     layer.addEventListener('pointerup', end);
     layer.addEventListener('pointercancel', end);
@@ -1760,6 +1842,11 @@ document.addEventListener('click', function (ev) {
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('.cm-estimate');
     if (b) estimate(b.getAttribute('data-instance'));
+    var ac = ev.target.closest('.cm-option-action');
+    if (ac && window.Shiny) Shiny.setInputValue('option_action', { id: ac.getAttribute('data-instance'), action: ac.getAttribute('data-action'),
+                                                                 nonce: Math.random() }, { priority: 'event' });
+    var im = ev.target.closest('.cm-sem-import');
+    if (im && window.Shiny) Shiny.setInputValue('sem_import', { id: im.getAttribute('data-instance'), nonce: Math.random() }, { priority: 'event' });
   });
   // Ctrl + Intro en las opciones de un análisis con «Estimar». Los cuadros de
   // texto de varias líneas se aplican antes (su propio Ctrl + Intro).
@@ -1780,7 +1867,8 @@ document.addEventListener('click', function (ev) {
       var box = document.querySelector('.cm-paths[data-input="' + msg.id + '"]');
       if (!box || !box._value) return;
       box._roles = roleLists(msg.roles);
-      box._value = arr(msg.value).map(function (p) { return { from: arr(p.from), to: p.to, type: p.type, eq: p.eq || '' }; });
+      box._mg = !!msg.multigroup;
+      box._value = arr(msg.value).map(function (p) { return { from: arr(p.from), to: p.to, type: p.type, eq: p.eq || '', geq: !!p.geq }; });
       box._selected = {};
       box.dataset.sent = JSON.stringify(box._value);
       refreshPick(box);

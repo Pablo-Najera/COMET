@@ -13,7 +13,15 @@ El análisis **Modelos de ecuaciones estructurales** (botón SEM de la cinta de 
 4. **Efectos y covarianzas.** Se elige el tipo («Efecto →» o «Covarianza ↔»), uno o varios orígenes y destinos, y «Añadir» crea todas las combinaciones con sentido. Solo se ofrecen efectos de exógenas o mediadoras a mediadoras o endógenas, sin ciclos. También se crea un efecto **arrastrando en el diagrama** de una variable a otra.
 5. **Igualdades.** Con dos o más efectos marcados en la lista, «Igualar» los estima iguales (llevan la misma letra en la lista y en la tabla); «Liberar» quita la igualdad.
 
-El **diagrama** se dibuja en el visor mientras se especifica el modelo, sin estimar. Debajo se indican los grados de libertad. Las variables con papel pero sin ningún efecto no entran en el modelo (se avisa).
+6. **Interacciones.** Con el tipo «Interacción ×» se eligen la variable focal, la **moderadora** y el destino; se añaden el producto y, si faltan, los dos efectos principales. Entre observadas, el producto se calcula con las variables centradas en la media (opción por defecto). Con alguna latente, la latente producto se mide con **indicadores producto** con doble centrado: emparejados si las dos latentes tienen el mismo número de indicadores y todos con todos si no (con los errores de los que comparten un indicador de una latente correlacionados).
+7. **Multigrupo.** Con una variable en «Grupos», el modelo se estima en cada grupo. «Igual en los grupos» fija un efecto igual en todos ellos.
+
+El **diagrama** se dibuja en el visor mientras se especifica el modelo, sin estimar. Las moderaciones se dibujan con una flecha de la moderadora al centro del efecto que modera. En la esquina del diagrama, **Conectar** (arrastrar de una variable a otra crea un efecto) o **Mover** (arrastrar coloca la variable donde se suelte; se guarda con el proyecto); **Recolocar** vuelve a la colocación automática. Como todos los gráficos, se puede redimensionar arrastrando su esquina inferior derecha. Debajo se indican los grados de libertad. Las variables con papel pero sin ningún efecto no entran en el modelo (se avisa).
+
+### Importar el modelo de medida y escribir la sintaxis
+
+- **Importar de un Análisis factorial…** copia el modelo de medida de un análisis factorial del proyecto (del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga), con las correlaciones entre errores y el estimador. Es una copia: si después cambia el Análisis factorial, el modelo de SEM no cambia.
+- **Sintaxis de lavaan.** Si se escribe el modelo en sintaxis de lavaan (con los nombres de las variables), sustituye al constructor; los papeles se deducen de los efectos, y los parámetros definidos con `:=` salen en la tabla de efectos indirectos. El constructor se oculta pero conserva lo que tenía: al borrar la sintaxis, vuelve. **Pasar a sintaxis de lavaan** escribe el modelo del constructor en sintaxis, para retocarlo a mano (salvo las interacciones con variables latentes, que necesitan indicadores producto y solo se especifican con el constructor).
 
 ## Identificación
 
@@ -28,6 +36,24 @@ El modelo **no se estima con cada cambio**, a diferencia de los demás análisis
 - **Covarianzas entre las exógenas:** libres por defecto, como en lavaan; se pueden fijar en 0.
 - Las varianzas residuales de las mediadoras y endógenas no se correlacionan si no se pide una covarianza.
 - **Efectos indirectos:** COMET enumera todos los caminos de una variable a otra que pasan por mediadoras (también en serie) y da cada efecto indirecto (el producto de los efectos del camino), el indirecto total y el total. Sus IC son *bootstrap* por defecto (1000 réplicas, percentil o BCa, con semilla); con *bootstrap*, todos los IC de la salida son *bootstrap*. Sin *bootstrap*, *ET* por el método delta.
+
+### Igualdades
+
+«Igualar» e «Igual en los grupos» fijan iguales los efectos **sin estandarizar**, como lavaan, Mplus o AMOS: las restricciones se aplican a los parámetros del modelo, y los coeficientes estandarizados se calculan después con las varianzas de las variables. Por eso dos efectos iguales pueden tener β distintos. Igualar tiene sentido cuando las variables comparten métrica (por ejemplo, el mismo efecto en dos momentos o en dos grupos); con métricas distintas, conviene tipificar antes las variables observadas o fijar en 1 la varianza de las latentes.
+
+### Interacciones y mediación moderada
+
+- **Efectos condicionados (pendientes simples):** el efecto de la variable focal en −1 DT, la media y +1 DT de la moderadora (sus DT, de los datos si es observada y del modelo si es latente). La moderadora tiene que ser exógena.
+- **Mediación moderada:** si algún tramo de un camino indirecto está moderado, el efecto indirecto se da también en esos tres valores de la moderadora, y, si el moderado es un solo tramo, el **índice de mediación moderada** (Hayes, 2015): el cambio del efecto indirecto por unidad de la moderadora.
+- **Gráfico de pendientes simples** (opcional): valor predicho de la variable que recibe el efecto según la focal, en los tres valores de la moderadora.
+
+### Multigrupo
+
+1. **Invarianza de medida** paso a paso (configural, métrica, escalar y, si se pide, estricta), con el modelo de medida, como en el [Análisis factorial](#cap-factorial): mismas pruebas, criterios e invarianza parcial.
+2. **Modelo final** con las igualdades del nivel elegido (escalar por defecto) y los efectos estructurales libres en cada grupo, salvo los marcados como «Igual en los grupos».
+3. **Comparación de los efectos:** prueba de Wald de la igualdad de cada efecto en los grupos, con la corrección de Holm, y prueba conjunta (todos los efectos iguales frente a libres, diferencia de χ²). Los efectos indirectos de cada grupo, con la diferencia respecto del primero.
+
+Cada grupo tiene su diagrama, y las tablas llevan la columna Grupo.
 
 ## Opciones
 

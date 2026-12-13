@@ -4,7 +4,14 @@
 \alias{result_plot}
 \title{Gráfico de resultados}
 \usage{
-result_plot(plot, title = NULL, note = NULL, width = 6, height = 4)
+result_plot(
+  plot,
+  title = NULL,
+  note = NULL,
+  width = 6,
+  height = 4,
+  keep_aspect = FALSE
+)
 }
 \arguments{
 \item{plot}{Gráfico de ggplot2 (se recomienda [theme_apa()]).}
@@ -14,6 +21,8 @@ result_plot(plot, title = NULL, note = NULL, width = 6, height = 4)
 \item{note}{Nota de la figura.}
 
 \item{width, height}{Tamaño en pulgadas.}
+
+\item{keep_aspect}{Si al cambiar el tamaño se conserva la proporción (diagramas).}
 }
 \description{
 Gráfico de resultados

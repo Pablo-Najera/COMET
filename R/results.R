@@ -121,20 +121,41 @@ result_table <- function(data, columns, title = NULL, notes = NULL, report = NUL
                  notes = notes, report = report), class = "comet_item")
 }
 
+# Texto sin las marcas de formato (*, ^, ~).
+plain_text <- function(x) gsub("[*^~]", "", x)
+
 #' Gráfico de resultados
 #'
 #' @param plot Gráfico de ggplot2 (se recomienda [theme_apa()]).
 #' @param title Título de la figura.
 #' @param note Nota de la figura.
 #' @param width,height Tamaño en pulgadas.
+#' @param keep_aspect Si al cambiar el tamaño se conserva la proporción (diagramas).
 #' @export
-result_plot <- function(plot, title = NULL, note = NULL, width = 6, height = 4) {
+
+result_plot <- function(plot, title = NULL, note = NULL, width = 6, height = 4, keep_aspect = FALSE) {
+  # Tamaño elegido arrastrando la esquina (run_analysis() deja los tamaños
+  # guardados en el análisis): por número de gráfico, si el título coincide.
+  pc <- getOption("comet.plot_ctx")
+  idx <- NULL
+  if (is.environment(pc)) {
+    pc$n <- pc$n + 1L
+    idx <- pc$n
+    sz <- pc$sizes[[as.character(idx)]]
+    ttl <- plain_text(localize(if (is.null(title)) "" else title))
+    if (!is.null(sz) && identical(as.character(sz$title %||% ""), ttl)) {
+      w0 <- width
+      width <- min(30, max(2, as.numeric(sz$w)))
+      height <- if (keep_aspect) height * width / w0 else min(30, max(1.5, as.numeric(sz$h)))
+    }
+  }
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
   open_png(file, width, height)
   tryCatch(print(plot), finally = grDevices::dev.off())
   img <- paste0("data:image/png;base64,", base64_file(file))
-  structure(list(type = "plot", src = img, title = title, note = note, width = width),
+  structure(list(type = "plot", src = img, title = title, note = note, width = width, height = height, plot_index = idx,
+                 resizable = !is.null(idx)),
             class = "comet_item")
 }
 
@@ -263,13 +284,14 @@ copy_button <- function(lang) {
 }
 
 render_plot <- function(it, lang, ui_lang = lang) {
-  # Los gráficos de Visualización se pueden redimensionar arrastrando la esquina.
+  # Los gráficos se pueden redimensionar arrastrando la esquina.
   resizable <- isTRUE(it$resizable)
   # Diagrama de SEM: posiciones de las variables para arrastrar efectos.
   sem <- if (!is.null(it$sem)) as.character(jsonlite::toJSON(it$sem, auto_unbox = TRUE, digits = 5)) else NULL
   htmltools::tags$figure(
     class = paste("res-figure res-copyable", if (resizable) "res-resizable", if (!is.null(sem)) "res-sem"),
-    `data-sem` = sem,
+    `data-sem` = sem, `data-plot-index` = it$plot_index,
+    `data-plot-title` = if (!is.null(it$plot_index)) plain_text(localize(if (is.null(it$title)) "" else it$title, lang)),
     copy_button(ui_lang),
     if (!is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.figure", lang, n = it$number)),
     if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),

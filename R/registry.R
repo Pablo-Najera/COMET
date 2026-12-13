@@ -217,6 +217,10 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   # raw_options: las opciones sin traducir a los nombres para los resultados
   # (p. ej., para comparar la clave de lo estimado en SEM).
   ctx <- list(dataset = view$ds, lang = lang, settings = settings, raw_options = opts)
+  # Tamaños de los gráficos elegidos arrastrando la esquina (ver result_plot()).
+  pc <- new.env(parent = emptyenv()); pc$n <- 0L; pc$sizes <- options[[".plot_sizes"]] %||% list()
+  old_pc <- base::options(comet.plot_ctx = pc)
+  on.exit(base::options(old_pc), add = TRUE)
   out <- tryCatch(
     a$run(analysis_data(view$ds), vopts, ctx),
     # Con options(comet.debug = TRUE), el mensaje incluye la llamada que falló.
