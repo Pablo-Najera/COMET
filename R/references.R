@@ -193,6 +193,10 @@ ref_db <- function() c(
   lecessie1991 = "le Cessie, S., & van Houwelingen, J. C. (1991). A goodness-of-fit test for binary regression models, based on smoothing methods. *Biometrics, 47*(4), 1267\u20131282.",
   hosmer1997 = "Hosmer, D. W., Hosmer, T., le Cessie, S., & Lemeshow, S. (1997). A comparison of goodness-of-fit tests for the logistic regression model. *Statistics in Medicine, 16*(9), 965\u2013980.",
   chalmers2018 = "Chalmers, R. P. (2018). On misconceptions and the limited usefulness of ordinal alpha. *Educational and Psychological Measurement, 78*(6), 1056\u20131071.",
+  bollen1989 = "Bollen, K. A. (1989). *Structural equations with latent variables*. Wiley.",
+  preacher2008 = "Preacher, K. J., & Hayes, A. F. (2008). Asymptotic and resampling strategies for assessing and comparing indirect effects in multiple mediator models. *Behavior Research Methods, 40*(3), 879\u2013891. https://doi.org/10.3758/BRM.40.3.879",
+  sobel1982 = "Sobel, M. E. (1982). Asymptotic confidence intervals for indirect effects in structural equation models. *Sociological Methodology, 13*, 290\u2013312. https://doi.org/10.2307/270723",
+  bekker1994 = "Bekker, P. A., Merckens, A., & Wansbeek, T. J. (1994). *Identification, equivalent models, and computer algebra*. Academic Press.",
   hayes2007 = "Hayes, A. F., & Krippendorff, K. (2007). Answering the call for a standard reliability measure for coding data. *Communication Methods and Measures, 1*(1), 77\u201389."
 )
 
@@ -363,6 +367,15 @@ analysis_references <- function(id, o) {
       add(on("ega"), c("golino2017", "golino2020", "friedman2008",
                         if (identical(o$ega_algorithm, "louvain")) "blondel2008" else "pons2006"))
       add(on("boot_ega"), "christensen2021")
+    },
+    sem = {
+      add(TRUE, c("bollen1989", "kline2016", "bekker1994"), "lavaan")
+      est <- o$estimator
+      add(est %in% c("MLR"), "satorra1994")
+      add(est %in% c("ULSMV", "WLSMV"), "asparouhov2010")
+      add(on("usrmr"), "maydeu2017")
+      add(on("reliability"), "mcdonald1999")
+      add(on("indirect"), if (isTRUE(o$boot)) "preacher2008" else "sobel1982")
     },
     factor = {
       add(TRUE, NULL, "psych")

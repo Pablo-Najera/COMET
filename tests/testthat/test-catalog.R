@@ -38,7 +38,7 @@ test_that("los m\u00f3dulos previstos enteros son un solo bot\u00f3n en gris, si
   shiny::testServer(comet:::app_server, {
     html <- as.character(output$ribbon_analysis$html %||% "")
     if (!nzchar(html)) skip("sin cinta renderizada")
-    for (m in c("SEM", "TRI", "CDM", "Agrupaci\u00f3n", "Clasificaci\u00f3n", "Caso \u00fanico \\(N = 1\\)"))
+    for (m in c("TRI", "CDM", "Agrupaci\u00f3n", "Clasificaci\u00f3n", "Caso \u00fanico \\(N = 1\\)"))
       expect_match(html, paste0('is-planned[^>]*>\\s*<span class="cm-ico"><svg.*?</svg></span>\\s*<span>', m, '</span>'), info = m, perl = TRUE)
     expect_false(grepl("Modelos de TRI</button>|cm-badge", html))
   })

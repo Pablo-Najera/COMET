@@ -108,6 +108,31 @@ normalize_subscales <- function(v, available = NULL) {
   Filter(function(s) nzchar(s$name) || length(s$items), out)
 }
 
+#' Efectos y covarianzas de un modelo de ecuaciones estructurales
+#'
+#' Lista de efectos (`list(from, to, type, eq)`; ver [normalize_paths()])
+#' entre las variables con papel en el modelo estructural. La maneja
+#' comet.js (orígenes, destinos y lista con buscador) y envía su valor como
+#' JSON.
+#' @inheritParams opt_variables
+#' @param of Opciones de las que dependen los orígenes y destinos posibles
+#'   (los papeles).
+#' @export
+opt_paths <- function(id, label, of, help = NULL, show_if = NULL) {
+  new_option("paths", id, label, of = of, default = list(), help = help, show_if = show_if)
+}
+
+#' Botón de estimar
+#'
+#' Para los análisis que no se estiman con cada cambio (SEM). El valor es la
+#' clave de la especificación que se estimó por última vez; el servidor la
+#' guarda al pulsar el botón (o Ctrl + Intro en las opciones).
+#' @inheritParams opt_variables
+#' @export
+opt_estimate <- function(id, label, help = NULL) {
+  new_option("estimate", id, label, default = "", help = help)
+}
+
 #' Opción común: mostrar el informe APA
 #'
 #' Se incluye en las especificaciones iniciales de todos los análisis. Si no
@@ -287,6 +312,11 @@ resolve_options <- function(analysis, values, dataset = NULL) {
       v <- utils::head(v, o$max)
     } else if (o$type == "subscales") {
       v <- normalize_subscales(v, if (!is.null(dataset) || is.function(o$choices)) subscale_choices(o, out))
+    } else if (o$type == "paths") {
+      v <- normalize_paths(v, sem_roles(out))
+    } else if (o$type == "estimate") {
+      v <- if (length(v)) as.character(v[[1]]) else ""
+      if (is.na(v)) v <- ""
     } else if (o$type == "pick") {
       v <- as.character(v)
       v <- utils::head(intersect(v[nzchar(v)], o$choices(out)), o$max)

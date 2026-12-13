@@ -578,6 +578,49 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$inst[[id]]$title <- if (nzchar(title)) title else NULL
     titles_rev(titles_rev() + 1)
   })
+  # SEM: «Estimar» guarda la clave de la especificación actual; el análisis
+  # solo estima si coincide (ver run_sem()).
+  shiny::observeEvent(input$sem_estimate, {
+    id <- input$sem_estimate$id
+    inst <- st$inst[[id]]
+    if (is.null(inst)) return()
+    a <- get_analysis(inst$analysis)
+    if (!"estimate" %in% vapply(flatten_options(a$options), `[[`, "", "id")) return()
+    ro <- apply_visibility(a, resolve_options(a, inst$options, shiny::isolate(dataset())))
+    st$inst[[id]]$options$estimate <- sem_key(ro)
+    request(id)
+  })
+  # SEM: efecto creado arrastrando de una variable a otra en el diagrama.
+  shiny::observeEvent(input$sem_edit, {
+    e <- input$sem_edit
+    id <- e$id
+    inst <- st$inst[[id]]
+    if (is.null(inst) || is.null(e$from) || is.null(e$to)) return()
+    a <- get_analysis(inst$analysis)
+    opts <- inst$options
+    roles <- sem_roles(opts)
+    from <- as.character(e$from); to <- as.character(e$to)
+    lang <- ui_lang()
+    # Si el sentido no es posible pero el contrario sí, se usa el contrario.
+    if (!sem_path_allowed(from, to, "reg", roles) && sem_path_allowed(to, from, "reg", roles)) { tmp <- from; from <- to; to <- tmp }
+    if (!sem_path_allowed(from, to, "reg", roles)) {
+      shiny::showNotification(if (lang == "es") "Ese efecto no es posible con los papeles de las variables: de ex\u00f3genas o mediadoras a mediadoras o end\u00f3genas."
+                              else "That effect is not possible with the roles of the variables: from exogenous or mediators to mediators or endogenous.",
+                              type = "warning", duration = 4)
+      return()
+    }
+    new <- normalize_paths(c(opts$paths, list(list(from = from, to = to, type = "reg", eq = ""))), roles)
+    if (identical(new, opts$paths)) return()
+    opts$paths <- new
+    if (!is.null(sem_cycle(sem_spec(opts)))) {
+      shiny::showNotification(if (lang == "es") "Ese efecto formar\u00eda un ciclo." else "That effect would form a cycle.", type = "warning", duration = 4)
+      return()
+    }
+    st$inst[[id]]$options <- opts
+    session$sendCustomMessage("paths-update", list(id = option_input_id(id, "paths"), roles = lapply(roles, I),
+                                                   value = jsonlite::fromJSON(paths_json(new), simplifyVector = FALSE)))
+    request(id)
+  })
   # Gráfico redimensionado arrastrando su esquina: nuevo ancho y alto (cm).
   shiny::observeEvent(input$plot_resize, {
     r <- input$plot_resize
@@ -644,6 +687,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
               # sitio (sin redibujar el panel, que cerraría el desplegable).
               dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
               for (dep in dependents) {
+                if (dep$type == "paths") {
+                  # Los papeles cambian los efectos posibles (y quitan los que ya no tienen sentido).
+                  session$sendCustomMessage("paths-update", list(
+                    id = option_input_id(id, dep$id), roles = lapply(sem_roles(updated), I),
+                    value = jsonlite::fromJSON(paths_json(updated[[dep$id]]), simplifyVector = FALSE)))
+                  next
+                }
                 if (dep$type == "subscales") {
                   session$sendCustomMessage("subscales-choices", list(
                     id = option_input_id(id, dep$id), choices = as.list(subscale_choices(dep, updated))))

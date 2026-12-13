@@ -45,6 +45,9 @@ note <- function(text) structure(list(type = "note", text = text), class = "come
 #' @export
 error_message <- function(text) structure(list(type = "error", text = text), class = "comet_item")
 
+# Código (p. ej., la sintaxis de lavaan), en un bloque con botón de copiar.
+code_block <- function(text, title = NULL) structure(list(type = "code", text = text, title = title), class = "comet_item")
+
 #' Mini-informe en formato APA
 #'
 #' Texto listo para copiar en un manuscrito (p. ej., "*t*(58) = 2,31,
@@ -221,6 +224,15 @@ render_results <- function(res, settings = default_settings()) {
       heading = htmltools::tags$h3(class = "res-heading", localize(it$text, lang)),
       note = htmltools::tags$p(class = "res-note", markup(localize(it$text, lang))),
       error = htmltools::tags$div(class = "res-error", role = "alert", localize(it$text, lang)),
+      code = htmltools::tags$div(
+        class = "cm-syntax res-code",
+        htmltools::tags$div(class = "cm-syntax-head",
+                            htmltools::tags$span(htmltools::tags$i(class = "bi bi-code-slash"),
+                                                 if (!is.null(it$title)) markup(localize(it$title, lang))),
+                            htmltools::tags$button(class = "cm-copy", type = "button",
+                                                   `data-done` = tr("analysis.copied", if (is.null(settings$ui_lang)) lang else settings$ui_lang),
+                                                   tr("analysis.copy", if (is.null(settings$ui_lang)) lang else settings$ui_lang))),
+        htmltools::tags$pre(htmltools::HTML(paste0("<code>", htmltools::htmlEscape(localize(it$text, lang)), "</code>")))),
       report = render_report(it, lang),
       references = render_references(it, lang),
       plot = render_plot(it, lang, if (is.null(settings$ui_lang)) lang else settings$ui_lang),
@@ -253,8 +265,11 @@ copy_button <- function(lang) {
 render_plot <- function(it, lang, ui_lang = lang) {
   # Los gráficos de Visualización se pueden redimensionar arrastrando la esquina.
   resizable <- isTRUE(it$resizable)
+  # Diagrama de SEM: posiciones de las variables para arrastrar efectos.
+  sem <- if (!is.null(it$sem)) as.character(jsonlite::toJSON(it$sem, auto_unbox = TRUE, digits = 5)) else NULL
   htmltools::tags$figure(
-    class = paste("res-figure res-copyable", if (resizable) "res-resizable"),
+    class = paste("res-figure res-copyable", if (resizable) "res-resizable", if (!is.null(sem)) "res-sem"),
+    `data-sem` = sem,
     copy_button(ui_lang),
     if (!is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.figure", lang, n = it$number)),
     if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
@@ -326,6 +341,9 @@ print.comet_results <- function(x, ...) {
       print(shown, row.names = FALSE, right = TRUE)
       if (length(it$notes)) cat("Nota.", plain(paste(vapply(it$notes, localize, ""), collapse = " ")), "\n")
       if (!is.null(it$report)) cat(plain(localize(it$report$text)), sep = "\n")
+    } else if (it$type == "code") {
+      if (!is.null(it$title)) cat(plain(localize(it$title)), "\n")
+      cat(localize(it$text), "\n", sep = "")
     } else if (it$type == "plot") {
       cat("[Gr\u00e1fico]", plain(localize(if (is.null(it$title)) "" else it$title)), "\n")
     } else if (it$type == "report") {

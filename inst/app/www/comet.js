@@ -1510,3 +1510,281 @@ document.addEventListener('click', function (ev) {
   });
   window.CometDirty = function () { return dirty; };
 })();
+
+/* SEM: efectos y covarianzas, botón «Estimar» y diagrama interactivo ---------
+ * - .cm-paths: tipo (efecto o covarianza), orígenes y destinos (varios) y
+ *   «Añadir»; lista con buscador, quitar e igualar (misma letra = efectos que
+ *   se estiman iguales). Envía su valor como JSON; el servidor lo normaliza
+ *   y avisa con «paths-update» cuando cambian los papeles.
+ * - .cm-estimate (o Ctrl + Intro en las opciones del análisis): sem_estimate.
+ * - figure.res-sem: zonas sobre cada variable del diagrama; arrastrar de una
+ *   a otra envía sem_edit (el servidor añade el efecto y recalcula). */
+(function () {
+  'use strict';
+  function parse(x, d) { try { return JSON.parse(x); } catch (e) { return d; } }
+  function arr(x) { return Array.isArray(x) ? x : (x == null ? [] : [x]); }
+  function roleLists(r) {
+    r = r || {};
+    return { exo: arr(r.exo), med: arr(r.med), endo: arr(r.endo) };
+  }
+  function allVars(r) { return r.exo.concat(r.med, r.endo); }
+  function allowed(r, from, to, type) {
+    if (from === to) return false;
+    if (type === 'cov') return allVars(r).indexOf(from) >= 0 && allVars(r).indexOf(to) >= 0;
+    return r.exo.concat(r.med).indexOf(from) >= 0 && r.med.concat(r.endo).indexOf(to) >= 0;
+  }
+  function same(a, b) {
+    if (a.type !== b.type) return false;
+    var fa = arr(a.from).join('\t'), fb = arr(b.from).join('\t');
+    if (a.type === 'cov') return (fa === fb && a.to === b.to) || (fa === b.to && a.to === fb);
+    return fa === fb && a.to === b.to;
+  }
+  function label(p) { return arr(p.from).join(' × ') + (p.type === 'cov' ? ' ↔ ' : ' → ') + p.to; }
+  function send(box) {
+    var v = JSON.stringify(box._value);
+    if (box.dataset.sent === v) return;
+    box.dataset.sent = v;
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(box.getAttribute('data-input'), v, { priority: 'event' });
+  }
+  function setChoices(sel, values) {
+    var z = sel.selectize;
+    if (!z) return;
+    var keep = (z.getValue() || []).filter(function (v) { return values.indexOf(v) >= 0; });
+    z.clearOptions(true);
+    values.forEach(function (v) { z.addOption({ value: v, text: v }); });
+    z.refreshOptions(false);
+    z.setValue(keep, true);
+  }
+  function refreshPick(box) {
+    var r = box._roles, type = box._type;
+    var from = type === 'cov' ? allVars(r) : r.exo.concat(r.med);
+    var to = type === 'cov' ? allVars(r) : r.med.concat(r.endo);
+    setChoices(box._from, from);
+    setChoices(box._to, to);
+    box.querySelector('.cm-paths-pick').classList.toggle('is-disabled', !from.length || !to.length);
+    box.querySelector('.cm-paths-needroles').hidden = !!(from.length && to.length) || box._value.length > 0;
+  }
+  function renderList(box) {
+    var t = box._texts, list = box.querySelector('.cm-paths-list');
+    var q = (box.querySelector('.cm-paths-search').value || '').toLowerCase();
+    list.innerHTML = '';
+    var shown = 0;
+    box._value.forEach(function (p, i) {
+      var text = label(p);
+      if (q && text.toLowerCase().indexOf(q) < 0) return;
+      shown++;
+      var row = document.createElement('label');
+      row.className = 'cm-paths-row' + (p.type === 'cov' ? ' is-cov' : '');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.dataset.index = i;
+      cb.checked = !!box._selected[i];
+      cb.addEventListener('change', function () { box._selected[i] = cb.checked; updateActions(box); });
+      var span = document.createElement('span');
+      span.className = 'cm-paths-label';
+      span.textContent = text;
+      row.appendChild(cb); row.appendChild(span);
+      if (p.eq) {
+        var eq = document.createElement('span');
+        eq.className = 'cm-paths-eq'; eq.textContent = p.eq;
+        row.appendChild(eq);
+      }
+      var rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'cm-paths-remove'; rm.title = t.remove;
+      rm.innerHTML = '<i class="bi bi-x-lg"></i>';
+      rm.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        box._value.splice(i, 1); box._selected = {};
+        renderList(box); send(box);
+      });
+      row.appendChild(rm);
+      list.appendChild(row);
+    });
+    var empty = box.querySelector('.cm-paths-empty');
+    empty.textContent = box._value.length ? t.none : t.empty;
+    empty.hidden = shown > 0;
+    box.querySelector('.cm-paths-search').hidden = box._value.length < 6;
+    updateActions(box);
+  }
+  function selectedReg(box) {
+    return Object.keys(box._selected).filter(function (k) { return box._selected[k] && box._value[k] && box._value[k].type === 'reg'; })
+      .map(Number);
+  }
+  function updateActions(box) {
+    var sel = selectedReg(box);
+    box.querySelector('.cm-paths-equal').disabled = sel.length < 2;
+    box.querySelector('.cm-paths-free').disabled = !sel.some(function (i) { return box._value[i].eq; });
+    box.querySelector('.cm-paths-actions').hidden = !box._value.some(function (p) { return p.type === 'reg'; });
+  }
+  function nextLetter(box) {
+    var used = box._value.map(function (p) { return p.eq; });
+    for (var c = 97; c < 123; c++) { var l = String.fromCharCode(c); if (used.indexOf(l) < 0) return l; }
+    return 'z';
+  }
+  function init(box) {
+    box.dataset.ready = '1';
+    var t = box._texts = parse(box.getAttribute('data-texts'), {});
+    box._value = parse(box.getAttribute('data-value'), []);
+    box._roles = roleLists(parse(box.getAttribute('data-roles'), {}));
+    box._type = 'reg'; box._selected = {};
+    box.dataset.sent = JSON.stringify(box._value);
+    box.innerHTML =
+      '<div class="cm-paths-type" role="group">' +
+        '<button type="button" class="is-on" data-type="reg"></button><button type="button" data-type="cov"></button></div>' +
+      '<div class="cm-paths-pick"><select class="cm-paths-from" multiple></select><select class="cm-paths-to" multiple></select>' +
+        '<button type="button" class="btn btn-outline-secondary btn-sm cm-paths-add"></button></div>' +
+      '<div class="cm-paths-needroles"></div>' +
+      '<input type="search" class="form-control cm-paths-search" autocomplete="off" spellcheck="false">' +
+      '<div class="cm-paths-list"></div><div class="cm-paths-empty"></div>' +
+      '<div class="cm-paths-actions"><button type="button" class="cm-paths-equal"></button><button type="button" class="cm-paths-free"></button></div>';
+    var btns = box.querySelectorAll('.cm-paths-type button');
+    btns[0].textContent = t.reg; btns[1].textContent = t.cov;
+    box.querySelector('.cm-paths-add').innerHTML = '<i class="bi bi-plus-lg"></i> ' + t.add;
+    box.querySelector('.cm-paths-needroles').textContent = t.needroles;
+    box.querySelector('.cm-paths-search').placeholder = t.search;
+    box.querySelector('.cm-paths-equal').textContent = t.equal;
+    box.querySelector('.cm-paths-free').textContent = t.unequal;
+    box._from = box.querySelector('.cm-paths-from');
+    box._to = box.querySelector('.cm-paths-to');
+    $(box._from).selectize({ plugins: ['remove_button'], hideSelected: false, placeholder: t.from });
+    $(box._to).selectize({ plugins: ['remove_button'], hideSelected: false, placeholder: t.to });
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        box._type = b.getAttribute('data-type');
+        btns.forEach(function (x) { x.classList.toggle('is-on', x === b); });
+        box._to.selectize.settings.placeholder = box._type === 'cov' ? t['with'] : t.to;
+        box._to.selectize.updatePlaceholder();
+        refreshPick(box);
+      });
+    });
+    box.querySelector('.cm-paths-add').addEventListener('click', function () {
+      var from = box._from.selectize.getValue() || [], to = box._to.selectize.getValue() || [];
+      var added = 0;
+      from.forEach(function (f) {
+        to.forEach(function (d) {
+          var p = { from: [f], to: d, type: box._type, eq: '' };
+          if (!allowed(box._roles, f, d, box._type)) return;
+          if (box._value.some(function (q) { return same(p, q); })) return;
+          box._value.push(p); added++;
+        });
+      });
+      box._to.selectize.clear(true);
+      if (added) { renderList(box); send(box); }
+    });
+    box.querySelector('.cm-paths-search').addEventListener('input', function () { renderList(box); });
+    box.querySelector('.cm-paths-equal').addEventListener('click', function () {
+      var sel = selectedReg(box), l = nextLetter(box);
+      sel.forEach(function (i) { box._value[i].eq = l; });
+      box._selected = {}; renderList(box); send(box);
+    });
+    box.querySelector('.cm-paths-free').addEventListener('click', function () {
+      selectedReg(box).forEach(function (i) { box._value[i].eq = ''; });
+      box._selected = {}; renderList(box); send(box);
+    });
+    refreshPick(box);
+    renderList(box);
+  }
+  function scan() {
+    if (!window.jQuery || !$.fn.selectize) return;
+    document.querySelectorAll('.cm-paths:not([data-ready])').forEach(init);
+    document.querySelectorAll('figure.res-sem:not([data-ready])').forEach(initDiagram);
+  }
+
+  // Diagrama: zonas sobre las variables; arrastrar de una a otra crea un efecto.
+  function initDiagram(fig) {
+    fig.dataset.ready = '1';
+    var info = parse(fig.getAttribute('data-sem'), null);
+    var boxEl = fig.querySelector('.res-plot-box');
+    if (!info || !boxEl) return;
+    var layer = document.createElement('div');
+    layer.className = 'cm-sem-layer';
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'cm-sem-drag');
+    var line = document.createElementNS(svgNS, 'line');
+    svg.appendChild(line);
+    layer.appendChild(svg);
+    arr(info.nodes).forEach(function (n) {
+      var d = document.createElement('div');
+      d.className = 'cm-sem-node';
+      d.dataset.name = n.name;
+      d.style.left = (100 * n.x) + '%'; d.style.top = (100 * n.y) + '%';
+      d.style.width = (100 * n.w) + '%'; d.style.height = (100 * n.h) + '%';
+      layer.appendChild(d);
+    });
+    boxEl.appendChild(layer);
+    var drag = null;
+    function center(el) {
+      var r = el.getBoundingClientRect(), L = layer.getBoundingClientRect();
+      return [r.left - L.left + r.width / 2, r.top - L.top + r.height / 2];
+    }
+    layer.addEventListener('pointerdown', function (ev) {
+      var node = ev.target.closest('.cm-sem-node');
+      if (!node || ev.button !== 0) return;
+      ev.preventDefault();
+      var c = center(node);
+      drag = { from: node, x: c[0], y: c[1] };
+      line.setAttribute('x1', c[0]); line.setAttribute('y1', c[1]);
+      line.setAttribute('x2', c[0]); line.setAttribute('y2', c[1]);
+      layer.classList.add('is-dragging'); node.classList.add('is-source');
+      layer.setPointerCapture(ev.pointerId);
+    });
+    layer.addEventListener('pointermove', function (ev) {
+      if (!drag) return;
+      var L = layer.getBoundingClientRect();
+      line.setAttribute('x2', ev.clientX - L.left); line.setAttribute('y2', ev.clientY - L.top);
+      layer.querySelectorAll('.cm-sem-node').forEach(function (n) { n.classList.remove('is-target'); });
+      var under = document.elementsFromPoint(ev.clientX, ev.clientY).filter(function (e) {
+        return e.classList && e.classList.contains('cm-sem-node') && e !== drag.from && layer.contains(e);
+      })[0];
+      if (under) under.classList.add('is-target');
+    });
+    function end(ev) {
+      if (!drag) return;
+      var target = layer.querySelector('.cm-sem-node.is-target');
+      layer.classList.remove('is-dragging');
+      layer.querySelectorAll('.cm-sem-node').forEach(function (n) { n.classList.remove('is-target', 'is-source'); });
+      var res = fig.closest('.cm-result');
+      if (target && res && window.Shiny) {
+        Shiny.setInputValue('sem_edit', { id: res.getAttribute('data-id'), from: drag.from.dataset.name, to: target.dataset.name,
+                                          nonce: Math.random() }, { priority: 'event' });
+      }
+      drag = null;
+    }
+    layer.addEventListener('pointerup', end);
+    layer.addEventListener('pointercancel', end);
+  }
+
+  function estimate(id) {
+    if (window.Shiny && id) Shiny.setInputValue('sem_estimate', { id: id, nonce: Math.random() }, { priority: 'event' });
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.cm-estimate');
+    if (b) estimate(b.getAttribute('data-instance'));
+  });
+  // Ctrl + Intro en las opciones de un análisis con «Estimar». Los cuadros de
+  // texto de varias líneas se aplican antes (su propio Ctrl + Intro).
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' || !(ev.ctrlKey || ev.metaKey)) return;
+    var scope = document.activeElement && document.activeElement.closest('.cm-stack-item');
+    var b = scope && scope.querySelector('.cm-estimate');
+    if (!b) return;
+    var id = b.getAttribute('data-instance');
+    setTimeout(function () { estimate(id); }, 60);
+  });
+
+  new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', function () {
+    scan();
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('paths-update', function (msg) {
+      var box = document.querySelector('.cm-paths[data-input="' + msg.id + '"]');
+      if (!box || !box._value) return;
+      box._roles = roleLists(msg.roles);
+      box._value = arr(msg.value).map(function (p) { return { from: arr(p.from), to: p.to, type: p.type, eq: p.eq || '' }; });
+      box._selected = {};
+      box.dataset.sent = JSON.stringify(box._value);
+      refreshPick(box);
+      renderList(box);
+    });
+  });
+})();

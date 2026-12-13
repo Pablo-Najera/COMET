@@ -17,6 +17,7 @@ chapters:
   - {id: items, title: "Análisis de ítems y escalas", part: "Análisis", file: "analisis/items.md", analyses: [items]}
   - {id: dimensionalidad, title: "Análisis de la dimensionalidad", part: "Análisis", file: "analisis/dimensionalidad.md", analyses: [dimensionality]}
   - {id: factorial, title: "Análisis factorial", part: "Análisis", file: "analisis/factorial.md", analyses: [factor]}
+  - {id: sem, title: "Modelos de ecuaciones estructurales (SEM)", part: "Análisis", file: "analisis/sem.md", analyses: [sem]}
   - {id: baremos, title: "Baremos", part: "Análisis", file: "analisis/baremos.md", analyses: [norms]}
   - {id: acuerdo, title: "Acuerdo entre jueces y test-retest", part: "Análisis", file: "analisis/acuerdo.md", analyses: [agreement]}
   - {id: visualizacion, title: "Visualización", part: "Visualización", file: "visualizacion/visualizacion.md"}
