@@ -93,7 +93,11 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item installer\launch.R, installer\COMET.vbs, installer\comet.ico, installer\comet-proyecto.ico, `
-                    installer\splash.html, installer\splash.gif, installer\favicon.png build\COMET\
+                    installer\splash.html, installer\splash.gif, installer\favicon.png, installer\favicon.svg build\COMET\
+          # Icono de la ventana en la barra de tareas (installer/ventana.cs).
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize /target:winexe `
+            /out:build\COMET\comet-ventana.exe installer\ventana.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Instalador (Inno Setup)
         shell: pwsh

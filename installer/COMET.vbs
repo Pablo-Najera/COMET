@@ -97,6 +97,10 @@ If browser <> "" Then
   url = "file:///" & Replace(dir & "\splash.html", "\", "/") & "?port=" & port
   env("COMET_WINDOW") = "0"
   sh.Run """" & browser & """ --app=""" & url & """ --user-data-dir=""" & appdata & "\ventana"" --no-first-run --no-default-browser-check --start-maximized", 1, False
+  ' Icono de COMET (y no el del navegador) en la barra de tareas.
+  If fso.FileExists(dir & "\comet-ventana.exe") Then
+    sh.Run """" & dir & "\comet-ventana.exe"" """ & dir & "\comet.ico"" """ & dir & "\COMET.vbs""", 0, False
+  End If
 Else
   env("COMET_WINDOW") = "1"
 End If

@@ -53,8 +53,8 @@ Root: HKA; Subkey: "Software\Classes\COMET.Proyecto\DefaultIcon"; ValueType: str
 Root: HKA; Subkey: "Software\Classes\COMET.Proyecto\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{sys}\wscript.exe"" ""{app}\COMET.vbs"" ""%1"""
 
 [Icons]
-Name: "{autoprograms}\COMET"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\comet.ico"
-Name: "{autodesktop}\COMET"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\comet.ico"; Tasks: desktopicon
+Name: "{autoprograms}\COMET"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\comet.ico"; AppUserModelID: "Comillas.COMET"
+Name: "{autodesktop}\COMET"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\comet.ico"; AppUserModelID: "Comillas.COMET"; Tasks: desktopicon
 
 [Run]
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\COMET.vbs"""; Description: "{cm:LaunchProgram,COMET}"; Flags: nowait postinstall skipifsilent
