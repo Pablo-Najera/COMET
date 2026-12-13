@@ -139,3 +139,31 @@ test_that("los gr\u00e1ficos de los an\u00e1lisis no fijan colores propios: sigu
   skip_if(!length(src), "Sin las fuentes del paquete")
   expect_false(any(grepl("gray.colors|#5f6670|#e6e8eb|fill = \"grey80\"", src)))
 })
+
+test_that("los subgrupos usan la paleta propia del gr\u00e1fico y, si no, la global", {
+  ds <- example_dataset()
+  fills <- NULL
+  local_mocked_bindings(result_plot = function(plot, ...) {
+    b <- ggplot2::ggplot_build(plot)
+    fills <<- c(fills, toupper(unlist(lapply(b$data, function(d) c(d$fill, d$colour)))))
+    structure(list(type = "plot", src = "", title = NULL, note = NULL, width = 6), class = "comet_item")
+  })
+  s <- default_settings(); s$plot_style <- utils::modifyList(plot_style_defaults(), list(palette = "dark2"))
+  opts <- list(vars = "ansiedad_post", group = "grupo", fill_by = "sexo")
+  for (id in c("viz_box", "viz_violin", "viz_dots")) {
+    fills <- NULL
+    run_analysis(id, ds, c(opts, st_palette = "tableau"), settings = s)
+    expect_true(all(toupper(palette_values("tableau", 2)) %in% fills), info = id)
+    fills <- NULL
+    run_analysis(id, ds, opts, settings = s)
+    expect_true(all(toupper(palette_values("dark2", 2)) %in% fills), info = id)
+  }
+  fills <- NULL
+  run_analysis("viz_dots", ds, c(opts, dots_style = "dotplot"), settings = s)
+  expect_true(all(toupper(palette_values("dark2", 2)) %in% fills))
+  # ANOVA: las líneas separadas toman la paleta.
+  fills <- NULL
+  run_analysis("anova", ds, list(dv = "ansiedad_post", between = c("grupo", "sexo"), plot_means = TRUE,
+                                 plot_x = "grupo", plot_lines = "sexo"), settings = s)
+  expect_true(all(toupper(palette_values("dark2", 2)) %in% fills))
+})

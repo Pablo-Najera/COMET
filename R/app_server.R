@@ -290,6 +290,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     for (id in names(st$inst)) remove_analysis(id)
     selected_var(NULL)
     commit(ds, structural = TRUE)
+    # Unos datos recién importados ya están en su archivo: no cuentan como cambio sin guardar.
+    saved$rebase <- TRUE
     if (ncol(ds$data)) {
       shiny::showNotification(L("data.loaded", name = ds$name, n = nrow(ds$data), nvars = ncol(ds$data)),
                               type = "message", duration = 4)
@@ -747,7 +749,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                               choiceValues = names(goals), selected = character(0)),
           htmltools::tags$h6(class = "cm-asst-step", "2. ", L("assistant.step_vars")),
           shiny::selectizeInput("assistant_vars", NULL, choices = stats::setNames(vars, labels), multiple = TRUE,
-                                options = list(placeholder = L("assistant.vars_placeholder"), plugins = list("remove_button"))),
+                                options = list(placeholder = L("assistant.vars_placeholder"), plugins = list("remove_button"),
+                                               hideSelected = FALSE)),
           shiny::uiOutput("assistant_roles_ui")),
         htmltools::tags$div(class = "cm-asst-right", shiny::uiOutput("assistant_cards"))),
       footer = shiny::modalButton(L("common.close"))
@@ -784,7 +787,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         if (role %in% single) return(shiny::selectInput(id, lab, choices = c(stats::setNames("", L("assistant.none")), vars),
                                                         selected = if (length(def[[role]])) def[[role]][1] else "", selectize = FALSE))
         shiny::selectizeInput(id, lab, choices = vars, selected = def[[role]], multiple = TRUE,
-                              options = list(plugins = list("remove_button")))
+                              options = list(plugins = list("remove_button"), hideSelected = FALSE))
       }))
   })
   asst_candidates <- shiny::reactive({
@@ -1026,6 +1029,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   set_project <- function(name = NULL, path = NULL, reset = FALSE, from_upload = FALSE) {
     proj$name <- if (!is.null(name)) sub("\\.comet$", "", name, ignore.case = TRUE)
     proj$path <- path
+    if (reset) saved$rebase <- TRUE
     session$sendCustomMessage("cm-project", list(name = proj$name, hasPath = !is.null(path), reset = reset,
                                                  fromUpload = from_upload, suggested = project_name()))
   }
@@ -1033,11 +1037,38 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     session$sendCustomMessage("cm-project", list(name = shiny::isolate(proj$name), hasPath = !is.null(shiny::isolate(proj$path)),
                                                  reset = FALSE, suggested = project_name()))
   })
+  # Cambios sin guardar: huella del proyecto (datos y análisis con sus opciones,
+  # sin resultados ni plegado) frente a la del último guardado o apertura. Si
+  # difieren, al cerrar la ventana el navegador pregunta antes de salir.
+  saved <- new.env(parent = emptyenv())
+  saved$key <- NULL; saved$rebase <- TRUE; saved$dirty <- FALSE
+  ds_key <- shiny::reactive({
+    meta_rev()
+    ds <- dataset()
+    if (is.null(ds)) NULL else rlang::hash(ds)
+  })
+  project_key <- function() rlang::hash(list(
+    shiny::isolate(ds_key()),
+    lapply(ordered_instances(), function(inst) inst[c("analysis", "options", "title")])))
+  mark_saved <- function() saved$key <- project_key()
+  shiny::observe({
+    shiny::invalidateLater(1500)
+    k <- project_key()
+    # Tras abrir un proyecto o empezar uno nuevo, la referencia se toma cuando
+    # los análisis ya se han colocado.
+    if (isTRUE(saved$rebase) || is.null(saved$key)) { saved$key <- k; saved$rebase <- FALSE }
+    d <- !identical(k, saved$key)
+    if (!identical(d, saved$dirty)) {
+      saved$dirty <- d
+      session$sendCustomMessage("cm-dirty", list(dirty = d))
+    }
+  })
   project_list <- function() lapply(ordered_instances(), function(inst) {
     list(analysis = inst$analysis, options = inst$options, title = inst$title, collapsed = inst$collapsed,
          result = shiny::isolate(st$res[[inst$id]]()))
   })
   shiny::observeEvent(input$project_saved, {
+    mark_saved()
     set_project(input$project_saved$name)
     shiny::showNotification(L("project.saved", name = input$project_saved$name), type = "message", duration = 3)
   })
@@ -1049,7 +1080,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (is.null(path)) return()
     ok <- tryCatch({ save_project(path, shiny::isolate(dataset()), project_list()); TRUE },
                    error = function(e) { shiny::showNotification(paste(L("project.save_failed"), conditionMessage(e)), type = "error"); FALSE })
-    if (ok) shiny::showNotification(L("project.saved", name = basename(path)), type = "message", duration = 3)
+    if (ok) {
+      mark_saved()
+      shiny::showNotification(L("project.saved", name = basename(path)), type = "message", duration = 3)
+    }
   })
   ordered_instances <- function() {
     all_ids <- c(shiny::isolate(ids$analysis), shiny::isolate(ids$visual))
@@ -1057,7 +1091,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   }
   output$save_project <- shiny::downloadHandler(
     filename = function() paste0(project_name(), ".comet"),
-    content = function(file) save_project(file, shiny::isolate(dataset()), project_list())
+    content = function(file) {
+      save_project(file, shiny::isolate(dataset()), project_list())
+      # Sin la ventana de guardar del navegador, el proyecto se descarga: se da por guardado.
+      mark_saved()
+    }
   )
   shiny::outputOptions(output, "save_project", suspendWhenHidden = FALSE)
   # Exportar resultados: ventana para elegir el formato (Word, PDF o página

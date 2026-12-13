@@ -419,9 +419,10 @@
   function activate(head) {
     var id = head.getAttribute('data-id');
     send('toggle_instance', { id: id, nonce: Math.random() });
-    var r = document.querySelector('.cm-result[data-id="' + id + '"]');
-    if (r && !head.closest('.cm-stack-item').classList.contains('is-open')) {
-      r.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    // Al abrir un análisis en el índice, el visor lleva su título arriba (con el
+    // mismo mecanismo que un análisis nuevo, para que el redibujado no lo deshaga).
+    if (!head.closest('.cm-stack-item').classList.contains('is-open') && window.CometStability) {
+      window.CometStability.goto(id);
     }
   }
   document.addEventListener('click', function (ev) {
@@ -1143,7 +1144,10 @@
       setTimeout(applyGoto, 0);
     });
   });
-  window.CometStability = { gotoPending: function () { return !!goto.id; } };
+  window.CometStability = {
+    gotoPending: function () { return !!goto.id; },
+    goto: function (id) { goto.id = id; goto.until = Date.now() + 2500; keepUntil = 0; setTimeout(applyGoto, 0); }
+  };
 
   // 3. Desplegables de selección (selectize): al añadir o quitar una variable,
   // la opción pulsada se queda bajo el ratón. Las elegidas siguen en la lista,
@@ -1486,3 +1490,23 @@ document.addEventListener('click', function (ev) {
     if (window.Shiny) Shiny.setInputValue('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() }, { priority: 'event' });
   }).then(function () { a.classList.remove('disabled'); });
 }, true);
+
+/* Cambios sin guardar: al cerrar la ventana (o recargarla) con cambios desde el
+ * último guardado, el navegador pregunta antes de salir. El servidor avisa de
+ * si hay cambios (mensaje cm-dirty). Los navegadores solo permiten su propio
+ * mensaje, con «Salir» y «Cancelar»: con «Cancelar» se puede guardar (Ctrl + S). */
+(function () {
+  'use strict';
+  var dirty = false;
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cm-dirty', function (msg) { dirty = !!(msg && msg.dirty); });
+  });
+  window.addEventListener('beforeunload', function (e) {
+    if (!dirty) return undefined;
+    e.preventDefault();
+    e.returnValue = '';
+    return '';
+  });
+  window.CometDirty = function () { return dirty; };
+})();

@@ -124,7 +124,7 @@ menu_groups <- function() {
 # Icono de cada grupo del men\u00fa (R/icons.R, inst/app/icons/).
 menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "scales", anova = "boxplots",
-             regression = "regression", frequencies = "grid-four", psychometrics = "ruler", sem = "graph", irt = "irt-curve", cdm = "cdm-bars",
+             regression = "regression", frequencies = "grid-four", psychometrics = "ruler", sem = "sem", irt = "irt-curve", cdm = "cdm-bars",
              clustering = "circles-three", classification = "tree-structure", single_case = "user-focus",
              distribution = "chart-bar", relation = "chart-scatter", comparison = "chart-bar-horizontal",
              composition = "chart-pie-slice", evolution = "chart-line")

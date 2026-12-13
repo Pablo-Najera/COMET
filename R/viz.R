@@ -97,7 +97,9 @@ viz_run <- function(def, data, options, ctx, title) {
   multi <- sum(!vapply(out, inherits, TRUE, "comet_item")) > 1
   for (f in out) {
     if (inherits(f, "comet_item")) { items[[length(items) + 1]] <- f; next }
-    items[[length(items) + 1]] <- viz_finish(f, options, style, T, localize(title, lang), multi)
+    # La figura se dibuja aquí (result_plot), así que la paleta del gráfico tiene que estar
+    # activa también al terminarla, no solo al construirla.
+    items[[length(items) + 1]] <- with_plot_style(style, viz_finish(f, options, style, T, localize(title, lang), multi))
   }
   do.call(results, items)
 }

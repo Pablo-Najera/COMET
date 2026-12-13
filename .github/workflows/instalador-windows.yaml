@@ -14,7 +14,7 @@ name: instalador-windows
 
 on:
   push:
-    branches: [instalador, instalador-010]
+    branches: [instalador, instalador-010, v011]
     tags: ['v*']
   workflow_dispatch:
 

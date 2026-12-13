@@ -922,7 +922,7 @@ anova_plots <- function(options, m, factors, level, resid, T, lang) {
     for (f in fs) df[[f]] <- factor(df[[f]], levels = unique(g$combos[[f]]))
     dodge <- ggplot2::position_dodge(width = if (length(lines)) 0.25 else 0)
     aes_l <- if (length(lines)) ggplot2::aes(x = .data[[x]], y = .data$m, group = .data[[lines]], shape = .data[[lines]],
-                                              linetype = .data[[lines]]) else ggplot2::aes(x = .data[[x]], y = .data$m, group = 1)
+                                              linetype = .data[[lines]], colour = .data[[lines]]) else ggplot2::aes(x = .data[[x]], y = .data$m, group = 1)
     p <- ggplot2::ggplot(df, aes_l)
     # Líneas individuales: perfil de cada caso a lo largo del factor intra del
     # eje (promediando las demás celdas intra no representadas).
@@ -940,7 +940,7 @@ anova_plots <- function(options, m, factors, level, resid, T, lang) {
                                                                       width = .12, linewidth = .5, position = dodge, linetype = "solid")
     p <- p + ggplot2::geom_point(position = dodge, size = 2.6, fill = "white", stroke = .8) +
       ggplot2::scale_shape_manual(values = c(21, 16, 22, 15, 24, 17)[seq_len(max(1, nlevels(df[[if (length(lines)) lines else x]])))]) +
-      ggplot2::labs(x = x, y = T("Media marginal estimada", "Estimated marginal mean"), shape = lines, linetype = lines) + theme_apa()
+      ggplot2::labs(x = x, y = T("Media marginal estimada", "Estimated marginal mean"), shape = lines, linetype = lines, colour = lines) + theme_apa()
     if (!length(lines)) p <- p + ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .8)
     if (length(panels)) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data[[panels]]))
     if (isTRUE(options$plot_y0)) p <- p + ggplot2::expand_limits(y = 0)

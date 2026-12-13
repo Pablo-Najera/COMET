@@ -51,6 +51,7 @@ En el menú **Archivo**:
 - **Guardar como…** pregunta dónde guardar el proyecto y con qué nombre.
 - **Guardar** (o **Ctrl + S**) guarda los cambios en el archivo del proyecto sin preguntar; si el proyecto todavía no tiene archivo, hace lo mismo que *Guardar como…*. El nombre del proyecto aparece en el título de la ventana.
 - Al usar COMET desde un navegador distinto de Edge o Chrome, el proyecto se descarga en la carpeta de descargas.
+- Si se cierra la ventana con cambios sin guardar, COMET avisa antes de salir. Con **Cancelar** se vuelve al programa para guardar; con **Salir** se cierra sin guardar. Importar datos no cuenta como cambio, porque ya están en su archivo; sí cuentan los análisis, las opciones y los cambios en los datos.
 - **Exportar resultados…** guarda los resultados en un documento. Se elige el formato y qué análisis y gráficos se exportan (todos, por defecto):
   - **Word (.docx):** tablas APA editables, con su número, título y nota; figuras con su número, título y nota; informes APA y referencias. Cada análisis empieza en una página nueva.
   - **PDF:** lo mismo, maquetado en A4 con números de página. Para crearlo, COMET usa Google Chrome o Microsoft Edge (Edge viene con Windows).
