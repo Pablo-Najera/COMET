@@ -995,7 +995,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       htmltools::tags$ul(class = "dropdown-menu",
         item("file", L("toolbar.new_project"), "new_project"),
         item("folder-open", L("toolbar.open_project"), "open_project"),
-        dl("save_project", "floppy-disk", L("toolbar.save_project")),
+        item("floppy-disk", L("toolbar.save_project"), "save"),
+        item("floppy-disk", L("toolbar.save_project_as"), "save_as"),
+        # Enlace de descarga del proyecto: lo usan «Guardar» y «Guardar como»
+        # (comet.js) o, sin acceso a archivos en el navegador, se descarga.
+        htmltools::tags$li(class = "d-none", htmltools::tags$a(id = "save_project", class = "shiny-download-link", href = "",
+                                                               target = "_blank", download = NA)),
         htmltools::tags$li(htmltools::tags$hr(class = "dropdown-divider")),
         item("tray-arrow-down", L("toolbar.import_data"), "open"),
         item("export", L("toolbar.export_results"), "export"),
@@ -1006,25 +1011,55 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
 
   # Proyectos ---------------------------------------------------------------------------
+  # Proyecto en uso: su nombre (el del archivo, si se ha abierto o guardado) y,
+  # en el programa de escritorio, su archivo si R lo conoce (abierto con doble
+  # clic o guardado ahí): «Guardar» escribe en él.
+  proj <- shiny::reactiveValues(name = NULL, path = NULL)
   project_name <- function() {
-    ds <- shiny::isolate(dataset())
-    nm <- if (!is.null(ds) && nzchar(ds$name %||% "")) ds$name else L("project.untitled")
+    nm <- shiny::isolate(proj$name)
+    if (is.null(nm)) {
+      ds <- shiny::isolate(dataset())
+      nm <- if (!is.null(ds) && nzchar(ds$name %||% "")) ds$name else L("project.untitled")
+    }
     gsub("[^[:alnum:]_ .-]+", "_", nm)
   }
+  set_project <- function(name = NULL, path = NULL, reset = FALSE, from_upload = FALSE) {
+    proj$name <- if (!is.null(name)) sub("\\.comet$", "", name, ignore.case = TRUE)
+    proj$path <- path
+    session$sendCustomMessage("cm-project", list(name = proj$name, hasPath = !is.null(path), reset = reset,
+                                                 fromUpload = from_upload, suggested = project_name()))
+  }
+  shiny::observeEvent(dataset(), ignoreNULL = FALSE, {
+    session$sendCustomMessage("cm-project", list(name = shiny::isolate(proj$name), hasPath = !is.null(shiny::isolate(proj$path)),
+                                                 reset = FALSE, suggested = project_name()))
+  })
+  project_list <- function() lapply(ordered_instances(), function(inst) {
+    list(analysis = inst$analysis, options = inst$options, title = inst$title, collapsed = inst$collapsed,
+         result = shiny::isolate(st$res[[inst$id]]()))
+  })
+  shiny::observeEvent(input$project_saved, {
+    set_project(input$project_saved$name)
+    shiny::showNotification(L("project.saved", name = input$project_saved$name), type = "message", duration = 3)
+  })
+  shiny::observeEvent(input$project_save_failed, {
+    shiny::showNotification(paste(L("project.save_failed"), input$project_save_failed$message), type = "error", duration = 8)
+  })
+  shiny::observeEvent(input$save_in_place, {
+    path <- proj$path
+    if (is.null(path)) return()
+    ok <- tryCatch({ save_project(path, shiny::isolate(dataset()), project_list()); TRUE },
+                   error = function(e) { shiny::showNotification(paste(L("project.save_failed"), conditionMessage(e)), type = "error"); FALSE })
+    if (ok) shiny::showNotification(L("project.saved", name = basename(path)), type = "message", duration = 3)
+  })
   ordered_instances <- function() {
     all_ids <- c(shiny::isolate(ids$analysis), shiny::isolate(ids$visual))
     Filter(Negate(is.null), lapply(all_ids, function(id) st$inst[[id]]))
   }
   output$save_project <- shiny::downloadHandler(
     filename = function() paste0(project_name(), ".comet"),
-    content = function(file) {
-      an <- lapply(ordered_instances(), function(inst) {
-        list(analysis = inst$analysis, options = inst$options, title = inst$title, collapsed = inst$collapsed,
-             result = shiny::isolate(st$res[[inst$id]]()))
-      })
-      save_project(file, shiny::isolate(dataset()), an)
-    }
+    content = function(file) save_project(file, shiny::isolate(dataset()), project_list())
   )
+  shiny::outputOptions(output, "save_project", suspendWhenHidden = FALSE)
   # Exportar resultados: ventana para elegir el formato (Word, PDF o página
   # web) y los análisis (todos, por defecto). R/export.R.
   exportable <- function() {
@@ -1083,7 +1118,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       if (isTRUE(res)) shiny::removeModal()
     }
   )
-  load_project_file <- function(path, name = basename(path)) {
+  load_project_file <- function(path, name = basename(path), from_upload = FALSE) {
     p <- tryCatch(read_project(path), error = function(e) NULL)
     if (is.null(p)) { shiny::showNotification(L("project.bad"), type = "error"); return(invisible(FALSE)) }
     for (id in names(st$inst)) remove_analysis(id)
@@ -1097,6 +1132,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       add_analysis(a$analysis, options = resolve_options(an, a$options, p$dataset), title = a$title,
                    result = a$result, collapsed = a$collapsed)
     }
+    # R conoce el archivo solo si se abrió desde el disco (doble clic); los
+    # subidos con «Abrir proyecto» son una copia temporal.
+    set_project(name, path = if (!from_upload && isTRUE(getOption("comet.desktop"))) normalizePath(path) else NULL,
+                reset = TRUE, from_upload = from_upload)
     shiny::showNotification(L("project.loaded", name = name), type = "message", duration = 4)
     if (!p$same_version && length(p$analyses)) shiny::showNotification(L("project.recomputed"), type = "message", duration = 6)
     if (length(p$unknown)) shiny::showNotification(L("project.unknown", ids = paste(p$unknown, collapse = ", ")), type = "warning", duration = 8)
@@ -1104,7 +1143,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   }
   shiny::observeEvent(input$project_file, {
     f <- input$project_file
-    load_project_file(f$datapath, f$name)
+    load_project_file(f$datapath, f$name, from_upload = TRUE)
   })
   # Programa de escritorio: proyectos .comet abiertos con doble clic. El
   # primero llega al arrancar; los siguientes, con COMET ya abierto, por el
@@ -1136,6 +1175,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     })
   }
   new_project <- function() {
+    set_project(reset = TRUE)
     for (id in names(st$inst)) remove_analysis(id)
     selected_var(NULL)
     dataset(NULL)
@@ -1249,7 +1289,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (!is.null(dataset())) return(NULL)
     htmltools::tags$div(
       class = "cm-welcome",
-      htmltools::tags$img(src = "comet-www/comet-logo.png", alt = "COMET", class = "cm-welcome-logo"),
+      htmltools::tags$img(src = "comet-www/comet-logo.svg", alt = "COMET", class = "cm-welcome-logo"),
       htmltools::tags$h2(L("app.welcome_title")),
       htmltools::tags$p(L("app.welcome_text")),
       htmltools::tags$div(

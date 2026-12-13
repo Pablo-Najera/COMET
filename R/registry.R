@@ -210,6 +210,8 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
     ggplot2.discrete.colour = function(...) palette_scale("colour", style$palette, ...),
     ggplot2.discrete.fill = function(...) palette_scale("fill", style$palette, ...))
   on.exit(options(old_style), add = TRUE)
+  restore_text <- set_text_defaults(style)
+  on.exit(restore_text(), add = TRUE)
   view <- display_view(ds)
   vopts <- display_options(a, opts, view$map)
   ctx <- list(dataset = view$ds, lang = lang, settings = settings)

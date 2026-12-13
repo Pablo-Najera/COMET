@@ -319,7 +319,7 @@ manual_standalone <- function(file, lang = "es") {
     path <- file.path(www, f)
     if (file.exists(path)) css <- gsub(f, data_uri(path, if (grepl("woff2$", f)) "font/woff2" else "font/ttf"), css, fixed = TRUE)
   }
-  logo <- data_uri(file.path(www, "comet-logo.png"), "image/png")
+  logo <- data_uri(file.path(www, "comet-logo.svg"), "image/svg+xml")
   parts <- unique(vapply(idx, function(ch) ch$part %||% "", ""))
   ids <- vapply(idx, `[[`, "", "id")
   toc <- paste0(vapply(parts, function(pt) {
@@ -436,7 +436,7 @@ manual_window_ui <- function() {
 # Cabecera de la ventana del manual.
 manual_head_ui <- function(L) {
   htmltools::tagList(
-    htmltools::tags$img(src = "comet-www/comet-logo-white.png", alt = "COMET"),
+    htmltools::tags$img(src = "comet-www/comet-logo-white.svg", alt = "COMET"),
     htmltools::tags$span(id = "cm-manual-title", class = "cm-manual-wintitle", L("manual.title")),
     htmltools::tags$button(type = "button", class = "cm-win-btn", `data-win` = "max",
                            title = L("manual.maximize"), `aria-label` = L("manual.maximize"), cm_icon("corners-out")),

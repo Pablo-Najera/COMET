@@ -179,8 +179,11 @@
       return;
     }
     if ((el = t.closest('.cm-ribbon-action'))) {
-      if (el.getAttribute('data-action') === 'open' || el.getAttribute('data-action') === 'open_project') {
-        var f = document.getElementById(el.getAttribute('data-action') === 'open' ? 'file' : 'project_file');
+      var act = el.getAttribute('data-action');
+      if (act === 'save' || act === 'save_as') { if (window.CometProject) CometProject.save(act === 'save_as'); return; }
+      if (act === 'open_project' && window.CometProject) { CometProject.open(); return; }
+      if (act === 'open' || act === 'open_project') {
+        var f = document.getElementById(act === 'open' ? 'file' : 'project_file');
         if (f) { f.value = ''; f.click(); }
         return;
       }
@@ -1370,3 +1373,116 @@ document.addEventListener('click', function (ev) {
   document.querySelectorAll('#export_ids input[type=checkbox]').forEach(function (c) { c.checked = on; });
   if (window.jQuery) jQuery('#export_ids input[type=checkbox]').first().trigger('change');
 });
+
+
+/* Proyectos: Guardar y Guardar como ---------------------------------------------------
+ * Con Edge o Chrome, COMET escribe en el archivo que elige el usuario (ventana
+ * de Windows para guardar y abrir): «Guardar como…» pregunta dónde; «Guardar»
+ * (y Ctrl + S) sobrescribe el archivo del proyecto sin preguntar. Un proyecto
+ * abierto con doble clic lo guarda el propio R en su archivo. Sin esa función
+ * del navegador, el proyecto se descarga como antes. */
+(function () {
+  'use strict';
+  var handle = null, pending = null, serverPath = false, name = null;
+  var picker = typeof window.showSaveFilePicker === 'function';
+  var TYPES = [{ description: 'Proyecto de COMET', accept: { 'application/octet-stream': ['.comet'] } }];
+  function send(id, v) { if (window.Shiny) Shiny.setInputValue(id, v, { priority: 'event' }); }
+  function href(id) { var a = document.getElementById(id); return a ? a.getAttribute('href') : ''; }
+  function title() { document.title = name ? name + ' — COMET' : 'COMET'; }
+  function fetchBlob(url) {
+    return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    });
+  }
+  function writeTo(h, blob) {
+    return h.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); });
+  }
+  function saveAs() {
+    var suggested = (name || document.body.getAttribute('data-project-name') || 'COMET') + '.comet';
+    return window.showSaveFilePicker({ suggestedName: suggested, types: TYPES }).then(function (h) {
+      return fetchBlob(href('save_project')).then(function (b) { return writeTo(h, b); }).then(function () {
+        handle = h; serverPath = false;
+        send('project_saved', { name: h.name, nonce: Date.now() });
+      });
+    });
+  }
+  function save(asNew) {
+    if (!picker) { var a = document.getElementById('save_project'); if (a) a.click(); return; }
+    var p;
+    if (!asNew && handle) {
+      p = fetchBlob(href('save_project')).then(function (b) { return writeTo(handle, b); })
+        .then(function () { send('project_saved', { name: handle.name, nonce: Date.now() }); });
+    } else if (!asNew && serverPath) {
+      send('save_in_place', Date.now()); return;
+    } else p = saveAs();
+    p.catch(function (e) {
+      if (e && e.name === 'AbortError') return;          // se canceló la ventana
+      send('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() });
+    });
+  }
+  function open() {
+    var input = document.getElementById('project_file');
+    if (typeof window.showOpenFilePicker !== 'function' || !input || !window.DataTransfer) {
+      if (input) { input.value = ''; input.click(); }
+      return;
+    }
+    window.showOpenFilePicker({ types: TYPES, multiple: false }).then(function (hs) {
+      var h = hs[0];
+      return h.getFile().then(function (file) {
+        // El archivo se sube como con el botón de siempre; se guarda el
+        // acceso para que «Guardar» escriba en él.
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        pending = h; handle = null; serverPath = false;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }).catch(function () { /* cancelado */ });
+  }
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === 's' || ev.key === 'S')) {
+      ev.preventDefault();
+      save(ev.shiftKey);
+    }
+  }, true);
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    // El servidor avisa del proyecto en uso: nombre, si R conoce su archivo
+    // (abierto con doble clic) y si es otro proyecto (se olvida el acceso).
+    Shiny.addCustomMessageHandler('cm-project', function (msg) {
+      name = msg.name || null;
+      if (msg.reset) { handle = msg.fromUpload && pending ? pending : null; pending = null; }
+      serverPath = !!msg.hasPath;
+      if (msg.suggested) document.body.setAttribute('data-project-name', msg.suggested);
+      title();
+    });
+  });
+  window.CometProject = { save: save, open: open };
+})();
+
+/* Exportar resultados: con Edge o Chrome, se pregunta dónde guardar el
+   documento (si no, se descarga). */
+document.addEventListener('click', function (ev) {
+  var a = ev.target.closest && ev.target.closest('#export_file');
+  if (!a || typeof window.showSaveFilePicker !== 'function') return;
+  ev.preventDefault(); ev.stopPropagation();
+  var fmt = (document.querySelector('input[name=export_format]:checked') || {}).value || 'docx';
+  var types = {
+    docx: [{ description: 'Word', accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] } }],
+    pdf: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }],
+    html: [{ description: 'HTML', accept: { 'text/html': ['.html'] } }] };
+  var base = document.body.getAttribute('data-project-name') || 'COMET';
+  window.showSaveFilePicker({ suggestedName: base + '.' + fmt, types: types[fmt] }).then(function (h) {
+    a.classList.add('disabled');
+    return fetch(a.getAttribute('href'), { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    }).then(function (b) {
+      return h.createWritable().then(function (w) { return w.write(b).then(function () { return w.close(); }); });
+    });
+  }).catch(function (e) {
+    if (e && e.name === 'AbortError') return;
+    if (window.Shiny) Shiny.setInputValue('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() }, { priority: 'event' });
+  }).then(function () { a.classList.remove('disabled'); });
+}, true);

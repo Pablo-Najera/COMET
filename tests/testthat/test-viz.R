@@ -121,3 +121,21 @@ test_that("l\u00edneas de medidas repetidas: barras intra-sujetos por defecto", 
   r2 <- run_analysis("viz_lines", ds, list(measures = c("ansiedad_pre", "ansiedad_post"), error_within = "between"))
   expect_false(grepl("Cousineau", Filter(function(it) it$type == "plot", r2$items)[[1]]$note, fixed = TRUE))
 })
+
+test_that("los r\u00f3tulos de los gr\u00e1ficos usan la letra del estilo y se restauran", {
+  before <- ggplot2::GeomText$default_aes$family
+  st <- utils::modifyList(plot_style_defaults(), list(font = "sourceserif", size = 14))
+  inside <- with_plot_style(st, list(ggplot2::GeomText$default_aes$family, ggplot2::GeomLabel$default_aes$family, text_size(3)))
+  expect_equal(inside[[1]], plot_family("sourceserif"))
+  expect_equal(inside[[2]], plot_family("sourceserif"))
+  expect_equal(inside[[3]], 3 * 14 / 11)
+  expect_identical(ggplot2::GeomText$default_aes$family, before)
+})
+
+test_that("los gr\u00e1ficos de los an\u00e1lisis no fijan colores propios: siguen la paleta y el relleno", {
+  src <- unlist(lapply(file.path(testthat::test_path("..", "..", "R"),
+                                 c("analysis_crosstabs.R", "analysis_frequencies.R", "analysis_items.R", "analysis_descriptives.R")),
+                       function(f) if (file.exists(f)) readLines(f, warn = FALSE)))
+  skip_if(!length(src), "Sin las fuentes del paquete")
+  expect_false(any(grepl("gray.colors|#5f6670|#e6e8eb|fill = \"grey80\"", src)))
+})

@@ -344,10 +344,8 @@ run_chisq_ind <- function(data, options, ctx) {
       out
     }))
     df$r <- factor(df$r, levels = lx); df$c <- factor(df$c, levels = ly)
-    greys <- grDevices::gray.colors(length(ly), start = .25, end = .92)
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$r, y = .data$v, fill = .data$c)) +
       ggplot2::geom_col(position = ggplot2::position_dodge(width = .8), width = .75, colour = "black", linewidth = .3) +
-      ggplot2::scale_fill_manual(values = greys) +
       ggplot2::scale_y_continuous(labels = axis_labels(lang)) +
       ggplot2::labs(x = rv, y = if (options$plot_scale == "row") T("% de fila", "Row %") else T("Recuento", "Count"), fill = cv) + theme_apa()
     if (has_layer) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$layer))

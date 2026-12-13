@@ -60,7 +60,7 @@ app_ui <- function(lang = "es") {
       htmltools::tags$header(
         class = "cm-appbar",
         htmltools::tags$div(class = "cm-brand",
-                            htmltools::tags$img(src = "comet-www/comet-logo-white.png", alt = "COMET")),
+                            htmltools::tags$img(src = "comet-www/comet-logo-white.svg", alt = "COMET")),
         shiny::uiOutput("header_file", class = "cm-filemenu"),
         shiny::uiOutput("header_tabs", class = "cm-tabs"),
         shiny::uiOutput("header_actions", class = "cm-actions")

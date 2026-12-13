@@ -303,7 +303,6 @@ run_chisq_gof <- function(data, options, ctx) {
                                    levels = c(T("Observada", "Observed"), T("Esperada", "Expected"))))
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$level, y = .data$n, fill = .data$type)) +
       ggplot2::geom_col(position = ggplot2::position_dodge(width = .75), width = .7, colour = "black", linewidth = .3) +
-      ggplot2::scale_fill_manual(values = c("#5f6670", "white")) +
       ggplot2::labs(x = v, y = T("Frecuencia", "Frequency"), fill = NULL) + theme_apa()
     items[[length(items) + 1]] <- result_plot(p, title = T("Frecuencias observadas y esperadas", "Observed and expected frequencies"),
                                               width = min(8, 2.5 + 0.7 * k))

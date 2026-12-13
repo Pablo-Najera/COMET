@@ -13,7 +13,7 @@
 </style>
 </head>
 <body>
-<img src="splash.gif" alt="COMET">
+<img src="splash.gif" alt="COMET" id="logo">
 <p id="msg">Abriendo COMET…</p>
 <p class="err" id="err">COMET está tardando más de lo normal en abrirse. Si no se abre, cierra esta ventana y vuelve a abrirlo. El registro está en %LOCALAPPDATA%\COMET\comet.log.</p>
 <script>
@@ -23,13 +23,23 @@
 (function () {
   var m = /[?&]port=(\d+)/.exec(location.search);
   if (!m) return;
+  // Se pasa a COMET cuando R responde, pero nunca antes de que termine la
+  // animación del logo (2,65 s; la GIF se reproduce una vez y se queda
+  // completa).
+  var ANIM = 2650, shown = Date.now();
+  var logo = document.getElementById('logo');
+  if (logo.complete) shown = Date.now(); else logo.onload = function () { shown = Date.now(); };
+  function go(url) {
+    var wait = Math.max(0, shown + ANIM - Date.now());
+    setTimeout(function () { location.replace(url); }, wait);
+  }
   // R usa el puerto indicado o, si está ocupado, uno de los cuatro siguientes.
   var ports = [0, 1, 2, 3, 4].map(function (k) { return parseInt(m[1], 10) + k; });
   var t0 = Date.now(), done = false;
   function probe() {
     ports.forEach(function (p) {
       var img = new Image(), base = 'http://127.0.0.1:' + p + '/';
-      img.onload = function () { if (!done) { done = true; location.replace(base); } };
+      img.onload = function () { if (!done) { done = true; go(base); } };
       img.src = base + 'comet-www/favicon-32.png?t=' + Date.now();
     });
     if (Date.now() - t0 > 90000) document.getElementById('err').style.display = 'block';

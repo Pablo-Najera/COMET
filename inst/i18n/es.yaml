@@ -12,7 +12,8 @@ toolbar:
   file: "Archivo"
   new_project: "Nuevo proyecto"
   open_project: "Abrir proyecto…"
-  save_project: "Guardar proyecto"
+  save_project: "Guardar (Ctrl + S)"
+  save_project_as: "Guardar como…"
   import_data: "Importar datos…"
   export_results: "Exportar resultados…"
   open: "Abrir"
@@ -230,6 +231,8 @@ common:
   close: "Cerrar"
 project:
   loaded: "Proyecto abierto: {name}."
+  saved: "Proyecto guardado: {name}."
+  save_failed: "No se ha podido guardar el proyecto:"
   open_title: "Abrir proyecto"
   open_confirm: "¿Abrir el proyecto {name}? Se cerrarán los datos y los análisis que hay ahora abiertos; si quieres conservarlos, guarda antes el proyecto actual."
   open_button: "Abrir"

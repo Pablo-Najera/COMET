@@ -12,7 +12,8 @@ toolbar:
   file: "File"
   new_project: "New project"
   open_project: "Open project…"
-  save_project: "Save project"
+  save_project: "Save (Ctrl + S)"
+  save_project_as: "Save as…"
   import_data: "Import data…"
   export_results: "Export results…"
   open: "Open"
@@ -230,6 +231,8 @@ common:
   close: "Close"
 project:
   loaded: "Project opened: {name}."
+  saved: "Project saved: {name}."
+  save_failed: "The project could not be saved:"
   open_title: "Open project"
   open_confirm: "Open the project {name}? The data and analyses currently open will be closed; to keep them, save the current project first."
   open_button: "Open"

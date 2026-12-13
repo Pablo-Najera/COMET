@@ -405,6 +405,20 @@ desplazamiento, el foco y lo que está abierto quedan donde los dejó el usuario
   y componentes de terceros. Lo mismo sale en el manual con la directiva
   `<!-- comet:acerca -->` y en la segunda página del PDF del manual.
 
+## Guardar y Guardar como
+
+- Con Edge o Chrome se usa el acceso a archivos del navegador (File System
+  Access API, en comet.js «Proyectos»):
+  - *Guardar como…* abre la ventana de Windows y escribe en el archivo elegido;
+  - *Guardar* (Ctrl + S) sobrescribe el archivo del proyecto sin preguntar.
+- *Abrir proyecto…* usa la ventana de abrir para que *Guardar* pueda escribir
+  después en ese mismo archivo.
+- Un proyecto abierto con doble clic (programa de escritorio) lo guarda R
+  directamente en su archivo (`input$save_in_place`).
+- Sin esa función del navegador, el proyecto se descarga.
+- El nombre del proyecto va en el título de la ventana.
+- La ventana de exportar también pregunta dónde guardar el documento.
+
 ## Exportar resultados
 
 `R/export.R`. Ventana en Archivo → Exportar resultados: formato y análisis.
@@ -443,9 +457,13 @@ COMET no usa (documentación, ayuda, pruebas, cabeceras y Tcl/Tk).
   - Si COMET ya está abierto, el proyecto llega por `abrir.txt`, que la sesión
     lee cada segundo (`desktop_inbox_read()`). Si hay trabajo abierto, COMET
     pregunta antes de abrirlo.
-- Iconos (`comet.ico`, `favicon*.png`): dibujados en vectorial a cada tamaño
-  (16 a 256 px), con fondo blanco para que se vean en la barra de tareas
-  oscura.
+- Logo e iconos vectoriales: `dev-docs/logo/trazar.py` traza el logo (último
+  fotograma de la animación del logo) a SVG con potrace
+  (`inst/app/www/comet-logo.svg` y la versión blanca). La «o» exacta, sobre un
+  cuadrado blanco redondeado, da `comet.ico`, `favicon*.png` y el icono de los
+  proyectos (`comet-proyecto.ico`).
+- La pantalla de carga espera a que termine la animación (2,65 s; la GIF se
+  reproduce una vez) antes de pasar a COMET.
 - Si se cierra la pantalla de carga antes de que R responda, R se cierra solo
   (`run_desktop(timeout = 120)`).
 

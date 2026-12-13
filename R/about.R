@@ -102,7 +102,7 @@ about_modal <- function(L, lang = "es") {
     htmltools::tags$div(
       class = "cm-about",
       htmltools::tags$div(class = "cm-about-head",
-        htmltools::tags$img(src = "comet-www/comet-logo.png", alt = "COMET", class = "cm-about-logo"),
+        htmltools::tags$img(src = "comet-www/comet-logo.svg", alt = "COMET", class = "cm-about-logo"),
         htmltools::tags$div(
           htmltools::tags$div(class = "cm-about-version",
                               L("about.version", version = info$version, date = comet_date_text(info$date, lang))),
