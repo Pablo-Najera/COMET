@@ -153,7 +153,7 @@ analysis_sem <- function() {
                    list(std = L("Estandarizados", "Standardized"), unstd = L("Sin estandarizar", "Unstandardized"),
                         none = L("Ninguno", "None")))),
       opt_section("advanced",
-        opt_checkbox("boot", L("IC *bootstrap* de los efectos indirectos", "Bootstrap CIs of the indirect effects"), TRUE,
+        opt_checkbox("boot", L("IC *bootstrap* de los efectos indirectos", "Bootstrap CIs of the indirect effects"), FALSE,
                      help = L("Si hay efectos indirectos, los IC de todos los efectos se calculan por *bootstrap*.",
                               "If there are indirect effects, the CIs of all effects are computed by bootstrap.")),
         opt_number("n_boot", L("R\u00e9plicas *bootstrap*", "Bootstrap replicates"), 1000, min = 100, max = 20000, step = 100,

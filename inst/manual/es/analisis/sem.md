@@ -35,7 +35,7 @@ El modelo **no se estima con cada cambio**, a diferencia de los demás análisis
 - **Escala de las latentes:** primera carga fijada en 1 (por defecto) o varianza fijada en 1.
 - **Covarianzas entre las exógenas:** libres por defecto, como en lavaan; se pueden fijar en 0.
 - Las varianzas residuales de las mediadoras y endógenas no se correlacionan si no se pide una covarianza.
-- **Efectos indirectos:** COMET enumera todos los caminos de una variable a otra que pasan por mediadoras (también en serie) y da cada efecto indirecto (el producto de los efectos del camino), el indirecto total y el total. Sus IC son *bootstrap* por defecto (1000 réplicas, percentil o BCa, con semilla); con *bootstrap*, todos los IC de la salida son *bootstrap*. Sin *bootstrap*, *ET* por el método delta.
+- **Efectos indirectos:** COMET enumera todos los caminos de una variable a otra que pasan por mediadoras (también en serie) y da cada efecto indirecto (el producto de los efectos del camino), el indirecto total y el total. Por defecto, sus *ET* se calculan por el método delta, que es rápido pero supone que el efecto indirecto se distribuye normalmente (y no suele hacerlo). Para un informe, conviene activar los IC *bootstrap* (1000 réplicas por defecto, percentil o BCa, con semilla), que tardan más; con *bootstrap*, todos los IC de la salida son *bootstrap*.
 
 ### Igualdades
 
@@ -73,4 +73,4 @@ El apoyo social y la edad predicen la resolución de problemas, que a su vez pre
 
 <!-- comet:resultado {"analysis": "sem", "options": {"items": ["apo1", "apo2", "apo3", "apo4", "pro1", "pro2", "pro3", "pro4", "bie_emo1", "bie_emo2", "bie_emo3", "bie_emo4"], "observed": ["edad"], "factors": [{"name": "Apoyo social", "items": ["apo1", "apo2", "apo3", "apo4"]}, {"name": "Resolución", "items": ["pro1", "pro2", "pro3", "pro4"]}, {"name": "Bienestar emocional", "items": ["bie_emo1", "bie_emo2", "bie_emo3", "bie_emo4"]}], "exogenous": ["Apoyo social", "edad"], "mediators": ["Resolución"], "endogenous": ["Bienestar emocional"], "paths": [{"from": "Apoyo social", "to": "Resolución"}, {"from": "edad", "to": "Resolución"}, {"from": "Resolución", "to": "Bienestar emocional"}, {"from": "Apoyo social", "to": "Bienestar emocional"}], "boot": false, "estimate": "auto"}} -->
 
-El efecto indirecto del apoyo social sobre el bienestar a través de la resolución de problemas es el producto de sus dos efectos directos; en el ejemplo, con *ET* por el método delta (sin *bootstrap*, para que el manual se abra deprisa).
+El efecto indirecto del apoyo social sobre el bienestar a través de la resolución de problemas es el producto de sus dos efectos directos; en el ejemplo, con *ET* por el método delta (la opción por defecto).
