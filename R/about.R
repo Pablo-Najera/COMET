@@ -43,10 +43,16 @@ comet_authors <- function() {
 }
 
 # Cita de COMET en formato APA (7.ª ed.), con *cursiva* para el título.
+# De momento sin autores (Pablo, 14-12): APA sin autor, con el título delante.
+# Para mostrarlos de nuevo, `comet_show_authors <- TRUE` (activa también la
+# línea de autores de «Acerca de COMET» y del manual).
+comet_show_authors <- FALSE
 comet_citation <- function(info = comet_info()) {
   year <- if (is.na(info$date)) format(Sys.Date(), "%Y") else format(info$date, "%Y")
-  paste0(comet_authors()$apa, " (", year, "). *COMET: Menu-driven statistical and psychometric analysis built on R* ",
-         "(Version ", info$version, ") [Computer software]. ", comet_repo_url())
+  title <- "*COMET: Menu-driven statistical and psychometric analysis built on R* "
+  if (comet_show_authors)
+    paste0(comet_authors()$apa, " (", year, "). ", title, "(Version ", info$version, ") [Computer software]. ", comet_repo_url())
+  else paste0(title, "(Version ", info$version, ") [Computer software]. (", year, "). ", comet_repo_url())
 }
 
 # Enlace para informar de un problema: un issue nuevo en GitHub con la versión
@@ -108,7 +114,7 @@ about_modal <- function(L, lang = "es") {
                               L("about.version", version = info$version, date = comet_date_text(info$date, lang))),
           htmltools::tags$div(class = "cm-about-tagline", L("about.tagline")))),
       htmltools::tags$p(L("about.group")),
-      htmltools::tags$p(htmltools::tags$strong(L("about.authors")), " ", paste0(paste(comet_authors()$full, collapse = ", "), ".")),
+      if (comet_show_authors) htmltools::tags$p(htmltools::tags$strong(L("about.authors")), " ", paste0(paste(comet_authors()$full, collapse = ", "), ".")),
       htmltools::tags$p(class = "cm-about-ai", cm_icon("info"), " ", L("about.ai")),
       htmltools::tags$div(class = "cm-about-actions",
         link(about_issue_url(lang, info), class = "btn btn-primary btn-sm", cm_icon("bug"), " ", L("about.report")),
