@@ -188,6 +188,18 @@ assistant_signatures <- function() {
         if (!ctx$is_num(r$outcome1)) return(no_sig(A2("La variable que quieres explicar debe ser cuantitativa.", "The variable to explain must be quantitative.")))
         if (!length(r$predictors)) return(no_sig(A2("Elige al menos un predictor.", "Choose at least one predictor.")))
         ok_sig(list(dv = r$outcome1, block1 = r$predictors), A2("Resultado cuantitativo con uno o varios predictores.", "Quantitative outcome with one or more predictors.")) }),
+    sem = list(goals = "predict",
+      desc = A2("Modelo de rutas o de ecuaciones estructurales: efectos directos e indirectos (mediaci\u00f3n) entre variables observadas o latentes.",
+                "Path or structural equation model: direct and indirect effects (mediation) among observed or latent variables."),
+      check = function(ctx) { r <- R(ctx)
+        vars <- c(r$predictors, r$outcome1)
+        if (!length(r$outcome1) || !length(r$predictors)) return(no_sig(A2("Elige la variable que quieres explicar y al menos un predictor.",
+                                                                           "Choose the variable to explain and at least one predictor.")))
+        if (!ctx$is_ord_or_num(vars)) return(no_sig(A2("Necesita variables cuantitativas u ordinales.", "Needs quantitative or ordinal variables.")))
+        ok_sig(list(observed = vars, exogenous = r$predictors, endogenous = r$outcome1,
+                    paths = lapply(r$predictors, function(x) list(from = x, to = r$outcome1, type = "reg", eq = ""))),
+               A2("Empieza como una regresi\u00f3n; despu\u00e9s se a\u00f1aden mediadoras, variables latentes y efectos indirectos.",
+                  "It starts as a regression; mediators, latent variables and indirect effects are added afterwards.")) }),
     logreg = list(goals = "predict",
       desc = A2("\u00bfC\u00f3mo predicen varias variables un resultado categ\u00f3rico?", "How do several variables predict a categorical outcome?"),
       check = function(ctx) { r <- R(ctx)

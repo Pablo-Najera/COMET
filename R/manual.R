@@ -230,7 +230,13 @@ manual_result_html <- function(spec, lang = "es") {
   s <- simplify(jsonlite::fromJSON(spec, simplifyVector = FALSE))
   ds <- example_dataset()
   st <- utils::modifyList(default_settings(), list(lang = lang, results_lang = lang))
-  res <- run_analysis(s$analysis, ds, s$options %||% list(), lang = lang, settings = results_settings(st))
+  opts <- s$options %||% list()
+  # Análisis con «Estimar» (SEM): "estimate": "auto" en el ejemplo lo estima.
+  if (identical(opts$estimate, "auto")) {
+    a <- get_analysis(s$analysis)
+    opts$estimate <- sem_key(apply_visibility(a, resolve_options(a, opts, ds)))
+  }
+  res <- run_analysis(s$analysis, ds, opts, lang = lang, settings = results_settings(st))
   html <- as.character(render_results(res, results_settings(st)))
   html <- paste0("<div class=\"cm-man-result cm-document\">", html, "</div>")
   assign(key, html, envir = manual_cache)

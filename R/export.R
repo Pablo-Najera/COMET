@@ -343,6 +343,9 @@ docx_body <- function(items, settings, title) {
         heading = docx_par(docx_run(list(text = localize(it$text, lang))), style = "Heading2"),
         note = docx_par(docx_runs(localize(it$text, lang)), style = "COMETNota"),
         error = docx_par(docx_runs(localize(it$text, lang), color = "912018")),
+        code = c(if (!is.null(it$title)) docx_par(docx_runs(localize(it$title, lang)), style = "COMETNota"),
+                 vapply(strsplit(localize(it$text, lang), "\n", fixed = TRUE)[[1]], function(l)
+                   docx_par(docx_run(list(text = l), size = 18), after = 0), "", USE.NAMES = FALSE)),
         report = docx_report(it, lang),
         references = docx_references(it, lang),
         plot = docx_figure(it, lang, media),

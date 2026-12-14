@@ -1,0 +1,356 @@
+# Diagrama de un modelo de ecuaciones estructurales ------------------------
+#
+# Se dibuja con ggplot2 (hereda el estilo de los gráficos y se copia y exporta
+# como cualquier figura). Las unidades son centímetros: la imagen tiene el
+# tamaño del dibujo (reducido si no cabe), así que las posiciones de las
+# variables se pueden pasar al navegador como fracciones de la imagen para
+# la capa interactiva (arrastrar de una variable a otra crea un efecto).
+#
+# Colocación: exógenas a la izquierda, endógenas a la derecha y mediadoras en
+# columnas intermedias según el camino más largo que llega a ellas (en
+# X -> M1 -> M2 -> Y, M2 queda a la derecha de M1). Dentro de cada columna, el
+# orden sigue la posición media de las variables que las predicen.
+
+# Nombre en dos líneas si es largo (se corta en el espacio más centrado).
+sem_wrap <- function(x, at = 14) {
+  vapply(x, function(v) {
+    if (nchar(v) <= at || !grepl(" ", v)) return(v)
+    sp <- gregexpr(" ", v)[[1]]
+    k <- sp[which.min(abs(sp - nchar(v) / 2))]
+    paste0(substr(v, 1, k - 1), "\n", substr(v, k + 1, nchar(v)))
+  }, "", USE.NAMES = FALSE)
+}
+sem_width <- function(label) max(nchar(strsplit(label, "\n", fixed = TRUE)[[1]]))
+
+sem_layout <- function(spec, show_items = TRUE, cw = .215, pos = list()) {
+  roles <- spec$roles
+  vars <- spec$vars
+  if (!length(vars)) return(NULL)
+  is_lat <- vars %in% names(spec$latents)
+  role_of <- stats::setNames(ifelse(vars %in% roles$exo, "exo", ifelse(vars %in% roles$med, "med", "endo")), vars)
+  reg <- Filter(function(p) p$type == "reg", spec$paths)
+  preds <- function(v) unique(unlist(lapply(Filter(function(p) p$to == v, reg), `[[`, "from")))
+  # Columna de cada variable.
+  med <- roles$med
+  level <- stats::setNames(rep(NA_integer_, length(med)), med)
+  lev <- function(m, seen = character(0)) {
+    if (!is.na(level[[m]])) return(level[[m]])
+    if (m %in% seen) return(1L)
+    pm <- intersect(preds(m), med)
+    l <- if (length(pm)) 1L + max(vapply(pm, lev, 1L, seen = c(seen, m))) else 1L
+    level[[m]] <<- l
+    l
+  }
+  for (m in med) lev(m)
+  n_med_cols <- if (length(med)) max(level) else 0L
+  col <- stats::setNames(integer(length(vars)), vars)
+  col[roles$exo] <- 0L
+  if (length(med)) col[med] <- level[med]
+  col[roles$endo] <- n_med_cols + 1L
+  # Tamaño de cada caja (cm).
+  dims <- function(v, lat) {
+    lab <- sem_wrap(v); two <- grepl("\n", lab, fixed = TRUE); n <- sem_width(lab)
+    if (lat) c(w = max(2.3, n * cw * 1.12 + 1.1), h = if (two) 1.6 else 1.2)
+    else c(w = max(1.9, n * cw + .7), h = if (two) 1.3 else .85)
+  }
+  item_dims <- function(it) c(w = max(1.25, nchar(it) * cw * .88 + .45), h = .68)
+  nodes <- data.frame(name = vars, latent = is_lat, role = unname(role_of), col = unname(col[vars]),
+                      w = vapply(seq_along(vars), function(i) dims(vars[i], is_lat[i])[["w"]], 1),
+                      h = vapply(seq_along(vars), function(i) dims(vars[i], is_lat[i])[["h"]], 1),
+                      x = 0, y = 0, stringsAsFactors = FALSE)
+  items_of <- function(v) if (show_items && v %in% names(spec$latents)) spec$latents[[v]] else character(0)
+  item_side <- function(v) switch(role_of[[v]], exo = "left", endo = "right", "top")
+  block <- function(i) {
+    v <- nodes$name[i]; it <- items_of(v)
+    if (!length(it)) return(nodes$h[i])
+    ih <- item_dims("")[["h"]]
+    if (item_side(v) == "top") nodes$h[i] + ih + 1.15 else max(nodes$h[i], length(it) * (ih + .22) - .22)
+  }
+  # Columnas: x de izquierda a derecha.
+  ncol <- max(nodes$col) + 1L
+  gap <- 2.3
+  x <- 0
+  item_w_max <- function(vs) {
+    it <- unlist(lapply(vs, items_of))
+    if (length(it)) max(vapply(it, function(z) item_dims(z)[["w"]], 1)) else 0
+  }
+  left_items <- item_w_max(nodes$name[nodes$role == "exo" & nodes$latent])
+  x <- if (left_items > 0) left_items + 1.3 else 0
+  col_x <- numeric(ncol)
+  for (k in seq_len(ncol) - 1L) {
+    in_col <- nodes$col == k
+    wmax <- if (any(in_col)) max(nodes$w[in_col]) else 2
+    # Una mediadora latente con los ítems encima necesita el ancho de su fila de ítems.
+    tops <- nodes$name[in_col & nodes$latent & nodes$role == "med"]
+    for (v in tops) {
+      it <- items_of(v)
+      if (length(it)) wmax <- max(wmax, sum(vapply(it, function(z) item_dims(z)[["w"]], 1)) + .25 * (length(it) - 1))
+    }
+    col_x[k + 1] <- x + wmax / 2
+    x <- x + wmax + gap
+  }
+  nodes$x <- col_x[nodes$col + 1]
+  # Dentro de cada columna: orden y altura.
+  for (k in seq_len(ncol) - 1L) {
+    idx <- which(nodes$col == k)
+    if (!length(idx)) next
+    if (k > 0) {
+      bary <- vapply(idx, function(i) {
+        p <- preds(nodes$name[i]); p <- p[p %in% nodes$name[nodes$col < k]]
+        if (length(p)) mean(nodes$y[match(p, nodes$name)]) else 0
+      }, 1)
+      idx <- idx[order(-bary, seq_along(idx))]
+    }
+    bh <- vapply(idx, block, 1)
+    total <- sum(bh) + .85 * (length(idx) - 1)
+    top <- total / 2
+    for (j in seq_along(idx)) {
+      i <- idx[j]
+      if (length(items_of(nodes$name[i])) && item_side(nodes$name[i]) == "top") {
+        nodes$y[i] <- top - bh[j] + nodes$h[i] / 2
+      } else nodes$y[i] <- top - bh[j] / 2
+      top <- top - bh[j] - .85
+    }
+  }
+  # Una columna de mediadoras que salta un efecto directo (de una columna
+  # anterior a una posterior) sube, para que la flecha no la atraviese
+  # (el triángulo de la mediación).
+  if (ncol > 2) for (k in 1:(ncol - 2)) {
+    skip <- any(vapply(reg, function(p) {
+      if (length(p$from) != 1) return(FALSE)
+      cf <- nodes$col[match(p$from, nodes$name)]; ct <- nodes$col[match(p$to, nodes$name)]
+      !is.na(cf) && !is.na(ct) && cf < k && ct > k
+    }, TRUE))
+    if (skip) {
+      in_col <- nodes$col == k
+      nb <- nodes$col != k
+      lift <- max(nodes$h[nb]) / 2 + max(nodes$h[in_col]) / 2 + .45
+      nodes$y[in_col] <- nodes$y[in_col] + lift
+    }
+  }
+  # Posiciones movidas a mano (desplazamiento en cm desde la autom\u00e1tica).
+  for (v in intersect(names(pos), nodes$name)) {
+    d <- as.numeric(unlist(pos[[v]]))
+    if (length(d) == 2 && all(is.finite(d))) { i <- match(v, nodes$name); nodes$x[i] <- nodes$x[i] + d[1]; nodes$y[i] <- nodes$y[i] + d[2] }
+  }
+  # Ítems.
+  items <- list()
+  for (i in which(nodes$latent)) {
+    v <- nodes$name[i]; it <- items_of(v)
+    if (!length(it)) next
+    d <- t(vapply(it, item_dims, c(w = 1, h = 1)))
+    side <- item_side(v)
+    if (side == "top") {
+      tw <- sum(d[, "w"]) + .25 * (length(it) - 1)
+      xs <- nodes$x[i] - tw / 2 + cumsum(d[, "w"] + .25) - .25 - d[, "w"] / 2
+      ys <- rep(nodes$y[i] + nodes$h[i] / 2 + 1.15 + d[1, "h"] / 2, length(it))
+    } else {
+      span <- length(it) * (d[1, "h"] + .22) - .22
+      ys <- nodes$y[i] + span / 2 - (seq_along(it) - 1) * (d[1, "h"] + .22) - d[1, "h"] / 2
+      xs <- if (side == "left") rep(nodes$x[i] - nodes$w[i] / 2 - 1.3 - max(d[, "w"]) / 2, length(it))
+            else rep(nodes$x[i] + nodes$w[i] / 2 + 1.3 + max(d[, "w"]) / 2, length(it))
+    }
+    items[[length(items) + 1]] <- data.frame(name = it, latent = v, side = side, x = xs, y = ys, w = d[, "w"], h = d[, "h"],
+                                             stringsAsFactors = FALSE)
+  }
+  items <- if (length(items)) do.call(rbind, items) else
+    data.frame(name = character(0), latent = character(0), side = character(0), x = numeric(0), y = numeric(0),
+               w = numeric(0), h = numeric(0), stringsAsFactors = FALSE)
+  rownames(items) <- NULL
+  list(nodes = nodes, items = items)
+}
+
+# Punto del borde de una caja (rectángulo o elipse) en la dirección de (tx, ty).
+sem_border <- function(x, y, w, h, ellipse, tx, ty) {
+  dx <- tx - x; dy <- ty - y
+  if (abs(dx) < 1e-9 && abs(dy) < 1e-9) return(c(x, y))
+  if (ellipse) {
+    a <- w / 2; b <- h / 2
+    t <- 1 / sqrt((dx / a)^2 + (dy / b)^2)
+  } else {
+    t <- min(if (abs(dx) > 1e-9) (w / 2) / abs(dx) else Inf, if (abs(dy) > 1e-9) (h / 2) / abs(dy) else Inf)
+  }
+  c(x + dx * t, y + dy * t)
+}
+
+# Dibujo. `coef`: lista con los valores que se escriben en las flechas
+# (por clave: "reg:<desde>><hacia>", "load:<latente>><ítem>", "cov:<a>|<b>")
+# y `r2` (por variable). `bad`: claves en rojo (no identificadas) y `bad_nodes`.
+sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad = character(0), bad_nodes = character(0),
+                        lang = "es", max_width = 19, pos = list()) {
+  style <- current_style()
+  cw <- style$size * .0196
+  lay <- sem_layout(spec, show_items, cw, pos)
+  if (is.null(lay)) return(NULL)
+  nodes <- lay$nodes; items <- lay$items
+  ink <- "black"; red <- "#c0392b"; grey <- "#5f6670"
+  segs <- list(); labs <- list(); curves <- list()
+  box <- function(name) {
+    i <- match(name, nodes$name)
+    if (!is.na(i)) return(list(x = nodes$x[i], y = nodes$y[i], w = nodes$w[i], h = nodes$h[i], e = nodes$latent[i]))
+    NULL
+  }
+  add_seg <- function(a, b, key, t_lab = .5) {
+    p1 <- sem_border(a$x, a$y, a$w, a$h, a$e, b$x, b$y)
+    p2 <- sem_border(b$x, b$y, b$w, b$h, b$e, a$x, a$y)
+    colr <- if (key %in% bad) red else ink
+    segs[[length(segs) + 1]] <<- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = colr)
+    if (!is.null(coef[[key]]))
+      labs[[length(labs) + 1]] <<- data.frame(x = p1[1] + (p2[1] - p1[1]) * t_lab, y = p1[2] + (p2[2] - p1[2]) * t_lab,
+                                             label = coef[[key]], colour = colr)
+  }
+  # Cargas.
+  for (r in seq_len(nrow(items))) {
+    a <- box(items$latent[r])
+    b <- list(x = items$x[r], y = items$y[r], w = items$w[r], h = items$h[r], e = FALSE)
+    add_seg(a, b, paste0("load:", items$latent[r], ">", items$name[r]), .62)
+  }
+  # Efectos directos.
+  for (p in Filter(function(p) p$type == "reg", spec$paths)) {
+    if (length(p$from) != 1) next
+    a <- box(p$from); b <- box(p$to)
+    if (is.null(a) || is.null(b)) next
+    # Si el efecto salta columnas, la etiqueta va cerca del origen (en el
+    # centro caería junto a la mediadora que salta).
+    skip <- abs(nodes$col[match(p$to, nodes$name)] - nodes$col[match(p$from, nodes$name)]) > 1
+    add_seg(a, b, paste0("reg:", p$from, ">", p$to), if (skip) .27 else .5)
+  }
+  # Interacciones: flecha de la moderadora al centro del efecto que modera (si
+  # ese efecto no est\u00e1 en el modelo, se dibuja discontinuo y sin punta).
+  dashed <- list()
+  for (p in Filter(function(p) p$type == "reg" && length(p$from) == 2, spec$paths)) {
+    a <- box(p$from[1]); w <- box(p$from[2]); b <- box(p$to)
+    if (is.null(a) || is.null(w) || is.null(b)) next
+    p1 <- sem_border(a$x, a$y, a$w, a$h, a$e, b$x, b$y)
+    p2 <- sem_border(b$x, b$y, b$w, b$h, b$e, a$x, a$y)
+    has_main <- any(vapply(spec$paths, function(q) q$type == "reg" && length(q$from) == 1 && q$from == p$from[1] && q$to == p$to, TRUE))
+    if (!has_main) dashed[[length(dashed) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2])
+    mid <- (p1 + p2) / 2
+    s1 <- sem_border(w$x, w$y, w$w, w$h, w$e, mid[1], mid[2])
+    key <- paste0("reg:", paste(p$from, collapse = " \u00d7 "), ">", p$to)
+    colr <- if (key %in% bad) red else ink
+    segs[[length(segs) + 1]] <- data.frame(x = s1[1], y = s1[2], xend = mid[1], yend = mid[2], colour = colr)
+    if (!is.null(coef[[key]]))
+      labs[[length(labs) + 1]] <- data.frame(x = s1[1] + (mid[1] - s1[1]) * .5, y = s1[2] + (mid[2] - s1[2]) * .5,
+                                             label = paste0("\u00d7 ", coef[[key]]), colour = colr)
+  }
+  dashed <- if (length(dashed)) do.call(rbind, dashed) else NULL
+  # Covarianzas: arcos por el lado izquierdo (exógenas) o derecho (las demás).
+  cov_pairs <- lapply(Filter(function(p) p$type == "cov", spec$paths), function(p) c(p$from, p$to))
+  exo <- spec$roles$exo
+  if (length(exo) > 1 && !isFALSE(spec$exo_cov)) {
+    cb <- utils::combn(exo, 2)
+    cov_pairs <- c(lapply(seq_len(ncol(cb)), function(j) cb[, j]), cov_pairs)
+  }
+  for (pr in cov_pairs) {
+    a <- box(pr[1]); b <- box(pr[2])
+    if (is.null(a) || is.null(b)) next
+    left <- all(pr %in% exo)
+    if (a$y < b$y) { tmp <- a; a <- b; b <- tmp }
+    sx <- if (left) -1 else 1
+    p1 <- c(a$x + sx * a$w / 2, a$y); p2 <- c(b$x + sx * b$w / 2, b$y)
+    if (abs(a$x - b$x) > 1e-6) { p1 <- sem_border(a$x, a$y, a$w, a$h, a$e, b$x, b$y); p2 <- sem_border(b$x, b$y, b$w, b$h, b$e, a$x, a$y) }
+    key <- paste0("cov:", paste(sort(pr), collapse = "|"))
+    colr <- if (key %in% bad) red else ink
+    dist <- sqrt(sum((p1 - p2)^2))
+    curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = colr,
+                                               curv = if (left) .35 else -.35, depth = dist * .35 / 2, top = FALSE)
+    if (!is.null(coef[[key]])) {
+      mx <- (p1[1] + p2[1]) / 2 + sx * dist * .35 / 2 * .9; my <- (p1[2] + p2[2]) / 2
+      labs[[length(labs) + 1]] <- data.frame(x = mx, y = my, label = coef[[key]], colour = colr)
+    }
+  }
+  # Correlaciones entre errores de los ítems.
+  for (e in spec$errors) {
+    pr <- strsplit(e, " \u2013 ", fixed = TRUE)[[1]]
+    ia <- match(pr[1], items$name); ib <- match(pr[2], items$name)
+    if (length(pr) != 2 || is.na(ia) || is.na(ib)) next
+    side <- items$side[ia]
+    if (side == "top") {
+      p1 <- c(items$x[ia], items$y[ia] + items$h[ia] / 2); p2 <- c(items$x[ib], items$y[ib] + items$h[ib] / 2)
+    } else {
+      sx <- if (side == "left") -1 else 1
+      p1 <- c(items$x[ia] + sx * items$w[ia] / 2, items$y[ia]); p2 <- c(items$x[ib] + sx * items$w[ib] / 2, items$y[ib])
+    }
+    if (p1[2] < p2[2] || (side == "top" && p1[1] > p2[1])) { tmp <- p1; p1 <- p2; p2 <- tmp }
+    curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = ink,
+                                               curv = if (side == "left") .4 else -.4, depth = sqrt(sum((p1 - p2)^2)) * .2,
+                                               top = side == "top")
+  }
+  segs <- if (length(segs)) do.call(rbind, segs) else NULL
+  labs <- if (length(labs)) do.call(rbind, labs) else NULL
+  curves <- if (length(curves)) do.call(rbind, curves) else NULL
+  # R² bajo las mediadoras y endógenas.
+  r2_lab <- NULL
+  for (v in names(r2)) {
+    i <- match(v, nodes$name)
+    if (is.na(i)) next
+    r2_lab <- rbind(r2_lab, data.frame(x = nodes$x[i], y = nodes$y[i] - nodes$h[i] / 2 - .32, label = r2[[v]]))
+  }
+  # Límites del dibujo.
+  ext <- rbind(data.frame(x0 = nodes$x - nodes$w / 2, x1 = nodes$x + nodes$w / 2, y0 = nodes$y - nodes$h / 2, y1 = nodes$y + nodes$h / 2),
+               if (nrow(items)) data.frame(x0 = items$x - items$w / 2, x1 = items$x + items$w / 2, y0 = items$y - items$h / 2,
+                                           y1 = items$y + items$h / 2))
+  xmin <- min(ext$x0); xmax <- max(ext$x1); ymin <- min(ext$y0); ymax <- max(ext$y1)
+  if (!is.null(curves)) {
+    sd <- !curves$top
+    if (any(curves$curv > 0 & sd)) xmin <- min(xmin, min(pmin(curves$x, curves$xend)[curves$curv > 0 & sd] - curves$depth[curves$curv > 0 & sd]))
+    if (any(curves$curv < 0 & sd)) xmax <- max(xmax, max(pmax(curves$x, curves$xend)[curves$curv < 0 & sd] + curves$depth[curves$curv < 0 & sd]))
+    ymax <- max(ymax, max(c(curves$y, curves$yend) + ifelse(curves$top, curves$depth, 0)) + .3)
+    tp <- curves$top
+    if (any(tp)) { xmin <- min(xmin, min(pmin(curves$x, curves$xend)[tp])); xmax <- max(xmax, max(pmax(curves$x, curves$xend)[tp])) }
+  }
+  if (!is.null(r2_lab)) ymin <- min(ymin, min(r2_lab$y) - .25)
+  xmin <- xmin - .35; xmax <- xmax + .35; ymin <- ymin - .3; ymax <- ymax + .3
+  width <- xmax - xmin; height <- ymax - ymin
+  k <- min(1, max_width / width)
+  ts <- function(mm) text_size(mm, style) * k
+  lw <- .45 * max(k, .6)
+  arrow <- grid::arrow(length = grid::unit(2.1 * max(k, .6), "mm"), type = "closed", angle = 22)
+  # Formas.
+  ell <- do.call(rbind, lapply(which(nodes$latent), function(i) {
+    t <- seq(0, 2 * pi, length.out = 73)
+    data.frame(id = nodes$name[i], x = nodes$x[i] + nodes$w[i] / 2 * cos(t), y = nodes$y[i] + nodes$h[i] / 2 * sin(t),
+               colour = if (nodes$name[i] %in% bad_nodes) red else ink)
+  }))
+  rects <- rbind(
+    if (any(!nodes$latent)) data.frame(x0 = nodes$x - nodes$w / 2, x1 = nodes$x + nodes$w / 2, y0 = nodes$y - nodes$h / 2,
+                                       y1 = nodes$y + nodes$h / 2, colour = ifelse(nodes$name %in% bad_nodes, red, ink))[!nodes$latent, ],
+    if (nrow(items)) data.frame(x0 = items$x - items$w / 2, x1 = items$x + items$w / 2, y0 = items$y - items$h / 2,
+                                y1 = items$y + items$h / 2, colour = ink))
+  g <- ggplot2::ggplot()
+  if (!is.null(rects) && nrow(rects))
+    g <- g + ggplot2::geom_rect(data = rects, ggplot2::aes(xmin = .data$x0, xmax = .data$x1, ymin = .data$y0, ymax = .data$y1,
+                                                           colour = I(.data$colour)), fill = "white", linewidth = lw)
+  if (!is.null(ell))
+    g <- g + ggplot2::geom_polygon(data = ell, ggplot2::aes(.data$x, .data$y, group = .data$id, colour = I(.data$colour)),
+                                   fill = "white", linewidth = lw)
+  if (!is.null(dashed))
+    g <- g + ggplot2::geom_segment(data = dashed, ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend),
+                                   colour = grey, linewidth = lw * .8, linetype = "22")
+  if (!is.null(segs))
+    g <- g + ggplot2::geom_segment(data = segs, ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend,
+                                                             colour = I(.data$colour)), linewidth = lw, arrow = arrow)
+  if (!is.null(curves)) for (r in seq_len(nrow(curves)))
+    g <- g + ggplot2::geom_curve(data = curves[r, ], ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend,
+                                                                  colour = I(.data$colour)),
+                                 curvature = curves$curv[r], linewidth = lw * .9,
+                                 arrow = grid::arrow(length = grid::unit(1.8 * max(k, .6), "mm"), type = "closed", angle = 22, ends = "both"))
+  nodes$label <- sem_wrap(nodes$name)
+  g <- g + ggplot2::geom_text(data = nodes, ggplot2::aes(.data$x, .data$y, label = .data$label, lineheight = .9,
+                                                         colour = I(ifelse(.data$name %in% bad_nodes, red, ink))), size = ts(3.7))
+  if (nrow(items)) g <- g + ggplot2::geom_text(data = items, ggplot2::aes(.data$x, .data$y, label = .data$name), size = ts(3.2), colour = ink)
+  if (!is.null(labs))
+    g <- g + ggplot2::geom_label(data = labs, ggplot2::aes(.data$x, .data$y, label = .data$label, colour = I(.data$colour)),
+                                 size = ts(3.1), fill = "white", label.size = 0, label.padding = grid::unit(.6, "mm"))
+  if (!is.null(r2_lab))
+    g <- g + ggplot2::geom_text(data = r2_lab, ggplot2::aes(.data$x, .data$y, label = .data$label), size = ts(2.9), colour = grey)
+  g <- g + ggplot2::coord_cartesian(xlim = c(xmin, xmax), ylim = c(ymin, ymax), expand = FALSE, clip = "off") +
+    ggplot2::theme_void() + ggplot2::theme(plot.margin = ggplot2::margin(0, 0, 0, 0))
+  # Posiciones de las variables (fracciones de la imagen) para el navegador.
+  hot <- lapply(seq_len(nrow(nodes)), function(i) list(
+    name = nodes$name[i], role = nodes$role[i],
+    x = (nodes$x[i] - nodes$w[i] / 2 - xmin) / width, y = (ymax - nodes$y[i] - nodes$h[i] / 2) / height,
+    w = nodes$w[i] / width, h = nodes$h[i] / height))
+  list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot, wcm = width, hcm = height)
+}

@@ -214,7 +214,13 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   on.exit(restore_text(), add = TRUE)
   view <- display_view(ds)
   vopts <- display_options(a, opts, view$map)
-  ctx <- list(dataset = view$ds, lang = lang, settings = settings)
+  # raw_options: las opciones sin traducir a los nombres para los resultados
+  # (p. ej., para comparar la clave de lo estimado en SEM).
+  ctx <- list(dataset = view$ds, lang = lang, settings = settings, raw_options = opts)
+  # Tamaños de los gráficos elegidos arrastrando la esquina (ver result_plot()).
+  pc <- new.env(parent = emptyenv()); pc$n <- 0L; pc$sizes <- options[[".plot_sizes"]] %||% list()
+  old_pc <- base::options(comet.plot_ctx = pc)
+  on.exit(base::options(old_pc), add = TRUE)
   out <- tryCatch(
     a$run(analysis_data(view$ds), vopts, ctx),
     # Con options(comet.debug = TRUE), el mensaje incluye la llamada que falló.
@@ -295,6 +301,9 @@ display_options <- function(a, opts, map) {
         }, "", USE.NAMES = FALSE)
         paste(pairs, collapse = " \u2013 ")
       }, "", USE.NAMES = FALSE)
+    } else if (o$type == "paths" && length(opts[[o$id]])) {
+      tr_name <- function(x) ifelse(x %in% names(map), map[x], x)
+      opts[[o$id]] <- lapply(opts[[o$id]], function(p) { p$from <- unname(tr_name(p$from)); p$to <- unname(tr_name(p$to)); p })
     } else if (o$type == "subscales" && length(opts[[o$id]])) {
       opts[[o$id]] <- lapply(opts[[o$id]], function(s) {
         hit <- s$items %in% names(map)

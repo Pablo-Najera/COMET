@@ -230,6 +230,50 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
         )
       )
     },
+    # Efectos de SEM: los maneja comet.js (orígenes, destinos, lista).
+    paths = {
+      roles <- sem_roles(values)
+      txt <- function(es, en) if (lang == "es") es else en
+      htmltools::tags$div(
+        class = "cm-opt cm-opt-full cm-opt-paths",
+        htmltools::tags$label(class = "control-label", label),
+        htmltools::tags$div(
+          class = "cm-paths", `data-input` = id,
+          `data-value` = paths_json(value),
+          `data-roles` = as.character(jsonlite::toJSON(lapply(roles, function(x) I(as.character(x))), auto_unbox = TRUE)),
+          `data-multigroup` = if (length(values$group)) "true" else "false",
+          `data-texts` = as.character(jsonlite::toJSON(list(
+            reg = txt("Efecto \u2192", "Effect \u2192"), cov = txt("Covarianza \u2194", "Covariance \u2194"),
+            int = txt("Interacci\u00f3n \u00d7", "Interaction \u00d7"), mod = txt("Moderadora\u2026", "Moderator\u2026"),
+            from = txt("Desde\u2026", "From\u2026"), to = txt("Hacia\u2026", "To\u2026"), with = txt("Con\u2026", "With\u2026"),
+            add = txt("A\u00f1adir", "Add"), search = txt("Buscar en los efectos\u2026", "Search the effects\u2026"),
+            empty = txt("Todav\u00eda no hay efectos.", "No effects yet."),
+            equal = txt("Igualar", "Equal"), unequal = txt("Liberar", "Free"), remove = txt("Quitar", "Remove"),
+            geq = txt("Igual en los grupos", "Equal across groups"), geqbadge = txt("igual en los grupos", "equal across groups"),
+            none = txt("Ninguno con ese texto.", "None with that text."),
+            needroles = txt("Da un papel a las variables (arriba) para poder a\u00f1adir efectos.",
+                            "Give the variables a role (above) to add effects.")), auto_unbox = TRUE)))
+      )
+    },
+    # Importar el modelo de medida (SEM): el servidor abre la ventana.
+    import = htmltools::tags$div(
+      class = "cm-opt cm-opt-full cm-opt-import",
+      htmltools::tags$button(type = "button", class = "btn btn-outline-secondary btn-sm cm-sem-import",
+                             `data-instance` = sub(paste0("_", o$id, "$"), "", sub("^opt_", "", id)),
+                             htmltools::tags$i(class = "bi bi-box-arrow-in-down"), " ", label)),
+    # Botón de una acción del servidor (comet.js envía option_action).
+    action = htmltools::tags$div(
+      class = "cm-opt cm-opt-full cm-opt-action",
+      htmltools::tags$button(type = "button", class = "btn btn-outline-secondary btn-sm cm-option-action",
+                             `data-instance` = sub(paste0("_", o$id, "$"), "", sub("^opt_", "", id)), `data-action` = o$action,
+                             label)),
+    # Botón de estimar (SEM); comet.js envía sem_estimate con el análisis.
+    estimate = htmltools::tags$div(
+      class = "cm-opt cm-opt-full cm-opt-estimate",
+      htmltools::tags$button(type = "button", class = "btn btn-primary cm-estimate",
+                             `data-instance` = sub(paste0("_", o$id, "$"), "", sub("^opt_", "", id)),
+                             htmltools::tags$i(class = "bi bi-play-fill"), " ", label),
+      htmltools::tags$span(class = "cm-estimate-hint", if (lang == "es") "Ctrl + Intro" else "Ctrl + Enter")),
     checkbox = wrap("cm-opt-half cm-opt-check", shiny::checkboxInput(id, label, value = isTRUE(value))),
     choice = wrap(
       "cm-opt-full cm-opt-choice",
@@ -320,6 +364,12 @@ variable_list_ui <- function(dataset, lang) {
 }
 
 # JSON de las subescalas y de los ítems disponibles para el navegador.
+paths_json <- function(x) {
+  if (!length(x)) return("[]")
+  as.character(jsonlite::toJSON(lapply(x, function(p) list(from = I(as.character(p$from)), to = p$to, type = p$type, eq = p$eq, geq = isTRUE(p$geq))),
+                                auto_unbox = TRUE))
+}
+
 subscale_json <- function(x) {
   if (!length(x)) return("[]")
   as.character(jsonlite::toJSON(if (is.list(x)) x else as.list(x), auto_unbox = TRUE))

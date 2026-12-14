@@ -43,11 +43,7 @@ catalog <- function() {
     analysis_agreement(),
 
     # Modelos de ecuaciones estructurales (sustituye a Path analysis)
-    planned("sem", ttl("Modelos de ecuaciones estructurales (SEM)", "Structural equation modeling (SEM)"), "sem", order = 1,
-            kw(c("sem", "ecuaciones estructurales", "path analysis", "analisis de rutas", "mediacion", "moderacion",
-                 "efecto indirecto", "variables latentes", "modelo de medida", "modelo estructural", "lavaan", "bootstrap"),
-               c("sem", "structural equation", "path analysis", "mediation", "moderation", "indirect effect",
-                 "latent variables", "measurement model", "structural model", "lavaan", "bootstrap"))),
+    analysis_sem(),
 
     # Teoría de respuesta al ítem (módulo previsto)
     planned("irt_models", ttl("Modelos de TRI", "IRT models"), "irt", order = 1,

@@ -45,6 +45,9 @@ note <- function(text) structure(list(type = "note", text = text), class = "come
 #' @export
 error_message <- function(text) structure(list(type = "error", text = text), class = "comet_item")
 
+# Código (p. ej., la sintaxis de lavaan), en un bloque con botón de copiar.
+code_block <- function(text, title = NULL) structure(list(type = "code", text = text, title = title), class = "comet_item")
+
 #' Mini-informe en formato APA
 #'
 #' Texto listo para copiar en un manuscrito (p. ej., "*t*(58) = 2,31,
@@ -118,20 +121,41 @@ result_table <- function(data, columns, title = NULL, notes = NULL, report = NUL
                  notes = notes, report = report), class = "comet_item")
 }
 
+# Texto sin las marcas de formato (*, ^, ~).
+plain_text <- function(x) gsub("[*^~]", "", x)
+
 #' Gráfico de resultados
 #'
 #' @param plot Gráfico de ggplot2 (se recomienda [theme_apa()]).
 #' @param title Título de la figura.
 #' @param note Nota de la figura.
 #' @param width,height Tamaño en pulgadas.
+#' @param keep_aspect Si al cambiar el tamaño se conserva la proporción (diagramas).
 #' @export
-result_plot <- function(plot, title = NULL, note = NULL, width = 6, height = 4) {
+
+result_plot <- function(plot, title = NULL, note = NULL, width = 6, height = 4, keep_aspect = FALSE) {
+  # Tamaño elegido arrastrando la esquina (run_analysis() deja los tamaños
+  # guardados en el análisis): por número de gráfico, si el título coincide.
+  pc <- getOption("comet.plot_ctx")
+  idx <- NULL
+  if (is.environment(pc)) {
+    pc$n <- pc$n + 1L
+    idx <- pc$n
+    sz <- pc$sizes[[as.character(idx)]]
+    ttl <- plain_text(localize(if (is.null(title)) "" else title))
+    if (!is.null(sz) && identical(as.character(sz$title %||% ""), ttl)) {
+      w0 <- width
+      width <- min(30, max(2, as.numeric(sz$w)))
+      height <- if (keep_aspect) height * width / w0 else min(30, max(1.5, as.numeric(sz$h)))
+    }
+  }
   file <- tempfile(fileext = ".png")
   on.exit(unlink(file))
   open_png(file, width, height)
   tryCatch(print(plot), finally = grDevices::dev.off())
   img <- paste0("data:image/png;base64,", base64_file(file))
-  structure(list(type = "plot", src = img, title = title, note = note, width = width),
+  structure(list(type = "plot", src = img, title = title, note = note, width = width, height = height, plot_index = idx,
+                 resizable = !is.null(idx)),
             class = "comet_item")
 }
 
@@ -221,6 +245,15 @@ render_results <- function(res, settings = default_settings()) {
       heading = htmltools::tags$h3(class = "res-heading", localize(it$text, lang)),
       note = htmltools::tags$p(class = "res-note", markup(localize(it$text, lang))),
       error = htmltools::tags$div(class = "res-error", role = "alert", localize(it$text, lang)),
+      code = htmltools::tags$div(
+        class = "cm-syntax res-code",
+        htmltools::tags$div(class = "cm-syntax-head",
+                            htmltools::tags$span(htmltools::tags$i(class = "bi bi-code-slash"),
+                                                 if (!is.null(it$title)) markup(localize(it$title, lang))),
+                            htmltools::tags$button(class = "cm-copy", type = "button",
+                                                   `data-done` = tr("analysis.copied", if (is.null(settings$ui_lang)) lang else settings$ui_lang),
+                                                   tr("analysis.copy", if (is.null(settings$ui_lang)) lang else settings$ui_lang))),
+        htmltools::tags$pre(htmltools::HTML(paste0("<code>", htmltools::htmlEscape(localize(it$text, lang)), "</code>")))),
       report = render_report(it, lang),
       references = render_references(it, lang),
       plot = render_plot(it, lang, if (is.null(settings$ui_lang)) lang else settings$ui_lang),
@@ -251,10 +284,14 @@ copy_button <- function(lang) {
 }
 
 render_plot <- function(it, lang, ui_lang = lang) {
-  # Los gráficos de Visualización se pueden redimensionar arrastrando la esquina.
+  # Los gráficos se pueden redimensionar arrastrando la esquina.
   resizable <- isTRUE(it$resizable)
+  # Diagrama de SEM: posiciones de las variables para arrastrar efectos.
+  sem <- if (!is.null(it$sem)) as.character(jsonlite::toJSON(it$sem, auto_unbox = TRUE, digits = 5)) else NULL
   htmltools::tags$figure(
-    class = paste("res-figure res-copyable", if (resizable) "res-resizable"),
+    class = paste("res-figure res-copyable", if (resizable) "res-resizable", if (!is.null(sem)) "res-sem"),
+    `data-sem` = sem, `data-plot-index` = it$plot_index,
+    `data-plot-title` = if (!is.null(it$plot_index)) plain_text(localize(if (is.null(it$title)) "" else it$title, lang)),
     copy_button(ui_lang),
     if (!is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.figure", lang, n = it$number)),
     if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
@@ -326,6 +363,9 @@ print.comet_results <- function(x, ...) {
       print(shown, row.names = FALSE, right = TRUE)
       if (length(it$notes)) cat("Nota.", plain(paste(vapply(it$notes, localize, ""), collapse = " ")), "\n")
       if (!is.null(it$report)) cat(plain(localize(it$report$text)), sep = "\n")
+    } else if (it$type == "code") {
+      if (!is.null(it$title)) cat(plain(localize(it$title)), "\n")
+      cat(localize(it$text), "\n", sep = "")
     } else if (it$type == "plot") {
       cat("[Gr\u00e1fico]", plain(localize(if (is.null(it$title)) "" else it$title)), "\n")
     } else if (it$type == "report") {

@@ -327,6 +327,52 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
   invarianza longitudinal, sufijo `_o<t>` por ocasión. `lat_alias` y
   `lat_names` en `run_factor()` los traducen.
 
+## Modelos de ecuaciones estructurales (SEM)
+
+- `R/sem_model.R`: especificación a partir de las opciones (`sem_spec()`:
+  latentes, observadas, papeles y efectos), normalización de los efectos
+  según los papeles (`normalize_paths()`), ciclos, caminos indirectos (también
+  en serie), alias sintácticos y sintaxis de lavaan (`sem_syntax()`: efectos
+  con etiquetas `p<k>` o, si están igualados, `e_<letra>`; indirectos `ind`,
+  indirecto total `tind` y total `tot` con `:=`).
+- **Identificación sin datos** (`sem_identification()`): rango de la matriz de
+  derivadas numéricas de vech(Σ(θ)) respecto de los parámetros libres (tabla
+  de lavaanify con `fixed.x = FALSE` y `auto.cov.y = FALSE`; Σ = F(I − A)⁻¹S(I − A)⁻ᵀFᵀ)
+  en dos puntos aleatorios. Los parámetros no identificados son los que pesan
+  en el espacio nulo.
+- **Estimar con botón**: `opt_estimate()` guarda la clave de la especificación
+  (`sem_key()`, hash de las opciones del modelo y de la estimación, no de la
+  salida). El servidor la fija con `sem_estimate`; `run_sem()` solo estima si
+  coincide con la de las opciones sin traducir (`ctx$raw_options`). Si no, da
+  el diagrama, la identificación y una nota.
+- `opt_paths()`: control propio (comet.js, `.cm-paths`) con tipo, orígenes,
+  destinos, lista con buscador e «Igualar». El servidor le avisa con
+  `paths-update` cuando cambian los papeles o se añade un efecto desde el
+  diagrama (`sem_edit`).
+- `R/sem_diagram.R`: diagrama con ggplot2 en centímetros (columnas por papel
+  y profundidad de mediación; ítems a la izquierda de las exógenas, a la
+  derecha de las endógenas y encima de las mediadoras; columnas de mediadoras
+  elevadas si un efecto directo las salta). Las posiciones de las variables,
+  en fracciones de la imagen, van en `it$sem` del resultado; el visor pone
+  encima una capa (`.cm-sem-layer`) para arrastrar de una variable a otra.
+- Estimación con `lavaan::sem(auto.cov.y = FALSE)`, en caché; *bootstrap* de
+  todo el modelo si hay efectos indirectos. ω como en el AF (varianza
+  implicada de los indicadores y varianza total de la latente).
+- Pruebas: `tests/testthat/test-sem.R` (PoliticalDemocracy contra lavaan,
+  rutas con igualdades y *bootstrap*, identificación, ciclos, diagrama).
+
+### Segunda parte (interacciones, multigrupo, importación, sintaxis)
+
+- **Interacciones:** efecto `reg` con `from` de dos variables. `sem_products()` crea `I<k>` (observadas, columna producto centrada) o la latente `FI<k>` con indicadores `q<k>_<j>` (doble centrado; emparejados o todos con todos). Solo se correlacionan los errores de los productos que comparten un indicador **de una latente** (una observada no tiene error; hacerlo dejaría el modelo sin identificar). `sem_syntax()` define los efectos condicionados (`cs<k>lo/mid/hi`), indirectos condicionados (`ci<n>…`) y el índice de mediación moderada (`imm<n>`).
+- **Multigrupo:** opción `group`; las etiquetas llevan `_g<g>` salvo los efectos con `geq`. Invarianza con `fa_invariance_output()` sobre la sintaxis de medida; el modelo final usa `group.equal` según `inv_level`. Comparación: Wald por efecto (Holm) y LRT conjunto.
+- **Importar de AF:** `sem_import_measurement()`; el servidor asigna los campos uno a uno (no `modifyList`, que borra las listas sin nombres).
+- **Sintaxis:** `syntax` no vacía sustituye al constructor (`sem_from_syntax()`, `spec$user_syntax`). «Pasar a sintaxis» (`sem_builder_syntax()`) no se permite con interacciones latentes.
+- **Diagrama:** los desplazamientos manuales se guardan en `.sem_pos` (cm); herramientas Conectar/Mover/Recolocar en `comet.js`.
+
+## Tamaño de los gráficos de los análisis
+
+`result_plot()` numera los gráficos de cada ejecución (`options("comet.plot_ctx")`, que pone `run_analysis()`) y aplica el tamaño guardado en la opción interna `.plot_sizes` (lista por índice, con el título para no aplicarlo a otro gráfico si cambia la salida). Las opciones que empiezan por punto las conserva `resolve_options()` y no se muestran. El asa de la esquina envía `plot_resize` (índice, título, píxeles), y el servidor guarda pulgadas (px/96). `keep_aspect = TRUE` (diagrama de SEM) conserva la proporción.
+
 ## Manual
 
 - **Fuentes** (`inst/manual/es/`): `indice.yaml` (capítulos, partes y los
