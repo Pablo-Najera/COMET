@@ -29,9 +29,11 @@ analysis_sem <- function() {
                       help = L("Los \u00edtems que miden las variables latentes. Se reparten en el modelo de medida.",
                                "The items that measure the latent variables. They are assigned in the measurement model.")),
         opt_variables("observed", L("Variables observadas del modelo estructural", "Observed variables of the structural model"),
-                      measures = c("continuous", "ordinal"), required = FALSE,
-                      help = L("Variables que entran en el modelo estructural tal cual, sin variable latente (*path analysis*).",
-                               "Variables that enter the structural model as they are, without a latent variable (path analysis).")),
+                      measures = c("continuous", "ordinal", "nominal"), required = FALSE,
+                      help = L(paste("Variables que entran en el modelo estructural tal cual, sin variable latente (*path analysis*).",
+                                     "Las nominales entran como variables ficticias y solo pueden ser ex\u00f3genas (predictoras o moderadoras)."),
+                               paste("Variables that enter the structural model as they are, without a latent variable (path analysis).",
+                                     "Nominal variables enter as dummy variables and can only be exogenous (predictors or moderators)."))),
         opt_variables("group", L("Grupos (multigrupo)", "Groups (multigroup)"), measures = c("nominal", "ordinal"), multiple = FALSE,
                       required = FALSE, help = L("Con una variable de grupos, el modelo se estima en cada grupo y se comparan sus efectos.",
                                                  "With a grouping variable, the model is fitted in each group and its effects are compared."))),
@@ -84,7 +86,17 @@ analysis_sem <- function() {
                   show_if = no_syntax),
         opt_checkbox("exo_cov", L("Covarianzas libres entre las ex\u00f3genas", "Free covariances among the exogenous variables"), TRUE, show_if = no_syntax),
         opt_checkbox("center", L("Centrar en la media las variables observadas de las interacciones", "Mean-center the observed variables of the interactions"), TRUE,
+                     help = L("Las variables ficticias de las categ\u00f3ricas no se centran: el efecto de la otra variable es el de la categor\u00eda de referencia.",
+                              "The dummy variables of categorical variables are not centered: the effect of the other variable is that of the reference category."),
                      show_if = function(v) no_syntax(v) && sem_has_int(v)),
+        opt_checkbox("ord_categorical", L("Tratar las ordinales ex\u00f3genas como categ\u00f3ricas (variables ficticias)",
+                                          "Treat exogenous ordinal variables as categorical (dummy variables)"), FALSE,
+                     help = L("Si no, las variables ordinales ex\u00f3genas del modelo estructural entran como cuantitativas (con sus c\u00f3digos).",
+                              "Otherwise, the exogenous ordinal variables of the structural model enter as quantitative (with their codes)."),
+                     show_if = function(v) no_syntax(v) && length(v$observed) > 0),
+        opt_choice("reference", L("Categor\u00eda de referencia de las variables categ\u00f3ricas", "Reference category of the categorical variables"),
+                   list(first = L("Primera", "First"), last = L("\u00daltima", "Last")),
+                   show_if = function(v) no_syntax(v) && length(v$observed) > 0),
         opt_checkbox("show_items", L("Mostrar los indicadores en el diagrama", "Show the indicators in the diagram"), TRUE),
         opt_action("to_syntax", L("Pasar a sintaxis de lavaan", "Switch to lavaan syntax"), action = "sem_to_syntax",
                    help = L("Escribe el modelo del constructor en sintaxis de lavaan, para retocarlo a mano.",
@@ -200,6 +212,19 @@ run_sem <- function(data, options, ctx) {
   if (length(both))
     return(results(error_message(T(sprintf("\u00ab%s\u00bb es a la vez indicador de una variable latente y variable observada del modelo estructural.", both[1]),
                                    sprintf("\u00ab%s\u00bb is both an indicator of a latent variable and an observed variable of the structural model.", both[1])))))
+  # Variables categóricas: solo exógenas; entran como variables ficticias.
+  spec_d <- spec
+  if (is.null(syn)) {
+    cats <- sem_categorical(options, data)
+    bad_role <- intersect(names(cats), c(spec$roles$med, spec$roles$endo))
+    if (length(bad_role))
+      return(results(error_message(T(sprintf("\u00ab%s\u00bb es categ\u00f3rica: solo puede ser ex\u00f3gena (predictora o moderadora).", bad_role[1]),
+                                     sprintf("\u00ab%s\u00bb is categorical: it can only be exogenous (a predictor or a moderator).", bad_role[1])))))
+    if (length(options$group) && options$group[1] %in% intersect(names(cats), spec$vars))
+      return(results(error_message(T(sprintf("\u00ab%s\u00bb no puede ser a la vez variable del modelo y variable de grupos.", options$group[1]),
+                                     sprintf("\u00ab%s\u00bb cannot be both a variable of the model and the grouping variable.", options$group[1])))))
+    spec <- sem_expand_categorical(spec, cats[intersect(names(cats), spec$vars)])
+  }
   cyc <- sem_cycle(spec)
   if (!is.null(cyc))
     return(results(error_message(T(paste0("Los efectos forman un ciclo (", paste(cyc, collapse = " \u2192 "), "). Los modelos con ciclos (no recursivos) no est\u00e1n disponibles."),
@@ -207,12 +232,14 @@ run_sem <- function(data, options, ctx) {
   al <- if (is.null(syn)) sem_aliases(spec) else syn$al
   sx <- if (is.null(syn)) sem_syntax(spec, al, options$latent_scale, spec$exo_cov) else syn$sx
   inv <- c(al$ov, al$lv); back <- sem_back(al)
+  # Para el diagrama, cada ficticia vuelve a ser su variable categórica.
+  back_d <- sem_back(al, spec$dummy_of)
   ident <- cached("sem_ident", list(sx$syntax, options$latent_scale), sem_identification(sx$syntax, options$latent_scale))
   # Parámetros no identificados: claves del diagrama y descripciones.
   bad <- character(0); bad_nodes <- character(0); bad_txt <- character(0)
   if (!is.null(ident) && nrow(ident$bad)) {
     for (r in seq_len(nrow(ident$bad))) {
-      l <- back[ident$bad$lhs[r]]; h <- back[ident$bad$rhs[r]]; op <- ident$bad$op[r]
+      l <- back_d[ident$bad$lhs[r]]; h <- back_d[ident$bad$rhs[r]]; op <- ident$bad$op[r]
       if (is.na(l) || is.na(h)) { bad_txt <- c(bad_txt, paste(ident$bad$lhs[r], op, ident$bad$rhs[r])); next }
       l <- unname(l); h <- unname(h)
       if (op == "=~") { bad <- c(bad, paste0("load:", l, ">", h)); bad_txt <- c(bad_txt, T(paste0("carga de ", h, " en ", l), paste0("loading of ", h, " on ", l))) }
@@ -220,7 +247,7 @@ run_sem <- function(data, options, ctx) {
       else if (l == h) { bad_nodes <- c(bad_nodes, l); bad_txt <- c(bad_txt, T(paste0("varianza de ", l), paste0("variance of ", l))) }
       else { bad <- c(bad, paste0("cov:", paste(sort(c(l, h)), collapse = "|"))); bad_txt <- c(bad_txt, paste0(l, " \u2194 ", h)) }
     }
-    bad_nodes <- intersect(bad_nodes, spec$vars)
+    bad_nodes <- intersect(bad_nodes, spec_d$vars)
   }
   identified <- is.null(ident) || isTRUE(ident$identified)
   estimated <- identical(options$estimate, sem_key(ctx$raw_options %||% options)) && identified
@@ -243,11 +270,13 @@ run_sem <- function(data, options, ctx) {
       paste0(fnum(x, s$decimals, lead = options$diagram_coef != "std"), stars(pe$pvalue[r]))
     }
     for (r in seq_len(nrow(pe))) {
-      op <- pe$op[r]; l <- back[pe$lhs[r]]; h <- back[pe$rhs[r]]
+      op <- pe$op[r]; l <- back_d[pe$lhs[r]]; h <- back_d[pe$rhs[r]]
       if (is.na(l) || (op != ":=" && is.na(h))) next
-      if (op == "=~") coef[[paste0("load:", l, ">", h)]] <- val(r)
-      else if (op == "~") coef[[paste0("reg:", h, ">", l)]] <- val(r)
-      else if (op == "~~" && l != h) coef[[paste0("cov:", paste(sort(c(l, h)), collapse = "|"))]] <- val(r)
+      # Varias ficticias de una categórica en un mismo efecto: sus valores juntos.
+      put <- function(key, x) coef[[key]] <<- if (is.null(coef[[key]])) x else paste(coef[[key]], x, sep = " / ")
+      if (op == "=~") put(paste0("load:", l, ">", h), val(r))
+      else if (op == "~") put(paste0("reg:", h, ">", l), val(r))
+      else if (op == "~~" && l != h) put(paste0("cov:", paste(sort(c(l, h)), collapse = "|")), val(r))
     }
     rr <- if (G > 1) est$r2[[g]] else est$r2
     for (v in c(spec$roles$med, spec$roles$endo)) {
@@ -257,13 +286,13 @@ run_sem <- function(data, options, ctx) {
     }
     list(coef = coef, r2 = r2)
   }
-  dias <- lapply(seq_len(G), function(g) { cg <- coef_of_group(g); sem_diagram(spec, isTRUE(options$show_items), cg$coef, cg$r2, bad, bad_nodes, lang,
+  dias <- lapply(seq_len(G), function(g) { cg <- coef_of_group(g); sem_diagram(spec_d, isTRUE(options$show_items), cg$coef, cg$r2, bad, bad_nodes, lang,
                                                                      pos = ctx$raw_options[[".sem_pos"]] %||% list()) })
   dia <- dias[[1]]
   # Variables con papel que no intervienen en ningún efecto: no entran en el modelo.
-  used <- unique(unlist(lapply(spec$paths, function(p) c(p$from, p$to))))
-  if (length(spec$roles$exo) > 1 && isTRUE(options$exo_cov)) used <- unique(c(used, spec$roles$exo[spec$roles$exo %in% names(latents)]))
-  loose <- setdiff(spec$vars, used)
+  used <- unique(unlist(lapply(spec_d$paths, function(p) c(p$from, p$to))))
+  if (length(spec_d$roles$exo) > 1 && isTRUE(options$exo_cov)) used <- unique(c(used, spec_d$roles$exo[spec_d$roles$exo %in% names(latents)]))
+  loose <- setdiff(spec_d$vars, used)
   loose_note <- if (length(loose)) T(sprintf("Sin ning\u00fan efecto (no entran en el modelo): %s.", paste(loose, collapse = ", ")),
                                      sprintf("Without any effect (they do not enter the model): %s.", paste(loose, collapse = ", ")))
   dia_note <- c(
@@ -280,7 +309,7 @@ run_sem <- function(data, options, ctx) {
     ttl <- T("Diagrama del modelo", "Model diagram")
     if (G > 1) ttl <- paste0(ttl, ": ", est$groups[g])
     it <- result_plot(d$plot, title = ttl, note = paste(dia_note, collapse = " "), width = d$width, height = d$height, keep_aspect = TRUE)
-    it$sem <- list(nodes = d$nodes, roles = spec$roles, wcm = d$wcm, hcm = d$hcm, moved = length(ctx$raw_options[[".sem_pos"]]) > 0)
+    it$sem <- list(nodes = d$nodes, roles = spec_d$roles, wcm = d$wcm, hcm = d$hcm, moved = length(ctx$raw_options[[".sem_pos"]]) > 0)
     out <- c(out, list(it))
   }
   if (!is.null(loose_note)) out <- c(out, list(note(loose_note)))
@@ -309,7 +338,11 @@ run_sem <- function(data, options, ctx) {
     return(do.call(results, out))
   }
   out <- c(out, sem_output(est, spec, al, est$sx, options, ctx))
-  do.call(results, out)
+  res <- do.call(results, out)
+  # Efectos indirectos relativos de una predictora categórica (Hayes y Preacher, 2014).
+  if (length(spec$cat) && any(vapply(est$sx$defined, function(d) d$kind %in% c("indirect", "cat_cond_indirect", "cat_index_mm"), TRUE)))
+    res$refs <- "hayes2014"
+  res
 }
 
 # Estimación con lavaan (con caché: cambiar solo la salida no vuelve a estimar).
@@ -317,14 +350,35 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   lang <- ctx$lang
   T <- function(es, en) if (lang == "es") es else en
   ov <- names(al$ov)
-  miss_vars <- setdiff(ov, names(data))
+  dummies <- names(spec$dummy_of)
+  ov_data <- setdiff(ov, dummies)
+  miss_vars <- setdiff(ov_data, names(data))
   if (length(miss_vars)) return(list(error = T(paste("Falta la variable", miss_vars[1]), paste("Missing variable", miss_vars[1]))))
-  X <- as.data.frame(item_matrix(data, ov, ctx$dataset))
-  names(X) <- al$ov[ov]
-  ordinal <- ov[vapply(ov, function(v) is.factor(data[[v]]), TRUE)]
+  X <- as.data.frame(item_matrix(data, ov_data, ctx$dataset))
+  names(X) <- al$ov[ov_data]
+  # Variables categóricas: una ficticia (0/1) por categoría salvo la de referencia.
+  for (v in names(spec$cat)) {
+    cv <- spec$cat[[v]]
+    for (m in seq_along(cv$others)) {
+      x <- as.character(data[[v]])
+      X[[al$ov[[cv$dummies[m]]]]] <- ifelse(is.na(x), NA_real_, as.numeric(x == cv$others[m]))
+    }
+  }
+  # Ordinales: los indicadores y las mediadoras o endógenas observadas. Las
+  # exógenas observadas son predictoras: entran con sus códigos (lavaan no
+  # admite exógenas ordinales).
+  exo_obs <- intersect(spec$roles$exo, spec$observed)
+  ordinal <- ov_data[vapply(ov_data, function(v) is.factor(data[[v]]), TRUE)]
+  exo_ord <- intersect(ordinal, exo_obs)
+  ordinal <- setdiff(ordinal, exo_obs)
   estimator <- if (options$estimator == "auto") (if (length(ordinal)) "ULSMV" else "ML") else options$estimator
   categorical <- estimator %in% c("ULSMV", "WLSMV") && length(ordinal) > 0
   notes <- character(0)
+  if (length(exo_ord))
+    notes <- c(notes, T(sprintf("Las variables ordinales ex\u00f3genas (%s) entran como cuantitativas, con sus c\u00f3digos; tambi\u00e9n se pueden tratar como categ\u00f3ricas (modelo estructural).",
+                                paste(exo_ord, collapse = ", ")),
+                        sprintf("The exogenous ordinal variables (%s) enter as quantitative, with their codes; they can also be treated as categorical (structural model).",
+                                paste(exo_ord, collapse = ", "))))
   if (length(ordinal) && !categorical)
     notes <- c(notes, T("Con este estimador, las variables ordinales se tratan como cuantitativas.",
                         "With this estimator, ordinal variables are treated as quantitative."))
@@ -349,12 +403,21 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   X <- X[keep, , drop = FALSE]
   if (any(!keep)) notes <- c(notes, T(sprintf("Se excluyen %d casos.", sum(!keep)), sprintf("%d cases are excluded.", sum(!keep))))
   if (nrow(X) <= length(ov)) return(list(error = T("Hay menos casos que variables observadas.", "There are fewer cases than observed variables.")))
+  for (v in names(spec$cat)) for (m in seq_along(spec$cat[[v]]$others)) {
+    if (isTRUE(stats::var(X[[al$ov[[spec$cat[[v]]$dummies[m]]]]], na.rm = TRUE) == 0))
+      return(list(error = T(sprintf("En los casos analizados, la categor\u00eda \u00ab%s\u00bb de \u00ab%s\u00bb no tiene casos (o los tiene todos).", spec$cat[[v]]$others[m], v),
+                            sprintf("In the analyzed cases, the category \u00ab%s\u00bb of \u00ab%s\u00bb has no cases (or all of them).", spec$cat[[v]]$others[m], v))))
+  }
   # Interacciones: observadas centradas (si se pide) y productos.
-  mod_sd <- list()
+  mod_sd <- list(); cat_mean <- list()
   if (length(al$prod) && !isTRUE(spec$user_syntax)) {
     if (categorical) return(list(error = T("Las interacciones necesitan variables cuantitativas: usa ML o MLR.",
                                            "Interactions need quantitative variables: use ML or MLR.")))
     comps_obs <- unique(unlist(lapply(al$prod, function(pr) pr$vars[!pr$vars %in% names(spec$latents)])))
+    # Las ficticias no se centran (el efecto principal es el de la categoría de
+    # referencia); su media sirve en los productos latentes (doble centrado).
+    for (v in intersect(comps_obs, dummies)) cat_mean[[v]] <- mean(X[[al$ov[[v]]]], na.rm = TRUE)
+    comps_obs <- setdiff(comps_obs, dummies)
     if (isTRUE(options$center)) for (v in comps_obs) X[[al$ov[[v]]]] <- X[[al$ov[[v]]]] - mean(X[[al$ov[[v]]]], na.rm = TRUE)
     for (pr in al$prod) {
       if (!pr$latent) {
@@ -369,7 +432,7 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
     for (v in comps_obs) mod_sd[[v]] <- stats::sd(X[[al$ov[[v]]]], na.rm = TRUE)
   }
   if ((length(al$prod) || G > 1) && !isTRUE(spec$user_syntax))
-    sx <- sem_syntax(spec, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G)
+    sx <- sem_syntax(spec, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G, cat_mean = cat_mean)
   boot <- isTRUE(options$boot) && length(sx$defined) > 0
   args <- list(model = sx$syntax, data = X, estimator = estimator, auto.cov.y = FALSE,
                fixed.x = if (isTRUE(options$exo_cov)) "default" else FALSE)
@@ -423,7 +486,7 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   # Multigrupo: comparaci\u00f3n de los efectos estructurales y la invarianza.
   compare <- NULL; inv <- NULL
   if (G > 1) {
-    compare <- if (!isTRUE(spec$user_syntax)) sem_group_compare(fit, args, spec, al, options, mod_sd, G)
+    compare <- if (!isTRUE(spec$user_syntax)) sem_group_compare(fit, args, spec, al, options, mod_sd, G, cat_mean)
     if (isTRUE(options$invariance) && length(items)) {
       al_m <- al; al_m$prod <- list()
       spec_m <- spec; spec_m$paths <- list(); spec_m$roles <- list(exo = names(al$lv), med = character(0), endo = character(0))
@@ -439,8 +502,9 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
       }), error = function(e) list(items = list(error_message(conditionMessage(e))), report = character(0)))
     }
   }
+  cat_tests <- if (length(spec$cat)) sem_cat_tests(fit, spec, G, groups) else NULL
   list(fit = fit, pe = pe, r2 = r2, fm = fm, estimator = estimator, boot = boot, notes = notes, n = nrow(X), sx = sx, mod_sd = mod_sd,
-       G = G, groups = groups, compare = compare, inv = inv,
+       cat_mean = cat_mean, cat_tests = cat_tests, G = G, groups = groups, compare = compare, inv = inv,
        robust = estimator %in% c("MLR", "ULSMV", "WLSMV"))
 }
 
@@ -521,11 +585,27 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
     if (any(eq)) for (j in which(eq)) rows[[j]]$label <- paste0(rows[[j]]$label, " (", sub("^e_([a-z]+).*$", "\\1", pe$label[reg_rows[j]]), ")")
     geq <- G > 1 & vapply(reg_rows, function(r) nzchar(pe$label[r]) && !grepl("_g[0-9]+$", pe$label[r]), TRUE)
     if (any(geq)) for (j in which(geq)) rows[[j]]$label <- paste0(rows[[j]]$label, " [=]")
+    cat_note <- if (length(spec$cat)) T(paste0("Variables categ\u00f3ricas: cada categor\u00eda frente a la de referencia (",
+                                               paste(vapply(names(spec$cat), function(v) paste0(v, ": ", spec$cat[[v]]$ref), ""), collapse = "; "),
+                                               "); su \u03b2 tipifica tambi\u00e9n la variable ficticia."),
+                                        paste0("Categorical variables: each category against the reference one (",
+                                               paste(vapply(names(spec$cat), function(v) paste0(v, ": ", spec$cat[[v]]$ref), ""), collapse = "; "),
+                                               "); their \u03b2 also standardizes the dummy variable."))
     out <- c(out, list(result_table(as_df(rows), est_cols(T("Efecto", "Effect")), title = T("Efectos directos", "Direct effects"),
-                                    notes = c(T("\u03b2: coeficiente estandarizado.", "\u03b2: standardized coefficient."),
+                                    notes = c(T("\u03b2: coeficiente estandarizado.", "\u03b2: standardized coefficient."), cat_note,
                                               if (any(eq)) T("Los efectos con la misma letra se estiman iguales (sin estandarizar).", "Effects with the same letter are estimated as equal (unstandardized)."),
                                               if (any(geq)) T("[=]: efecto igual en todos los grupos (sin estandarizar).", "[=]: effect equal in all groups (unstandardized)."),
                                               ci_note))))
+    ct <- est$cat_tests
+    if (!is.null(ct) && nrow(ct)) {
+      out <- c(out, list(result_table(ct, c(gcol, list(res_col("label", T("Efecto", "Effect"), "text"), res_col("stat", "Wald \u03c7\u00b2", "number"),
+                                                     res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p"))),
+                                      title = T("Pruebas conjuntas de las variables categ\u00f3ricas", "Joint tests of the categorical variables"),
+                                      notes = T("Prueba de Wald de que todos los coeficientes del efecto (uno por categor\u00eda, frente a la de referencia) valen 0.",
+                                                "Wald test that all the coefficients of the effect (one per category, against the reference one) are 0."))))
+      for (i in seq_len(nrow(ct))) report <- c(report, paste0(ct$label[i], if (G > 1) paste0(" (", ct$group[i], ")"), ": Wald \u03c7\u00b2(",
+                                                              format_number(ct$df[i], 0, lang), ") = ", fnum(ct$stat[i]), ", *p* ", p_text(ct$p[i], s), "."))
+    }
     sig <- Filter(function(r) !is.na(pe$pvalue[r]) && pe$pvalue[r] < .05, reg_rows)
     if (length(sig)) report <- c(report, paste0(T("Efectos directos significativos: ", "Significant direct effects: "),
       paste(vapply(sig, function(r) paste0(nm(pe$rhs[r]), " \u2192 ", nm(pe$lhs[r]), " (\u03b2 = ", fnum(pe$std.all[r], lead = FALSE),
@@ -555,6 +635,10 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
       if (!length(r)) next
       lab <- switch(d$kind,
         simple = paste0(d$path[1], " \u2192 ", d$path[2], " (", d$mod, ": ", lev_txt(d$level), ")"),
+        cat_simple = paste0(d$path[1], " \u2192 ", d$path[2], " (", d$mod, " = ", d$level, ")"),
+        cat_cond_indirect = paste0(paste(d$path, collapse = " \u2192 "), " (", d$mod, " = ", d$level, ")"),
+        cat_index_mm = paste0(T("Diferencia del efecto indirecto (", "Difference in the indirect effect ("), d$mod, " = ", d$level,
+                              T(" frente a ", " vs. "), d$ref, "): ", paste(d$path, collapse = " \u2192 ")),
         indirect = paste(d$path, collapse = " \u2192 "),
         cond_indirect = paste0(paste(d$path, collapse = " \u2192 "), " (", d$mod, ": ", lev_txt(d$level), ")"),
         index_mm = paste0(T("\u00cdndice de mediaci\u00f3n moderada por ", "Index of moderated mediation by "), d$mod, ": ",
@@ -568,19 +652,25 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
     rows
   }
   def_cols <- est_cols
-  srows <- def_rows("simple")
+  srows <- def_rows(c("simple", "cat_simple"))
+  has_cat_simple <- any(vapply(sx$defined, function(d) d$kind == "cat_simple", TRUE))
+  has_simple <- any(vapply(sx$defined, function(d) d$kind == "simple", TRUE))
   if (isTRUE(options$direct) && length(srows)) {
     out <- c(out, list(result_table(as_df(srows), def_cols(T("Efecto", "Effect")),
                                     title = T("Efectos condicionados (pendientes simples)", "Conditional effects (simple slopes)"),
-                                    notes = c(T(paste("Efecto de la primera variable de cada interacci\u00f3n en tres valores de la moderadora (\u22121 DT, media y +1 DT;",
+                                    notes = c(if (has_simple) T(paste("Efecto de la primera variable de cada interacci\u00f3n en tres valores de la moderadora (\u22121 DT, media y +1 DT;",
                                                       "las observadas, centradas en la media si se pide)."),
                                                 paste("Effect of the first variable of each interaction at three values of the moderator (\u22121 SD, mean and +1 SD;",
-                                                      "observed variables mean-centered if requested).")), ci_note))))
+                                                      "observed variables mean-centered if requested).")),
+                                              if (has_cat_simple) T("Con una moderadora categ\u00f3rica, el efecto en cada una de sus categor\u00edas.",
+                                                                    "With a categorical moderator, the effect in each of its categories."), ci_note))))
   }
   if (isTRUE(options$indirect) && length(sx$defined)) {
-    rows <- def_rows(c("indirect", "cond_indirect", "index_mm", "total_indirect", "total", "diff_indirect", "user"))
+    rows <- def_rows(c("indirect", "cond_indirect", "index_mm", "cat_cond_indirect", "cat_index_mm", "total_indirect", "total", "diff_indirect", "user"))
     if (length(rows)) {
       mm <- any(vapply(sx$defined, function(d) d$kind %in% c("cond_indirect", "index_mm"), TRUE))
+      cmm <- any(vapply(sx$defined, function(d) d$kind %in% c("cat_cond_indirect", "cat_index_mm"), TRUE))
+      cind <- length(spec$cat) && any(vapply(sx$defined, function(d) d$kind == "indirect" && any(d$path %in% names(spec$dummy_of)), TRUE))
       out <- c(out, list(result_table(as_df(rows), def_cols(T("Efecto", "Effect")), title = T("Efectos indirectos y totales", "Indirect and total effects"),
                                       notes = c(T("Indirecto: producto de los efectos directos del camino. Total: directo m\u00e1s indirectos.",
                                                   "Indirect: product of the direct effects of the path. Total: direct plus indirect effects."),
@@ -588,16 +678,25 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
                                                                 "y el \u00edndice de mediaci\u00f3n moderada (Hayes, 2015) es el cambio del efecto indirecto por unidad de la moderadora."),
                                                           paste("With a moderated link, the indirect effect depends on the moderator: it is given at \u22121 SD, the mean and +1 SD,",
                                                                 "and the index of moderated mediation (Hayes, 2015) is the change of the indirect effect per unit of the moderator.")),
+                                                if (cmm) T(paste("Con una moderadora categ\u00f3rica, el efecto indirecto en cada categor\u00eda y su diferencia con la de referencia",
+                                                                 "(el \u00edndice de mediaci\u00f3n moderada de cada categor\u00eda)."),
+                                                           paste("With a categorical moderator, the indirect effect in each category and its difference from the reference one",
+                                                                 "(the index of moderated mediation of each category).")),
+                                                if (cind) T("Con una predictora categ\u00f3rica, efectos indirectos relativos: de cada categor\u00eda frente a la de referencia (Hayes y Preacher, 2014).",
+                                                            "With a categorical predictor, relative indirect effects: of each category against the reference one (Hayes & Preacher, 2014)."),
                                                 if (is.null(ci_note)) T("*ET* por el m\u00e9todo delta.", "*SE* by the delta method.") else ci_note))))
-      for (d in Filter(function(d) d$kind %in% c("indirect", "index_mm"), sx$defined)) {
+      for (d in Filter(function(d) d$kind %in% c("indirect", "index_mm", "cat_index_mm"), sx$defined)) {
         r <- which(pe$op == ":=" & pe$lhs == d$name)
-        what <- if (d$kind == "indirect") T("Efecto indirecto ", "Indirect effect ") else paste0(T("\u00cdndice de mediaci\u00f3n moderada por ", "Index of moderated mediation by "), d$mod, ", ")
+        what <- if (d$kind == "indirect") T("Efecto indirecto ", "Indirect effect ")
+                else if (d$kind == "cat_index_mm") paste0(T("Diferencia del efecto indirecto (", "Difference in the indirect effect ("), d$mod, " = ", d$level,
+                                                          T(" frente a ", " vs. "), d$ref, "), ")
+                else paste0(T("\u00cdndice de mediaci\u00f3n moderada por ", "Index of moderated mediation by "), d$mod, ", ")
         report <- c(report, paste0(what, paste(d$path, collapse = " \u2192 "), if (G > 1) paste0(" (", gname(d), ")"), ": *B* = ", fnum(pe$est[r]),
                                    ", ", ci_col, " ", format_ci(pe$ci.lower[r], pe$ci.upper[r], s$decimals, lang), "."))
       }
     }
   }
-  if (isTRUE(options$plot_slopes) && !isTRUE(spec$user_syntax)) out <- c(out, sem_slopes_plots(est, spec, al, T))
+  if (isTRUE(options$plot_slopes) && !isTRUE(spec$user_syntax)) out <- c(out, sem_slopes_plots(est, spec, al, T), sem_cat_slopes_plots(est, spec, al, T))
   # Multigrupo: comparaci\u00f3n de los efectos y la invarianza de medida.
   if (G > 1 && isTRUE(options$struct_compare) && !is.null(est$compare)) {
     cmp <- est$compare
@@ -683,10 +782,13 @@ sem_omega_one <- function(est, covlv, imp) {
 }
 
 # Del alias al nombre (variables, latentes y productos «X \u00d7 W»).
-sem_back <- function(al) {
+# Con `dummy_of`, cada ficticia se nombra con su variable categórica (para el
+# diagrama, que dibuja la categórica como una sola variable).
+sem_back <- function(al, dummy_of = NULL) {
   inv <- c(al$ov, al$lv)
-  b <- stats::setNames(names(inv), inv)
-  for (pr in al$prod) b[[pr$alias]] <- paste(pr$vars, collapse = " \u00d7 ")
+  nm <- function(x) if (length(dummy_of)) unname(ifelse(x %in% names(dummy_of), dummy_of[x], x)) else x
+  b <- stats::setNames(nm(names(inv)), inv)
+  for (pr in al$prod) b[[pr$alias]] <- paste(nm(pr$vars), collapse = " \u00d7 ")
   b
 }
 
@@ -735,16 +837,69 @@ sem_slopes_plots <- function(est, spec, al, T) {
   out
 }
 
+# Pendientes simples con una moderadora categórica: una recta por categoría
+# (valor predicho de Y según X, con las estimaciones sin estandarizar; en el
+# primer grupo si hay varios).
+sem_cat_slopes_plots <- function(est, spec, al, T) {
+  if (!length(spec$cat)) return(list())
+  pe <- est$pe
+  if (!is.null(pe$group)) pe <- pe[pe$group %in% c(0, 1), , drop = FALSE]
+  G <- est$G %||% 1
+  covlv <- tryCatch({ x <- lavaan::lavInspect(est$fit, "cov.lv"); if (is.list(x)) x[[1]] else x }, error = function(e) NULL)
+  sdv <- function(v) {
+    if (v %in% names(al$lv) && !is.null(covlv)) return(sqrt(unclass(covlv)[al$lv[[v]], al$lv[[v]]]))
+    est$mod_sd[[v]] %||% NA_real_
+  }
+  coef_of <- function(lab) { r <- which(pe$label == lab & pe$op == "~"); if (length(r)) pe$est[r[1]] else 0 }
+  main_k <- function(x, y) which(vapply(spec$paths, function(q) q$type == "reg" && length(q$from) == 1 && q$from == x && q$to == y, TRUE))[1]
+  lab_k <- function(k) if (is.na(k)) "" else sem_label(spec, k, 1, G)
+  sets <- list()
+  for (k in which(vapply(spec$paths, function(p) p$type == "reg" && !is.null(p$cat_var), TRUE))) {
+    p <- spec$paths[[k]]
+    id <- paste(p$from[1], p$cat_var, p$to, sep = "\r")
+    sets[[id]] <- c(sets[[id]] %||% list(x = p$from[1], v = p$cat_var, y = p$to, ks = integer(0)), list())
+    sets[[id]]$ks <- c(sets[[id]]$ks, k)
+  }
+  out <- list()
+  for (st in sets) {
+    x <- st$x; v <- st$v; y <- st$y
+    if (x %in% names(spec$dummy_of)) next
+    sx <- sdv(x)
+    if (is.na(sx)) next
+    cv <- spec$cat[[v]]
+    b1 <- coef_of(lab_k(main_k(x, y)))
+    b2 <- vapply(cv$dummies, function(dm) coef_of(lab_k(main_k(dm, y))), 1)
+    b3 <- vapply(st$ks, function(k) coef_of(sem_label(spec, k, 1, G)), 1)
+    cen <- vapply(st$ks, function(k) { pr <- sem_product_of(al, spec$paths[[k]]$from); if (isTRUE(pr$latent)) est$cat_mean[[spec$paths[[k]]$from[2]]] %||% 0 else 0 }, 1)
+    xs <- seq(-2 * sx, 2 * sx, length.out = 50)
+    df <- do.call(rbind, lapply(seq_along(cv$levels), function(j) {
+      d <- as.numeric(seq_along(cv$others) + 1 == j)
+      data.frame(x = xs, y = (b1 + sum(b3 * (d - cen))) * xs + sum(b2 * d), w = factor(cv$levels[j], levels = cv$levels))
+    }))
+    g <- ggplot2::ggplot(df, ggplot2::aes(.data$x, .data$y, colour = .data$w, linetype = .data$w)) +
+      ggplot2::geom_line(linewidth = .8) +
+      ggplot2::labs(x = x, y = paste0(y, T(" (predicha)", " (predicted)")), colour = v, linetype = v) +
+      theme_apa()
+    out[[length(out) + 1]] <- result_plot(g, title = paste0(T("Pendientes simples: ", "Simple slopes: "), x, " \u00d7 ", v, " \u2192 ", y),
+                                          note = T(paste("Valor predicho de", y, "seg\u00fan", x, "(de \u22122 a +2 DT), en cada categor\u00eda de", v,
+                                                         "(estimaciones sin estandarizar)."),
+                                                   paste("Predicted value of", y, "by", x, "(from \u22122 to +2 SD), in each category of", v,
+                                                         "(unstandardized estimates).")),
+                                          width = 6, height = 4.2)
+  }
+  out
+}
+
 # Comparación de los efectos estructurales entre grupos: prueba conjunta
 # (todos los efectos iguales en los grupos frente a libres; diferencia de χ²,
 # escalada con estimadores robustos) y prueba de Wald de cada efecto (con la
 # corrección de Holm).
-sem_group_compare <- function(fit, args, spec, al, options, mod_sd, G) {
+sem_group_compare <- function(fit, args, spec, al, options, mod_sd, G, cat_mean = list()) {
   reg_k <- which(vapply(spec$paths, function(p) p$type == "reg" && !isTRUE(p$geq), TRUE))
   if (!length(reg_k)) return(NULL)
   spec_c <- spec
   for (k in reg_k) spec_c$paths[[k]]$geq <- TRUE
-  sx_c <- sem_syntax(spec_c, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G)
+  sx_c <- sem_syntax(spec_c, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G, cat_mean = cat_mean)
   a2 <- args; a2$model <- sx_c$syntax; a2$se <- NULL; a2$bootstrap <- NULL; a2$iseed <- NULL
   a1 <- args; a1$se <- NULL; a1$bootstrap <- NULL; a1$iseed <- NULL
   joint <- tryCatch({
@@ -764,6 +919,31 @@ sem_group_compare <- function(fit, args, spec, al, options, mod_sd, G) {
   each <- do.call(rbind, each)
   each$p_holm <- stats::p.adjust(each$p, "holm")
   list(joint = joint, each = each)
+}
+
+# Pruebas conjuntas de las variables categóricas: cada efecto de una
+# categórica con más de dos categorías (o su interacción) tiene un coeficiente
+# por ficticia; la prueba de Wald contrasta que todos valen 0 (en cada grupo).
+sem_cat_tests <- function(fit, spec, G = 1, groups = NULL) {
+  rows <- list()
+  orig <- vapply(spec$paths, function(p) p$orig %||% NA_integer_, 1L)
+  for (k0 in unique(stats::na.omit(orig))) {
+    ks <- which(orig == k0 & vapply(spec$paths, function(p) p$type == "reg", TRUE))
+    if (length(ks) < 2) next
+    p0 <- spec$orig_paths[[k0]]
+    for (g in seq_len(G)) {
+      labs <- unique(vapply(ks, function(k) sem_label(spec, k, g, G), ""))
+      w <- tryCatch(suppressWarnings(lavaan::lavTestWald(fit, paste(paste0(labs, " == 0"), collapse = "\n"))), error = function(e) NULL)
+      rows[[length(rows) + 1]] <- data.frame(group = if (G > 1) groups[g] else "",
+                                             label = paste0(paste(p0$from, collapse = " \u00d7 "), " \u2192 ", p0$to),
+                                             stat = if (is.null(w)) NA_real_ else w$stat, df = if (is.null(w)) NA_real_ else w$df,
+                                             p = if (is.null(w)) NA_real_ else w$p.value, stringsAsFactors = FALSE)
+      # Un efecto igual en todos los grupos: una sola prueba.
+      if (all(vapply(ks, function(k) isTRUE(spec$paths[[k]]$geq), TRUE))) break
+    }
+  }
+  if (!length(rows)) return(NULL)
+  do.call(rbind, rows)
 }
 
 # Modelo de medida de un Análisis factorial (sus opciones y, para el AFE, sus

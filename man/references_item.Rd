@@ -4,12 +4,15 @@
 \alias{references_item}
 \title{Referencias de un análisis}
 \usage{
-references_item(id, options)
+references_item(id, options, extra = NULL)
 }
 \arguments{
 \item{id}{Identificador del análisis.}
 
 \item{options}{Opciones completas.}
+
+\item{extra}{Claves de referencias que añade el propio resultado (las que
+dependen de los datos, no solo de las opciones).}
 }
 \value{
 Elemento de resultados de tipo "references".

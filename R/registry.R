@@ -247,7 +247,7 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   if (isTRUE(opts$apa_report) && length(texts)) out$items <- c(out$items, list(apa_report(texts)))
   # Con el informe APA, sus referencias (procedimientos y paquetes), al final.
   if (isTRUE(opts$apa_report) && !any(vapply(out$items, `[[`, "", "type") == "error"))
-    out$items <- c(out$items, list(references_item(a$id, opts)))
+    out$items <- c(out$items, list(references_item(a$id, opts, out$refs)))
   out$items <- lapply(out$items, singular_notes)
   if (!is.null(kept)) {
     out$items <- c(list(note(tr("results.filter_note", lang, condition = gsub("*", "\\*", ds$filter$condition, fixed = TRUE),

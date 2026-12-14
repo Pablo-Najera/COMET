@@ -4,7 +4,7 @@ El análisis **Modelos de ecuaciones estructurales** (botón SEM de la cinta de 
 
 ## Cómo se especifica el modelo
 
-1. **Variables.** En «Indicadores de las variables latentes», los ítems que miden las latentes; en «Variables observadas del modelo estructural», las que entran tal cual; en «Grupos», si se quiere, la variable de grupo (multigrupo, más abajo).
+1. **Variables.** En «Indicadores de las variables latentes», los ítems que miden las latentes; en «Variables observadas del modelo estructural», las que entran tal cual (también nominales, que entran como variables ficticias: ver más abajo); en «Grupos», si se quiere, la variable de grupo (multigrupo, más abajo).
 2. **Modelo de medida.** «Variables latentes y sus indicadores»: cada latente con su nombre y sus indicadores (el nombre no puede coincidir con el de una variable de los datos).
 3. **Papeles.** Cada variable (latente u observada) tiene un papel:
    - **exógena:** solo produce efectos; se dibuja a la izquierda;
@@ -20,7 +20,7 @@ El **diagrama** se dibuja en el visor mientras se especifica el modelo, sin esti
 ### Importar el modelo de medida y escribir la sintaxis
 
 - **Importar de un Análisis factorial…** copia el modelo de medida de uno o varios análisis factoriales del proyecto (del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga), con las correlaciones entre errores y el estimador. En la ventana, cada análisis aparece con los nombres de sus factores. Si dos factores se llaman igual, el segundo se renombra («apo (2)»); si un ítem queda en más de un factor, se avisa. Es una copia: si después cambia el Análisis factorial, el modelo de SEM no cambia.
-- **Sintaxis de lavaan.** Si se escribe el modelo en sintaxis de lavaan (con los nombres de las variables), sustituye al constructor; los papeles se deducen de los efectos, y los parámetros definidos con `:=` salen en la tabla de efectos indirectos. El constructor se oculta pero conserva lo que tenía: al borrar la sintaxis, vuelve. **Pasar a sintaxis de lavaan** escribe el modelo del constructor en sintaxis, para retocarlo a mano (salvo las interacciones con variables latentes, que necesitan indicadores producto y solo se especifican con el constructor).
+- **Sintaxis de lavaan.** Si se escribe el modelo en sintaxis de lavaan (con los nombres de las variables), sustituye al constructor; los papeles se deducen de los efectos, y los parámetros definidos con `:=` salen en la tabla de efectos indirectos. El constructor se oculta pero conserva lo que tenía: al borrar la sintaxis, vuelve. **Pasar a sintaxis de lavaan** escribe el modelo del constructor en sintaxis, para retocarlo a mano (salvo las interacciones con variables latentes, que necesitan indicadores producto, y las variables categóricas, que necesitan sus ficticias: estas solo se especifican con el constructor).
 
 ## Identificación
 
@@ -46,6 +46,21 @@ El modelo **no se estima con cada cambio**, a diferencia de los demás análisis
 - **Mediación moderada:** si algún tramo de un camino indirecto está moderado, el efecto indirecto se da también en esos tres valores de la moderadora, y, si el moderado es un solo tramo, el **índice de mediación moderada** (Hayes, 2015): el cambio del efecto indirecto por unidad de la moderadora.
 - **Gráfico de pendientes simples** (opcional): valor predicho de la variable que recibe el efecto según la focal, en los tres valores de la moderadora.
 
+### Variables categóricas
+
+Una variable nominal del modelo estructural (o una ordinal, con «Tratar las ordinales exógenas como categóricas») entra como **variables ficticias**: una por categoría salvo la de referencia (la primera o la última, según «Categoría de referencia»). En el constructor y en el diagrama es una sola variable; en las tablas, cada ficticia aparece como «variable = categoría» y su coeficiente compara esa categoría con la de referencia.
+
+- Solo puede ser **exógena**: predictora o moderadora. Una nominal endógena necesitaría una regresión multinomial, que lavaan no estima.
+- **Efecto principal:** un coeficiente por categoría y, con tres o más categorías, una **prueba conjunta** de Wald de que todos valen 0 (tabla «Pruebas conjuntas de las variables categóricas»).
+- **Moderadora de un efecto concreto** (tipo «Interacción ×», con la categórica como moderadora): el efecto de la variable focal **en cada categoría**, en lugar de en −1 DT, la media y +1 DT; la prueba conjunta de la interacción; y, si el efecto forma parte de un camino indirecto, el efecto indirecto en cada categoría y su diferencia con la categoría de referencia (el índice de mediación moderada de cada categoría). Si la focal es latente, los indicadores producto se forman con cada ficticia, como con cualquier observada.
+- **Predictora de un efecto indirecto:** efectos indirectos relativos, de cada categoría frente a la de referencia (Hayes y Preacher, 2014).
+- Las ficticias no se centran: el efecto de la otra variable de la interacción es su efecto en la categoría de referencia.
+- Su β tipifica también la ficticia, como en la regresión lineal.
+
+**Interacción o multigrupo.** Con una variable de grupos (multigrupo), el modelo entero se estima por separado en cada grupo: todos los efectos, las varianzas residuales y, sin invarianza, el modelo de medida pueden cambiar; es la opción para comparar el modelo completo o comprobar la invarianza. Con la variable categórica como moderadora, solo cambian los efectos que modera, con las varianzas y el modelo de medida comunes: es más parsimonioso y tiene más potencia cuando la pregunta es si el grupo modera un efecto concreto.
+
+Las **ordinales exógenas** que no se tratan como categóricas entran como cuantitativas, con sus códigos (lavaan no admite predictoras ordinales); las ordinales que son indicadores, mediadoras o endógenas se tratan como ordinales (con ULSMV, si el estimador es automático). «Pasar a sintaxis» no está disponible con variables categóricas, porque sus ficticias no están en los datos (se pueden crear con Calcular).
+
 ### Multigrupo
 
 1. **Invarianza de medida** paso a paso (configural, métrica, escalar y, si se pide, estricta), con el modelo de medida, como en el [Análisis factorial](#cap-factorial): mismas pruebas, criterios e invarianza parcial.
@@ -64,7 +79,8 @@ Cada grupo tiene su diagrama, y las tablas llevan la columna Grupo.
 - **Ajuste:** χ², gl, *p*, CFI, TLI, RMSEA [IC 90 %] y SRMR (corregidos con estimadores robustos); opcionales, el SRMR insesgado, los índices tradicionales, AIC y BIC.
 - **Modelo de medida:** cargas (*B*, *ET*, *z*, *p*, IC y λ estandarizada; la carga fijada en 1 no tiene *ET* ni IC) y fiabilidad (ω) de cada latente, con la varianza implicada por el modelo (incluye las correlaciones entre errores) y la varianza total de la latente.
 - **Efectos directos**, **varianza explicada** (*R*²) y **efectos indirectos y totales**. Los efectos igualados llevan su letra («(a)») y, en multigrupo, los iguales en los grupos llevan «[=]».
-- Con interacciones: **efectos condicionados** en −1 DT, la media y +1 DT de la moderadora, efectos indirectos condicionados e índice de mediación moderada, y el gráfico de pendientes simples (opcional).
+- Con variables categóricas: **pruebas conjuntas** de sus efectos (con tres o más categorías).
+- Con interacciones: **efectos condicionados** en −1 DT, la media y +1 DT de la moderadora (o en cada categoría, si es categórica), efectos indirectos condicionados e índice de mediación moderada, y el gráfico de pendientes simples (opcional).
 - En multigrupo: todas las tablas por grupo, la **invarianza de medida** (si se pide) y la **comparación de los efectos** entre grupos.
 - **Informe APA** (opcional): un párrafo con el ajuste y los efectos principales, como en los demás análisis.
 - Opcionales: covarianzas y varianzas residuales, índices de modificación (los que superan el mínimo, de mayor a menor) y la sintaxis de lavaan.
@@ -82,3 +98,9 @@ Con una interacción: la edad modera el efecto de la ansiedad previa sobre la an
 <!-- comet:resultado {"analysis": "sem", "options": {"observed": ["ansiedad_pre", "edad", "ansiedad_post"], "exogenous": ["ansiedad_pre", "edad"], "endogenous": ["ansiedad_post"], "paths": [{"from": "ansiedad_pre", "to": "ansiedad_post"}, {"from": "edad", "to": "ansiedad_post"}, {"from": ["ansiedad_pre", "edad"], "to": "ansiedad_post"}], "boot": false, "estimate": "auto"}} -->
 
 El efecto condicionado es el de la ansiedad previa en tres valores de la edad (−1 DT, la media y +1 DT); si la interacción no es significativa, los tres no difieren más de lo esperable por azar.
+
+Con una moderadora categórica: el grupo (control o tratamiento) modera solo el efecto de la ansiedad previa sobre la posterior:
+
+<!-- comet:resultado {"analysis": "sem", "options": {"observed": ["ansiedad_pre", "grupo", "ansiedad_post"], "exogenous": ["ansiedad_pre", "grupo"], "endogenous": ["ansiedad_post"], "paths": [{"from": "ansiedad_pre", "to": "ansiedad_post"}, {"from": "grupo", "to": "ansiedad_post"}, {"from": ["ansiedad_pre", "grupo"], "to": "ansiedad_post"}], "boot": false, "estimate": "auto"}} -->
+
+La tabla de efectos condicionados da el efecto de la ansiedad previa en cada grupo; el coeficiente de la interacción es su diferencia entre el tratamiento y el control (la categoría de referencia).

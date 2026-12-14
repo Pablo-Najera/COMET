@@ -369,6 +369,14 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
 - **Sintaxis:** `syntax` no vacía sustituye al constructor (`sem_from_syntax()`, `spec$user_syntax`). «Pasar a sintaxis» (`sem_builder_syntax()`) no se permite con interacciones latentes.
 - **Diagrama:** los desplazamientos manuales se guardan en `.sem_pos` (cm); herramientas Conectar/Mover/Recolocar en `comet.js`.
 
+### Variables categóricas en SEM (0.1.3)
+
+- `sem_categorical()` (con los datos) decide qué observadas son categóricas: las nominales y, con `ord_categorical`, las ordinales. `sem_expand_categorical()` cambia cada una por sus ficticias («variable = categoría») en la especificación: cada efecto, covarianza o interacción se repite por ficticia y guarda `orig` (el efecto original) y, si la categórica modera, `cat_var`/`cat_m`. El resto (alias, sintaxis, identificación, estimación, multigrupo) trabaja con la especificación expandida; el diagrama usa la original (`spec_d`) y `sem_back(al, spec$dummy_of)` junta los coeficientes de las ficticias («a / b»).
+- `sem_estimate()` crea las ficticias (0/1) a partir de los datos; no se centran. Su media (`cat_mean`) se usa en los efectos condicionados cuando el producto es latente (doble centrado).
+- `sem_syntax()` define `cc<id>_<j>` (efecto de la focal en la categoría j), `cci<n>_<j>` (indirecto en la categoría j) y `cdi<n>_<m>` (diferencia del indirecto con la referencia). `sem_cat_tests()`: Wald conjunto de las ficticias de cada efecto.
+- Entre latentes producto distintas, los indicadores que comparten un indicador de una latente tienen los errores correlacionados (`x1·B` con `x1·C`).
+- Las ordinales exógenas no van a `ordered` (lavaan no las admite) ni hacen pasar a ULSMV.
+
 ## Tamaño de los gráficos de los análisis
 
 `result_plot()` numera los gráficos de cada ejecución (`options("comet.plot_ctx")`, que pone `run_analysis()`) y aplica el tamaño guardado en la opción interna `.plot_sizes` (lista por índice, con el título para no aplicarlo a otro gráfico si cambia la salida). Las opciones que empiezan por punto las conserva `resolve_options()` y no se muestran. El asa de la esquina envía `plot_resize` (índice, título, píxeles), y el servidor guarda pulgadas (px/96). `keep_aspect = TRUE` (diagrama de SEM) conserva la proporción.

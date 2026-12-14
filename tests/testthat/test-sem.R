@@ -282,3 +282,93 @@ test_that("se importan varios an\u00e1lisis factoriales y se renombran los facto
   expect_equal(m$shared, "a3")
   expect_null(sem_import_merge(list(NULL)))
 })
+
+# Variables categóricas ------------------------------------------------------
+sem_cat_data <- function() {
+  set.seed(11); n <- 600
+  g <- sample(c("A", "B", "C"), n, TRUE); x <- rnorm(n); gb <- g == "B"; gc <- g == "C"
+  m <- .3 * x + .4 * gb - .2 * gc + .3 * x * gb - .25 * x * gc + rnorm(n)
+  y <- .5 * m + .2 * x + .3 * gb + rnorm(n)
+  data.frame(x = x, g = g, m = m, y = y, stringsAsFactors = FALSE)
+}
+sem_run_ds <- function(ds, o) {
+  a <- get_analysis("sem")
+  o$estimate <- sem_key(apply_visibility(a, resolve_options(a, o, ds)))
+  run_analysis("sem", ds, o)
+}
+
+test_that("una nominal modera un efecto y la mediaci\u00f3n (ficticias, como lavaan)", {
+  skip_if_not_installed("lavaan")
+  df <- sem_cat_data(); ds <- comet_dataset(df)
+  o <- list(observed = c("x", "g", "m", "y"), exogenous = c("x", "g"), mediators = "m", endogenous = "y", center = FALSE,
+            paths = list(list(from = "x", to = "m"), list(from = "g", to = "m"), list(from = c("x", "g"), to = "m"),
+                         list(from = "m", to = "y"), list(from = "x", to = "y"), list(from = "g", to = "y")))
+  r <- sem_run_ds(ds, o)
+  D <- data.frame(x = df$x, m = df$m, y = df$y, B = as.numeric(df$g == "B"), C = as.numeric(df$g == "C"))
+  D$xB <- D$x * D$B; D$xC <- D$x * D$C
+  f <- lavaan::sem("m ~ a1*x + B + C + a3*xB + a4*xC
+                    y ~ b*m + x + B + C
+                    sA := a1*b; sB := (a1+a3)*b; sC := (a1+a4)*b; dB := a3*b; dC := a4*b
+                    cA := a1; cB := a1 + a3; cC := a1 + a4", D)
+  pe <- lavaan::parameterEstimates(f)
+  ref <- function(l) pe[pe$lhs == l & pe$op == ":=", ]
+  dir <- tab_of(r, "^Efectos directos")
+  expect_equal(dir$b[dir$label == "x \u00d7 g = B \u2192 m"], pe$est[pe$label == "a3"], tolerance = 1e-5)
+  cs <- tab_of(r, "^Efectos condicionados")
+  expect_equal(cs$b, c(ref("cA")$est, ref("cB")$est, ref("cC")$est), tolerance = 1e-5)
+  expect_equal(cs$se, c(ref("cA")$se, ref("cB")$se, ref("cC")$se), tolerance = 1e-4)
+  ind <- tab_of(r, "^Efectos indirectos")
+  ci <- ind[grepl("^x \u2192 m \u2192 y \\(g = ", ind$label), ]
+  expect_equal(ci$b, c(ref("sA")$est, ref("sB")$est, ref("sC")$est), tolerance = 1e-5)
+  dd <- ind[grepl("^Diferencia del efecto indirecto", ind$label), ]
+  expect_equal(dd$b, c(ref("dB")$est, ref("dC")$est), tolerance = 1e-5)
+  expect_equal(dd$se, c(ref("dB")$se, ref("dC")$se), tolerance = 1e-4)
+  # La categórica modera el efecto de x, no al revés.
+  expect_false(any(grepl("\\(x: ", ind$label)))
+  jt <- tab_of(r, "^Pruebas conjuntas")
+  w <- lavaan::lavTestWald(f, "a3 == 0\na4 == 0")
+  expect_equal(jt$stat[jt$label == "x \u00d7 g \u2192 m"], w$stat, tolerance = 1e-5)
+  expect_equal(jt$df[jt$label == "x \u00d7 g \u2192 m"], 2)
+})
+
+test_that("interacci\u00f3n latente \u00d7 nominal: indicadores producto con los errores compartidos correlacionados", {
+  skip_if_not_installed("lavaan")
+  set.seed(5); n <- 800
+  g <- sample(c("A", "B", "C"), n, TRUE); F <- rnorm(n)
+  Y <- .4 * F + .3 * F * (g == "B") - .3 * F * (g == "C") + .2 * (g == "B") + rnorm(n)
+  it <- function() .7 * F + rnorm(n, 0, .6)
+  df <- data.frame(x1 = it(), x2 = it(), x3 = it(), g = g, y = Y, stringsAsFactors = FALSE)
+  r <- sem_run_ds(comet_dataset(df), list(items = c("x1", "x2", "x3"), factors = list(list(name = "Fx", items = c("x1", "x2", "x3"))),
+                                          observed = c("g", "y"), exogenous = c("Fx", "g"), endogenous = "y",
+                                          paths = list(list(from = "Fx", to = "y"), list(from = "g", to = "y"), list(from = c("Fx", "g"), to = "y"))))
+  D <- df; D$B <- as.numeric(g == "B"); D$C <- as.numeric(g == "C")
+  dc <- function(a, b) { q <- (a - mean(a)) * (b - mean(b)); q - mean(q) }
+  for (j in 1:3) { D[[paste0("qb", j)]] <- dc(D[[paste0("x", j)]], D$B); D[[paste0("qc", j)]] <- dc(D[[paste0("x", j)]], D$C) }
+  mB <- mean(D$B); mC <- mean(D$C)
+  f <- lavaan::sem(paste0("F =~ x1 + x2 + x3\nIB =~ qb1 + qb2 + qb3\nIC =~ qc1 + qc2 + qc3\nqb1 ~~ qc1\nqb2 ~~ qc2\nqb3 ~~ qc3\n",
+                          "y ~ b1*F + B + C + b3*IB + b4*IC\n",
+                          "sA := b1 - b3*", mB, " - b4*", mC, "\nsB := b1 + b3*(1 - ", mB, ") - b4*", mC, "\nsC := b1 - b3*", mB, " + b4*(1 - ", mC, ")"), D)
+  fit <- attr(tab_of(r, "^Ajuste"), "values")
+  expect_equal(fit$chisq, unname(lavaan::fitMeasures(f, "chisq")), tolerance = 1e-5)
+  pe <- lavaan::parameterEstimates(f)
+  expect_equal(tab_of(r, "^Efectos condicionados")$b, pe$est[pe$op == ":="], tolerance = 1e-5)
+})
+
+test_that("ordinales ex\u00f3genas: cuantitativas por defecto o categ\u00f3ricas; las categ\u00f3ricas solo son ex\u00f3genas", {
+  skip_if_not_installed("lavaan")
+  ds <- example_dataset()
+  base <- list(observed = c("satisfaccion", "ansiedad_pre", "ansiedad_post"), exogenous = c("satisfaccion", "ansiedad_pre"),
+               endogenous = "ansiedad_post",
+               paths = list(list(from = "satisfaccion", to = "ansiedad_post"), list(from = "ansiedad_pre", to = "ansiedad_post")))
+  r <- sem_run_ds(ds, base)
+  expect_true(any(grepl("entran como cuantitativas", vapply(r$items, function(i) if (i$type == "note") localize(i$text) else "", ""))))
+  expect_match(tab_of(r, "^Ajuste")$model %||% "", "")
+  expect_false(any(grepl("ULSMV", unlist(lapply(r$items, function(i) if (i$type == "table") unlist(lapply(i$notes, localize)))))))
+  r2 <- sem_run_ds(ds, c(base, list(ord_categorical = TRUE, reference = "last")))
+  expect_equal(tab_of(r2, "^Efectos directos")$label[1:2], c("satisfaccion = Baja \u2192 ansiedad_post", "satisfaccion = Media \u2192 ansiedad_post"))
+  expect_equal(tab_of(r2, "^Pruebas conjuntas")$df, 2)
+  o <- base; o$exogenous <- "ansiedad_pre"; o$endogenous <- c("ansiedad_post", "satisfaccion")
+  o$paths <- list(list(from = "ansiedad_pre", to = "satisfaccion"))
+  r3 <- sem_run_ds(ds, c(o, list(ord_categorical = TRUE)))
+  expect_true(any(vapply(r3$items, `[[`, "", "type") == "error"))
+})
