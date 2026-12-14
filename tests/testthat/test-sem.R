@@ -261,3 +261,24 @@ test_that("la interacci\u00f3n latente \u00d7 observada est\u00e1 identificada (
   id <- sem_identification(sx$syntax)
   expect_equal(nrow(id$bad), 0)
 })
+
+test_that("la tabla del modelo de medida tiene sus columnas (sin grupos)", {
+  skip_if_not_installed("lavaan")
+  r <- sem_run(lavaan::PoliticalDemocracy, sem_opts())
+  for (it in r$items) if (it$type == "table" && grepl("^Modelo de medida", localize(it$title))) tb <- it
+  expect_equal(vapply(tb$columns, `[[`, "", "name"), c("factor", "label", "b", "se", "z", "p", "ci", "beta"))
+  expect_equal(nrow(tb$data), 11)
+  expect_true(all(is.finite(tb$data$beta)))
+})
+
+test_that("se importan varios an\u00e1lisis factoriales y se renombran los factores repetidos", {
+  i1 <- list(items = c("a1", "a2", "a3"), factors = list(list(name = "A", items = c("a1", "a2", "a3"))), error_cors = "a1 \u2013 a2", estimator = "ML")
+  i2 <- list(items = c("b1", "b2", "a3"), factors = list(list(name = "A", items = c("b1", "b2", "a3"))), error_cors = character(0), estimator = "MLR")
+  m <- sem_import_merge(list(i1, NULL, i2))
+  expect_equal(vapply(m$factors, `[[`, "", "name"), c("A", "A (2)"))
+  expect_equal(m$items, c("a1", "a2", "a3", "b1", "b2"))
+  expect_equal(m$error_cors, "a1 \u2013 a2")
+  expect_equal(m$estimator, "auto")
+  expect_equal(m$shared, "a3")
+  expect_null(sem_import_merge(list(NULL)))
+})

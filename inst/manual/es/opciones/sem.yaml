@@ -34,7 +34,7 @@ options:
   boot_type: "IC percentil o BCa (corregido por sesgo)."
   seed: "Semilla del *bootstrap*, para que los resultados se repitan."
   group: "Variable nominal u ordinal con los grupos: el modelo se estima en cada grupo y se comparan sus efectos (multigrupo)."
-  import_af: "Copia el modelo de medida de un Análisis factorial del proyecto: del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga (si es al menos ,30); además, las correlaciones entre errores y el estimador."
+  import_af: "Copia el modelo de medida de uno o varios análisis factoriales del proyecto (se eligen por los nombres de sus factores): del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga (si es al menos ,30); además, las correlaciones entre errores y el estimador."
   center: "Centra en la media las variables observadas que intervienen en interacciones (los efectos principales pasan a ser efectos en la media de la otra variable)."
   to_syntax: "Escribe el modelo del constructor en sintaxis de lavaan, para retocarlo a mano."
   syntax: "Modelo en sintaxis de lavaan, con los nombres de las variables. Si se escribe, sustituye al constructor (que se oculta y conserva lo que tenía)."

@@ -20,7 +20,7 @@ El **diagrama** se dibuja en el visor mientras se especifica el modelo, sin esti
 
 ### Importar el modelo de medida y escribir la sintaxis
 
-- **Importar de un Análisis factorial…** copia el modelo de medida de un análisis factorial del proyecto (del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga), con las correlaciones entre errores y el estimador. Es una copia: si después cambia el Análisis factorial, el modelo de SEM no cambia.
+- **Importar de un Análisis factorial…** copia el modelo de medida de uno o varios análisis factoriales del proyecto (del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga), con las correlaciones entre errores y el estimador. En la ventana, cada análisis aparece con los nombres de sus factores. Si dos factores se llaman igual, el segundo se renombra («apo (2)»); si un ítem queda en más de un factor, se avisa. Es una copia: si después cambia el Análisis factorial, el modelo de SEM no cambia.
 - **Sintaxis de lavaan.** Si se escribe el modelo en sintaxis de lavaan (con los nombres de las variables), sustituye al constructor; los papeles se deducen de los efectos, y los parámetros definidos con `:=` salen en la tabla de efectos indirectos. El constructor se oculta pero conserva lo que tenía: al borrar la sintaxis, vuelve. **Pasar a sintaxis de lavaan** escribe el modelo del constructor en sintaxis, para retocarlo a mano (salvo las interacciones con variables latentes, que necesitan indicadores producto y solo se especifican con el constructor).
 
 ## Identificación
