@@ -4,23 +4,22 @@ El análisis **Modelos de ecuaciones estructurales** (botón SEM de la cinta de 
 
 ## Cómo se especifica el modelo
 
-1. **Variables.** En «Indicadores de las variables latentes», los ítems que miden las latentes; en «Variables observadas del modelo estructural», las que entran tal cual.
+1. **Variables.** En «Indicadores de las variables latentes», los ítems que miden las latentes; en «Variables observadas del modelo estructural», las que entran tal cual; en «Grupos», si se quiere, la variable de grupo (multigrupo, más abajo).
 2. **Modelo de medida.** «Variables latentes y sus indicadores»: cada latente con su nombre y sus indicadores (el nombre no puede coincidir con el de una variable de los datos).
 3. **Papeles.** Cada variable (latente u observada) tiene un papel:
    - **exógena:** solo produce efectos; se dibuja a la izquierda;
    - **mediadora:** recibe y produce efectos; en el centro, en columnas según el camino más largo que llega a ella (en X → M1 → M2 → Y, M2 queda a la derecha de M1);
    - **endógena:** solo recibe efectos; a la derecha.
-4. **Efectos y covarianzas.** Se elige el tipo («Efecto →» o «Covarianza ↔»), uno o varios orígenes y destinos, y «Añadir» crea todas las combinaciones con sentido. Solo se ofrecen efectos de exógenas o mediadoras a mediadoras o endógenas, sin ciclos. También se crea un efecto **arrastrando en el diagrama** de una variable a otra.
+4. **Efectos y covarianzas.** Se elige el tipo («Efecto →», «Covarianza ↔» o «Interacción ×», en el punto 6), uno o varios orígenes y destinos, y «Añadir» crea todas las combinaciones con sentido. Solo se ofrecen efectos de exógenas o mediadoras a mediadoras o endógenas, sin ciclos. También se crea un efecto **arrastrando en el diagrama** de una variable a otra.
 5. **Igualdades.** Con dos o más efectos marcados en la lista, «Igualar» los estima iguales (llevan la misma letra en la lista y en la tabla); «Liberar» quita la igualdad.
-
 6. **Interacciones.** Con el tipo «Interacción ×» se eligen la variable focal, la **moderadora** y el destino; se añaden el producto y, si faltan, los dos efectos principales. Entre observadas, el producto se calcula con las variables centradas en la media (opción por defecto). Con alguna latente, la latente producto se mide con **indicadores producto** con doble centrado: emparejados si las dos latentes tienen el mismo número de indicadores y todos con todos si no (con los errores de los que comparten un indicador de una latente correlacionados).
 7. **Multigrupo.** Con una variable en «Grupos», el modelo se estima en cada grupo. «Igual en los grupos» fija un efecto igual en todos ellos.
 
-El **diagrama** se dibuja en el visor mientras se especifica el modelo, sin estimar. Las moderaciones se dibujan con una flecha de la moderadora al centro del efecto que modera. En la esquina del diagrama, **Conectar** (arrastrar de una variable a otra crea un efecto) o **Mover** (arrastrar coloca la variable donde se suelte; se guarda con el proyecto); **Recolocar** vuelve a la colocación automática. Como todos los gráficos, se puede redimensionar arrastrando su esquina inferior derecha. Debajo se indican los grados de libertad. Las variables con papel pero sin ningún efecto no entran en el modelo (se avisa).
+El **diagrama** se dibuja en el visor mientras se especifica el modelo, sin estimar. Las moderaciones se dibujan con una flecha de la moderadora al centro del efecto que modera. En la esquina del diagrama, **Conectar** (arrastrar de una variable a otra crea un efecto) o **Mover** (arrastrar coloca la variable donde se suelte; se guarda con el proyecto); **Recolocar** vuelve a la colocación automática. Con «Mostrar los indicadores» desactivado, solo se dibujan las latentes (útil con muchos ítems). Como todos los gráficos, se puede redimensionar arrastrando su esquina inferior derecha. Debajo se indican los grados de libertad. Las variables con papel pero sin ningún efecto no entran en el modelo (se avisa).
 
 ### Importar el modelo de medida y escribir la sintaxis
 
-- **Importar de un Análisis factorial…** copia el modelo de medida de un análisis factorial del proyecto (del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga), con las correlaciones entre errores y el estimador. Es una copia: si después cambia el Análisis factorial, el modelo de SEM no cambia.
+- **Importar de un Análisis factorial…** copia el modelo de medida de uno o varios análisis factoriales del proyecto (del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga), con las correlaciones entre errores y el estimador. En la ventana, cada análisis aparece con los nombres de sus factores. Si dos factores se llaman igual, el segundo se renombra («apo (2)»); si un ítem queda en más de un factor, se avisa. Es una copia: si después cambia el Análisis factorial, el modelo de SEM no cambia.
 - **Sintaxis de lavaan.** Si se escribe el modelo en sintaxis de lavaan (con los nombres de las variables), sustituye al constructor; los papeles se deducen de los efectos, y los parámetros definidos con `:=` salen en la tabla de efectos indirectos. El constructor se oculta pero conserva lo que tenía: al borrar la sintaxis, vuelve. **Pasar a sintaxis de lavaan** escribe el modelo del constructor en sintaxis, para retocarlo a mano (salvo las interacciones con variables latentes, que necesitan indicadores producto y solo se especifican con el constructor).
 
 ## Identificación
@@ -35,7 +34,7 @@ El modelo **no se estima con cada cambio**, a diferencia de los demás análisis
 - **Escala de las latentes:** primera carga fijada en 1 (por defecto) o varianza fijada en 1.
 - **Covarianzas entre las exógenas:** libres por defecto, como en lavaan; se pueden fijar en 0.
 - Las varianzas residuales de las mediadoras y endógenas no se correlacionan si no se pide una covarianza.
-- **Efectos indirectos:** COMET enumera todos los caminos de una variable a otra que pasan por mediadoras (también en serie) y da cada efecto indirecto (el producto de los efectos del camino), el indirecto total y el total. Sus IC son *bootstrap* por defecto (1000 réplicas, percentil o BCa, con semilla); con *bootstrap*, todos los IC de la salida son *bootstrap*. Sin *bootstrap*, *ET* por el método delta.
+- **Efectos indirectos:** COMET enumera todos los caminos de una variable a otra que pasan por mediadoras (también en serie) y da cada efecto indirecto (el producto de los efectos del camino), el indirecto total y el total. Por defecto, sus *ET* se calculan por el método delta, que es rápido pero supone que el efecto indirecto se distribuye normalmente (y no suele hacerlo). Para un informe, conviene activar los IC *bootstrap* (1000 réplicas por defecto, percentil o BCa, con semilla), que tardan más; con *bootstrap*, todos los IC de la salida son *bootstrap*.
 
 ### Igualdades
 
@@ -63,8 +62,11 @@ Cada grupo tiene su diagrama, y las tablas llevan la columna Grupo.
 
 - **Diagrama del modelo:** con los coeficientes estandarizados (o sin estandarizar) y asteriscos de significación, y la *R*² de las mediadoras y endógenas.
 - **Ajuste:** χ², gl, *p*, CFI, TLI, RMSEA [IC 90 %] y SRMR (corregidos con estimadores robustos); opcionales, el SRMR insesgado, los índices tradicionales, AIC y BIC.
-- **Modelo de medida:** cargas (*B*, *ET*, *z*, *p*, IC y λ estandarizada) y fiabilidad (ω) de cada latente, con la varianza implicada por el modelo (incluye las correlaciones entre errores) y la varianza total de la latente.
-- **Efectos directos**, **varianza explicada** (*R*²) y **efectos indirectos y totales**.
+- **Modelo de medida:** cargas (*B*, *ET*, *z*, *p*, IC y λ estandarizada; la carga fijada en 1 no tiene *ET* ni IC) y fiabilidad (ω) de cada latente, con la varianza implicada por el modelo (incluye las correlaciones entre errores) y la varianza total de la latente.
+- **Efectos directos**, **varianza explicada** (*R*²) y **efectos indirectos y totales**. Los efectos igualados llevan su letra («(a)») y, en multigrupo, los iguales en los grupos llevan «[=]».
+- Con interacciones: **efectos condicionados** en −1 DT, la media y +1 DT de la moderadora, efectos indirectos condicionados e índice de mediación moderada, y el gráfico de pendientes simples (opcional).
+- En multigrupo: todas las tablas por grupo, la **invarianza de medida** (si se pide) y la **comparación de los efectos** entre grupos.
+- **Informe APA** (opcional): un párrafo con el ajuste y los efectos principales, como en los demás análisis.
 - Opcionales: covarianzas y varianzas residuales, índices de modificación (los que superan el mínimo, de mayor a menor) y la sintaxis de lavaan.
 
 ### Ejemplo
@@ -73,4 +75,10 @@ El apoyo social y la edad predicen la resolución de problemas, que a su vez pre
 
 <!-- comet:resultado {"analysis": "sem", "options": {"items": ["apo1", "apo2", "apo3", "apo4", "pro1", "pro2", "pro3", "pro4", "bie_emo1", "bie_emo2", "bie_emo3", "bie_emo4"], "observed": ["edad"], "factors": [{"name": "Apoyo social", "items": ["apo1", "apo2", "apo3", "apo4"]}, {"name": "Resolución", "items": ["pro1", "pro2", "pro3", "pro4"]}, {"name": "Bienestar emocional", "items": ["bie_emo1", "bie_emo2", "bie_emo3", "bie_emo4"]}], "exogenous": ["Apoyo social", "edad"], "mediators": ["Resolución"], "endogenous": ["Bienestar emocional"], "paths": [{"from": "Apoyo social", "to": "Resolución"}, {"from": "edad", "to": "Resolución"}, {"from": "Resolución", "to": "Bienestar emocional"}, {"from": "Apoyo social", "to": "Bienestar emocional"}], "boot": false, "estimate": "auto"}} -->
 
-El efecto indirecto del apoyo social sobre el bienestar a través de la resolución de problemas es el producto de sus dos efectos directos; en el ejemplo, con *ET* por el método delta (sin *bootstrap*, para que el manual se abra deprisa).
+El efecto indirecto del apoyo social sobre el bienestar a través de la resolución de problemas es el producto de sus dos efectos directos; en el ejemplo, con *ET* por el método delta (la opción por defecto).
+
+Con una interacción: la edad modera el efecto de la ansiedad previa sobre la ansiedad posterior (variables observadas, centradas en la media):
+
+<!-- comet:resultado {"analysis": "sem", "options": {"observed": ["ansiedad_pre", "edad", "ansiedad_post"], "exogenous": ["ansiedad_pre", "edad"], "endogenous": ["ansiedad_post"], "paths": [{"from": "ansiedad_pre", "to": "ansiedad_post"}, {"from": "edad", "to": "ansiedad_post"}, {"from": ["ansiedad_pre", "edad"], "to": "ansiedad_post"}], "boot": false, "estimate": "auto"}} -->
+
+El efecto condicionado es el de la ansiedad previa en tres valores de la edad (−1 DT, la media y +1 DT); si la interacción no es significativa, los tres no difieren más de lo esperable por azar.

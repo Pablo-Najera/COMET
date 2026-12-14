@@ -153,7 +153,7 @@ analysis_sem <- function() {
                    list(std = L("Estandarizados", "Standardized"), unstd = L("Sin estandarizar", "Unstandardized"),
                         none = L("Ninguno", "None")))),
       opt_section("advanced",
-        opt_checkbox("boot", L("IC *bootstrap* de los efectos indirectos", "Bootstrap CIs of the indirect effects"), TRUE,
+        opt_checkbox("boot", L("IC *bootstrap* de los efectos indirectos", "Bootstrap CIs of the indirect effects"), FALSE,
                      help = L("Si hay efectos indirectos, los IC de todos los efectos se calculan por *bootstrap*.",
                               "If there are indirect effects, the CIs of all effects are computed by bootstrap.")),
         opt_number("n_boot", L("R\u00e9plicas *bootstrap*", "Bootstrap replicates"), 1000, min = 100, max = 20000, step = 100,
@@ -471,10 +471,12 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
     out <- c(out, list(ft$table)); report <- c(report, ft$report)
   }
   G <- est$G %||% 1
+  # Los parámetros fijados (p. ej., la primera carga) no tienen ET ni IC.
+  fixed <- function(r) isTRUE(pe$se[r] == 0) && is.na(pe$z[r])
   est_row <- function(r, label, g = NULL) c(
     if (G > 1) list(group = g %||% (if (!is.null(pe$group) && pe$group[r] > 0) est$groups[pe$group[r]] else "")),
-    list(label = label, b = pe$est[r], se = pe$se[r], z = pe$z[r], p = pe$pvalue[r],
-         ci = if (is.na(pe$ci.lower[r])) "\u2014" else format_ci(pe$ci.lower[r], pe$ci.upper[r], s$decimals, lang),
+    list(label = label, b = pe$est[r], se = if (fixed(r)) NA_real_ else pe$se[r], z = pe$z[r], p = pe$pvalue[r],
+         ci = if (is.na(pe$ci.lower[r]) || fixed(r)) "\u2014" else format_ci(pe$ci.lower[r], pe$ci.upper[r], s$decimals, lang),
          beta = pe$std.all[r]))
   gcol <- if (G > 1) list(res_col("group", T("Grupo", "Group"), "text")) else list()
   est_cols <- function(first) c(gcol, list(
@@ -487,7 +489,8 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
     rows <- list()
     for (r in which(pe$op == "=~" & !pe$lhs %in% prod_lv)) rows[[length(rows) + 1]] <- c(list(factor = nm(pe$lhs[r])), est_row(r, nm(pe$rhs[r])))
     tab <- as_df(rows)
-    cols <- c(gcol, list(res_col("factor", T("Variable latente", "Latent variable"), "text")), est_cols(T("Indicador", "Indicator"))[-seq_along(gcol)])
+    # (Sin grupos, x[-integer(0)] dejaría la tabla sin columnas.)
+    cols <- c(gcol, list(res_col("factor", T("Variable latente", "Latent variable"), "text")), est_cols(T("Indicador", "Indicator"))[setdiff(seq_len(length(gcol) + 7), seq_along(gcol))])
     cols[[length(cols)]]$title <- "\u03bb"
     out <- c(out, list(result_table(tab, cols, title = T("Modelo de medida", "Measurement model"),
                                     notes = c(T("\u03bb: carga estandarizada.", "\u03bb: standardized loading."), ci_note))))
@@ -792,6 +795,27 @@ sem_import_measurement <- function(o, res = NULL, data_names = NULL) {
   est <- if (o$estimator %in% c("ML", "MLR", "ULSMV", "WLSMV")) o$estimator else "auto"
   list(items = unique(unlist(lapply(factors, `[[`, "items"))), factors = factors, error_cors = as.character(o$error_cors %||% character(0)),
        estimator = est)
+}
+
+# Une los modelos de medida importados de varios análisis factoriales: los
+# factores con el mismo nombre se renombran («apo (2)»), las correlaciones entre
+# errores se juntan y, si los estimadores no coinciden, queda el automático.
+# Devuelve además los ítems que quedan en más de un factor.
+sem_import_merge <- function(imps) {
+  imps <- Filter(Negate(is.null), imps)
+  if (!length(imps)) return(NULL)
+  factors <- do.call(c, lapply(imps, `[[`, "factors"))
+  nms <- vapply(factors, `[[`, "", "name")
+  for (i in seq_along(nms)) if (i > 1 && nms[i] %in% nms[seq_len(i - 1)]) {
+    k <- 2
+    while (sprintf("%s (%d)", nms[i], k) %in% nms) k <- k + 1
+    nms[i] <- sprintf("%s (%d)", nms[i], k)
+  }
+  for (i in seq_along(factors)) factors[[i]]$name <- nms[i]
+  all_items <- unlist(lapply(factors, `[[`, "items"))
+  est <- unique(vapply(imps, `[[`, "", "estimator"))
+  list(items = unique(all_items), factors = factors, error_cors = unique(unlist(lapply(imps, `[[`, "error_cors"))) %||% character(0),
+       estimator = if (length(est) == 1) est else "auto", shared = unique(all_items[duplicated(all_items)]))
 }
 
 # ¿Se especifica el modelo con sintaxis de lavaan?

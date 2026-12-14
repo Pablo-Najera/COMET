@@ -1,7 +1,7 @@
 Package: comet
 Type: Package
 Title: Menu-Driven Statistical and Psychometric Analysis Built on R
-Version: 0.1.1
+Version: 0.1.2
 Date: 2026-12-13
 Authors@R: c(
     person("Pablo", "Nájera", email = "pnajera@comillas.edu", role = c("aut", "cre")))

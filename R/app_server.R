@@ -633,11 +633,20 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       return()
     }
     a <- get_analysis("factor")
-    ch <- stats::setNames(vapply(afs, `[[`, "", "id"), vapply(afs, function(i) instance_title(i, a, lang), ""))
+    ds <- shiny::isolate(dataset())
+    # Cada análisis, con los nombres de sus factores (o por qué no se puede copiar).
+    labs <- vapply(afs, function(i) {
+      res <- if (!is.null(st$res[[i$id]])) tryCatch(shiny::isolate(st$res[[i$id]]()), error = function(e) NULL) else NULL
+      imp <- tryCatch(sem_import_measurement(i$options, res, names(ds$data)), error = function(e) NULL)
+      what <- if (is.null(imp)) T("sin modelo que copiar (en un AFE, calc\u00falalo antes)", "no model to copy (for an EFA, run it first)")
+              else paste(vapply(imp$factors, `[[`, "", "name"), collapse = ", ")
+      paste0(instance_title(i, a, lang), " (", if (i$options$model %in% c("cfa", "ecfa")) T("AFC", "CFA") else T("AFE", "EFA"), "): ", what)
+    }, "")
+    ch <- stats::setNames(vapply(afs, `[[`, "", "id"), labs)
     sem_import_target(id)
     shiny::showModal(shiny::modalDialog(
       title = T("Importar el modelo de medida", "Import the measurement model"),
-      shiny::radioButtons("sem_import_from", T("An\u00e1lisis factorial", "Factor analysis"), choices = ch, selected = ch[[1]]),
+      shiny::checkboxGroupInput("sem_import_from", T("An\u00e1lisis factoriales", "Factor analyses"), choices = ch, selected = ch[[1]]),
       htmltools::tags$p(class = "cm-muted", T(paste("Del AFC se copian sus factores; del AFE, cada \u00edtem en el factor en el que m\u00e1s carga (si es al menos ,30).",
                                                    "Tambi\u00e9n las correlaciones entre errores y el estimador. Las variables latentes que ya hubiera se sustituyen."),
                                              paste("From a CFA, its factors are copied; from an EFA, each item in the factor where it loads most (if at least .30).",
@@ -647,27 +656,38 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       easyClose = TRUE))
   })
   shiny::observeEvent(input$sem_import_go, {
-    id <- sem_import_target(); src <- input$sem_import_from
+    id <- sem_import_target(); srcs <- input$sem_import_from
     shiny::removeModal()
-    inst <- st$inst[[id]]; af <- st$inst[[src]]
-    if (is.null(inst) || is.null(af)) return()
+    inst <- st$inst[[id]]
+    if (is.null(inst) || !length(srcs)) return()
     lang <- ui_lang()
     T <- function(es, en) if (lang == "es") es else en
-    res <- if (!is.null(st$res[[src]])) shiny::isolate(st$res[[src]]()) else NULL
-    imp <- sem_import_measurement(af$options, res, names(shiny::isolate(dataset())$data))
+    ds <- shiny::isolate(dataset())
+    imps <- lapply(srcs, function(src) {
+      af <- st$inst[[src]]
+      if (is.null(af)) return(NULL)
+      res <- if (!is.null(st$res[[src]])) tryCatch(shiny::isolate(st$res[[src]]()), error = function(e) NULL) else NULL
+      sem_import_measurement(af$options, res, names(ds$data))
+    })
+    imp <- sem_import_merge(imps)
     if (is.null(imp)) {
-      shiny::showNotification(T("Ese An\u00e1lisis factorial no tiene un modelo de medida que copiar (en un AFE, calc\u00falalo antes).",
-                                "That Factor analysis has no measurement model to copy (for an EFA, run it first)."), type = "warning", duration = 5)
+      shiny::showNotification(T("Ning\u00fan An\u00e1lisis factorial elegido tiene un modelo de medida que copiar (en un AFE, calc\u00falalo antes).",
+                                "None of the chosen Factor analyses has a measurement model to copy (for an EFA, run it first)."), type = "warning", duration = 5)
       return()
     }
     a <- get_analysis(inst$analysis)
     # Asignación directa: modifyList fusionaría las listas sin nombres (y perdería los factores).
     opts <- inst$options
     for (k in c("items", "factors", "error_cors", "estimator")) opts[k] <- list(imp[[k]])
-    st$inst[[id]]$options <- resolve_options(a, opts, shiny::isolate(dataset()))
+    st$inst[[id]]$options <- resolve_options(a, opts, ds)
     panel_rev[[inst$area]] <- shiny::isolate(panel_rev[[inst$area]]) + 1
-    shiny::showNotification(T(sprintf("Importadas %d variables latentes.", length(imp$factors)), sprintf("%d latent variables imported.", length(imp$factors))),
-                            type = "message", duration = 3)
+    msg <- T(sprintf("Importadas %d variables latentes.", length(imp$factors)), sprintf("%d latent variables imported.", length(imp$factors)))
+    if (any(vapply(imps, is.null, TRUE)))
+      msg <- paste(msg, T("Alg\u00fan an\u00e1lisis no ten\u00eda modelo que copiar.", "Some analysis had no model to copy."))
+    if (length(imp$shared))
+      msg <- paste(msg, T(sprintf("Ojo: %s quedan en m\u00e1s de una variable latente.", paste(imp$shared, collapse = ", ")),
+                          sprintf("Note: %s are in more than one latent variable.", paste(imp$shared, collapse = ", "))))
+    shiny::showNotification(msg, type = if (length(imp$shared)) "warning" else "message", duration = if (length(imp$shared)) 8 else 3)
     request(id)
   })
   # SEM: variable movida en el diagrama (modo Mover) o «Recolocar».

@@ -1553,7 +1553,10 @@ document.addEventListener('click', function (ev) {
   function setChoices(sel, values) {
     var z = sel.selectize;
     if (!z) return;
-    var keep = (z.getValue() || []).filter(function (v) { return values.indexOf(v) >= 0; });
+    // getValue() es una cadena en los desplegables simples (la moderadora).
+    var cur = z.getValue() || [];
+    if (!Array.isArray(cur)) cur = [cur];
+    var keep = cur.filter(function (v) { return values.indexOf(v) >= 0; });
     z.clearOptions(true);
     values.forEach(function (v) { z.addOption({ value: v, text: v }); });
     z.refreshOptions(false);
@@ -1706,6 +1709,7 @@ document.addEventListener('click', function (ev) {
         });
       });
       box._to.selectize.clear(true);
+      box._mod.selectize.clear(true);
       if (added) { renderList(box); send(box); }
     });
     box.querySelector('.cm-paths-search').addEventListener('input', function () { renderList(box); });

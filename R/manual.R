@@ -407,7 +407,7 @@ manual_about_html <- function(lang = "es", short = FALSE) {
   parts <- c(
     sprintf("<p><strong>COMET</strong> \u00b7 %s</p>", esc(L("about.version", version = info$version, date = comet_date_text(info$date, lang)))),
     sprintf("<p>%s</p>", esc(L("about.group"))),
-    sprintf("<p><strong>%s</strong> %s.</p>", esc(L("about.authors")), esc(paste(comet_authors()$full, collapse = ", "))),
+    if (comet_show_authors) sprintf("<p><strong>%s</strong> %s.</p>", esc(L("about.authors")), esc(paste(comet_authors()$full, collapse = ", "))),
     sprintf("<p>%s</p>", esc(L("about.ai"))),
     sprintf("<p><strong>%s.</strong> %s <a href=\"https://www.gnu.org/licenses/agpl-3.0.html\">https://www.gnu.org/licenses/agpl-3.0.html</a></p>",
             esc(L("about.license")), esc(L("about.license_text"))),
