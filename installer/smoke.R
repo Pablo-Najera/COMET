@@ -7,6 +7,20 @@ o <- comet:::default_options(a)
 o$vars <- c("ans1", "ans2")
 r <- run_analysis("descriptives", example_dataset(), o)
 stopifnot(inherits(r, "comet_results"), !"error" %in% vapply(r$items, `[[`, "", "type"))
+# SEM (lavaan): latentes, una interacción con indicadores producto y multigrupo.
+a <- comet:::get_analysis("sem"); d <- example_dataset()
+o <- list(items = c(paste0("apo", 1:4), paste0("pro", 1:4)), observed = "edad",
+          factors = list(list(name = "Apoyo", items = paste0("apo", 1:4)), list(name = "Resolucion", items = paste0("pro", 1:4))),
+          exogenous = c("Apoyo", "edad"), endogenous = "Resolucion",
+          paths = list(list(from = "Apoyo", to = "Resolucion"), list(from = "edad", to = "Resolucion"),
+                       list(from = c("Apoyo", "edad"), to = "Resolucion")), boot = FALSE)
+for (g in list(NULL, "sexo")) {
+  oo <- o; if (!is.null(g)) { oo$group <- g; oo$paths <- oo$paths[1:2] }
+  oo$estimate <- comet:::sem_key(comet:::apply_visibility(a, comet:::resolve_options(a, oo, d)))
+  rs <- run_analysis("sem", d, oo)
+  ty <- vapply(rs$items, `[[`, "", "type")
+  stopifnot(!"error" %in% ty, sum(ty == "table") >= 3)
+}
 s <- callr::r_session$new()
 stopifnot(isTRUE(s$run(function() requireNamespace("comet"))))
 s$close()
