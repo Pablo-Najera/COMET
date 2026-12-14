@@ -81,6 +81,69 @@ sem_spec <- function(options) {
        paths = paths, errors = options$error_cors %||% character(0))
 }
 
+# Variables categóricas del modelo estructural ------------------------------
+#
+# Las nominales (y las ordinales, si se pide tratarlas como categóricas) entran
+# como variables ficticias: una por categoría salvo la de referencia, con el
+# nombre «variable = categoría». Solo pueden ser exógenas (predictoras o
+# moderadoras). Devuelve, por variable, sus categorías, la de referencia y los
+# nombres de sus ficticias.
+sem_categorical <- function(options, data) {
+  obs <- intersect(as.character(options$observed), names(data))
+  out <- list()
+  for (v in obs) {
+    x <- data[[v]]
+    if (!is.factor(x)) next
+    if (is.ordered(x) && !isTRUE(options$ord_categorical)) next
+    lv <- levels(droplevels(x[!is.na(x)]))
+    if (length(lv) < 2) next
+    ref <- if (identical(options$reference, "last")) lv[length(lv)] else lv[1]
+    others <- setdiff(lv, ref)
+    out[[v]] <- list(levels = c(ref, others), ref = ref, others = others, dummies = paste0(v, " = ", others))
+  }
+  out
+}
+
+# Especificación con las categóricas cambiadas por sus ficticias: cada efecto
+# o covarianza de una categórica se repite con cada ficticia (y cada
+# interacción, con cada ficticia de la moderadora). Cada efecto nuevo guarda de
+# dónde viene: `cat_var`/`cat_m` (la categórica que modera, si la hay, y su
+# ficticia) y `orig` (el efecto original). Las igualdades se mantienen por
+# ficticia (la letra lleva detrás, en mayúsculas, el número de la ficticia).
+sem_expand_categorical <- function(spec, cats) {
+  if (!length(cats)) return(spec)
+  dum <- function(v) if (v %in% names(cats)) cats[[v]]$dummies else v
+  swap <- function(x) unlist(lapply(x, dum), use.names = FALSE)
+  out <- spec
+  out$observed <- swap(spec$observed)
+  out$roles <- lapply(spec$roles, swap)
+  out$vars <- swap(spec$vars)
+  paths <- list()
+  for (k in seq_along(spec$paths)) {
+    p <- spec$paths[[k]]
+    if (!any(c(p$from, p$to) %in% names(cats))) { p$orig <- k; paths[[length(paths) + 1]] <- p; next }
+    if (p$type == "cov") {
+      for (a in dum(p$from)) for (b in dum(p$to)) paths[[length(paths) + 1]] <- c(p[c("type", "eq", "geq")], list(from = a, to = b, orig = k))
+      next
+    }
+    f1 <- dum(p$from[1]); f2 <- if (length(p$from) == 2) dum(p$from[2]) else NA_character_
+    for (i in seq_along(f1)) for (j in seq_along(f2)) {
+      q <- p; q$orig <- k
+      q$from <- if (is.na(f2[j])) f1[i] else c(f1[i], f2[j])
+      ms <- c(if (p$from[1] %in% names(cats)) i, if (length(p$from) == 2 && p$from[2] %in% names(cats)) j)
+      if (nzchar(p$eq %||% "") && length(ms)) q$eq <- paste0(p$eq, "D", paste(ms, collapse = "X"))
+      # Moderadora categórica (la segunda variable de la interacción).
+      if (length(p$from) == 2 && p$from[2] %in% names(cats)) { q$cat_var <- p$from[2]; q$cat_m <- j }
+      paths[[length(paths) + 1]] <- q
+    }
+  }
+  out$paths <- paths
+  out$orig_paths <- spec$paths
+  out$cat <- cats
+  out$dummy_of <- unlist(lapply(names(cats), function(v) stats::setNames(rep(v, length(cats[[v]]$dummies)), cats[[v]]$dummies)))
+  out
+}
+
 # Efectos directos sin interacción (los que forman caminos).
 sem_reg_paths <- function(spec) Filter(function(p) p$type == "reg" && length(p$from) == 1, spec$paths)
 
@@ -189,7 +252,7 @@ sem_path_labels <- function(spec) vapply(seq_along(spec$paths), function(k) if (
 # parámetros definidos (efectos indirectos, totales y condicionados).
 # `mod_sd`: DT de las moderadoras observadas (de los datos; para los efectos
 # condicionados en -1 DT, la media y +1 DT); `G`: número de grupos.
-sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd = list(), G = 1) {
+sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd = list(), G = 1, cat_mean = list()) {
   a <- c(al$ov, al$lv)
   for (pr in al$prod) a[[paste0("\u00d7", pr$key)]] <- pr$alias
   term <- function(from) if (length(from) == 2) sem_product_of(al, from)$alias else a[[from]]
@@ -215,6 +278,16 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
     if (n > 1) for (i in 1:(n - 1)) for (j in (i + 1):n)
       if ((pr$lat_side[1] && pr$pairs[i, 1] == pr$pairs[j, 1]) || (pr$lat_side[2] && pr$pairs[i, 2] == pr$pairs[j, 2])) lines <- c(lines, paste0(pr$ind[i], " ~~ ", pr$ind[j]))
   }
+  # Entre latentes producto distintas: los indicadores que comparten un
+  # indicador de una latente (x1·B y x1·C) comparten su error.
+  lp <- Filter(function(x) x$latent, al$prod)
+  if (length(lp) > 1) for (a1 in 1:(length(lp) - 1)) for (a2 in (a1 + 1):length(lp)) {
+    p1 <- lp[[a1]]; p2 <- lp[[a2]]
+    for (i in seq_along(p1$ind)) for (j in seq_along(p2$ind)) {
+      c1 <- p1$pairs[i, p1$lat_side]; c2 <- p2$pairs[j, p2$lat_side]
+      if (length(intersect(c1, c2))) lines <- c(lines, paste0(p1$ind[i], " ~~ ", p2$ind[j]))
+    }
+  }
   reg_k <- which(vapply(spec$paths, function(p) p$type == "reg", TRUE))
   if (length(reg_k)) {
     to <- vapply(spec$paths[reg_k], `[[`, "", "to")
@@ -235,7 +308,12 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
   exo <- spec$roles$exo
   if (!exo_cov && length(exo) > 1) {
     cb <- utils::combn(exo, 2)
-    lines <- c(lines, paste0(a[cb[1, ]], " ~~ 0*", a[cb[2, ]]))
+    # Las ficticias de una misma categórica siempre covarían (son excluyentes).
+    same <- if (length(spec$dummy_of)) !is.na(spec$dummy_of[cb[1, ]]) & spec$dummy_of[cb[1, ]] %in% spec$dummy_of[cb[2, ]] &
+      spec$dummy_of[cb[1, ]] == spec$dummy_of[cb[2, ]] else rep(FALSE, ncol(cb))
+    same[is.na(same)] <- FALSE
+    cb <- cb[, !same, drop = FALSE]
+    if (ncol(cb)) lines <- c(lines, paste0(a[cb[1, ]], " ~~ 0*", a[cb[2, ]]))
   }
   defined <- list()
   # Varianza de las moderadoras latentes exógenas (para sus DT).
@@ -260,12 +338,31 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
     out <- list()
     for (k in ints) {
       p <- spec$paths[[k]]
+      # Con una moderadora categórica, solo modera el efecto de la focal (no al revés).
+      if (!is.null(p$cat_var) && x == p$from[2]) next
       if (p$to == y && x %in% p$from) out[[length(out) + 1]] <- list(w = setdiff(p$from, x)[1], lab = sem_label(spec, k, g, G), k = k)
     }
     out
   }
   sfx <- function(g) if (G > 1) paste0("_g", g) else ""
   levels3 <- c(lo = -1, mid = 0, hi = 1)
+  # Interacciones con una moderadora categórica, agrupadas por (focal,
+  # categórica, destino): sus efectos (uno por ficticia) y el centrado de cada
+  # ficticia (su media si el producto es latente; 0 si no).
+  cat_sets <- list()
+  for (k in ints) {
+    p <- spec$paths[[k]]
+    if (is.null(p$cat_var)) next
+    id <- paste(p$from[1], p$cat_var, p$to, sep = "\r")
+    if (is.null(cat_sets[[id]])) cat_sets[[id]] <- list(id = length(cat_sets) + 1, focal = p$from[1], var = p$cat_var, to = p$to,
+                                                         levels = spec$cat[[p$cat_var]]$levels, ks = integer(0), center = numeric(0))
+    pr <- sem_product_of(al, p$from)
+    dname <- p$from[2]
+    cat_sets[[id]]$ks <- c(cat_sets[[id]]$ks, k)
+    cat_sets[[id]]$center <- c(cat_sets[[id]]$center, if (isTRUE(pr$latent)) cat_mean[[dname]] %||% 0 else 0)
+  }
+  # Tramo x -> y moderado por una categórica: su conjunto (o NULL).
+  cat_set_of <- function(x, y) { for (cs in cat_sets) if (cs$focal == x && cs$to == y) return(cs); NULL }
   for (g in seq_len(G)) {
     # Efectos condicionados (pendientes simples) de la variable focal.
     for (k in ints) {
@@ -279,6 +376,22 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
         ex <- paste0(if (is.na(b1)) "0" else b1, " + ", b3, "*(", levels3[[lv]], "*", sdw, ")")
         lines <- c(lines, paste0(nm, " := ", ex))
         defined[[length(defined) + 1]] <- list(name = nm, kind = "simple", path = c(x, y), mod = w, level = lv, group = g)
+      }
+    }
+    # Moderadora categórica: efecto de la variable focal en cada categoría.
+    # Con la ficticia centrada (productos latentes, doble centrado), el valor de
+    # cada categoría es 1 o 0 menos la media de la ficticia.
+    for (cs in cat_sets) {
+      b1 <- lab_of(cs$focal, cs$to, g)
+      for (j in seq_along(cs$levels)) {
+        terms <- vapply(seq_along(cs$ks), function(n) {
+          val <- (if (j == n + 1) 1 else 0) - cs$center[n]
+          if (val == 0) "" else paste0(" + ", sem_label(spec, cs$ks[n], g, G), "*(", format(signif(val, 10), scientific = FALSE), ")")
+        }, "")
+        nm <- paste0("cc", cs$id, "_", j, sfx(g))
+        lines <- c(lines, paste0(nm, " := ", if (is.na(b1)) "0" else b1, paste(terms, collapse = "")))
+        defined[[length(defined) + 1]] <- list(name = nm, kind = "cat_simple", path = c(cs$focal, cs$to), mod = cs$var,
+                                               level = cs$levels[j], group = g)
       }
     }
     # Efectos indirectos y totales (y condicionados si algún tramo está moderado).
@@ -297,6 +410,38 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
         lines <- c(lines, paste0(nm, " := ", paste(links, collapse = "*")))
         defined[[length(defined) + 1]] <- list(name = nm, kind = "indirect", path = pth, group = g)
         ind_names <- c(ind_names, nm)
+        # Mediación moderada por una categórica: el efecto indirecto en cada
+        # categoría y, con un solo tramo moderado, la diferencia de cada
+        # categoría con la de referencia.
+        csl <- lapply(seq_len(length(pth) - 1), function(i) cat_set_of(pth[i], pth[i + 1]))
+        cvars <- unique(unlist(lapply(csl, function(z) z$var)))
+        if (length(cvars) == 1) {
+          lvls <- spec$cat[[cvars]]$levels
+          fac_at <- function(i, j) {
+            cs <- csl[[i]]
+            if (is.null(cs) || cs$var != cvars) return(links[i])
+            terms <- vapply(seq_along(cs$ks), function(n) {
+              val <- (if (j == n + 1) 1 else 0) - cs$center[n]
+              if (val == 0) "" else paste0(" + ", sem_label(spec, cs$ks[n], g, G), "*(", format(signif(val, 10), scientific = FALSE), ")")
+            }, "")
+            paste0("(", links[i], paste(terms, collapse = ""), ")")
+          }
+          for (j in seq_along(lvls)) {
+            cn <- paste0("cci", n, "_", j, sfx(g))
+            lines <- c(lines, paste0(cn, " := ", paste(vapply(seq_along(links), function(i) fac_at(i, j), ""), collapse = "*")))
+            defined[[length(defined) + 1]] <- list(name = cn, kind = "cat_cond_indirect", path = pth, mod = cvars, level = lvls[j], group = g)
+          }
+          modl <- which(!vapply(csl, is.null, TRUE))
+          if (length(modl) == 1) {
+            cs <- csl[[modl]]
+            for (m in seq_along(cs$ks)) {
+              cn <- paste0("cdi", n, "_", m, sfx(g))
+              lines <- c(lines, paste0(cn, " := ", paste(c(sem_label(spec, cs$ks[m], g, G), links[-modl]), collapse = "*")))
+              defined[[length(defined) + 1]] <- list(name = cn, kind = "cat_index_mm", path = pth, mod = cvars, level = lvls[m + 1],
+                                                     ref = lvls[1], group = g)
+            }
+          }
+        }
         # Mediación moderada: tramos moderados por una misma moderadora con DT.
         mm <- lapply(seq_len(length(pth) - 1), function(i) mod_of(pth[i], pth[i + 1], g))
         ws <- unique(unlist(lapply(mm, function(z) vapply(z, `[[`, "", "w"))))
@@ -438,7 +583,8 @@ sem_identification <- function(syntax, latent_scale = "first", seed = 1) {
 # cambie el modelo o su estimación (no con las de la salida).
 sem_spec_ids <- function() c("items", "observed", "factors", "error_cors", "latent_scale", "exogenous", "mediators",
                              "endogenous", "paths", "exo_cov", "estimator", "missing", "boot", "n_boot", "boot_type",
-                             "seed", "ci_level", "center", "group", "inv_level", "inv_free", "syntax")
+                             "seed", "ci_level", "center", "group", "inv_level", "inv_free", "syntax",
+                             "ord_categorical", "reference")
 sem_key <- function(options) {
   x <- options[intersect(sem_spec_ids(), names(options))]
   substr(rlang::hash(x), 1, 16)

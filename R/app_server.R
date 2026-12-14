@@ -607,6 +607,15 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                                 type = "warning", duration = 8)
         return()
       }
+      cats <- tryCatch(sem_categorical(opts, analysis_data(ds)), error = function(e) list())
+      if (length(intersect(names(cats), sem_spec(opts)$vars))) {
+        shiny::showNotification(T(paste("Las variables categ\u00f3ricas (nominales u ordinales tratadas como categ\u00f3ricas) entran como variables ficticias,",
+                                        "que no est\u00e1n en los datos: para pasar a sintaxis, crea antes las ficticias con Calcular o qu\u00edtalas del modelo."),
+                                  paste("Categorical variables (nominal, or ordinal treated as categorical) enter as dummy variables, which are not in the data:",
+                                        "to switch to syntax, first create the dummies with Compute or remove them from the model.")),
+                                type = "warning", duration = 9)
+        return()
+      }
       txt <- sem_builder_syntax(opts)
       if (is.null(txt)) {
         shiny::showNotification(T("Para pasar a sintaxis, los nombres de las variables deben valer como nombres de lavaan (letras, n\u00fameros, punto o gui\u00f3n bajo).",

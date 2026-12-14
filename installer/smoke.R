@@ -21,6 +21,14 @@ for (g in list(NULL, "sexo")) {
   ty <- vapply(rs$items, `[[`, "", "type")
   stopifnot(!"error" %in% ty, sum(ty == "table") >= 3)
 }
+# SEM con una moderadora nominal (variables ficticias).
+oc <- list(observed = c("ansiedad_pre", "grupo", "ansiedad_post"), exogenous = c("ansiedad_pre", "grupo"), endogenous = "ansiedad_post",
+           paths = list(list(from = "ansiedad_pre", to = "ansiedad_post"), list(from = "grupo", to = "ansiedad_post"),
+                        list(from = c("ansiedad_pre", "grupo"), to = "ansiedad_post")), boot = FALSE)
+oc$estimate <- comet:::sem_key(comet:::apply_visibility(a, comet:::resolve_options(a, oc, d)))
+rs <- run_analysis("sem", d, oc)
+stopifnot(!"error" %in% vapply(rs$items, `[[`, "", "type"),
+          any(vapply(rs$items, function(i) i$type == "table" && grepl("condicionados", comet:::localize(i$title)), TRUE)))
 s <- callr::r_session$new()
 stopifnot(isTRUE(s$run(function() requireNamespace("comet"))))
 s$close()

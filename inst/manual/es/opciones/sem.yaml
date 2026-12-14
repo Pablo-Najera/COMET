@@ -51,3 +51,5 @@ options:
   inv_means: "Medias y varianzas latentes de cada grupo respecto del primero (modelo escalar)."
   inv_dmacs: "Tamaño del efecto de la no invarianza de cada indicador (Nye y Drasgow, 2011)."
   inv_by_group: "Cargas de cada grupo en el modelo configural."
+  ord_categorical: "Las variables ordinales exógenas del modelo estructural entran como categóricas (una variable ficticia por categoría) en vez de como cuantitativas (con sus códigos)."
+  reference: "Categoría frente a la que se comparan las demás en las variables categóricas: la primera o la última."

@@ -195,6 +195,7 @@ ref_db <- function() c(
   chalmers2018 = "Chalmers, R. P. (2018). On misconceptions and the limited usefulness of ordinal alpha. *Educational and Psychological Measurement, 78*(6), 1056\u20131071.",
   lin2010 = "Lin, G.-C., Wen, Z., Marsh, H. W., & Lin, H.-S. (2010). Structural equation models of latent interactions: Clarification of orthogonalizing and double-mean-centering strategies. *Structural Equation Modeling, 17*(3), 374\u2013391. https://doi.org/10.1080/10705511.2010.488999",
   marsh2004 = "Marsh, H. W., Wen, Z., & Hau, K.-T. (2004). Structural equation models of latent interactions: Evaluation of alternative estimation strategies and indicator construction. *Psychological Methods, 9*(3), 275\u2013300. https://doi.org/10.1037/1082-989X.9.3.275",
+  hayes2014 = "Hayes, A. F., & Preacher, K. J. (2014). Statistical mediation analysis with a multicategorical independent variable. *British Journal of Mathematical and Statistical Psychology, 67*(3), 451\u2013470. https://doi.org/10.1111/bmsp.12028",
   hayes2015 = "Hayes, A. F. (2015). An index and test of linear moderated mediation. *Multivariate Behavioral Research, 50*(1), 1\u201322. https://doi.org/10.1080/00273171.2014.962683",
   bollen1989 = "Bollen, K. A. (1989). *Structural equations with latent variables*. Wiley.",
   preacher2008 = "Preacher, K. J., & Hayes, A. F. (2008). Asymptotic and resampling strategies for assessing and comparing indirect effects in multiple mediator models. *Behavior Research Methods, 40*(3), 879\u2013891. https://doi.org/10.3758/BRM.40.3.879",
@@ -477,10 +478,13 @@ package_reference <- function(pkg) {
 #' elemento de resultados.
 #' @param id Identificador del análisis.
 #' @param options Opciones completas.
+#' @param extra Claves de referencias que añade el propio resultado (las que
+#'   dependen de los datos, no solo de las opciones).
 #' @return Elemento de resultados de tipo "references".
 #' @export
-references_item <- function(id, options) {
+references_item <- function(id, options, extra = NULL) {
   r <- analysis_references(id, options)
+  r$methods <- unique(c(r$methods, extra))
   db <- ref_db()
   methods <- unname(db[intersect(r$methods, names(db))])
   methods <- methods[order(tolower(gsub("[^A-Za-z ]", "", methods)))]
