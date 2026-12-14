@@ -121,3 +121,49 @@ test_that("l\u00edneas de medidas repetidas: barras intra-sujetos por defecto", 
   r2 <- run_analysis("viz_lines", ds, list(measures = c("ansiedad_pre", "ansiedad_post"), error_within = "between"))
   expect_false(grepl("Cousineau", Filter(function(it) it$type == "plot", r2$items)[[1]]$note, fixed = TRUE))
 })
+
+test_that("los r\u00f3tulos de los gr\u00e1ficos usan la letra del estilo y se restauran", {
+  before <- ggplot2::GeomText$default_aes$family
+  st <- utils::modifyList(plot_style_defaults(), list(font = "sourceserif", size = 14))
+  inside <- with_plot_style(st, list(ggplot2::GeomText$default_aes$family, ggplot2::GeomLabel$default_aes$family, text_size(3)))
+  expect_equal(inside[[1]], plot_family("sourceserif"))
+  expect_equal(inside[[2]], plot_family("sourceserif"))
+  expect_equal(inside[[3]], 3 * 14 / 11)
+  expect_identical(ggplot2::GeomText$default_aes$family, before)
+})
+
+test_that("los gr\u00e1ficos de los an\u00e1lisis no fijan colores propios: siguen la paleta y el relleno", {
+  src <- unlist(lapply(file.path(testthat::test_path("..", "..", "R"),
+                                 c("analysis_crosstabs.R", "analysis_frequencies.R", "analysis_items.R", "analysis_descriptives.R")),
+                       function(f) if (file.exists(f)) readLines(f, warn = FALSE)))
+  skip_if(!length(src), "Sin las fuentes del paquete")
+  expect_false(any(grepl("gray.colors|#5f6670|#e6e8eb|fill = \"grey80\"", src)))
+})
+
+test_that("los subgrupos usan la paleta propia del gr\u00e1fico y, si no, la global", {
+  ds <- example_dataset()
+  fills <- NULL
+  local_mocked_bindings(result_plot = function(plot, ...) {
+    b <- ggplot2::ggplot_build(plot)
+    fills <<- c(fills, toupper(unlist(lapply(b$data, function(d) c(d$fill, d$colour)))))
+    structure(list(type = "plot", src = "", title = NULL, note = NULL, width = 6), class = "comet_item")
+  })
+  s <- default_settings(); s$plot_style <- utils::modifyList(plot_style_defaults(), list(palette = "dark2"))
+  opts <- list(vars = "ansiedad_post", group = "grupo", fill_by = "sexo")
+  for (id in c("viz_box", "viz_violin", "viz_dots")) {
+    fills <- NULL
+    run_analysis(id, ds, c(opts, st_palette = "tableau"), settings = s)
+    expect_true(all(toupper(palette_values("tableau", 2)) %in% fills), info = id)
+    fills <- NULL
+    run_analysis(id, ds, opts, settings = s)
+    expect_true(all(toupper(palette_values("dark2", 2)) %in% fills), info = id)
+  }
+  fills <- NULL
+  run_analysis("viz_dots", ds, c(opts, dots_style = "dotplot"), settings = s)
+  expect_true(all(toupper(palette_values("dark2", 2)) %in% fills))
+  # ANOVA: las líneas separadas toman la paleta.
+  fills <- NULL
+  run_analysis("anova", ds, list(dv = "ansiedad_post", between = c("grupo", "sexo"), plot_means = TRUE,
+                                 plot_x = "grupo", plot_lines = "sexo"), settings = s)
+  expect_true(all(toupper(palette_values("dark2", 2)) %in% fills))
+})

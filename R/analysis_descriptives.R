@@ -631,7 +631,7 @@ descriptives_plots <- function(d, vars, measure, split, options, lang) {
       }
       if (options$plot_box) {
         p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$.group, y = .data$x)) +
-          ggplot2::geom_boxplot(fill = "#e6e8eb", colour = "black", width = .5, outlier.shape = 21,
+          ggplot2::geom_boxplot(fill = style_fill(), colour = "black", width = .5, outlier.shape = 21,
                                 outlier.fill = "white", coef = 1.5) +
           ggplot2::labs(x = if (is.null(group)) NULL else paste(split, collapse = " \u00b7 "), y = v) + theme_apa()
         if (is.null(group)) p <- p + ggplot2::theme(axis.text.x = ggplot2::element_blank(),

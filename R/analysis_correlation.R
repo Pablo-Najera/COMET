@@ -612,7 +612,7 @@ correlation_plots <- function(num, vars, Z, methods, res, pairs, options, T) {
     df$r[df$x == df$y] <- NA
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$x, y = .data$y, fill = .data$r)) +
       ggplot2::geom_tile(colour = "white", linewidth = .6) +
-      ggplot2::geom_text(ggplot2::aes(label = .data$label), size = 3.4) +
+      ggplot2::geom_text(ggplot2::aes(label = .data$label), size = text_size(3.4)) +
       ggplot2::scale_fill_gradient2(low = "#2166ac", mid = "white", high = "#b2182b", midpoint = 0, limits = c(-1, 1),
                                     na.value = "#eceef1", labels = axis_labels(lang),
                                     name = c(pearson = "r", spearman = "rs", kendall = "\u03c4b")[[mt]]) +

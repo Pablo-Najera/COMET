@@ -9,7 +9,7 @@ Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el program
 | Nº | Nombre | Qué es |
 |---|---|---|
 | 1 | **Barra superior** | La franja oscura de arriba, siempre visible: el logo, el menú Archivo, las pestañas, el manual y las preferencias. |
-| 2 | **Menú Archivo** | Proyectos (nuevo, abrir, guardar), importar datos, exportar resultados (Word, PDF o página web) y *Acerca de COMET*. |
+| 2 | **Menú Archivo** | Proyectos (nuevo, abrir, guardar y guardar como), importar datos, exportar resultados (Word, PDF o página web) y *Acerca de COMET*. |
 | 3 | **Pestañas** | *Datos*, *Análisis* y *Visualización*. Cada pestaña tiene su cinta. |
 | 4 | **Cinta** | La franja de botones bajo la barra superior. Cambia con la pestaña. |
 | 5 | **Menú** | Botón de la cinta que despliega una lista de análisis de la misma familia (por ejemplo, el menú *Pruebas t*). En la pestaña Visualización, los menús despliegan gráficos. |

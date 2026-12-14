@@ -343,16 +343,16 @@ ega_plot <- function(eg, items, lang) {
                       w = abs(W[ed]), sign = ifelse(W[ed] > 0, "+", "\u2212"))
   memb <- ifelse(is.na(eg$membership), "\u2014", as.character(eg$membership))
   nodes <- data.frame(x = pos[, 1], y = pos[, 2], item = items, dim = factor(memb))
-  pal <- c("#c9a227", "#5b8db8", "#b4574b", "#6a9a5b", "#8a6bb0", "#c47f3d", "#4f9e9e", "#9e9e4f", "#b06b8a", "#7a7a7a")
+  st <- current_style()
   pl <- ggplot2::ggplot() +
     ggplot2::geom_segment(data = edges, ggplot2::aes(x = .data$x, y = .data$y, xend = .data$xend, yend = .data$yend,
                                                      linewidth = .data$w, colour = .data$sign), alpha = .8) +
     ggplot2::scale_colour_manual(values = c("+" = "#3b6ea5", "\u2212" = "#b4574b"), guide = "none") +
     ggplot2::scale_linewidth(range = c(.3, 2.5), guide = "none") +
     ggplot2::geom_point(data = nodes, ggplot2::aes(x = .data$x, y = .data$y, fill = .data$dim), shape = 21, size = 9, colour = "black") +
-    ggplot2::scale_fill_manual(values = rep(pal, length.out = nlevels(nodes$dim)), name = T("Dimensi\u00f3n", "Dimension")) +
-    ggplot2::geom_text(data = nodes, ggplot2::aes(x = .data$x, y = .data$y, label = .data$item), size = 2.6) +
-    ggplot2::coord_equal(clip = "off") + ggplot2::theme_void() +
+    ggplot2::scale_fill_manual(values = palette_values(st$palette, nlevels(nodes$dim)), name = T("Dimensi\u00f3n", "Dimension")) +
+    ggplot2::geom_text(data = nodes, ggplot2::aes(x = .data$x, y = .data$y, label = .data$item), size = text_size(2.6)) +
+    ggplot2::coord_equal(clip = "off") + ggplot2::theme_void(base_size = st$size, base_family = plot_family(st$font)) +
     ggplot2::theme(legend.position = "right", plot.margin = ggplot2::margin(10, 10, 10, 10))
   result_plot(pl, title = T("Red de EGA", "EGA network"), width = 6, height = 5)
 }
@@ -369,7 +369,7 @@ hull_plot <- function(hl, fit, lang) {
     ggplot2::geom_line(data = front, colour = "grey40", linetype = "dashed") +
     ggplot2::geom_point(ggplot2::aes(shape = .data$sel), size = 2.6, fill = "white") +
     ggplot2::scale_shape_manual(values = c(`FALSE` = 21, `TRUE` = 16), guide = "none") +
-    ggplot2::geom_text(ggplot2::aes(label = .data$m), vjust = -1, size = 3.2) +
+    ggplot2::geom_text(ggplot2::aes(label = .data$m), vjust = -1, size = text_size(3.2)) +
     ggplot2::scale_x_reverse() + ggplot2::scale_y_continuous(labels = axis_labels(lang), expand = ggplot2::expansion(mult = c(.05, .12))) +
     ggplot2::labs(x = T("Grados de libertad", "Degrees of freedom"), y = fit_lab) + theme_apa()
   result_plot(pl, title = T("Gr\u00e1fico de Hull", "Hull plot"), width = 5.5, height = 3.8,

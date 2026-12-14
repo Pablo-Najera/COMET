@@ -43,7 +43,10 @@ app_ui <- function(lang = "es") {
       code_font = bslib::font_collection("ui-monospace", "SFMono-Regular", "Consolas", "monospace")
     ),
     htmltools::tags$head(
-      # Iconos nítidos a cada tamaño (pestaña, barra de tareas de la ventana).
+      # Icono de la pestaña y de la barra de tareas de la ventana: vectorial
+      # (Edge y Chrome lo dibujan al tamaño exacto, sin pixelarse); los PNG,
+      # para otros navegadores.
+      htmltools::tags$link(rel = "icon", type = "image/svg+xml", sizes = "any", href = "comet-www/favicon.svg"),
       htmltools::tags$link(rel = "icon", type = "image/png", sizes = "32x32", href = "comet-www/favicon-32.png"),
       htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = "comet-www/favicon-192.png"),
       htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = "comet-www/favicon.png"),
@@ -60,7 +63,7 @@ app_ui <- function(lang = "es") {
       htmltools::tags$header(
         class = "cm-appbar",
         htmltools::tags$div(class = "cm-brand",
-                            htmltools::tags$img(src = "comet-www/comet-logo-white.png", alt = "COMET")),
+                            htmltools::tags$img(src = "comet-www/comet-logo-white.svg", alt = "COMET")),
         shiny::uiOutput("header_file", class = "cm-filemenu"),
         shiny::uiOutput("header_tabs", class = "cm-tabs"),
         shiny::uiOutput("header_actions", class = "cm-actions")

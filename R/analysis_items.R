@@ -485,7 +485,7 @@ run_items <- function(data, options, ctx) {
     df$scale <- factor(df$scale, levels = vapply(scales, `[[`, "", "name"))
     bw <- max(1, diff(range(df$total)) / 20)
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$total)) +
-      ggplot2::geom_histogram(binwidth = if (dich) 1 else bw, fill = "grey80", colour = "black", linewidth = .3) +
+      ggplot2::geom_histogram(binwidth = if (dich) 1 else bw, fill = style_fill(), colour = "black", linewidth = .3) +
       ggplot2::scale_x_continuous(labels = axis_labels(lang)) +
       ggplot2::labs(x = T("Puntuaci\u00f3n", "Score"), y = T("Frecuencia", "Frequency")) + theme_apa()
     if (length(scales) > 1) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$scale), scales = "free")
@@ -497,7 +497,7 @@ run_items <- function(data, options, ctx) {
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$x, y = .data$y, label = .data$item)) +
       ggplot2::geom_hline(yintercept = 0, colour = "grey60") +
       ggplot2::geom_point(shape = 21, fill = "white", size = 2.4) +
-      ggplot2::geom_text(vjust = -0.9, size = 3) +
+      ggplot2::geom_text(vjust = -0.9, size = text_size(3)) +
       ggplot2::scale_x_continuous(labels = axis_labels(lang), limits = if (dich) c(0, 1) else NULL,
                                   expand = ggplot2::expansion(mult = .08)) +
       ggplot2::scale_y_continuous(labels = axis_labels(lang), expand = ggplot2::expansion(mult = .12)) +

@@ -7,7 +7,7 @@
 '    en el puerto elegido; la pantalla pasa a COMET en cuanto R responde.
 Option Explicit
 Dim fso, sh, dir, appdata, lockFile, inbox, project, port, browser, url, rscript, env
-Dim f, linea, partes, viejoPuerto, edad, cand, c
+Dim f, linea, partes, viejoPuerto, edad, cand, c, abierto, k
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
 dir = fso.GetParentFolderName(WScript.ScriptFullName)
@@ -53,7 +53,16 @@ If fso.FileExists(lockFile) Then
   If UBound(partes) >= 0 Then
     viejoPuerto = partes(0)
     edad = DateDiff("s", fso.GetFile(lockFile).DateLastModified, Now)
-    If edad < 120 Or Responde(viejoPuerto) Or Responde(CStr(CInt(viejoPuerto) + 1)) Then
+    ' COMET está abriéndose (bloqueo reciente) o responde en su puerto (o en
+    ' alguno de los cuatro siguientes). Si no, el bloqueo es de una sesión que
+    ' no se cerró bien (p. ej., al apagar el ordenador) y se abre una nueva.
+    abierto = (edad < 90)
+    If Not abierto And IsNumeric(viejoPuerto) Then
+      For k = 0 To 4
+        If Not abierto Then abierto = Responde(CStr(CLng(viejoPuerto) + k))
+      Next
+    End If
+    If abierto Then
       If project <> "" Then EscribirUTF8 inbox, project
       sh.AppActivate "COMET"
       WScript.Quit
@@ -88,6 +97,10 @@ If browser <> "" Then
   url = "file:///" & Replace(dir & "\splash.html", "\", "/") & "?port=" & port
   env("COMET_WINDOW") = "0"
   sh.Run """" & browser & """ --app=""" & url & """ --user-data-dir=""" & appdata & "\ventana"" --no-first-run --no-default-browser-check --start-maximized", 1, False
+  ' Icono de COMET (y no el del navegador) en la barra de tareas.
+  If fso.FileExists(dir & "\comet-ventana.exe") Then
+    sh.Run """" & dir & "\comet-ventana.exe"" """ & dir & "\comet.ico"" """ & dir & "\COMET.vbs""", 0, False
+  End If
 Else
   env("COMET_WINDOW") = "1"
 End If

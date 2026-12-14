@@ -124,7 +124,7 @@ menu_groups <- function() {
 # Icono de cada grupo del men\u00fa (R/icons.R, inst/app/icons/).
 menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "scales", anova = "boxplots",
-             regression = "regression", frequencies = "grid-four", psychometrics = "ruler", sem = "graph", irt = "irt-curve", cdm = "cdm-bars",
+             regression = "regression", frequencies = "grid-four", psychometrics = "ruler", sem = "sem", irt = "irt-curve", cdm = "cdm-bars",
              clustering = "circles-three", classification = "tree-structure", single_case = "user-focus",
              distribution = "chart-bar", relation = "chart-scatter", comparison = "chart-bar-horizontal",
              composition = "chart-pie-slice", evolution = "chart-line")
@@ -210,6 +210,8 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
     ggplot2.discrete.colour = function(...) palette_scale("colour", style$palette, ...),
     ggplot2.discrete.fill = function(...) palette_scale("fill", style$palette, ...))
   on.exit(options(old_style), add = TRUE)
+  restore_text <- set_text_defaults(style)
+  on.exit(restore_text(), add = TRUE)
   view <- display_view(ds)
   vopts <- display_options(a, opts, view$map)
   ctx <- list(dataset = view$ds, lang = lang, settings = settings)

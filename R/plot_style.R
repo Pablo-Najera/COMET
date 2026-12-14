@@ -94,7 +94,8 @@ clean_plot_style <- function(x) {
 
 current_style <- function() clean_plot_style(getOption("comet.plot_style", plot_style_defaults()))
 
-# Ejecuta expr con un estilo: tema y paletas de los gráficos que se dibujen.
+# Ejecuta expr con un estilo: tema, paletas y letra de los rótulos de los
+# gráficos que se dibujen.
 with_plot_style <- function(style, expr) {
   style <- clean_plot_style(style)
   pal <- style$palette
@@ -103,8 +104,25 @@ with_plot_style <- function(style, expr) {
     ggplot2.discrete.colour = function(...) palette_scale("colour", pal, ...),
     ggplot2.discrete.fill = function(...) palette_scale("fill", pal, ...))
   on.exit(options(old))
+  restore <- set_text_defaults(style)
+  on.exit(restore(), add = TRUE)
   expr
 }
+
+# Los rótulos dentro de los gráficos (geom_text, geom_label, annotate) usan la
+# letra del estilo; si no, salían con la del sistema. Devuelve una función que
+# deja los valores como estaban.
+set_text_defaults <- function(style = current_style()) {
+  family <- plot_family(style$font)
+  geoms <- list(ggplot2::GeomText, ggplot2::GeomLabel)
+  old <- lapply(geoms, function(g) g$default_aes)
+  for (g in geoms) g$default_aes$family <- family
+  function() for (i in seq_along(geoms)) geoms[[i]]$default_aes <- old[[i]]
+}
+
+# Tamaño (en mm, como el argumento size de geom_text) de un rótulo, a escala
+# del tamaño de letra del estilo (11 puntos por defecto).
+text_size <- function(size, style = current_style()) size * style$size / 11
 
 # Escala discreta de una paleta (las secuenciales se reparten según el número de niveles).
 palette_scale <- function(aesthetic, pal, ...) {

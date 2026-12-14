@@ -30,5 +30,6 @@ test_that("el instalador incluye la pantalla de carga y asocia los proyectos .co
   vbs <- readLines(file.path(inst, "COMET.vbs"), warn = FALSE)
   expect_true(any(grepl("splash.html", vbs, fixed = TRUE)))
   expect_true(any(grepl("AppActivate", vbs, fixed = TRUE)))
-  expect_true(all(file.exists(file.path(inst, c("splash.html", "splash.gif", "comet.ico", "comet-proyecto.ico")))))
+  expect_true(all(file.exists(file.path(inst, c("splash.html", "splash.gif", "comet.ico", "comet-proyecto.ico", "favicon.svg", "ventana.cs")))))
+  expect_true(any(grepl("AppUserModelID: \"Comillas.COMET\"", iss, fixed = TRUE)))
 })

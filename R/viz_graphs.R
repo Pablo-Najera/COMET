@@ -243,9 +243,11 @@ viz_def_box <- function(kind) {
             else add(ggplot2::geom_point(alpha = a, size = 1.6, shape = 21, colour = "black", fill = single_fill,
                                          position = ggplot2::position_jitter(width = jw, height = 0)))
           } else {
-            add(ggplot2::geom_dotplot(if (sub) ggplot2::aes(fill = .data$f) else NULL, binaxis = "y", stackdir = "center",
-                                      dotsize = .6, fill = if (sub) NULL else single_fill, colour = "black",
-                                      position = if (sub) dodge else "identity", binwidth = diff(range(df$y)) / 40))
+            # Con subgrupos, el relleno lo da la paleta: no se fija ningún color (fill = NULL lo anularía).
+            args <- list(mapping = fill_aes, binaxis = "y", stackdir = "center", dotsize = .6, colour = "black",
+                         position = if (sub) dodge else "identity", binwidth = diff(range(df$y)) / 40)
+            if (!sub) args$fill <- single_fill
+            add(do.call(ggplot2::geom_dotplot, args))
           }
         }
         if (isTRUE(options$mean_point)) {

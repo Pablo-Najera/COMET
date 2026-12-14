@@ -1,7 +1,7 @@
 # Iconos de la interfaz ------------------------------------------------------
 #
 # Iconos SVG en línea, guardados en inst/app/icons/. La mayoría son de
-# Phosphor (estilo duotone, licencia MIT); boxplots, regression, irt-curve y
+# Phosphor (estilo duotone, licencia MIT); boxplots, regression, irt-curve, sem y
 # cdm-bars están dibujados para COMET con el mismo trazo. Toman el color del
 # texto (currentColor), así que se colorean desde comet.css.
 

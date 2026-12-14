@@ -46,13 +46,16 @@ contingency_table <- function(tab, rname, cname, stats, title, lang, s) {
     e <- if (is.na(j)) ni[i] else E[i, j]
     switch(st,
       count = format_number(o, 0, lang),
-      expected = if (is.na(j)) "" else format_number(e, s$decimals, lang),
+      expected = format_number(e, s$decimals, lang),
       row = paste0(format_number(100 * o / ni[i], 1, lang), "\u00a0%"),
-      col = if (is.na(j)) "" else paste0(format_number(100 * o / nj[j], 1, lang), "\u00a0%"),
+      col = paste0(format_number(100 * o / (if (is.na(j)) n else nj[j]), 1, lang), "\u00a0%"),
       total = paste0(format_number(100 * o / n, 1, lang), "\u00a0%"),
       resid = if (is.na(j)) "" else format_number((o - e) / sqrt(e), s$decimals, lang),
       adj = if (is.na(j)) "" else format_number((o - e) / sqrt(e * (1 - ni[i] / n) * (1 - nj[j] / n)), s$decimals, lang))
   }
+  # Los residuos no tienen marginales: si solo se piden residuos, se añaden los recuentos
+  # para que la tabla conserve las frecuencias marginales de las filas.
+  if (all(stats %in% c("resid", "adj"))) stats <- c("count", stats)
   rows <- list()
   for (i in seq_len(nrow(tab))) for (st in stats) {
     r <- list(row = if (st == stats[1]) rownames(tab)[i] else "", stat = lab[[st]])
@@ -344,10 +347,8 @@ run_chisq_ind <- function(data, options, ctx) {
       out
     }))
     df$r <- factor(df$r, levels = lx); df$c <- factor(df$c, levels = ly)
-    greys <- grDevices::gray.colors(length(ly), start = .25, end = .92)
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$r, y = .data$v, fill = .data$c)) +
       ggplot2::geom_col(position = ggplot2::position_dodge(width = .8), width = .75, colour = "black", linewidth = .3) +
-      ggplot2::scale_fill_manual(values = greys) +
       ggplot2::scale_y_continuous(labels = axis_labels(lang)) +
       ggplot2::labs(x = rv, y = if (options$plot_scale == "row") T("% de fila", "Row %") else T("Recuento", "Count"), fill = cv) + theme_apa()
     if (has_layer) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$layer))

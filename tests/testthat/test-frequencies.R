@@ -107,3 +107,14 @@ test_that("McNemar, exacta, Bowker y Q de Cochran", {
   bad <- run_analysis("mcnemar", ds, list(vars = c("pre", "a")))
   expect_equal(bad$items[[1]]$type, "error")
 })
+
+test_that("la tabla de contingencia conserva las marginales de las filas con cualquier casilla", {
+  tab <- table(c("a", "a", "b", "b", "b", "a"), c("x", "y", "x", "x", "y", "y"))
+  s <- list(decimals = 2)
+  # Solo residuos: se añaden los recuentos para no perder las marginales.
+  t1 <- contingency_table(tab, "R", "C", "adj", "t", "es", s)
+  expect_equal(unlist(t1$data$total), c("3", "", "3", "", "6"))
+  # Esperadas y % de columna también tienen marginal (como SPSS).
+  t2 <- contingency_table(tab, "R", "C", c("expected", "col"), "t", "es", s)
+  expect_equal(unlist(t2$data$total)[1:2], c("3.00", "50.0\u00a0%"))
+})
