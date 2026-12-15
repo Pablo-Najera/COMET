@@ -137,7 +137,7 @@ comet_worker <- function(poll = 0.1, kill_after = 3, min_run = 0.5) {
     txt <- tryCatch(readLines(f, warn = FALSE), error = function(e) character(0))
     if (length(txt) && !identical(txt[length(txt)], w$job$last_progress)) {
       w$job$last_progress <- txt[length(txt)]
-      if (is.function(w$job$on_progress)) w$job$on_progress(txt[length(txt)])
+      if (is.function(w$job$on_progress)) tryCatch(w$job$on_progress(txt[length(txt)]), error = function(e) NULL)
     }
   }
 
@@ -168,14 +168,17 @@ comet_worker <- function(poll = 0.1, kill_after = 3, min_run = 0.5) {
       try(w$rs$kill(), silent = TRUE)
       start_session()
     }
+    # Un error en la respuesta (p. ej., una sesión que ya se cerró) no debe
+    # detener el servidor: se descarta.
+    safe <- function(expr) tryCatch(expr, error = function(e) invisible(NULL))
     if (isTRUE(job$cancelled)) {
-      if (is.function(job$on_cancel)) job$on_cancel()
+      if (is.function(job$on_cancel)) safe(job$on_cancel())
     } else if (!is.null(msg$error)) {
       err <- msg$error
       txt <- if (!is.null(err$parent)) conditionMessage(err$parent) else conditionMessage(err)
-      if (is.function(job$on_error)) job$on_error(txt)
+      if (is.function(job$on_error)) safe(job$on_error(txt))
     } else if (is.function(job$on_done)) {
-      job$on_done(msg$result)
+      safe(job$on_done(msg$result))
     }
   }
 

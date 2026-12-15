@@ -221,6 +221,7 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   pc <- new.env(parent = emptyenv()); pc$n <- 0L; pc$sizes <- options[[".plot_sizes"]] %||% list()
   old_pc <- base::options(comet.plot_ctx = pc)
   on.exit(base::options(old_pc), add = TRUE)
+  shapiro_state$large <- FALSE
   out <- tryCatch(
     a$run(analysis_data(view$ds), vopts, ctx),
     # Con options(comet.debug = TRUE), el mensaje incluye la llamada que falló.
@@ -244,6 +245,10 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   }))
   out$items <- Filter(function(it) it$type != "report", out$items)
   out$items <- lapply(out$items, function(it) { if (it$type == "table") it$report <- NULL; it })
+  if (isTRUE(shapiro_state$large)) {
+    out$items <- c(out$items, list(note(tr("results.shapiro_large", lang))))
+    out$refs <- c(out$refs, "royston1995")
+  }
   if (isTRUE(opts$apa_report) && length(texts)) out$items <- c(out$items, list(apa_report(texts)))
   # Con el informe APA, sus referencias (procedimientos y paquetes), al final.
   if (isTRUE(opts$apa_report) && !any(vapply(out$items, `[[`, "", "type") == "error"))

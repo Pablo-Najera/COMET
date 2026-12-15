@@ -72,9 +72,7 @@ async def main():
         await pg.wait_for_timeout(2500)
         await pg.evaluate("$('select[id$=_vars]')[0].selectize.setValue(['ansiedad_post']); $('select[id$=_group]')[0].selectize.setValue('grupo')")
         await pg.wait_for_timeout(6000)
-        await pg.locator(".cm-varlist-toggle").first.click(); await pg.wait_for_timeout(600)
-        await shot(pg, "lista-variables", clip={"x": 0, "y": 100, "width": 400, "height": 520})
-        await pg.locator(".cm-varlist-toggle").first.click(); await pg.wait_for_timeout(500)
+        await shot(pg, "lista-variables", clip={"x": 0, "y": 100, "width": 600, "height": 470})
         # Partes de la interfaz, numeradas (capítulo «La interfaz»).
         await pg.mouse.move(2, 890)
         await pg.evaluate(ANNOTATE, [
@@ -83,7 +81,7 @@ async def main():
             [".cm-ribbon-analysis .cm-rbtn.is-planned", 6, "tr", False], ["[data-action=assistant_analysis]", 7, "tr", False],
             [".cm-ribbon-analysis .cm-search", 8, "tr", False], [".cm-iconbtn[data-cm-manual]", 9, "bl", False],
             [".cm-iconbtn[data-cm-drawer-tab]", 10, "bl", False], ["#pane-options-analysis", 11, "bl", True],
-            [".cm-stack-item.is-open .cm-stack-head", 12, "tr", False], [".cm-varlist-toggle", 13, "tr", False],
+            [".cm-stack-item.is-open .cm-stack-head", 12, "tr", False], [".cm-stack-item.is-open .cm-varlist", 13, "tr", False],
             [".cm-opt-variables", 14, "tr", False], [".cm-opt-section:not(.cm-opt-section-variables)", 15, "tr", False],
             [".cm-results", 16, "bl", True], [".cm-result", 17, "tr", False], [".cm-result figure", 18, "tl", False]])
         await pg.wait_for_timeout(400)

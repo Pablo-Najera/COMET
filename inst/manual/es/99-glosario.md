@@ -21,7 +21,7 @@ Los nombres que usan el programa y este manual (véanse las capturas numeradas d
 | Gráfico | Cada elemento de los menús de la pestaña Visualización; también, cada figura de un resultado. |
 | Grupo de opciones | Conjunto de opciones con título dentro de una sección (por ejemplo, *Comprobación*). |
 | Hoja de datos | Tabla de la pestaña Datos: un caso por fila y una variable por columna. |
-| Lista de variables | Lista plegable de las variables, en la sección Variables, para llevarlas a las cajas. |
+| Lista de variables | Lista de las variables, a la izquierda de las cajas de la sección Variables, para llevarlas a ellas. |
 | Menú | Botón de la cinta que despliega una lista de análisis o de gráficos de una familia. |
 | Menú Archivo | Proyectos, importar datos, exportar resultados y *Acerca de COMET*. |
 | Opciones del análisis | Las opciones de cada análisis, en el panel de opciones. |

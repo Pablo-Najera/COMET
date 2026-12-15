@@ -22,7 +22,9 @@ app_ui <- function(lang = "es") {
           class = "cm-workspace",
           htmltools::tags$aside(id = "pane-options-analysis", class = "cm-pane cm-options",
                                 shiny::uiOutput("options_analysis")),
-          splitter("#pane-options-analysis", "options-analysis", "before", 260, 760),
+          # Clave nueva en la 0.1.4: el ancho por defecto pasa a 600 px (lista de
+          # variables y cajas en dos columnas); no se usa el ancho guardado antes.
+          splitter("#pane-options-analysis", "options-analysis-2", "before", 260, 960),
           htmltools::tags$section(class = "cm-pane cm-results", shiny::uiOutput("results_analysis"))
         )
       )
@@ -122,9 +124,13 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
   if (identical(o$type, "section")) {
     if (identical(o$kind, "variables")) {
       has_vars <- any(vapply(flatten_options(o$options), function(x) identical(x$type, "variables"), TRUE))
-      return(htmltools::tags$div(class = "cm-opt-variables-block",
-                                 if (has_vars && !is.null(dataset)) variable_list_ui(dataset, lang),
-                                 children(o$options)))
+      # Como en jamovi y JASP: la lista de variables a la izquierda y las cajas
+      # a la derecha (en una columna), con la flecha de cada caja entre ambas.
+      if (has_vars && !is.null(dataset))
+        return(htmltools::tags$div(class = "cm-opt-variables-block has-varlist",
+                                   variable_list_ui(dataset, lang),
+                                   htmltools::tags$div(class = "cm-opt-variables-boxes", children(o$options))))
+      return(htmltools::tags$div(class = "cm-opt-variables-block", children(o$options)))
     }
     return(htmltools::tags$details(
       class = paste0("cm-opt-section cm-opt-section-", o$kind), open = if (isTRUE(o$open)) NA else NULL,
@@ -324,17 +330,12 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
 
 # Lista de variables de la sección Variables: se seleccionan varias (Ctrl,
 # Mayús) y se arrastran a las cajas o se envían con la flecha de cada caja
-# (varlist.js). Solo rellena las cajas: el servidor no cambia. Está plegada
-# hasta que se pulsa su botón; el navegador recuerda si se dejó desplegada
-# (clase cm-varlist-open en <html>).
+# (varlist.js). Solo rellena las cajas: el servidor no cambia. Siempre
+# visible, a la izquierda de las cajas; solo muestra los nombres (la
+# descripción, al pasar el ratón).
 variable_list_ui <- function(dataset, lang) {
   vars <- names(dataset$vars)
-  toggle <- htmltools::tags$button(
-    type = "button", class = "cm-varlist-toggle", `aria-expanded` = "false",
-    htmltools::tags$span(class = "cm-varlist-toggle-show", cm_icon("list-bullets"), tr("analysis.varlist_show", lang)),
-    htmltools::tags$span(class = "cm-varlist-toggle-hide", cm_icon("caret-up"), tr("analysis.varlist_hide", lang)),
-    htmltools::tags$span(class = "cm-varlist-count", tr("analysis.varlist_count", lang, n = length(vars))))
-  htmltools::tagList(toggle, htmltools::tags$div(
+  htmltools::tagList(htmltools::tags$div(
     class = "cm-varlist",
     `data-msg-measure` = tr("analysis.varlist_rejected_measure", lang),
     `data-msg-single` = tr("analysis.varlist_rejected_single", lang),
@@ -353,13 +354,9 @@ variable_list_ui <- function(dataset, lang) {
                            `data-measure` = info$measure %||% "continuous",
                            title = if (nzchar(lab)) paste0(v, " \u2014 ", lab) else v,
                            htmltools::tags$span(class = paste0("cm-measure cm-measure-", info$measure %||% "continuous")),
-                           htmltools::tags$span(class = "cm-varlist-name", v),
-                           if (nzchar(lab)) htmltools::tags$span(class = "cm-varlist-label", lab))
+                           htmltools::tags$span(class = "cm-varlist-name", v))
       })),
-    htmltools::tags$div(class = "cm-varlist-msg", role = "status", `aria-live` = "polite"),
-    # Asa para cambiar la altura de la lista (comet.js).
-    htmltools::tags$div(class = "cm-varlist-grip", role = "separator", `aria-orientation` = "horizontal",
-                        title = tr("analysis.varlist_resize", lang))
+    htmltools::tags$div(class = "cm-varlist-msg", role = "status", `aria-live` = "polite")
   ))
 }
 

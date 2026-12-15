@@ -20,8 +20,8 @@ Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el program
 | 10 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, estilo de los gráficos… |
 | 11 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
 | 12 | **Cabecera del análisis** | Título del análisis en el panel de opciones, con los botones del manual, duplicar y eliminar. El **análisis activo** es el que está desplegado, marcado con una barra amarilla. |
-| 13 | **Lista de variables** | Las variables de los datos, para llevarlas a las cajas. Aparece plegada; se despliega con su botón. Su altura se cambia arrastrando el borde inferior. |
-| 14 | **Caja de variables** | Donde se ponen las variables de un papel concreto (por ejemplo, *Variables dependientes*). |
+| 13 | **Lista de variables** | A la izquierda de las cajas: las variables de los datos (sus nombres; la descripción, al pasar el ratón), para llevarlas a las cajas. Las que ya están en alguna caja salen en gris. |
+| 14 | **Caja de variables** | A la derecha de la lista: donde se ponen las variables de un papel concreto (por ejemplo, *Variables dependientes*). Las variables se apilan una debajo de otra y la caja crece. |
 | 15 | **Sección** | Cada bloque plegable de opciones del análisis (*Especificaciones iniciales*, *Hipótesis*…). |
 | 16 | **Panel de resultados** | A la derecha: los resultados de todos los análisis abiertos, como un único documento. |
 | 17 | **Resultado** | Lo que produce un análisis: sus tablas, notas, gráficos e informe APA. |
@@ -77,11 +77,13 @@ Dentro de una sección, las opciones pueden estar en **grupos** con título (por
 Las variables se llevan a sus cajas de dos formas:
 
 - Escribiendo o eligiendo en la propia caja. Las variables ya elegidas siguen en la lista desplegable, marcadas: se pueden ir pulsando varias seguidas, y pulsar otra vez una elegida la quita.
-- Con la lista de variables (botón *Mostrar lista de variables*), que permite seleccionar varias a la vez (Ctrl o Cmd y Mayús, como en un explorador de archivos; Ctrl + A, todas) y llevarlas a una caja arrastrándolas o con la flecha de la caja. Con doble clic, una variable va a la primera caja que la admite. El programa recuerda si la lista se dejó desplegada.
+- Con la lista de variables, a la izquierda de las cajas (como en jamovi y JASP), que permite seleccionar varias a la vez (Ctrl o Cmd y Mayús, como en un explorador de archivos; Ctrl + A, todas) y llevarlas a una caja arrastrándolas o con la flecha que hay junto a cada caja. Con doble clic, una variable va a la primera caja que la admite.
+
+Para que quepan la lista y las cajas, el panel de opciones se abre con unos 600 píxeles de ancho; se puede ensanchar o estrechar arrastrando su borde (doble clic: ancho inicial). Si se estrecha mucho, la lista pasa encima de las cajas.
 
 Cada caja admite solo variables de determinados niveles de medida, indicados con iconos junto a su nombre. Si se intenta llevar una variable que no admite, la lista lo indica.
 
-![Lista de variables desplegada](img/lista-variables.png)
+![Lista de variables y cajas](img/lista-variables.png)
 
 ## El panel de resultados
 

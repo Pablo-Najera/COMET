@@ -333,9 +333,9 @@ run_descriptives <- function(data, options, ctx) {
     out$skew <- sh$skew; out$skew_se <- sh$skew_se; out$skew_z <- sh$skew / sh$skew_se
     out$kurt <- sh$kurt; out$kurt_se <- sh$kurt_se; out$kurt_z <- sh$kurt / sh$kurt_se
     out$sum <- sum(valid)
-    if (options$shapiro && n >= 3 && n <= 5000 && length(unique(valid)) > 1) {
-      sw <- stats::shapiro.test(valid)
-      out$sw_w <- unname(sw$statistic); out$sw_p <- sw$p.value
+    if (options$shapiro && n >= 3 && length(unique(valid)) > 1) {
+      sw <- comet_shapiro(valid)
+      out$sw_w <- sw$W; out$sw_p <- sw$p
     }
     if (options$lilliefors && n > 4 && length(unique(valid)) > 1) {
       ks <- nortest::lillie.test(valid)

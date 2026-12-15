@@ -377,6 +377,10 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
 - Entre latentes producto distintas, los indicadores que comparten un indicador de una latente tienen los errores correlacionados (`x1·B` con `x1·C`).
 - Las ordinales exógenas no van a `ordered` (lavaan no las admite) ni hacen pasar a ULSMV.
 
+## Sección Variables (0.1.4)
+
+`build_option_tag()` pone, en la sección de tipo `variables` con cajas de variables, la lista (`variable_list_ui()`, siempre visible, solo nombres) y las cajas en `div.cm-opt-variables-boxes`: dos columnas, como en jamovi y JASP (`.has-varlist` en `comet.css`). La flecha de cada caja queda entre las columnas y las variables de las cajas múltiples se apilan. Con el panel de opciones por debajo de 480 px (consulta de contenedor `cm-opts`), una sola columna. El panel se abre a 600 px; su ancho se guarda con la clave `options-analysis-2`.
+
 ## Tamaño de los gráficos de los análisis
 
 `result_plot()` numera los gráficos de cada ejecución (`options("comet.plot_ctx")`, que pone `run_analysis()`) y aplica el tamaño guardado en la opción interna `.plot_sizes` (lista por índice, con el título para no aplicarlo a otro gráfico si cambia la salida). Las opciones que empiezan por punto las conserva `resolve_options()` y no se muestran. El asa de la esquina envía `plot_resize` (índice, título, píxeles), y el servidor guarda pulgadas (px/96). `keep_aspect = TRUE` (diagrama de SEM) conserva la proporción.
