@@ -1584,7 +1584,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       ds <- shiny::isolate(dataset())
       titles_rev()
       head <- htmltools::tags$div(class = "cm-pane-head", htmltools::tags$i(class = "bi bi-sliders"),
-                                  tr("analysis.options", lang))
+                                  tr("analysis.options", lang),
+                                  htmltools::tags$button(type = "button", class = "cm-fold",
+                                                         `data-t-fold` = tr("analysis.fold", lang),
+                                                         `data-t-unfold` = tr("analysis.unfold", lang),
+                                                         title = tr("analysis.fold", lang), `aria-label` = tr("analysis.fold", lang),
+                                                         htmltools::tags$i(class = "bi bi-chevron-double-left")))
       if (!length(current)) {
         return(htmltools::tagList(head, htmltools::tags$p(class = "cm-muted cm-pane-empty",
           tr(if (ar == "visual") "analysis.no_active_visual" else "analysis.no_active", lang))))
@@ -1600,6 +1605,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             class = "cm-stack-head", `data-id` = iid, role = "button", tabindex = "0", draggable = "true",
             title = tr("analysis.drag_to_reorder", lang),
             `aria-expanded` = if (open) "true" else "false",
+            `data-name` = instance_title(inst, a, lang),
+            htmltools::tags$span(class = "cm-stack-icon", cm_icon(menu_icon(a$menu %||% ""))),
             htmltools::tags$i(class = paste0("bi bi-chevron-", if (open) "down" else "right")),
             htmltools::tags$span(class = "cm-stack-title", instance_title(inst, a, lang)),
             htmltools::tags$span(

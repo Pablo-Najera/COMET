@@ -425,16 +425,75 @@
       window.CometStability.goto(id);
     }
   }
+  // Panel replegado (como en jamovi): queda una franja con el icono de cada análisis.
+  var FOLD_KEY = 'comet-options-folded';
+  function pane() { return document.getElementById('pane-options-analysis'); }
+  function isFolded() { var p = pane(); return !!(p && p.classList.contains('is-folded')); }
+  function syncFold() {
+    var p = pane();
+    if (!p) return;
+    var folded = p.classList.contains('is-folded');
+    var b = p.querySelector('.cm-fold');
+    if (b) {
+      var t = b.getAttribute(folded ? 'data-t-unfold' : 'data-t-fold') || '';
+      b.title = t; b.setAttribute('aria-label', t);
+      b.innerHTML = '<i class="bi bi-chevron-double-' + (folded ? 'right' : 'left') + '"></i>';
+      b.setAttribute('aria-expanded', folded ? 'false' : 'true');
+    }
+  }
+  function setFolded(folded) {
+    var p = pane();
+    if (!p) return;
+    p.classList.toggle('is-folded', folded);
+    try { if (folded) localStorage.setItem(FOLD_KEY, '1'); else localStorage.removeItem(FOLD_KEY); } catch (e) {}
+    syncFold();
+    // Los gráficos y la hoja de datos se ajustan al nuevo ancho.
+    setTimeout(function () {
+      window.dispatchEvent(new Event('resize'));
+      if (window.CometGrid) window.CometGrid.redraw();
+    }, 30);
+  }
+  function restoreFold() {
+    var saved = null;
+    try { saved = localStorage.getItem(FOLD_KEY); } catch (e) {}
+    var p = pane();
+    if (p) p.classList.toggle('is-folded', saved === '1');
+    syncFold();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restoreFold); else restoreFold();
+  if (window.jQuery) window.jQuery(document).on('shiny:value', function (ev) { if (ev.name === 'options_analysis') setTimeout(syncFold, 0); });
+  // En la franja, el nombre del análisis aparece al pasar el ratón.
+  document.addEventListener('mouseover', function (ev) {
+    var head = ev.target.closest && ev.target.closest('.cm-stack-head');
+    if (!head) return;
+    if (!head.dataset.dragTitle) head.dataset.dragTitle = head.getAttribute('title') || '';
+    head.title = isFolded() ? (head.getAttribute('data-name') || '') : head.dataset.dragTitle;
+  });
+
   document.addEventListener('click', function (ev) {
+    if (ev.target.closest('.cm-fold')) { setFolded(!isFolded()); return; }
     var dup = ev.target.closest('.cm-stack-dup');
     if (dup) { ev.stopPropagation(); send('duplicate_instance', { id: dup.getAttribute('data-id'), nonce: Math.random() }); return; }
     if (ev.target.closest('.cm-stack-actions')) return;
     var head = ev.target.closest('.cm-stack-head');
-    if (head) activate(head);
+    if (!head) return;
+    if (isFolded() && head.closest('.cm-options')) {
+      // En la franja, un icono despliega el panel y abre ese análisis.
+      setFolded(false);
+      if (head.closest('.cm-stack-item').classList.contains('is-open')) return;
+    }
+    activate(head);
   });
   document.addEventListener('keydown', function (ev) {
     var head = ev.target.closest && ev.target.closest('.cm-stack-head');
-    if (head && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); activate(head); }
+    if (head && (ev.key === 'Enter' || ev.key === ' ')) {
+      ev.preventDefault();
+      if (isFolded() && head.closest('.cm-options')) {
+        setFolded(false);
+        if (head.closest('.cm-stack-item').classList.contains('is-open')) return;
+      }
+      activate(head);
+    }
   });
 })();
 

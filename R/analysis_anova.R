@@ -40,6 +40,8 @@ analysis_anova <- function() {
                                      "por cada nivel del factor intra (o por cada combinaci\u00f3n de niveles, si hay varios)."),
                                paste("One variable without repeated measures (CA). With repeated measures (MR), one variable",
                                      "per level of the within factor (or per combination of levels, if there are several)."))),
+        opt_variables("between", L("Factores entre-sujetos", "Between-subjects factors"),
+                      measures = c("nominal", "ordinal"), required = FALSE),
         opt_text("within", L("Factores intra-sujetos", "Within-subjects factors"),
                  placeholder = L("tiempo(pre, post, seguimiento)", "time(pre, post, follow-up)"),
                  help = L(paste("Escribe el nombre de cada factor y, entre par\u00e9ntesis, sus niveles separados por comas;",
@@ -50,8 +52,6 @@ analysis_anova <- function() {
                                 "e.g., time(pre, post, follow-up). With two or more factors, separate them with semicolons:",
                                 "time(pre, post); task(A, B). The repeated measures must then be in this order:",
                                 "pre-A, pre-B, post-A, post-B. If left empty, one factor is created with one level per measure."))),
-        opt_variables("between", L("Factores entre-sujetos", "Between-subjects factors"),
-                      measures = c("nominal", "ordinal"), required = FALSE),
         opt_variables("covariates", L("Covariables", "Covariates"), measures = "continuous", required = FALSE)
       ),
       opt_section("initial",

@@ -22,9 +22,9 @@ app_ui <- function(lang = "es") {
           class = "cm-workspace",
           htmltools::tags$aside(id = "pane-options-analysis", class = "cm-pane cm-options",
                                 shiny::uiOutput("options_analysis")),
-          # Clave nueva en la 0.1.4: el ancho por defecto pasa a 600 px (lista de
-          # variables y cajas en dos columnas); no se usa el ancho guardado antes.
-          splitter("#pane-options-analysis", "options-analysis-2", "before", 260, 960),
+          # Clave nueva en la 0.1.5: el ancho por defecto pasa a 460 px (lista de
+          # variables y cajas en dos columnas iguales); no se usa el ancho guardado antes.
+          splitter("#pane-options-analysis", "options-analysis-3", "before", 260, 960),
           htmltools::tags$section(class = "cm-pane cm-results", shiny::uiOutput("results_analysis"))
         )
       )

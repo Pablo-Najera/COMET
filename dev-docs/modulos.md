@@ -377,9 +377,11 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
 - Entre latentes producto distintas, los indicadores que comparten un indicador de una latente tienen los errores correlacionados (`x1·B` con `x1·C`).
 - Las ordinales exógenas no van a `ordered` (lavaan no las admite) ni hacen pasar a ULSMV.
 
-## Sección Variables (0.1.4)
+## Sección Variables (0.1.4; 0.1.5)
 
-`build_option_tag()` pone, en la sección de tipo `variables` con cajas de variables, la lista (`variable_list_ui()`, siempre visible, solo nombres) y las cajas en `div.cm-opt-variables-boxes`: dos columnas, como en jamovi y JASP (`.has-varlist` en `comet.css`). La flecha de cada caja queda entre las columnas y las variables de las cajas múltiples se apilan. Con el panel de opciones por debajo de 480 px (consulta de contenedor `cm-opts`), una sola columna. El panel se abre a 600 px; su ancho se guarda con la clave `options-analysis-2`.
+`build_option_tag()` pone, en la sección de tipo `variables` con cajas de variables, la lista (`variable_list_ui()`, siempre visible, solo nombres) y las cajas en `div.cm-opt-variables-boxes`: dos columnas, como en jamovi y JASP (`.has-varlist` en `comet.css`). Desde la 0.1.5 las dos columnas tienen el mismo ancho. La flecha de cada caja queda entre las columnas y las variables de las cajas múltiples se apilan. Con el contenido del panel por debajo de 330 px (consulta de contenedor `cm-opts`), una sola columna. El panel se abre a 460 px; su ancho se guarda con la clave `options-analysis-3`.
+
+Panel replegado (0.1.5): el botón `.cm-fold` de la cabecera pone `.is-folded` en `#pane-options-analysis` (58 px; se oculta el divisor) y se guarda en `localStorage` (`comet-options-folded`). Cada cabecera de la pila lleva `.cm-stack-icon` con el icono de su menú (`menu_icon(a$menu)`), visible solo replegado, y `data-name` para el título al pasar el ratón. Pulsar un icono despliega el panel y abre ese análisis.
 
 ## Tamaño de los gráficos de los análisis
 
