@@ -167,6 +167,7 @@ results:
   empty_visual: "Los gráficos aparecerán aquí."
   missing_required: "Para ver los resultados, completa: {options}."
   no_data: "Carga un conjunto de datos para ejecutar el análisis."
+  shapiro_large: "Shapiro-Wilk con más de 5000 casos: el valor *p* extrapola la aproximación de Royston (1995), comprobada hasta 5000 casos. Con muestras tan grandes, la prueba detecta desviaciones de la normalidad sin importancia práctica: conviene mirar también la asimetría, la curtosis o un gráfico Q-Q."
   planned: "Este análisis todavía no está disponible."
 assistant:
   analysis_title: "¿Qué análisis hago?"

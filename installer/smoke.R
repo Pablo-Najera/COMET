@@ -29,6 +29,9 @@ oc$estimate <- comet:::sem_key(comet:::apply_visibility(a, comet:::resolve_optio
 rs <- run_analysis("sem", d, oc)
 stopifnot(!"error" %in% vapply(rs$items, `[[`, "", "type"),
           any(vapply(rs$items, function(i) i$type == "table" && grepl("condicionados", comet:::localize(i$title)), TRUE)))
+# Shapiro-Wilk sin el límite de 5000 casos de shapiro.test().
+sw <- comet:::comet_shapiro(stats::rnorm(6000))
+stopifnot(is.finite(sw$W), is.finite(sw$p))
 s <- callr::r_session$new()
 stopifnot(isTRUE(s$run(function() requireNamespace("comet"))))
 s$close()

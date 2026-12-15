@@ -167,6 +167,7 @@ results:
   empty_visual: "Charts will appear here."
   missing_required: "To see the results, complete: {options}."
   no_data: "Load a dataset to run the analysis."
+  shapiro_large: "Shapiro-Wilk with more than 5000 cases: the *p* value extrapolates Royston's (1995) approximation, checked up to 5000 cases. With such large samples, the test detects departures from normality of no practical importance: also look at skewness, kurtosis or a Q-Q plot."
   planned: "This analysis is not available yet."
 assistant:
   analysis_title: "Which analysis should I run?"

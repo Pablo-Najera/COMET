@@ -104,6 +104,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   worker <- if (isTRUE(getOption("comet.background", TRUE))) tryCatch(comet_worker(), error = function(e) NULL)
   session$onSessionEnded(function() if (!is.null(worker)) worker$close())
   st$tok <- list(); st$sent <- NULL; st$data_key <- 0L
+  # Los cálculos diferidos (espera tras elegir variables, resultados del
+  # proceso de fondo) pueden llegar con la sesión ya cerrada (p. ej., al
+  # recargar la ventana): entonces no se hace nada. Antes, leer los ajustes de
+  # una sesión cerrada detenía el servidor.
+  alive <- function() !isTRUE(session$isClosed())
   var_delay <- 2.5
   bump <- function(id) st$tok[[id]] <- (if (is.null(st$tok[[id]])) 0 else st$tok[[id]]) + 1
   busy_msg <- function(id, text, cancel = FALSE)
@@ -113,7 +118,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     tok <- bump(id)
     busy_msg(id, tr("results.waiting", shiny::isolate(settings())$lang))
     later::later(function() {
-      if (identical(st$tok[[id]], tok) && !is.null(st$inst[[id]])) shiny::withReactiveDomain(session, shiny::isolate(compute(id)))
+      if (alive() && identical(st$tok[[id]], tok) && !is.null(st$inst[[id]])) shiny::withReactiveDomain(session, shiny::isolate(compute(id)))
     }, var_delay)
   }
   # Huella de los datos: cambia cuando cambian, para enviarlos al proceso
@@ -138,7 +143,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     }
     if (!is.null(worker) && worker$ok()) {
       busy_msg(id, tr("results.computing", s$lang), cancel = TRUE)
-      current <- function() identical(st$tok[[id]], tok) && !is.null(st$inst[[id]])
+      current <- function() alive() && identical(st$tok[[id]], tok) && !is.null(st$inst[[id]])
       in_session <- function(expr) shiny::withReactiveDomain(session, shiny::isolate(expr))
       worker$submit(
         id, "worker_run_analysis",

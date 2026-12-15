@@ -25,7 +25,8 @@
     var open = document.documentElement.classList.contains('cm-varlist-open') ? 'true' : 'false';
     document.querySelectorAll('.cm-varlist-toggle').forEach(function (b) { b.setAttribute('aria-expanded', open); });
   }
-  document.documentElement.classList.toggle('cm-varlist-open', storedOpen());
+  // 0.1.4: la lista está siempre visible (a la izquierda de las cajas).
+  document.documentElement.classList.add('cm-varlist-open');
   document.addEventListener('click', function (ev) {
     if (!closest(ev.target, '.cm-varlist-toggle')) return;
     setOpen(!document.documentElement.classList.contains('cm-varlist-open'));

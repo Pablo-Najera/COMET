@@ -40,13 +40,19 @@ test_that("letras: las incluidas se registran para los gr\u00e1ficos y tienen eq
   expect_true(file.exists(f))
 })
 
-test_that("la lista de variables tiene su bot\u00f3n para desplegarla", {
+test_that("la lista de variables est\u00e1 siempre visible y solo muestra los nombres", {
   ds <- example_dataset()
   html <- as.character(variable_list_ui(ds, "es"))
-  expect_match(html, "cm-varlist-toggle", fixed = TRUE)
-  expect_match(html, "Mostrar lista de variables", fixed = TRUE)
-  expect_match(html, paste(ncol(ds$data), "variables"), fixed = TRUE)
+  expect_false(grepl("cm-varlist-toggle", html, fixed = TRUE))
+  expect_false(grepl("cm-varlist-label", html, fixed = TRUE))
   expect_match(html, "class=\"cm-varlist\"", fixed = TRUE)
+  expect_equal(lengths(regmatches(html, gregexpr("class=\"cm-varlist-name\"", html))), length(ds$vars))
+  # La lista a la izquierda y las cajas a la derecha, en su propia columna.
+  a <- get_analysis("anova")
+  sec <- Filter(function(o) identical(o$type, "section") && identical(o$kind, "variables"), a$options)[[1]]
+  h <- as.character(comet:::build_option_ui(sec, "a1", default_options(a), ds, "es"))
+  expect_match(h, "cm-opt-variables-block has-varlist", fixed = TRUE)
+  expect_match(h, "cm-opt-variables-boxes", fixed = TRUE)
 })
 
 test_that("todas las secciones de opciones salen plegadas, salvo Variables", {
