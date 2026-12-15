@@ -28,6 +28,7 @@ Los nombres que usan el programa y este manual (véanse las capturas numeradas d
 | Panel de opciones | Panel izquierdo de las pestañas Análisis y Visualización. |
 | Panel de resultados | Panel derecho de las pestañas Análisis y Visualización. |
 | Panel de variable | Panel derecho de la pestaña Datos, con la información de la variable seleccionada. |
+| Panel replegado | Panel de opciones reducido a una franja con el icono de cada análisis abierto, para dejar el espacio a los resultados. |
 | Pestaña | *Datos*, *Análisis* o *Visualización*. |
 | Preferencias | Opciones generales del programa (rueda dentada de la barra superior). |
 | Proyecto | Archivo `.comet` con los datos, los análisis abiertos y sus resultados. |

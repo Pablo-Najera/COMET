@@ -57,6 +57,10 @@ El buscador encuentra los análisis por su nombre y por términos relacionados: 
 
 Al elegir un análisis en un menú, se abre en el panel de opciones y pasa a ser el análisis activo. Pulsar la cabecera de otro análisis, o su resultado, lo convierte en el activo. Las cabeceras se pueden arrastrar para cambiar el orden de los análisis, que es también el orden de sus resultados.
 
+El botón «« de la cabecera **Opciones** repliega el panel para dejar todo el espacio a los resultados (como en jamovi). Queda una franja a la izquierda con el icono del menú de cada análisis abierto; al pasar el ratón se ve su nombre. Pulsar un icono, o el botón »», vuelve a desplegar el panel (con ese análisis abierto). COMET recuerda si el panel estaba replegado.
+
+![Panel de opciones replegado](img/panel-replegado.png)
+
 Las opciones del análisis se agrupan en **secciones**, que aparecen plegadas salvo *Variables*. Las secciones son las mismas en todos los análisis, aunque cada uno usa solo las que necesita:
 
 | Sección | Contenido |
@@ -79,7 +83,7 @@ Las variables se llevan a sus cajas de dos formas:
 - Escribiendo o eligiendo en la propia caja. Las variables ya elegidas siguen en la lista desplegable, marcadas: se pueden ir pulsando varias seguidas, y pulsar otra vez una elegida la quita.
 - Con la lista de variables, a la izquierda de las cajas (como en jamovi y JASP), que permite seleccionar varias a la vez (Ctrl o Cmd y Mayús, como en un explorador de archivos; Ctrl + A, todas) y llevarlas a una caja arrastrándolas o con la flecha que hay junto a cada caja. Con doble clic, una variable va a la primera caja que la admite.
 
-Para que quepan la lista y las cajas, el panel de opciones se abre con unos 600 píxeles de ancho; se puede ensanchar o estrechar arrastrando su borde (doble clic: ancho inicial). Si se estrecha mucho, la lista pasa encima de las cajas.
+La lista y las cajas ocupan el mismo ancho. El panel de opciones se abre con unos 460 píxeles; se puede ensanchar o estrechar arrastrando su borde (doble clic: ancho inicial). Si se estrecha mucho, la lista pasa encima de las cajas.
 
 Cada caja admite solo variables de determinados niveles de medida, indicados con iconos junto a su nombre. Si se intenta llevar una variable que no admite, la lista lo indica.
 

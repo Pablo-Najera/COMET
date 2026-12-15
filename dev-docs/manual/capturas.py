@@ -72,7 +72,11 @@ async def main():
         await pg.wait_for_timeout(2500)
         await pg.evaluate("$('select[id$=_vars]')[0].selectize.setValue(['ansiedad_post']); $('select[id$=_group]')[0].selectize.setValue('grupo')")
         await pg.wait_for_timeout(6000)
-        await shot(pg, "lista-variables", clip={"x": 0, "y": 100, "width": 600, "height": 470})
+        await shot(pg, "lista-variables", clip={"x": 0, "y": 100, "width": 460, "height": 470})
+        # Panel de opciones replegado (franja con los iconos).
+        await pg.locator(".cm-fold").click(); await pg.wait_for_timeout(1200)
+        await shot(pg, "panel-replegado", clip={"x": 0, "y": 100, "width": 900, "height": 330})
+        await pg.locator(".cm-fold").click(); await pg.wait_for_timeout(1200)
         # Partes de la interfaz, numeradas (capítulo «La interfaz»).
         await pg.mouse.move(2, 890)
         await pg.evaluate(ANNOTATE, [

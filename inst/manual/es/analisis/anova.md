@@ -7,8 +7,8 @@ COMET usa la notación de los diseños habitual en la docencia en español: **CA
 ## Variables
 
 - **Variable dependiente:** una variable continua si no hay medidas repetidas. Con medidas repetidas, una variable por cada nivel del factor intra (o por cada combinación de niveles, si hay varios factores intra).
-- **Factores intra-sujetos:** se escriben como texto, con el nombre de cada factor y sus niveles entre paréntesis: `tiempo(pre, post, seguimiento)`. Con varios factores, separados por punto y coma: `tiempo(pre, post); tarea(A, B)`. Las variables dependientes deben ir en el orden en que el último factor cambia más rápido (pre-A, pre-B, post-A, post-B). Si se deja vacío, se crea un factor *Medida* con un nivel por variable. Los resultados incluyen la tabla de correspondencia entre variables y niveles.
 - **Factores entre-sujetos:** variables nominales u ordinales.
+- **Factores intra-sujetos:** se escriben como texto, con el nombre de cada factor y sus niveles entre paréntesis: `tiempo(pre, post, seguimiento)`. Con varios factores, separados por punto y coma: `tiempo(pre, post); tarea(A, B)`. Las variables dependientes deben ir en el orden en que el último factor cambia más rápido (pre-A, pre-B, post-A, post-B). Si se deja vacío, se crea un factor *Medida* con un nivel por variable. Los resultados incluyen la tabla de correspondencia entre variables y niveles.
 - **Covariables:** variables continuas (ANCOVA). Se centran en su media, como en el paquete afex.
 
 Los casos con algún valor perdido en las variables del análisis se excluyen.

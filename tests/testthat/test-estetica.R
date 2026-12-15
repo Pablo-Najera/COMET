@@ -55,6 +55,31 @@ test_that("la lista de variables est\u00e1 siempre visible y solo muestra los no
   expect_match(h, "cm-opt-variables-boxes", fixed = TRUE)
 })
 
+test_that("lista de variables y cajas con el mismo ancho; panel replegable", {
+  css <- paste(readLines(system.file("app/www/comet.css", package = "comet"), warn = FALSE), collapse = "\n")
+  expect_match(css, ".cm-options { flex: 0 0 460px; }", fixed = TRUE)
+  expect_match(css, "has-varlist { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);", fixed = TRUE)
+  expect_match(css, "@container cm-opts (max-width: 329px)", fixed = TRUE)
+  expect_match(css, ".cm-options.is-folded { flex: 0 0 58px !important;", fixed = TRUE)
+  ui <- as.character(comet:::app_ui())
+  expect_match(ui, "options-analysis-3", fixed = TRUE)
+  js <- paste(readLines(system.file("app/www/comet.js", package = "comet"), warn = FALSE), collapse = "\n")
+  expect_match(js, "comet-options-folded", fixed = TRUE)
+  for (l in c("es", "en")) {
+    expect_true(nzchar(tr("analysis.fold", l)))
+    expect_true(nzchar(tr("analysis.unfold", l)))
+  }
+  # Cada grupo del men\u00fa tiene su icono para la franja replegada.
+  for (a in list_analyses()) expect_false(identical(menu_icon(a$menu %||% ""), "puzzle-piece"), info = a$id)
+})
+
+test_that("ANOVA: los factores entre-sujetos van antes que los intra-sujetos", {
+  a <- get_analysis("anova")
+  sec <- Filter(function(o) identical(o$type, "section") && identical(o$kind, "variables"), a$options)[[1]]
+  ids <- vapply(sec$options, function(o) o$id %||% "", "")
+  expect_equal(ids[ids %in% c("dv", "between", "within", "covariates")], c("dv", "between", "within", "covariates"))
+})
+
 test_that("todas las secciones de opciones salen plegadas, salvo Variables", {
   n <- 0
   for (a in list_analyses()) for (s in a$options) if (identical(s$type, "section")) {

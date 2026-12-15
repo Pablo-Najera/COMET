@@ -129,6 +129,8 @@ analysis:
   select_placeholder: "Elige variables…"
   select_levels_placeholder: "Elige las categorías…"
   drag_to_reorder: "Pulsa para desplegar; arrastra para cambiar el orden"
+  fold: "Replegar las opciones"
+  unfold: "Desplegar las opciones"
   select_pick_placeholder: "Elige entre los factores del análisis…"
   subscale_name: "Nombre"
   subscale_items: "Ítems de la subescala…"
