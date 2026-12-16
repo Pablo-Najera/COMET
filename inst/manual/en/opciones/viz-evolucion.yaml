@@ -1,0 +1,13 @@
+analyses: [viz_lines, viz_spaghetti]
+short: {viz_lines: "Lines", viz_spaghetti: "Trajectories"}
+options:
+  measures: "The variables of each time point, in order."
+  group: "Nominal or ordinal variable whose groups are distinguished by colour."
+  labels: "Names of the time points, separated by semicolons and in the order of the measures (blank, those of the variables)."
+  error: "What the error bars represent."
+  ci_level: "Level of the confidence interval of the error bars."
+  error_within: "Within-subjects bars (Cousineau-Morey), which remove individual differences and allow the time points to be compared, or between-subjects."
+  points_cases: "Also draws the cases."
+  mean_line: "Adds the mean trajectory (of each group)."
+  alpha: "Opacity of the individual trajectories."
+  facet: "One panel for each group."

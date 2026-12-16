@@ -30,7 +30,7 @@ manual_dir <- function(lang = "es") {
 
 #' Capítulos del manual
 #'
-#' @param lang Idioma (por ahora, solo hay manual en español).
+#' @param lang Idioma ("es" o "en").
 #' @return Lista de capítulos, cada uno con `id`, `title`, `file`, `part` y
 #'   `analyses` (los análisis que explica).
 #' @export
@@ -87,7 +87,8 @@ manual_option_rows <- function(analysis, lang = "es", only = NULL, skip = NULL) 
     for (o in opts) {
       if (identical(o$type, "section")) {
         lab <- localize(o$label, lang)
-        sl <- manual_slug(lab)
+        # Las directivas del manual nombran las secciones en español, en los dos idiomas.
+        sl <- manual_slug(localize(o$label, "es"))
         if ((length(only) && !sl %in% only) || sl %in% skip) next
         walk(o$options, lab)
       }

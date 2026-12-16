@@ -1,10 +1,14 @@
 # Capturas de la interfaz para el manual (inst/manual/img/).
-# Uso: con COMET en marcha en http://127.0.0.1:8765, python3 dev-docs/manual/capturas.py
+# Uso: con COMET en marcha en http://127.0.0.1:8765, python3 dev-docs/manual/capturas.py [carpeta] [idioma]
+#   Español: python3 dev-docs/manual/capturas.py inst/manual/img es
+#   Inglés:  python3 dev-docs/manual/capturas.py inst/manual/img/en en
 # Necesita Playwright para Python y Google Chrome.
 import asyncio, os, sys
 from playwright.async_api import async_playwright
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "inst/manual/img"
+LANG = sys.argv[2] if len(sys.argv) > 2 else "es"
+CANCEL = "Cancelar" if LANG == "es" else "Cancel"
 URL = "http://127.0.0.1:8765"
 HIDE = "#shiny-notification-panel,.tabulator-tooltip,.cm-tooltip{display:none!important}"
 
@@ -38,6 +42,8 @@ ANNOTATE = """(items) => {
 
 async def fresh(b):
     pg = await b.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1.25)
+    # Idioma del programa y de los resultados (ajustes guardados en el navegador).
+    await pg.add_init_script("localStorage.setItem('comet.settings', JSON.stringify({lang: '%s', results_lang: '%s'}))" % (LANG, LANG))
     await pg.goto(URL); await pg.wait_for_timeout(3500)
     await pg.add_style_tag(content=HIDE)
     return pg
@@ -60,12 +66,12 @@ async def main():
         await pg.wait_for_timeout(1500)
         await pg.mouse.move(2, 890); await pg.wait_for_timeout(500)
         await pg.locator(".modal.show .modal-content").screenshot(path=os.path.join(OUT, "calcular.png"))
-        await pg.locator(".modal.show .modal-footer button", has_text="Cancelar").click(); await pg.wait_for_timeout(800)
+        await pg.locator(".modal.show .modal-footer button", has_text=CANCEL).click(); await pg.wait_for_timeout(800)
         await pg.evaluate("Shiny.setInputValue('ribbon_action', {action:'filter', nonce: Math.random()}, {priority:'event'})")
         await pg.wait_for_timeout(1500)
         await pg.mouse.move(2, 890); await pg.wait_for_timeout(500)
         await pg.locator(".modal.show .modal-content").screenshot(path=os.path.join(OUT, "filtro.png"))
-        await pg.locator(".modal.show .modal-footer button", has_text="Cancelar").click(); await pg.wait_for_timeout(800)
+        await pg.locator(".modal.show .modal-footer button", has_text=CANCEL).click(); await pg.wait_for_timeout(800)
         # Un análisis con su resultado
         await pg.locator(".cm-tab[data-view=analyses]").click(); await pg.wait_for_timeout(1000)
         await pg.evaluate("Shiny.setInputValue('new_analysis', {id:'ttest_ind', nonce: Math.random()}, {priority:'event'})")

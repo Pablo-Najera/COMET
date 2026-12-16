@@ -1,0 +1,55 @@
+# Description of the options of the t-tests (chapter analisis/pruebas-t.md).
+# "options": common texts; "overrides": those that change in one analysis.
+# One-line Markdown; *italics*, ~subscript~.
+analyses: [ttest_one, ttest_ind, ttest_paired]
+short:
+  ttest_one: "One sample"
+  ttest_ind: "Independent"
+  ttest_paired: "Paired"
+options:
+  vars: "Continuous variables analysed; each one gives a row in the tables."
+  group: "Nominal or ordinal variable that defines the groups."
+  levels: "The two categories to compare, if the grouping variable has more than two. Group 1 is the first in the order of the categories."
+  vars1: "First measure of each pair."
+  vars2: "Second measure of each pair. It is paired by order with the list of the first measure."
+  missing: "Variable by variable (or pair by pair), each row uses all its valid cases. Excluding the cases with any missing value, all rows use the same cases: those complete in all the variables of the analysis."
+  descriptives: "Table with *n*, mean, *SD*, standard error and confidence interval of the mean (and the median if there is any nonparametric test)."
+  mean_diff: "Adds to the test table the difference of means, its standard error and its confidence interval."
+  ci_level: "Level of all the confidence intervals of the analysis: of the means, of the difference and of the effect sizes."
+  apa_report: "Adds at the end a results paragraph in APA format and the references of the procedures and R packages used."
+  alternative: "Alternative hypothesis. With a one-sided one, the *p* values and confidence intervals are one-sided too."
+  mu: "Value with which the mean (and, in Wilcoxon, the location) is compared."
+  shapiro: "Shapiro-Wilk normality test."
+  levene: "Test of homogeneity of variances between the two groups."
+  levene_center: "Centre from which the absolute deviations are measured. The median (Brown-Forsythe) is more robust to non-normality than the mean (original Levene)."
+  welch: "*t* that does not assume equal variances, with the Welch-Satterthwaite *df*."
+  student: "Classical *t*; for independent samples, with the pooled variance."
+  wilcoxon: "Nonparametric signed-rank test."
+  mann_whitney: "Nonparametric rank-sum test (equivalent to Wilcoxon's for two samples)."
+  sign: "Exact binomial test on the sign of the non-zero differences."
+  p_asymptotic: "Adds a column with the *p* of the normal approximation of the nonparametric tests (the one other programs give by default)."
+  es_d: "Standardized mean difference; the standardizer depends on the design and on the test (see *Effect sizes*)."
+  es_g: "*d* with the exact small-sample bias correction."
+  es_rb: "Effect size of the nonparametric tests, between −1 and 1."
+  es_ci: "Confidence intervals of the effect sizes."
+  es_standardizer: "Standard deviation by which the difference of means is divided. The CI of *d*~av~ is obtained by BCa bootstrap."
+  pair_cor: "Pearson correlation between the two measures of each pair, with *n* and *p*."
+  p_method: "How the *p* of the nonparametric tests is obtained. The exact one goes through the full permutation distribution; Monte Carlo estimates it with random permutations. In automatic mode, if the exact one is not feasible, Monte Carlo is used, with a warning."
+  perm_n: "Number of random permutations of the Monte Carlo *p*."
+  perm_seed: "Seed of the permutations, so that the Monte Carlo *p* is reproducible."
+  mc_ci_level: "Level of the confidence interval of the Monte Carlo *p*, which shows the precision of the simulation (it is not a CI of an effect)."
+  zero_method: "Handling of zero differences (equal to the test value) in Wilcoxon. With Pratt's (1959) method they count when ranking the absolute values, but not in the sum."
+  plot_means: "Means with error bars of the confidence interval of the mean. For one sample, a dashed line marks the test value."
+  plot_qq: "Q-Q plot of each variable (of the differences, for paired samples), to judge normality."
+  plot_y0: "Makes the vertical axis of the means plot start at 0."
+  plot_lines: "Adds to the means plot one line per case, joining its two measures."
+overrides:
+  ttest_one:
+    shapiro: "Shapiro-Wilk normality test of each variable."
+  ttest_ind:
+    shapiro: "Shapiro-Wilk normality test of each variable in each group."
+    descriptives: "Table by group with *n*, mean, *SD*, standard error and confidence interval of the mean (and the median if there is any nonparametric test)."
+    mean_diff: "Adds to the test table the difference of means (group 1 − group 2), its standard error and its confidence interval."
+  ttest_paired:
+    shapiro: "Shapiro-Wilk normality test of the differences of each pair."
+    mean_diff: "Adds to the test table the difference of means (first − second measure), its standard error and its confidence interval."

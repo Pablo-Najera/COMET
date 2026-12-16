@@ -66,3 +66,42 @@ test_that("el manual completo se guarda como un solo HTML", {
   expect_false(grepl("src=\"img/", h, fixed = TRUE))
   expect_false(grepl("url(\"vendor/fonts", h, fixed = TRUE))
 })
+
+test_that("el manual en inglés tiene los mismos capítulos, opciones e imágenes que el español", {
+  es <- manual_index("es"); en <- manual_index("en")
+  expect_equal(vapply(en, `[[`, "", "id"), vapply(es, `[[`, "", "id"))
+  expect_equal(lapply(en, `[[`, "analyses"), lapply(es, `[[`, "analyses"))
+  expect_equal(vapply(en, `[[`, "", "file"), vapply(es, `[[`, "", "file"))
+  expect_true(all(file.exists(file.path(manual_dir("en"), vapply(en, `[[`, "", "file")))))
+  expect_equal(manual_chapter_of("ttest_ind", "en"), "pruebas-t")
+  # Descripciones de todas las opciones, también en inglés.
+  texts <- manual_option_texts("en")
+  for (ch in en) for (a in ch$analyses) {
+    expect_false(is.null(texts[[a]]), info = a)
+    for (r in manual_option_rows(a, "en")) expect_true(nzchar(manual_option_text(texts, a, r$option, "en")), info = paste(a, r$id))
+  }
+  # Mismas directivas (tablas de opciones y resultados) en los dos idiomas.
+  dirs <- function(lang, f) grep("^\\s*<!--\\s*comet:", readLines(file.path(manual_dir(lang), f), encoding = "UTF-8", warn = FALSE), value = TRUE)
+  for (ch in es) {
+    d_es <- dirs("es", ch$file); d_en <- dirs("en", ch$file)
+    expect_equal(length(d_en), length(d_es), info = ch$id)
+    expect_equal(sub("\\{.*", "", d_en), sub("\\{.*", "", d_es), info = ch$id)
+  }
+})
+
+test_that("los capítulos en inglés se convierten en HTML, con texto e imágenes en inglés", {
+  for (ch in manual_index("en")) {
+    h <- manual_chapter_html(ch$id, "en")
+    expect_false(grepl("cm-man-error", h, fixed = TRUE), info = ch$id)
+    expect_false(grepl("<!-- comet:", h, fixed = TRUE), info = ch$id)
+    for (src in regmatches(h, gregexpr("comet-manual/img/[^\"]+", h))[[1]]) {
+      expect_true(file.exists(system.file("manual", sub("^comet-manual/", "", src), package = "comet")), info = src)
+      expect_match(src, "img/en/", fixed = TRUE)
+    }
+  }
+  h <- manual_chapter_html("pruebas-t", "en")
+  expect_match(h, "Zero differences in Wilcoxon", fixed = TRUE)
+  for (v in c("104.55", "2.46", ".015", "0.46 [0.09, 0.82]")) expect_match(h, v, fixed = TRUE, info = v)
+  h <- manual_chapter_html("visualizacion", "en")
+  expect_match(h, "Titles and axes", fixed = TRUE)
+})

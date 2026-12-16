@@ -4,7 +4,7 @@ El análisis **Modelos de ecuaciones estructurales** (botón SEM de la cinta de 
 
 ## Cómo se especifica el modelo
 
-1. **Variables.** En «Indicadores de las variables latentes», los ítems que miden las latentes; en «Variables observadas del modelo estructural», las que entran tal cual (también nominales, que entran como variables ficticias: ver más abajo); en «Grupos», si se quiere, la variable de grupo (multigrupo, más abajo).
+1. **Variables.** En «Indicadores de las variables latentes», los ítems que miden las latentes; en «Variables observadas del modelo estructural», las que entran tal cual (también nominales, que entran como variables ficticias (variables *dummy*): ver más abajo); en «Grupos», si se quiere, la variable de grupo (multigrupo, más abajo).
 2. **Modelo de medida.** «Variables latentes y sus indicadores»: cada latente con su nombre y sus indicadores (el nombre no puede coincidir con el de una variable de los datos).
 3. **Papeles.** Cada variable (latente u observada) tiene un papel:
    - **exógena:** solo produce efectos; se dibuja a la izquierda;
@@ -15,16 +15,18 @@ El análisis **Modelos de ecuaciones estructurales** (botón SEM de la cinta de 
 6. **Interacciones.** Con el tipo «Interacción ×» se eligen la variable focal, la **moderadora** y el destino; se añaden el producto y, si faltan, los dos efectos principales. Entre observadas, el producto se calcula con las variables centradas en la media (opción por defecto). Con alguna latente, la latente producto se mide con **indicadores producto** con doble centrado: emparejados si las dos latentes tienen el mismo número de indicadores y todos con todos si no (con los errores de los que comparten un indicador de una latente correlacionados).
 7. **Multigrupo.** Con una variable en «Grupos», el modelo se estima en cada grupo. «Igual en los grupos» fija un efecto igual en todos ellos.
 
-El **diagrama** se dibuja en el visor mientras se especifica el modelo, sin estimar. Las moderaciones se dibujan con una flecha de la moderadora al centro del efecto que modera. En la esquina del diagrama, **Conectar** o **Mover**; **Recolocar** vuelve a la colocación automática.
+El **diagrama** se dibuja en el visor mientras se especifica el modelo, sin estimar. Las moderaciones se dibujan con una flecha de la moderadora al centro del efecto que modera. En la esquina del diagrama, **Conectar** o **Mover**; **Recolocar** vuelve a la colocación automática, y **Estimar** estima el modelo sin volver al panel de opciones.
 
 - **Seleccionar:** clic en una variable o un indicador; arrastrando por una zona vacía se dibuja un rectángulo que selecciona todo lo que toca. Con Ctrl (o Mayús) pulsado, cada clic o rectángulo añade a la selección (y un clic en algo ya seleccionado lo quita). Clic en una zona vacía o Esc quitan la selección.
 - **Conectar:** arrastrar de una variable a otra crea un efecto; si se arrastra desde una variable seleccionada, se crea desde todas las seleccionadas. Soltar sobre una **flecha** (se resalta al pasar por encima) hace que las variables arrastradas **moderen** ese efecto: se añaden la interacción y el efecto directo de la moderadora.
-- **Mover:** arrastrar coloca la variable o el indicador donde se suelte; con varias seleccionadas, se mueven todas a la vez. Los indicadores acompañan a su latente. Las posiciones se guardan con el proyecto. Con «Mostrar los indicadores» desactivado, solo se dibujan las latentes (útil con muchos ítems). Como todos los gráficos, se puede redimensionar arrastrando su esquina inferior derecha. Debajo se indican los grados de libertad. Las variables con papel pero sin ningún efecto no entran en el modelo (se avisa).
+- **Mover:** arrastrar coloca la variable o el indicador donde se suelte; con varias seleccionadas, se mueven todas a la vez. Los indicadores acompañan a su latente. Las posiciones se guardan con el proyecto.
+
+Con «Mostrar los indicadores» desactivado, solo se dibujan las latentes (útil con muchos ítems). Como todos los gráficos, se puede redimensionar arrastrando su esquina inferior derecha. Debajo se indican los grados de libertad. Las variables con papel pero sin ningún efecto no entran en el modelo (se avisa).
 
 ### Importar el modelo de medida y escribir la sintaxis
 
 - **Importar de un Análisis factorial…** copia el modelo de medida de uno o varios análisis factoriales del proyecto (del AFC, sus factores; del AFE, cada ítem en el factor en el que más carga), con las correlaciones entre errores y el estimador. En la ventana, cada análisis aparece con los nombres de sus factores. Si dos factores se llaman igual, el segundo se renombra («apo (2)»); si un ítem queda en más de un factor, se avisa. Es una copia: si después cambia el Análisis factorial, el modelo de SEM no cambia.
-- **Sintaxis de lavaan.** Si se escribe el modelo en sintaxis de lavaan (con los nombres de las variables), sustituye al constructor; los papeles se deducen de los efectos, y los parámetros definidos con `:=` salen en la tabla de efectos indirectos. El constructor se oculta pero conserva lo que tenía: al borrar la sintaxis, vuelve. **Pasar a sintaxis de lavaan** escribe el modelo del constructor en sintaxis, para retocarlo a mano (salvo las interacciones con variables latentes, que necesitan indicadores producto, y las variables categóricas, que necesitan sus ficticias: estas solo se especifican con el constructor).
+- **Sintaxis de lavaan.** Si se escribe el modelo en sintaxis de lavaan (con los nombres de las variables), sustituye al constructor; los papeles se deducen de los efectos, y los parámetros definidos con `:=` salen en la tabla de efectos indirectos. El constructor se oculta pero conserva lo que tenía: al borrar la sintaxis, vuelve. **Pasar a sintaxis de lavaan** escribe el modelo del constructor en sintaxis, para retocarlo a mano (salvo las interacciones con variables latentes, que necesitan indicadores producto, y las variables categóricas, que necesitan sus variables ficticias (variables *dummy*): estas solo se especifican con el constructor).
 
 ## Identificación
 
@@ -32,7 +34,7 @@ COMET comprueba al momento, sin datos, si el modelo está identificado: calcula 
 
 ## Estimación
 
-El modelo **no se estima con cada cambio**, a diferencia de los demás análisis: se estima al pulsar **Estimar** (o Ctrl + Intro en las opciones). Mientras tanto, el diagrama y la identificación se actualizan solos. Si se cambia el modelo después de estimarlo, hay que volver a pulsar Estimar; las opciones de la salida (qué tablas se muestran) no lo necesitan.
+El modelo **no se estima con cada cambio**, a diferencia de los demás análisis: se estima al pulsar **Estimar**, en las opciones o en la esquina del diagrama, o con **Ctrl + Intro**. Ctrl + Intro estima el análisis donde está el cursor (sus opciones o su resultado) o, si no, el análisis abierto en el panel de opciones; no hace falta tener el ratón encima. Mientras tanto, el diagrama y la identificación se actualizan solos. Si se cambia el modelo después de estimarlo, hay que volver a pulsar Estimar; las opciones de la salida (qué tablas se muestran) no lo necesitan.
 
 - **Estimador:** automático (ML; ULSMV si alguna variable es ordinal), ML, MLR, ULSMV o WLSMV.
 - **Escala de las latentes:** primera carga fijada en 1 (por defecto) o varianza fijada en 1.
@@ -52,7 +54,7 @@ El modelo **no se estima con cada cambio**, a diferencia de los demás análisis
 
 ### Variables categóricas
 
-Una variable nominal del modelo estructural (o una ordinal, con «Tratar las ordinales exógenas como categóricas») entra como **variables ficticias**: una por categoría salvo la de referencia (la primera o la última, según «Categoría de referencia»). En el constructor y en el diagrama es una sola variable; en las tablas, cada ficticia aparece como «variable = categoría» y su coeficiente compara esa categoría con la de referencia.
+Una variable nominal del modelo estructural (o una ordinal, con «Tratar las ordinales exógenas como categóricas») entra como **variables ficticias** (variables *dummy*): una por categoría salvo la de referencia (la primera o la última, según «Categoría de referencia»). En el constructor y en el diagrama es una sola variable; en las tablas, cada ficticia aparece como «variable = categoría» y su coeficiente compara esa categoría con la de referencia.
 
 - Solo puede ser **exógena**: predictora o moderadora. Una nominal endógena necesitaría una regresión multinomial, que lavaan no estima.
 - **Efecto principal:** un coeficiente por categoría y, con tres o más categorías, una **prueba conjunta** de Wald de que todos valen 0 (tabla «Pruebas conjuntas de las variables categóricas»).
@@ -108,3 +110,11 @@ Con una moderadora categórica: el grupo (control o tratamiento) modera solo el 
 <!-- comet:resultado {"analysis": "sem", "options": {"observed": ["ansiedad_pre", "grupo", "ansiedad_post"], "exogenous": ["ansiedad_pre", "grupo"], "endogenous": ["ansiedad_post"], "paths": [{"from": "ansiedad_pre", "to": "ansiedad_post"}, {"from": "grupo", "to": "ansiedad_post"}, {"from": ["ansiedad_pre", "grupo"], "to": "ansiedad_post"}], "boot": false, "estimate": "auto"}} -->
 
 La tabla de efectos condicionados da el efecto de la ansiedad previa en cada grupo; el coeficiente de la interacción es su diferencia entre el tratamiento y el control (la categoría de referencia).
+
+## Referencias
+
+Hayes, A. F. (2015). An index and test of linear moderated mediation. *Multivariate Behavioral Research, 50*(1), 1–22.
+
+Hayes, A. F. y Preacher, K. J. (2014). Statistical mediation analysis with a multicategorical independent variable. *British Journal of Mathematical and Statistical Psychology, 67*(3), 451–470.
+
+Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. *Journal of Statistical Software, 48*(2), 1–36.

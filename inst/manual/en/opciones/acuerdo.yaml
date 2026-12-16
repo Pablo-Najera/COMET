@@ -1,0 +1,10 @@
+analyses: [agreement]
+options:
+  weights: "Weights of the disagreements in Cohen's kappa: unweighted (all equal), linear or quadratic (for ordered categories)."
+  ci_level: "Level of the confidence intervals."
+  pct: "Percentage of cases in which all raters agree."
+  cohen: "Cohen's kappa (of each pair of raters and their mean, if there are more than two)."
+  fleiss: "Fleiss' kappa for several raters."
+  kripp: "Krippendorff's alpha, which accepts missing values."
+  icc: "Intraclass correlation, in the form set by the model, the type and the unit."
+  kendall: "Kendall's coefficient of concordance *W*, on the ranks."

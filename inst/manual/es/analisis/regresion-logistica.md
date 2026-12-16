@@ -13,7 +13,7 @@ Los predictores, las interacciones y los bloques funcionan como en la [regresió
 ## Variables
 
 - **Variable dependiente:** nominal u ordinal.
-- **Predictores** (y bloques 2 y 3) e **Interacciones**, como en la regresión lineal. Los categóricos entran con codificación ficticia.
+- **Predictores** (y bloques 2 y 3) e **Interacciones**, como en la regresión lineal. Los categóricos entran con codificación ficticia (codificación *dummy*).
 
 ## Cálculo
 

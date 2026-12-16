@@ -1,0 +1,30 @@
+# Chapters of the manual, in order. "analyses": the analyses and plots that
+# each chapter explains (the program links to them from the manual button in
+# the header of each analysis). Same ids and files as the Spanish manual.
+chapters:
+  - {id: primeros-pasos, title: "Getting started", part: "The program", file: "01-primeros-pasos.md"}
+  - {id: interfaz, title: "The interface", part: "The program", file: "02-interfaz.md"}
+  - {id: datos, title: "Data", part: "The program", file: "03-datos.md"}
+  - {id: asistentes, title: "Assistants", part: "The program", file: "04-asistentes.md"}
+  - {id: descriptivos, title: "Descriptives", part: "Analyses", file: "analisis/descriptivos.md", analyses: [descriptives]}
+  - {id: pruebas-t, title: "T-tests", part: "Analyses", file: "analisis/pruebas-t.md", analyses: [ttest_one, ttest_ind, ttest_paired]}
+  - {id: anova, title: "ANOVA", part: "Analyses", file: "analisis/anova.md", analyses: [anova]}
+  - {id: manova, title: "MANOVA", part: "Analyses", file: "analisis/manova.md", analyses: [manova]}
+  - {id: correlacion, title: "Correlation", part: "Analyses", file: "analisis/correlacion.md", analyses: [correlation]}
+  - {id: regresion-lineal, title: "Linear regression", part: "Analyses", file: "analisis/regresion-lineal.md", analyses: [linreg]}
+  - {id: regresion-logistica, title: "Logistic regression", part: "Analyses", file: "analisis/regresion-logistica.md", analyses: [logreg]}
+  - {id: frecuencias, title: "Frequencies", part: "Analyses", file: "analisis/frecuencias.md", analyses: [binomial, chisq_gof, chisq_ind, mcnemar]}
+  - {id: items, title: "Item and scale analysis", part: "Analyses", file: "analisis/items.md", analyses: [items]}
+  - {id: dimensionalidad, title: "Dimensionality analysis", part: "Analyses", file: "analisis/dimensionalidad.md", analyses: [dimensionality]}
+  - {id: factorial, title: "Factor analysis", part: "Analyses", file: "analisis/factorial.md", analyses: [factor]}
+  - {id: sem, title: "Structural equation models (SEM)", part: "Analyses", file: "analisis/sem.md", analyses: [sem]}
+  - {id: baremos, title: "Norms", part: "Analyses", file: "analisis/baremos.md", analyses: [norms]}
+  - {id: acuerdo, title: "Inter-rater agreement and test-retest reliability", part: "Analyses", file: "analisis/acuerdo.md", analyses: [agreement]}
+  - {id: visualizacion, title: "Visualization", part: "Visualization", file: "visualizacion/visualizacion.md"}
+  - {id: distribucion, title: "Distribution", part: "Visualization", file: "visualizacion/distribucion.md", analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq]}
+  - {id: relacion, title: "Relationship", part: "Visualization", file: "visualizacion/relacion.md", analyses: [viz_scatter, viz_pairs, viz_corrheat, viz_density2d]}
+  - {id: comparacion, title: "Comparison", part: "Visualization", file: "visualizacion/comparacion.md", analyses: [viz_means, viz_interaction, viz_lollipop, viz_profile]}
+  - {id: composicion, title: "Composition", part: "Visualization", file: "visualizacion/composicion.md", analyses: [viz_bars, viz_mosaic, viz_pie]}
+  - {id: evolucion, title: "Evolution", part: "Visualization", file: "visualizacion/evolucion.md", analyses: [viz_lines, viz_spaghetti]}
+  - {id: acerca, title: "About COMET", part: "Appendices", file: "98-acerca.md"}
+  - {id: glosario, title: "Glossary", part: "Appendices", file: "99-glosario.md"}

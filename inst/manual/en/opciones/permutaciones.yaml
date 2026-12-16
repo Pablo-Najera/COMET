@@ -1,0 +1,4 @@
+# Options of the exact p values of the nonparametric tests, common to several analyses.
+analyses: [anova, correlation, chisq_ind]
+options:
+  perm_seed: "Seed of the permutations, so that the Monte Carlo *p* is reproducible."
