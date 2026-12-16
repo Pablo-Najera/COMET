@@ -29,6 +29,11 @@ oc$estimate <- comet:::sem_key(comet:::apply_visibility(a, comet:::resolve_optio
 rs <- run_analysis("sem", d, oc)
 stopifnot(!"error" %in% vapply(rs$items, `[[`, "", "type"),
           any(vapply(rs$items, function(i) i$type == "table" && grepl("condicionados", comet:::localize(i$title)), TRUE)))
+# AFEC con el SRMR insesgado (falló en la 0.1.5 con el lavaan del instalador).
+af <- comet:::default_options(comet:::get_analysis("factor"))
+af$items <- c(paste0("apo", 1:4), paste0("pro", 1:4)); af$model <- "ecfa"; af$n_factors <- 2
+ra <- run_analysis("factor", d, af)
+stopifnot(!"error" %in% vapply(ra$items, `[[`, "", "type"))
 # Shapiro-Wilk sin el límite de 5000 casos de shapiro.test().
 sw <- comet:::comet_shapiro(stats::rnorm(6000))
 stopifnot(is.finite(sw$W), is.finite(sw$p))

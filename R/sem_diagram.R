@@ -128,7 +128,7 @@ sem_layout <- function(spec, show_items = TRUE, cw = .215, pos = list()) {
       nodes$y[in_col] <- nodes$y[in_col] + lift
     }
   }
-  # Posiciones movidas a mano (desplazamiento en cm desde la autom\u00e1tica).
+  # Posiciones movidas a mano (desplazamiento en cm desde la automática).
   for (v in intersect(names(pos), nodes$name)) {
     d <- as.numeric(unlist(pos[[v]]))
     if (length(d) == 2 && all(is.finite(d))) { i <- match(v, nodes$name); nodes$x[i] <- nodes$x[i] + d[1]; nodes$y[i] <- nodes$y[i] + d[2] }
@@ -157,6 +157,11 @@ sem_layout <- function(spec, show_items = TRUE, cw = .215, pos = list()) {
     data.frame(name = character(0), latent = character(0), side = character(0), x = numeric(0), y = numeric(0),
                w = numeric(0), h = numeric(0), stringsAsFactors = FALSE)
   rownames(items) <- NULL
+  # Indicadores movidos a mano (clave "<latente>::<ítem>"; se mueven también con su latente).
+  if (nrow(items)) for (r in seq_len(nrow(items))) {
+    d <- as.numeric(unlist(pos[[paste0(items$latent[r], "::", items$name[r])]]))
+    if (length(d) == 2 && all(is.finite(d))) { items$x[r] <- items$x[r] + d[1]; items$y[r] <- items$y[r] + d[2] }
+  }
   list(nodes = nodes, items = items)
 }
 
@@ -205,18 +210,21 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     b <- list(x = items$x[r], y = items$y[r], w = items$w[r], h = items$h[r], e = FALSE)
     add_seg(a, b, paste0("load:", items$latent[r], ">", items$name[r]), .62)
   }
-  # Efectos directos.
+  # Efectos directos (y sus extremos, para soltar una moderadora encima en el navegador).
+  edges <- list()
   for (p in Filter(function(p) p$type == "reg", spec$paths)) {
     if (length(p$from) != 1) next
     a <- box(p$from); b <- box(p$to)
     if (is.null(a) || is.null(b)) next
+    edges[[length(edges) + 1]] <- list(from = p$from, to = p$to,
+                                       p1 = sem_border(a$x, a$y, a$w, a$h, a$e, b$x, b$y), p2 = sem_border(b$x, b$y, b$w, b$h, b$e, a$x, a$y))
     # Si el efecto salta columnas, la etiqueta va cerca del origen (en el
     # centro caería junto a la mediadora que salta).
     skip <- abs(nodes$col[match(p$to, nodes$name)] - nodes$col[match(p$from, nodes$name)]) > 1
     add_seg(a, b, paste0("reg:", p$from, ">", p$to), if (skip) .27 else .5)
   }
   # Interacciones: flecha de la moderadora al centro del efecto que modera (si
-  # ese efecto no est\u00e1 en el modelo, se dibuja discontinuo y sin punta).
+  # ese efecto no está en el modelo, se dibuja discontinuo y sin punta).
   dashed <- list()
   for (p in Filter(function(p) p$type == "reg" && length(p$from) == 2, spec$paths)) {
     a <- box(p$from[1]); w <- box(p$from[2]); b <- box(p$to)
@@ -352,5 +360,12 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     name = nodes$name[i], role = nodes$role[i],
     x = (nodes$x[i] - nodes$w[i] / 2 - xmin) / width, y = (ymax - nodes$y[i] - nodes$h[i] / 2) / height,
     w = nodes$w[i] / width, h = nodes$h[i] / height))
-  list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot, wcm = width, hcm = height)
+  hot_items <- lapply(seq_len(nrow(items)), function(i) list(
+    name = paste0(items$latent[i], "::", items$name[i]), item = items$name[i], latent = items$latent[i],
+    x = (items$x[i] - items$w[i] / 2 - xmin) / width, y = (ymax - items$y[i] - items$h[i] / 2) / height,
+    w = items$w[i] / width, h = items$h[i] / height))
+  fx <- function(v) (v - xmin) / width; fy <- function(v) (ymax - v) / height
+  hot_edges <- lapply(edges, function(e) list(from = e$from, to = e$to, x1 = fx(e$p1[1]), y1 = fy(e$p1[2]), x2 = fx(e$p2[1]), y2 = fy(e$p2[2])))
+  list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot, items = hot_items, edges = hot_edges,
+       wcm = width, hcm = height)
 }

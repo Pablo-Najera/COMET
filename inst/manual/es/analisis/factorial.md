@@ -30,7 +30,7 @@ Además, la **estructura** de los factores puede ser de factores correlacionados
 
 ### Ajuste
 
-χ² (escalado con los estimadores robustos), *gl*, *p*, CFI, TLI, RMSEA con IC del 90 % y SRMR, en sus versiones robustas cuando lavaan las da. Opcionalmente: el SRMR insesgado con IC y su contraste de ajuste aproximado (Maydeu-Olivares, 2017), los índices tradicionales (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI), AIC y BIC, las correlaciones residuales (resaltando las mayores que ,10; Kline, 2016) y los índices de modificación.
+χ² (escalado con los estimadores robustos), *gl*, *p*, CFI, TLI, RMSEA con IC del 90 % y SRMR, en sus versiones robustas cuando lavaan las da. Por defecto, también el SRMR insesgado con IC y su contraste de ajuste aproximado (Maydeu-Olivares, 2017). Opcionalmente: los índices tradicionales (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI), AIC y BIC, las correlaciones residuales (resaltando las mayores que ,10; Kline, 2016) y los índices de modificación.
 
 ### Bifactor y segundo orden
 
@@ -61,7 +61,7 @@ El cuestionario de afrontamiento con tres factores y rotación oblimin:
 
 <!-- comet:resultado {"analysis": "factor", "options": {"items": ["apo1", "apo2", "apo3", "apo4", "pro1", "pro2", "pro3", "pro4", "evi1", "evi2", "evi3", "evi4"], "n_factors": 3, "estimator": "ML"}} -->
 
-La matriz de cargas muestra el patrón (cargas de cada ítem en cada factor) y la comunalidad *h*²; las correlaciones entre factores indican si la rotación oblicua estaba justificada.
+La matriz de cargas muestra el patrón (cargas de cada ítem en cada factor), coloreadas por defecto según su magnitud, y la comunalidad *h*²; las correlaciones entre factores indican si la rotación oblicua estaba justificada.
 
 ### Ejemplo: AFC bifactor
 

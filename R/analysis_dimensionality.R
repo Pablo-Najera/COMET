@@ -51,9 +51,10 @@ analysis_dimensionality <- function() {
                      list(permutation = L("Permutaciones de los datos", "Permutations of the data"),
                           normal = L("Normales simulados", "Simulated normal"))),
           opt_number("pa_reps", L("R\u00e9plicas", "Replications"), NA, min = 10, max = 10000, step = 10,
-                     help = L(paste("En blanco, 500 r\u00e9plicas con correlaciones de Pearson y 100 con polic\u00f3ricas (cada r\u00e9plica es mucho m\u00e1s lenta).",
+                     auto = function(v, ds) dim_auto_reps(v, ds),
+                     help = L(paste("Por defecto, 500 r\u00e9plicas con correlaciones de Pearson y 100 con polic\u00f3ricas (cada r\u00e9plica es mucho m\u00e1s lenta); el n\u00famero que se usar\u00e1 aparece en la caja.",
                                     "M\u00e1s r\u00e9plicas dan un percentil 95 m\u00e1s estable, pero tardan m\u00e1s."),
-                              paste("If blank, 500 replications with Pearson correlations and 100 with polychoric ones (each replication is much slower).",
+                              paste("By default, 500 replications with Pearson correlations and 100 with polychoric ones (each replication is much slower); the number that will be used is shown in the box.",
                                     "More replications give a more stable 95th percentile but take longer.")))),
         opt_group(L("Hull", "Hull"),
           opt_choice("hull_fit", L("\u00cdndice de ajuste", "Fit index"),
@@ -82,6 +83,25 @@ analysis_dimensionality <- function() {
   )
 }
 
+# Tipo de correlación: el elegido o, en automático, policóricas si todos los
+# ítems tienen 7 categorías o menos.
+dim_resolve_type <- function(X, cor_type) {
+  if (!identical(cor_type, "auto")) return(cor_type)
+  if (all(apply(X, 2, function(x) { x <- x[!is.na(x)]; all(x == round(x)) && length(unique(x)) <= 7 }))) "polychoric" else "pearson"
+}
+
+# Réplicas del análisis paralelo si se deja la caja vacía.
+dim_auto_reps <- function(v, ds) {
+  type <- v$cor_type %||% "auto"
+  if (identical(type, "auto")) {
+    items <- intersect(v$items, names(ds$data))
+    if (!length(items)) return(NA)
+    X <- item_matrix(ds$data, items, ds)
+    type <- dim_resolve_type(X, "auto")
+  }
+  if (identical(type, "polychoric")) 100 else 500
+}
+
 run_dimensionality <- function(data, options, ctx) {
   lang <- ctx$lang; s <- ctx$settings
   T <- function(es, en) if (lang == "es") es else en
@@ -101,8 +121,7 @@ run_dimensionality <- function(data, options, ctx) {
   set.seed(options$seed)
 
   of <- T("de", "of")
-  type <- options$cor_type
-  if (type == "auto") type <- if (all(apply(X, 2, function(x) all(x == round(x)) && length(unique(x)) <= 7))) "polychoric" else "pearson"
+  type <- dim_resolve_type(X, options$cor_type)
   R <- cached("cor", list(X, type), dim_cor(X, type))
   dimnames(R) <- list(items, items)
   pd <- min(eigen(R, symmetric = TRUE, only.values = TRUE)$values) > 0

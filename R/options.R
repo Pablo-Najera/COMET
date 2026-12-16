@@ -198,9 +198,20 @@ opt_choice <- function(id, label, choices, default = names(choices)[1], help = N
 #' @param default Valor por defecto.
 #' @param min,max Límites admitidos.
 #' @param step Incremento de las flechas del control.
+#' @param auto Para un valor por defecto `NA` que depende de otras opciones:
+#'   `function(values, dataset)` que devuelve el número que se usará si
+#'   la caja se deja vacía. Se muestra en la caja (como texto de ayuda)
+#'   y se actualiza al cambiar las demás opciones.
 #' @export
-opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA, help = NULL, show_if = NULL) {
-  new_option("number", id, label, default = default, min = min, max = max, step = step, help = help, show_if = show_if)
+opt_number <- function(id, label, default, min = -Inf, max = Inf, step = NA, help = NULL, show_if = NULL, auto = NULL) {
+  new_option("number", id, label, default = default, min = min, max = max, step = step, help = help, show_if = show_if, auto = auto)
+}
+
+# Número automático de una opción numérica (texto para la caja), o "".
+option_auto_text <- function(o, values, dataset, lang) {
+  if (!is.function(o$auto)) return("")
+  v <- tryCatch(o$auto(values, dataset), error = function(e) NULL)
+  if (is.null(v) || length(v) != 1 || is.na(v)) "" else format_number(v, 0, lang)
 }
 
 #' Deslizador

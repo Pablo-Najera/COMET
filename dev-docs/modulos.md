@@ -549,3 +549,8 @@ desarrolla) e índices en `R/factor_indices.R`. lavaan no está en el entorno de
 Claude: las pruebas con lavaan se ejecutan en GitHub Actions, y el trabajo
 "exploracion" imprime la salida de ejemplo (`dev-docs/ci/explorar.R`).
 
+## Diagrama interactivo de SEM (0.1.6)
+
+`sem_diagram()` pasa al navegador, además de las variables (`nodes`), los indicadores (`items`, con nombre `"<latente>::<ítem>"`) y los efectos de una sola variable (`edges`, extremos en fracciones de la imagen). En `comet.js` (`initDiagram`): selección por clic, rectángulo y Ctrl; en «Conectar», `sem_edit` con `from` (vector) y `to`, o con `x` (efecto moderado `x -> to`: el servidor añade `W -> to` y `x × W -> to`); en «Mover», `sem_move` con `moves` (lista de `name`, `dx`, `dy` en cm). Los desplazamientos de los indicadores se guardan en `.sem_pos` con su clave y se aplican después de colocarlos junto a su latente.
+
+Números automáticos: `opt_number(..., auto = function(values, dataset))` muestra en la caja vacía el valor que se usará (p. ej., las réplicas del análisis paralelo) y se actualiza con el mensaje `cm-placeholder`.
