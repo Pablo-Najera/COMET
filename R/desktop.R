@@ -1,6 +1,7 @@
 # Programa de escritorio -----------------------------------------------------------------
 #
-# El instalador de Windows (installer/) abre COMET así:
+# El instalador de Windows (installer/) abre COMET así (el de macOS,
+# installer/macos/, igual, con el lanzador COMET en lugar de COMET.vbs):
 # 1. COMET.vbs muestra al instante la pantalla de carga (installer/splash.html)
 #    en una ventana propia (Microsoft Edge o Google Chrome en modo aplicación,
 #    sin barra de direcciones, con un perfil aparte) y arranca R en segundo
@@ -20,16 +21,29 @@ desktop_state$ever <- FALSE
 desktop_state$project <- NULL
 desktop_state$inbox <- NULL
 
-# Carpeta de COMET en el perfil del usuario (bloqueo, avisos y registro).
+# Carpeta de COMET en el perfil del usuario (bloqueo, avisos y registro). En
+# macOS, ~/Library/Application Support/COMET (la misma que usa el lanzador de
+# installer/macos/COMET).
 desktop_dir <- function() {
   base <- Sys.getenv("LOCALAPPDATA")
+  if (!nzchar(base) && Sys.info()[["sysname"]] == "Darwin")
+    base <- file.path(path.expand("~"), "Library", "Application Support")
   if (!nzchar(base)) base <- tools::R_user_dir("comet", "data")
   file.path(base, "COMET")
 }
 
-# Navegador para la ventana de la aplicación (Windows): Edge viene con Windows
-# 10 y 11; si no, Chrome. NULL si no hay ninguno.
+# Navegador para la ventana de la aplicación. Windows: Edge viene con Windows
+# 10 y 11; si no, Chrome. macOS: Chrome o Edge si están instalados (Safari no
+# tiene modo aplicación; sin ellos se usa el navegador predeterminado). NULL si
+# no hay ninguno.
 desktop_browser <- function() {
+  if (Sys.info()[["sysname"]] == "Darwin") {
+    apps <- c("Google Chrome", "Microsoft Edge", "Chromium")
+    cand <- c(file.path("/Applications", paste0(apps, ".app"), "Contents", "MacOS", apps),
+              file.path(path.expand("~"), "Applications", paste0(apps, ".app"), "Contents", "MacOS", apps))
+    cand <- cand[file.exists(cand)]
+    return(if (length(cand)) cand[1] else NULL)
+  }
   if (.Platform$OS.type != "windows") return(NULL)
   roots <- c(Sys.getenv("ProgramFiles(x86)"), Sys.getenv("ProgramFiles"), Sys.getenv("LOCALAPPDATA"))
   roots <- roots[nzchar(roots)]
@@ -83,9 +97,10 @@ desktop_inbox_read <- function() {
 
 #' Abre COMET como programa de escritorio
 #'
-#' Lo usa el instalador de Windows: sirve la aplicación en un puerto local y
-#' la muestra en una ventana propia (Edge o Chrome en modo aplicación). Al
-#' cerrar la ventana, se cierra R.
+#' Lo usan los instaladores de Windows y macOS: sirve la aplicación en un
+#' puerto local y la muestra en una ventana propia (Edge o Chrome en modo
+#' aplicación; en macOS sin ellos, el navegador predeterminado). Al cerrar la
+#' ventana, se cierra R.
 #'
 #' @inheritParams run_app
 #' @param port Puerto; por defecto, uno libre al azar.

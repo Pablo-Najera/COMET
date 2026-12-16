@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>COMET @VERSION@</title>
+  <welcome file="bienvenida.html" mime-type="text/html"/>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <allowed-os-versions>
+    <os-version min="11.0"/>
+  </allowed-os-versions>
+  <choices-outline>
+    <line choice="comet"/>
+  </choices-outline>
+  <choice id="comet" title="COMET">
+    <pkg-ref id="es.comillas.comet"/>
+  </choice>
+  <pkg-ref id="es.comillas.comet" version="@VERSION@" onConclusion="none">comet-app.pkg</pkg-ref>
+</installer-gui-script>

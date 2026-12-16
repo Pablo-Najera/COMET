@@ -1,12 +1,12 @@
-# Arranque de COMET instalado en Windows (lo ejecuta COMET.vbs con el R que
-# trae el instalador). Solo se usan los paquetes del propio COMET, no los que
-# el usuario tenga en otra instalación de R. COMET.vbs ya ha abierto la
-# ventana con la pantalla de carga y ha elegido el puerto (COMET_PORT); si
-# está ocupado, se usa uno de los cuatro siguientes, que la pantalla de carga
-# también prueba.
+# Arranque de COMET instalado en Windows o macOS (lo ejecuta COMET.vbs o, en
+# macOS, el lanzador macos/COMET, con el R que trae el instalador). Solo se
+# usan los paquetes del propio COMET, no los que el usuario tenga en otra
+# instalación de R. El lanzador ya ha abierto la ventana con la pantalla de
+# carga y ha elegido el puerto (COMET_PORT); si está ocupado, se usa uno de
+# los cuatro siguientes, que la pantalla de carga también prueba.
 .libPaths(.Library)
 main <- function() {
-  log_dir <- file.path(Sys.getenv("LOCALAPPDATA"), "COMET")
+  log_dir <- comet:::desktop_dir()
   dir.create(log_dir, recursive = TRUE, showWarnings = FALSE)
   log <- file(file.path(log_dir, "comet.log"), open = "wt")
   sink(log)
