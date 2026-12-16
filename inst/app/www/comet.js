@@ -917,6 +917,11 @@
 (function () {
   'use strict';
   document.addEventListener('DOMContentLoaded', function () {
+    // Número automático de una caja numérica (se muestra mientras está vacía).
+    Shiny.addCustomMessageHandler('cm-placeholder', function (msg) {
+      var el = document.getElementById(msg.input);
+      if (el) el.setAttribute('placeholder', msg.text || '');
+    });
     Shiny.addCustomMessageHandler('cm-visibility', function (msg) {
       var body = document.querySelector('.cm-stack-item[data-id="' + msg.id + '"] .cm-options-body');
       if (!body) return;
@@ -1805,14 +1810,25 @@ document.addEventListener('click', function (ev) {
     var line = document.createElementNS(svgNS, 'line');
     svg.appendChild(line);
     layer.appendChild(svg);
-    arr(info.nodes).forEach(function (n) {
+    function hotZone(n, item) {
       var d = document.createElement('div');
-      d.className = 'cm-sem-node';
+      d.className = 'cm-sem-node' + (item ? ' is-item' : '');
       d.dataset.name = n.name;
       d.style.left = (100 * n.x) + '%'; d.style.top = (100 * n.y) + '%';
       d.style.width = (100 * n.w) + '%'; d.style.height = (100 * n.h) + '%';
       layer.appendChild(d);
-    });
+    }
+    arr(info.nodes).forEach(function (n) { hotZone(n, false); });
+    // Indicadores: se pueden seleccionar y mover (no son origen ni destino de efectos).
+    arr(info.items).forEach(function (n) { hotZone(n, true); });
+    // Efecto resaltado al pasar con una moderadora; rectángulo de selección.
+    var hiEdge = document.createElementNS(svgNS, 'line');
+    hiEdge.setAttribute('class', 'cm-sem-edge-hi');
+    hiEdge.style.display = 'none';
+    svg.appendChild(hiEdge);
+    var marquee = document.createElement('div');
+    marquee.className = 'cm-sem-marquee';
+    layer.appendChild(marquee);
     boxEl.appendChild(layer);
     // Modo: conectar (arrastrar crea un efecto) o mover (arrastrar coloca la variable).
     var bar = document.createElement('div');
@@ -1842,61 +1858,157 @@ document.addEventListener('click', function (ev) {
       setMode(m);
     });
     var drag = null;
+    var sel = {};               // nombres seleccionados (variables e indicadores)
+    var rid = res ? res.getAttribute('data-id') : null;
+    function nodes() { return Array.prototype.slice.call(layer.querySelectorAll('.cm-sem-node')); }
+    function nodeOf(name) { return nodes().filter(function (n) { return n.dataset.name === name; })[0]; }
+    function paintSel() { nodes().forEach(function (n) { n.classList.toggle('is-selected', !!sel[n.dataset.name]); }); }
+    function clearSel() { sel = {}; paintSel(); }
     function center(el) {
       var r = el.getBoundingClientRect(), L = layer.getBoundingClientRect();
       return [r.left - L.left + r.width / 2, r.top - L.top + r.height / 2];
     }
+    // Efecto (flecha X -> Y) bajo el puntero, en su tramo central.
+    function edgeAt(px, py) {
+      var L = layer.getBoundingClientRect(), best = null, bd = 9;
+      arr(info.edges).forEach(function (e) {
+        var x1 = e.x1 * L.width, y1 = e.y1 * L.height, x2 = e.x2 * L.width, y2 = e.y2 * L.height;
+        var dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+        if (len2 < 1) return;
+        var t = ((px - x1) * dx + (py - y1) * dy) / len2;
+        if (t < .15 || t > .85) return;
+        var d = Math.sqrt(Math.pow(px - (x1 + t * dx), 2) + Math.pow(py - (y1 + t * dy), 2));
+        if (d < bd) { bd = d; best = { e: e, x1: x1, y1: y1, x2: x2, y2: y2 }; }
+      });
+      return best;
+    }
+    function showEdge(h) {
+      if (!h) { hiEdge.style.display = 'none'; return; }
+      hiEdge.setAttribute('x1', h.x1); hiEdge.setAttribute('y1', h.y1);
+      hiEdge.setAttribute('x2', h.x2); hiEdge.setAttribute('y2', h.y2);
+      hiEdge.style.display = 'block';
+    }
+    function overlaps(n, r) {
+      var b = n.getBoundingClientRect();
+      return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+    }
     layer.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0) return;
       var node = ev.target.closest('.cm-sem-node');
-      if (!node || ev.button !== 0) return;
+      var add = ev.ctrlKey || ev.metaKey || ev.shiftKey;
       ev.preventDefault();
-      var c = center(node);
-      drag = { from: node, x: c[0], y: c[1], sx: ev.clientX, sy: ev.clientY, mode: mode };
-      if (mode === 'link') {
-        line.setAttribute('x1', c[0]); line.setAttribute('y1', c[1]);
-        line.setAttribute('x2', c[0]); line.setAttribute('y2', c[1]);
-        layer.classList.add('is-dragging');
+      if (layer.focus) layer.focus({ preventScroll: true });
+      if (!node) {
+        // Zona vacía: rectángulo de selección (con Ctrl, se añade a la selección).
+        var L = layer.getBoundingClientRect();
+        drag = { kind: 'marquee', sx: ev.clientX, sy: ev.clientY, add: add, base: add ? Object.assign({}, sel) : {} , L: L };
+        if (!add) clearSel();
+        layer.setPointerCapture(ev.pointerId);
+        return;
       }
-      node.classList.add('is-source');
+      var name = node.dataset.name, isItem = node.classList.contains('is-item');
+      if (add) {
+        // Ctrl + clic: añade o quita de la selección.
+        if (sel[name]) delete sel[name]; else sel[name] = true;
+        paintSel();
+        return;
+      }
+      if (!sel[name]) { sel = {}; sel[name] = true; paintSel(); }
+      if (mode === 'move') {
+        var group = nodes().filter(function (n) { return sel[n.dataset.name]; });
+        // Al mover una latente, sus indicadores la acompañan (ya lo hace el dibujo).
+        drag = { kind: 'move', group: group, sx: ev.clientX, sy: ev.clientY };
+        group.forEach(function (n) { n.classList.add('is-source'); });
+        layer.setPointerCapture(ev.pointerId);
+        return;
+      }
+      if (isItem) return;   // los indicadores no crean efectos
+      var c = center(node);
+      var sources = nodes().filter(function (n) { return sel[n.dataset.name] && !n.classList.contains('is-item'); })
+        .map(function (n) { return n.dataset.name; });
+      drag = { kind: 'link', from: node, sources: sources, x: c[0], y: c[1] };
+      line.setAttribute('x1', c[0]); line.setAttribute('y1', c[1]);
+      line.setAttribute('x2', c[0]); line.setAttribute('y2', c[1]);
+      layer.classList.add('is-dragging');
+      nodes().forEach(function (n) { if (sources.indexOf(n.dataset.name) >= 0) n.classList.add('is-source'); });
       layer.setPointerCapture(ev.pointerId);
     });
     layer.addEventListener('pointermove', function (ev) {
       if (!drag) return;
-      if (drag.mode === 'move') {
-        drag.from.style.transform = 'translate(' + (ev.clientX - drag.sx) + 'px,' + (ev.clientY - drag.sy) + 'px)';
+      if (drag.kind === 'marquee') {
+        var L = drag.L;
+        var x0 = Math.min(drag.sx, ev.clientX), x1 = Math.max(drag.sx, ev.clientX);
+        var y0 = Math.min(drag.sy, ev.clientY), y1 = Math.max(drag.sy, ev.clientY);
+        marquee.style.display = 'block';
+        marquee.style.left = (x0 - L.left) + 'px'; marquee.style.top = (y0 - L.top) + 'px';
+        marquee.style.width = (x1 - x0) + 'px'; marquee.style.height = (y1 - y0) + 'px';
+        var r = { left: x0, right: x1, top: y0, bottom: y1 };
+        nodes().forEach(function (n) { n.classList.toggle('is-marked', overlaps(n, r) || !!drag.base[n.dataset.name]); });
         return;
       }
-      var L = layer.getBoundingClientRect();
-      line.setAttribute('x2', ev.clientX - L.left); line.setAttribute('y2', ev.clientY - L.top);
-      layer.querySelectorAll('.cm-sem-node').forEach(function (n) { n.classList.remove('is-target'); });
+      if (drag.kind === 'move') {
+        var t = 'translate(' + (ev.clientX - drag.sx) + 'px,' + (ev.clientY - drag.sy) + 'px)';
+        drag.group.forEach(function (n) { n.style.transform = t; });
+        return;
+      }
+      var Lr = layer.getBoundingClientRect(), px = ev.clientX - Lr.left, py = ev.clientY - Lr.top;
+      line.setAttribute('x2', px); line.setAttribute('y2', py);
+      nodes().forEach(function (n) { n.classList.remove('is-target'); });
       var under = document.elementsFromPoint(ev.clientX, ev.clientY).filter(function (e) {
-        return e.classList && e.classList.contains('cm-sem-node') && e !== drag.from && layer.contains(e);
+        return e.classList && e.classList.contains('cm-sem-node') && !e.classList.contains('is-item') &&
+          drag.sources.indexOf(e.dataset.name) < 0 && layer.contains(e);
       })[0];
-      if (under) under.classList.add('is-target');
+      drag.edge = null;
+      if (under) { under.classList.add('is-target'); showEdge(null); return; }
+      // Sobre un efecto: las variables arrastradas lo moderan.
+      var h = edgeAt(px, py);
+      if (h && drag.sources.indexOf(h.e.from) < 0 && drag.sources.indexOf(h.e.to) < 0) { drag.edge = h.e; showEdge(h); }
+      else showEdge(null);
     });
     function end(ev) {
       if (!drag) return;
       var d = drag; drag = null;
       layer.classList.remove('is-dragging');
-      if (d.mode === 'move') {
+      showEdge(null);
+      if (d.kind === 'marquee') {
+        marquee.style.display = 'none';
+        var moved = Math.abs(ev.clientX - d.sx) > 3 || Math.abs(ev.clientY - d.sy) > 3;
+        if (moved) {
+          sel = Object.assign({}, d.base);
+          nodes().forEach(function (n) { if (n.classList.contains('is-marked')) sel[n.dataset.name] = true; n.classList.remove('is-marked'); });
+        } else if (!d.add) sel = {};
+        paintSel();
+        return;
+      }
+      if (d.kind === 'move') {
         var L = layer.getBoundingClientRect();
         var fx = (ev.clientX - d.sx) / L.width, fy = (ev.clientY - d.sy) / L.height;
-        d.from.classList.remove('is-source');
-        if ((Math.abs(fx) > .003 || Math.abs(fy) > .003) && res && window.Shiny) {
-          Shiny.setInputValue('sem_move', { id: res.getAttribute('data-id'), name: d.from.dataset.name,
-                                            dx: fx * (info.wcm || 0), dy: -fy * (info.hcm || 0), nonce: Math.random() }, { priority: 'event' });
-        } else d.from.style.transform = '';
+        d.group.forEach(function (n) { n.classList.remove('is-source'); });
+        if ((Math.abs(fx) > .003 || Math.abs(fy) > .003) && rid && window.Shiny) {
+          // Una latente y sus indicadores: basta mover la latente.
+          var names = d.group.map(function (n) { return n.dataset.name; });
+          var moves = names.filter(function (nm) {
+            var k = nm.indexOf('::');
+            return k < 0 || names.indexOf(nm.slice(0, k)) < 0;
+          }).map(function (nm) { return { name: nm, dx: fx * (info.wcm || 0), dy: -fy * (info.hcm || 0) }; });
+          Shiny.setInputValue('sem_move', { id: rid, moves: moves, nonce: Math.random() }, { priority: 'event' });
+        } else d.group.forEach(function (n) { n.style.transform = ''; });
         return;
       }
       var target = layer.querySelector('.cm-sem-node.is-target');
-      layer.querySelectorAll('.cm-sem-node').forEach(function (n) { n.classList.remove('is-target', 'is-source'); });
-      if (target && res && window.Shiny) {
-        Shiny.setInputValue('sem_edit', { id: res.getAttribute('data-id'), from: d.from.dataset.name, to: target.dataset.name,
-                                          nonce: Math.random() }, { priority: 'event' });
+      nodes().forEach(function (n) { n.classList.remove('is-target', 'is-source'); });
+      if (!rid || !window.Shiny) return;
+      if (target) {
+        Shiny.setInputValue('sem_edit', { id: rid, from: d.sources, to: target.dataset.name, nonce: Math.random() }, { priority: 'event' });
+      } else if (d.edge) {
+        Shiny.setInputValue('sem_edit', { id: rid, from: d.sources, x: d.edge.from, to: d.edge.to, nonce: Math.random() }, { priority: 'event' });
       }
     }
     layer.addEventListener('pointerup', end);
     layer.addEventListener('pointercancel', end);
+    // Esc: quita la selección.
+    layer.tabIndex = -1;
+    layer.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') clearSel(); });
   }
 
   function estimate(id) {

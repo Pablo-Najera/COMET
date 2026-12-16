@@ -171,6 +171,18 @@ test_that("regularizado: con la penalizaci\u00f3n m\u00e1xima, el AFC de lavaan 
   expect_equal(fi$srmr, unname(fm["srmr"]), tolerance = 1e-4)
 })
 
+test_that("ECFA con el SRMR insesgado (por defecto) no falla al unir las filas de ajuste", {
+  skip_if_not_installed("lavaan")
+  skip_if_not_installed("GPArotation")
+  ds <- hs_dataset()
+  r <- run_analysis("factor", ds, list(items = paste0("x", 1:9), model = "ecfa", n_factors = 3, usrmr = TRUE))
+  expect_false(any(vapply(r$items, function(x) identical(x$type, "error"), TRUE)))
+  a <- get_analysis("factor")
+  defs <- default_options(a)
+  expect_true(isTRUE(defs$usrmr))
+  expect_true(isTRUE(defs$color))
+})
+
 test_that("ECFA: el AFC final es el de lavaan con las cargas retenidas", {
   skip_if_not_installed("lavaan")
   skip_if_not_installed("GPArotation")

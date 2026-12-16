@@ -310,12 +310,20 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
                                  autocomplete = "off", spellcheck = "false", if (is.null(value)) "" else value)
       }
     )),
-    number = wrap("cm-opt-half cm-opt-number", shiny::numericInput(
-      id, label, value = value,
-      min = if (is.finite(o$min)) o$min else NA,
-      max = if (is.finite(o$max)) o$max else NA,
-      step = o$step
-    )),
+    number = wrap("cm-opt-half cm-opt-number", {
+      ni <- shiny::numericInput(
+        id, label, value = value,
+        min = if (is.finite(o$min)) o$min else NA,
+        max = if (is.finite(o$max)) o$max else NA,
+        step = o$step
+      )
+      # Valor automático (si la caja se deja vacía), visible en la caja.
+      if (is.function(o$auto)) {
+        ni <- htmltools::tagQuery(ni)$find("input")$addAttrs(
+          placeholder = option_auto_text(o, values, dataset, lang), `data-auto` = "1")$allTags()
+      }
+      ni
+    }),
     # Deslizador con los nombres de los extremos debajo.
     slider = wrap("cm-opt-full cm-opt-slider", htmltools::tagList(
       shiny::sliderInput(id, label, min = o$min, max = o$max, value = value, step = o$step, ticks = FALSE, width = "100%"),

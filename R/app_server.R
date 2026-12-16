@@ -529,7 +529,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     inst <- st$inst[[input$select_instance]]
     if (!is.null(inst)) active[[inst$area]] <- inst$id
   })
-  # Pulsar la cabecera del an\u00e1lisis desplegado lo pliega.
+  # Pulsar la cabecera del análisis desplegado lo pliega.
   shiny::observeEvent(input$toggle_instance, {
     inst <- st$inst[[input$toggle_instance$id]]
     if (is.null(inst)) return()
@@ -712,38 +712,62 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     opts <- inst$options
     if (isTRUE(m$reset)) opts[[".sem_pos"]] <- NULL
     else {
+      # Una o varias variables (o indicadores, "<latente>::<ítem>") movidas a la vez.
+      moves <- if (!is.null(m$moves)) m$moves else list(list(name = m$name, dx = m$dx, dy = m$dy))
       pos <- opts[[".sem_pos"]] %||% list()
-      old <- as.numeric(unlist(pos[[m$name]] %||% c(0, 0)))
-      pos[[m$name]] <- round(old + c(as.numeric(m$dx), as.numeric(m$dy)), 2)
+      for (mv in moves) {
+        nm <- as.character(mv$name)
+        if (length(nm) != 1 || !nzchar(nm)) next
+        old <- as.numeric(unlist(pos[[nm]] %||% c(0, 0)))
+        pos[[nm]] <- round(old + c(as.numeric(mv$dx), as.numeric(mv$dy)), 2)
+      }
       opts[[".sem_pos"]] <- pos
     }
     st$inst[[id]]$options <- opts
     request(id)
   })
-  # SEM: efecto creado arrastrando de una variable a otra en el diagrama.
+  # SEM: efectos creados arrastrando en el diagrama: de una o varias variables a
+  # otra, o de una o varias moderadoras a un efecto (interacción con su efecto
+  # principal).
   shiny::observeEvent(input$sem_edit, {
     e <- input$sem_edit
     id <- e$id
     inst <- st$inst[[id]]
     if (is.null(inst) || is.null(e$from) || is.null(e$to)) return()
-    a <- get_analysis(inst$analysis)
     opts <- inst$options
     roles <- sem_roles(opts)
-    from <- as.character(e$from); to <- as.character(e$to)
+    froms <- unique(as.character(unlist(e$from))); to <- as.character(e$to)
     lang <- ui_lang()
-    # Si el sentido no es posible pero el contrario sí, se usa el contrario.
-    if (!sem_path_allowed(from, to, "reg", roles) && sem_path_allowed(to, from, "reg", roles)) { tmp <- from; from <- to; to <- tmp }
-    if (!sem_path_allowed(from, to, "reg", roles)) {
-      shiny::showNotification(if (lang == "es") "Ese efecto no es posible con los papeles de las variables: de ex\u00f3genas o mediadoras a mediadoras o end\u00f3genas."
-                              else "That effect is not possible with the roles of the variables: from exogenous or mediators to mediators or endogenous.",
-                              type = "warning", duration = 4)
-      return()
+    T <- function(es, en) if (lang == "es") es else en
+    add <- list(); bad <- character(0)
+    if (!is.null(e$x)) {
+      # Moderación: cada moderadora W del efecto X -> Y añade W -> Y y X × W -> Y.
+      x <- as.character(e$x)
+      for (w in froms) {
+        if (w %in% c(x, to) || !sem_path_allowed(w, to, "reg", roles) || !sem_path_allowed(x, to, "reg", roles)) { bad <- c(bad, w); next }
+        add <- c(add, list(list(from = w, to = to, type = "reg", eq = ""), list(from = c(x, w), to = to, type = "reg", eq = "")))
+      }
+      msg_bad <- T("Esa variable no puede moderar ese efecto: debe poder predecir la variable a la que llega.",
+                   "That variable cannot moderate that effect: it must be able to predict the variable the effect points to.")
+    } else {
+      for (from in froms) {
+        f <- from; d <- to
+        # Si el sentido no es posible pero el contrario sí, se usa el contrario (con una sola variable de origen).
+        if (length(froms) == 1 && !sem_path_allowed(f, d, "reg", roles) && sem_path_allowed(d, f, "reg", roles)) { f <- to; d <- from }
+        if (f == d || !sem_path_allowed(f, d, "reg", roles)) { bad <- c(bad, from); next }
+        add <- c(add, list(list(from = f, to = d, type = "reg", eq = "")))
+      }
+      msg_bad <- T("Ese efecto no es posible con los papeles de las variables: de ex\u00f3genas o mediadoras a mediadoras o end\u00f3genas.",
+                   "That effect is not possible with the roles of the variables: from exogenous or mediators to mediators or endogenous.")
     }
-    new <- normalize_paths(c(opts$paths, list(list(from = from, to = to, type = "reg", eq = ""))), roles)
+    if (length(bad)) shiny::showNotification(if (length(add)) paste0(msg_bad, " (", paste(bad, collapse = ", "), ")") else msg_bad,
+                                             type = "warning", duration = 4)
+    if (!length(add)) return()
+    new <- normalize_paths(c(opts$paths, add), roles)
     if (identical(new, opts$paths)) return()
     opts$paths <- new
     if (!is.null(sem_cycle(sem_spec(opts)))) {
-      shiny::showNotification(if (lang == "es") "Ese efecto formar\u00eda un ciclo." else "That effect would form a cycle.", type = "warning", duration = 4)
+      shiny::showNotification(T("Ese efecto formar\u00eda un ciclo.", "That effect would form a cycle."), type = "warning", duration = 4)
       return()
     }
     st$inst[[id]]$options <- opts
@@ -824,6 +848,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
               hid_new <- option_visibility(a, updated)
               if (!identical(hid_old, hid_new))
                 session$sendCustomMessage("cm-visibility", list(id = id, hidden = as.list(hid_new)))
+              # Números automáticos que dependen de lo elegido (p. ej., las réplicas).
+              for (ao in Filter(function(x) x$type == "number" && is.function(x$auto), flatten_options(a$options))) {
+                lang_now <- shiny::isolate(settings()$lang)
+                old_t <- option_auto_text(ao, current, shiny::isolate(dataset()), lang_now)
+                new_t <- option_auto_text(ao, updated, shiny::isolate(dataset()), lang_now)
+                if (!identical(old_t, new_t))
+                  session$sendCustomMessage("cm-placeholder", list(input = option_input_id(id, ao$id), text = new_t))
+              }
               request(id, delay = opt$type == "variables")
               # Los selectores que dependen de esta opción se actualizan en su
               # sitio (sin redibujar el panel, que cerraría el desplegable).
@@ -1573,8 +1605,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Salidas: opciones y resultados de cada área -------------------------------------------
   for (area in areas) local({
     ar <- area
-    # Panel de opciones: todos los an\u00e1lisis apilados (como en JASP), con el
-    # activo desplegado; sirve de \u00edndice de lo que se ha hecho.
+    # Panel de opciones: todos los análisis apilados (como en JASP), con el
+    # activo desplegado; sirve de índice de lo que se ha hecho.
     output[[paste0("options_", ar)]] <- shiny::renderUI({
       id <- active[[ar]]
       current <- ids[[ar]]

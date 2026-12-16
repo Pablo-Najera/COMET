@@ -451,6 +451,8 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 }
 .cm-pane-head .cm-fold:hover { background: var(--cm-accent-soft); color: var(--cm-ink); }
 .cm-stack-icon { display: none; }
+/* Número automático (caja vacía): se ve como un valor, algo más claro. */
+.cm-opt-number input[data-auto]::placeholder { color: var(--cm-ink); opacity: .75; }
 .cm-options.is-folded { flex: 0 0 58px !important; overflow: hidden; }
 .cm-options.is-folded + .cm-splitter { display: none; }
 .cm-options.is-folded .cm-pane-head { justify-content: center; padding-left: 0; padding-right: 0; font-size: 0; }
@@ -904,6 +906,13 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .cm-sem-drag line { stroke: var(--cm-hi-line, #ba9450); stroke-width: 2; stroke-dasharray: 5 4; display: none; }
 .cm-sem-layer.is-dragging .cm-sem-drag line { display: block; }
 .cm-sem-layer.is-move .cm-sem-node { cursor: move; }
+/* Indicadores (solo se seleccionan y mueven), selección, rectángulo y efecto bajo una moderadora. */
+.cm-sem-layer:focus { outline: none; }
+.cm-sem-node.is-item { cursor: default; border-radius: 3px; }
+.cm-sem-layer.is-move .cm-sem-node.is-item { cursor: move; }
+.cm-sem-node.is-selected, .cm-sem-node.is-marked { outline: 2px solid var(--cm-hi-line, #ba9450); outline-offset: 1px; background: rgba(232, 163, 23, .12); }
+.cm-sem-marquee { position: absolute; display: none; border: 1px dashed var(--cm-hi-line, #ba9450); background: rgba(232, 163, 23, .08); pointer-events: none; }
+.cm-sem-drag line.cm-sem-edge-hi { stroke: var(--cm-hi-line, #ba9450); stroke-width: 6; stroke-opacity: .55; stroke-dasharray: none; display: none; }
 .cm-sem-tools { position: absolute; top: -2px; right: 0; display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
 .res-sem:hover .cm-sem-tools, .cm-sem-tools:focus-within { opacity: 1; }
 .cm-sem-tools button { border: 1px solid #c9ced4; background: #fff; border-radius: 5px; font-size: .75rem; padding: .05rem .45rem; color: #4a5058; }

@@ -236,6 +236,33 @@ test_that("las variables movidas a mano conservan su desplazamiento", {
   expect_equal(b$nodes$y[i] - a$nodes$y[i], -2)
 })
 
+test_that("los indicadores movidos a mano conservan su desplazamiento y siguen a su latente", {
+  spec <- sem_spec(sem_opts())
+  a <- sem_layout(spec, TRUE)
+  it <- a$items$name[a$items$latent == "ind60"][1]
+  key <- paste0("ind60::", it)
+  b <- sem_layout(spec, TRUE, pos = stats::setNames(list(c(-1, .5)), key))
+  r <- which(a$items$latent == "ind60" & a$items$name == it)
+  expect_equal(b$items$x[r] - a$items$x[r], -1)
+  expect_equal(b$items$y[r] - a$items$y[r], .5)
+  # Mover la latente mueve tambi\u00e9n sus indicadores.
+  c2 <- sem_layout(spec, TRUE, pos = list(ind60 = c(2, 0)))
+  rr <- which(a$items$latent == "ind60")
+  expect_equal(c2$items$x[rr] - a$items$x[rr], rep(2, length(rr)))
+})
+
+test_that("el diagrama pasa al navegador los indicadores y los efectos (para moderar arrastrando)", {
+  skip_if_not_installed("lavaan")
+  spec <- sem_spec(sem_opts())
+  d <- sem_diagram(spec, show_items = TRUE)
+  nm <- vapply(d$items, `[[`, "", "name")
+  expect_true(all(grepl("::", nm, fixed = TRUE)))
+  expect_true(length(d$edges) >= 1)
+  e <- d$edges[[1]]
+  expect_true(all(c("from", "to", "x1", "y1", "x2", "y2") %in% names(e)))
+  expect_true(all(vapply(d$edges, function(e) all(c(e$x1, e$x2, e$y1, e$y2) >= -1e-6 & c(e$x1, e$x2, e$y1, e$y2) <= 1 + 1e-6), TRUE)))
+})
+
 test_that("los gr\u00e1ficos de los an\u00e1lisis toman el tama\u00f1o guardado", {
   d <- example_dataset()
   o <- list(vars = "ansiedad_post", group = "grupo", plot_means = TRUE)

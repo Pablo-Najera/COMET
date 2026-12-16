@@ -12,7 +12,8 @@ opt_number(
   max = Inf,
   step = NA,
   help = NULL,
-  show_if = NULL
+  show_if = NULL,
+  auto = NULL
 )
 }
 \arguments{
@@ -32,6 +33,11 @@ opt_number(
 actuales de las opciones (`function(v)`) que devuelve `TRUE` o `FALSE`.
 Si no se cumple, la opción se oculta, pero conserva su valor. `NULL`:
 siempre visible. Ver [option_visibility()].}
+
+\item{auto}{Para un valor por defecto `NA` que depende de otras opciones:
+`function(values, dataset)` que devuelve el número que se usará si
+la caja se deja vacía. Se muestra en la caja (como texto de ayuda)
+y se actualiza al cambiar las demás opciones.}
 }
 \description{
 Valor numérico

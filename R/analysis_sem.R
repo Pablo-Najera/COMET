@@ -309,7 +309,7 @@ run_sem <- function(data, options, ctx) {
     ttl <- T("Diagrama del modelo", "Model diagram")
     if (G > 1) ttl <- paste0(ttl, ": ", est$groups[g])
     it <- result_plot(d$plot, title = ttl, note = paste(dia_note, collapse = " "), width = d$width, height = d$height, keep_aspect = TRUE)
-    it$sem <- list(nodes = d$nodes, roles = spec_d$roles, wcm = d$wcm, hcm = d$hcm, moved = length(ctx$raw_options[[".sem_pos"]]) > 0)
+    it$sem <- list(nodes = d$nodes, items = d$items, edges = d$edges, roles = spec_d$roles, wcm = d$wcm, hcm = d$hcm, moved = length(ctx$raw_options[[".sem_pos"]]) > 0)
     out <- c(out, list(it))
   }
   if (!is.null(loose_note)) out <- c(out, list(note(loose_note)))

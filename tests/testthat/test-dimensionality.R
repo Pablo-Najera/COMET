@@ -70,3 +70,15 @@ test_that("opciones: sin columna de detalles, gráfico de Hull y avance", {
   expect_equal(utils::tail(msgs, 1), "PA: 40 de 40")
   expect_lte(length(msgs), 21)
 })
+
+test_that("r\u00e9plicas del an\u00e1lisis paralelo: el n\u00famero autom\u00e1tico depende de las correlaciones", {
+  set.seed(2)
+  d <- data.frame(a = sample(1:5, 200, TRUE), b = sample(1:5, 200, TRUE), c = sample(1:5, 200, TRUE), x = rnorm(200))
+  ds <- comet_dataset(d, "d")
+  expect_equal(dim_auto_reps(list(items = c("a", "b", "c"), cor_type = "auto"), ds), 100)
+  expect_equal(dim_auto_reps(list(items = c("a", "b", "x"), cor_type = "auto"), ds), 500)
+  expect_equal(dim_auto_reps(list(items = c("a", "b", "c"), cor_type = "pearson"), ds), 500)
+  expect_equal(dim_auto_reps(list(items = c("a", "b", "x"), cor_type = "polychoric"), ds), 100)
+  o <- Filter(function(x) identical(x$id, "pa_reps"), flatten_options(get_analysis("dimensionality")$options))[[1]]
+  expect_equal(option_auto_text(o, list(items = c("a", "b", "c"), cor_type = "auto"), ds, "es"), "100")
+})

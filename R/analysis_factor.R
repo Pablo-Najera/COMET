@@ -147,7 +147,7 @@ analysis_factor <- function() {
           opt_checkbox("bartlett", L("Prueba de esfericidad de Bartlett", "Bartlett's test of sphericity"), TRUE)),
         opt_group(L("Ajuste", "Fit"),
           opt_checkbox("fit", L("\u00cdndices de ajuste (\u03c7\u00b2, CFI, TLI, RMSEA, SRMR)", "Fit indices (\u03c7\u00b2, CFI, TLI, RMSEA, SRMR)"), TRUE),
-          opt_checkbox("usrmr", L("SRMR insesgado (con IC)", "Unbiased SRMR (with CI)"), FALSE, show_if = function(v) v$model != "reg"),
+          opt_checkbox("usrmr", L("SRMR insesgado (con IC)", "Unbiased SRMR (with CI)"), TRUE, show_if = function(v) v$model != "reg"),
           opt_checkbox("fit_trad", L("\u00cdndices tradicionales (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)", "Traditional indices (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)"), FALSE,
                        show_if = function(v) v$model != "reg"),
           opt_checkbox("fit_info", L("AIC y BIC", "AIC and BIC"), FALSE),
@@ -168,7 +168,7 @@ analysis_factor <- function() {
                                        "Additional loading information (significance, *B*, *SE*, *z*, *p*)"), FALSE,
                        show_if = function(v) v$model != "reg"),
           opt_checkbox("variance", L("Varianza explicada", "Explained variance"), TRUE, show_if = model_in("efa")),
-          opt_checkbox("color", L("Colorear las cargas", "Colour the loadings"), FALSE),
+          opt_checkbox("color", L("Colorear las cargas", "Colour the loadings"), TRUE),
           opt_checkbox("unstd", L("Soluci\u00f3n sin estandarizar", "Unstandardized solution"), FALSE, show_if = function(v) v$model != "reg"),
           opt_checkbox("factor_cor", L("Correlaciones entre factores", "Factor correlations"), TRUE),
           opt_checkbox("simplicity", L("\u00cdndice de simplicidad de Bentler", "Bentler's simplicity index"), FALSE,
@@ -364,7 +364,7 @@ run_factor <- function(data, options, ctx) {
   notes_pre <- character(0)
   if (model == "reg") {
     # Regularizado: ML, ULS o DWLS (WLS completo no); con M o MV, el
-    # estad\u00edstico y los \u00edndices corregidos de la soluci\u00f3n elegida.
+    # estadístico y los índices corregidos de la solución elegida.
     estimator <- fa_estimator(options$estimator, length(ordinal) > 0)
     categorical <- length(ordinal) == length(items)
     if (length(ordinal) && !categorical)
@@ -957,9 +957,9 @@ run_factor <- function(data, options, ctx) {
                   sprintf("In bold, those larger than %s in absolute value (%d of %d; Kline, 2016).", fnum(cut, 2, FALSE), sum(abs(off) > cut), length(off)))))
   }
 
-  # Cargas: la matriz de pesos en todos los tipos (\u00edtems en filas, factores en
-  # columnas). Las cargas fijadas o anuladas valen "0"; con la informaci\u00f3n
-  # adicional, la significaci\u00f3n con asteriscos y una tabla con *B*, *ET*, *z*, *p*.
+  # Cargas: la matriz de pesos en todos los tipos (ítems en filas, factores en
+  # columnas). Las cargas fijadas o anuladas valen "0"; con la información
+  # adicional, la significación con asteriscos y una tabla con *B*, *ET*, *z*, *p*.
   h2 <- rowSums((fx$L %*% fx$Phi) * fx$L)
   lpe <- if (!is.null(fx$pe)) fx$pe[fx$pe$op == "=~", ] else NULL
   free <- matrix(model %in% c("efa"), nrow(L), k)
@@ -1030,7 +1030,7 @@ run_factor <- function(data, options, ctx) {
   if (model %in% c("cfa", "ecfa") && !is.null(lpe) && nrow(lpe))
     report <- c(report, paste0(T("Cargas estandarizadas entre ", "Standardized loadings between "), fnum(min(L[free]), lead = FALSE),
                                T(" y ", " and "), fnum(max(L[free]), lead = FALSE), "."))
-  # Informaci\u00f3n adicional: una fila por carga estimada.
+  # Información adicional: una fila por carga estimada.
   if (extra && !is.null(lpe) && nrow(lpe) && is.null(lpe$se)) {
     out[[length(out) + 1]] <- note(T("Con esta rotaci\u00f3n, lavaan no da errores t\u00edpicos de las cargas.",
                                      "With this rotation, lavaan does not give standard errors of the loadings."))
@@ -1290,7 +1290,12 @@ fa_fit_table <- function(fit_rows, options, robust, model, fit, s, lang) {
   tab <- do.call(rbind, lapply(rows, function(r) {
     as.data.frame(stats::setNames(lapply(keys, function(k) if (is.null(r[[k]])) "" else r[[k]]), keys), stringsAsFactors = FALSE)
   }))
-  attr(tab, "values") <- do.call(rbind, lapply(raw, function(r) as.data.frame(r, stringsAsFactors = FALSE)))
+  # Las filas pueden no tener los mismos valores (p. ej., el SRMR insesgado solo se calcula
+  # para el último modelo del AFEC): se completan con NA antes de unirlas.
+  vkeys <- unique(unlist(lapply(raw, names)))
+  attr(tab, "values") <- do.call(rbind, lapply(raw, function(r) {
+    as.data.frame(stats::setNames(lapply(vkeys, function(k) if (is.null(r[[k]])) NA else r[[k]]), vkeys), stringsAsFactors = FALSE)
+  }))
   if (length(fit_rows) == 1 && model != "ecfa") cols <- cols[-1]
   notes <- c(if (robust && model != "reg") T("Con correcciones robustas (escaladas o robustas, seg\u00fan el \u00edndice).", "With robust corrections (scaled or robust, depending on the index)."),
              notes,
