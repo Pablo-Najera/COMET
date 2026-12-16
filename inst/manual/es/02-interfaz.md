@@ -17,7 +17,7 @@ Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el program
 | 7 | **Asistente** | *¿Qué análisis hago?* (en Análisis) o *¿Qué gráfico uso?* (en Visualización): propone análisis o gráficos según el objetivo y las variables. |
 | 8 | **Buscador** | Encuentra un análisis o un gráfico por su nombre o por términos relacionados. |
 | 9 | **Manual** | Abre la ventana de este manual. La ventana no bloquea el programa: se puede leer mientras se eligen las opciones, moverla por su barra superior, cambiar su tamaño por los bordes y maximizarla con doble clic en la barra. |
-| 10 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, estilo de los gráficos… |
+| 10 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, tema, estilo de los gráficos… |
 | 11 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
 | 12 | **Cabecera del análisis** | Título del análisis en el panel de opciones, con los botones del manual, duplicar y eliminar. El **análisis activo** es el que está desplegado, marcado con una barra amarilla. |
 | 13 | **Lista de variables** | A la izquierda de las cajas: las variables de los datos (sus nombres; la descripción, al pasar el ratón), para llevarlas a las cajas. Las que ya están en alguna caja salen en gris. |
@@ -49,7 +49,7 @@ Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana
 
 ## La cinta y los menús
 
-En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias y Psicometría. Un menú con un solo análisis (Descriptivos) lo abre directamente. Los menús previstos (SEM, TRI, CDM, Agrupación, Clasificación y Caso único) aparecen en gris; al pasar el ratón se ven los análisis que incluirán.
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los menús previstos (TRI, CDM, Agrupación, Clasificación y Caso único) aparecen en gris; al pasar el ratón se ven los análisis que incluirán.
 
 El buscador encuentra los análisis por su nombre y por términos relacionados: por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA, y «omega» al análisis de ítems y escalas y al análisis factorial.
 
@@ -107,10 +107,11 @@ La rueda dentada de la barra superior abre las preferencias. Se aplican al momen
 
 | Preferencia | Efecto |
 |---|---|
-| Idioma del programa | Español o inglés. |
+| Idioma del programa | Español o inglés. El manual se muestra en el idioma del programa. |
 | Idioma de los resultados y gráficos | Puede ser distinto del idioma del programa. |
 | Separador decimal | Punto (APA) o coma. |
 | Decimales y decimales de los valores *p* | Decimales con que se muestran los estadísticos (2 por defecto) y los *p* (3 por defecto). |
+| Tema | Claro u oscuro. En el tema oscuro, los gráficos se muestran sobre fondo blanco, como se exportan. |
 | Letra del programa | IBM Plex Sans, Atkinson Hyperlegible (diseñada para facilitar la lectura), Source Sans 3 o la del sistema. |
 | Letra de los resultados y gráficos | La de las tablas, las notas y los gráficos. Los títulos de los resultados y el informe APA van siempre con serifa. |
 | Zoom | Tamaño de toda la interfaz. |

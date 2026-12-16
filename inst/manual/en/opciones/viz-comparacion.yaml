@@ -1,0 +1,29 @@
+analyses: [viz_means, viz_interaction, viz_lollipop, viz_profile]
+short: {viz_means: "Means", viz_interaction: "Interaction", viz_lollipop: "Lollipop", viz_profile: "Profiles"}
+options:
+  vars: "Dependent variables, one figure per variable."
+  x: "Factor on the horizontal axis."
+  group: "Second factor, distinguished by colour (or forming separate lines)."
+  panel: "Nominal or ordinal variable; one panel per category."
+  error: "What the error bars represent."
+  ci_level: "Level of the confidence interval of the error bars."
+  geom: "Bars or points for the means."
+  raw: "Also draws the cases, jittered."
+  values: "Writes the value of each mean."
+  category: "Variable whose categories form the lollipops."
+  value: "Quantitative variable summarized in each category; without it, the frequency of each category."
+  stat: "How the value is summarized in each category."
+  sort: "Order of the categories."
+  horizontal: "Draws the lollipops horizontally."
+  labels: "Writes the value next to each lollipop."
+  count_scale: "Without a value, frequency as a count or as a percentage."
+  type: "Parallel coordinates (one axis per variable) or radar."
+  scale: "Common scale of the variables: raw, *z* with the total sample or percentage of maximum possible (POMP; Cohen et al., 1999), with the observed minimum and maximum."
+  cases: "Draws a faint line per case."
+overrides:
+  viz_interaction:
+    vars: "Dependent variable."
+    group: "Factor that forms separate lines."
+  viz_profile:
+    vars: "Variables that form the profile."
+    group: "Grouping variable; one profile per group."

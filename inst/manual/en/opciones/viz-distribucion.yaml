@@ -1,0 +1,45 @@
+analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq]
+short: {viz_hist: "Histogram", viz_density: "Density", viz_box: "Box", viz_violin: "Violin", viz_dots: "Dots", viz_ridge: "Ridgeline", viz_qq: "Q-Q"}
+options:
+  vars: "Variables shown, one figure per variable."
+  var: "Variable shown."
+  group: "Nominal or ordinal variable whose groups are distinguished by colour."
+  fill_by: "Second grouping variable, which distinguishes subgroups by colour within each group of the axis."
+  mean_point: "Marks the mean of each group with a white diamond."
+  adjust: "Multiplies the bandwidth of the density: below 1, more detailed curves; above 1, smoother."
+  alpha: "Opacity of the bars or points."
+  group_mode: "How the groups are shown."
+  bins_method: "How the number of bins is decided: Freedman-Diaconis (according to the interquartile range), Sturges or a fixed number."
+  bins: "Number of bins, with the fixed method."
+  y_scale: "What the height of the bars represents."
+  curve_density: "Overlays a density estimate."
+  curve_normal: "Overlays the normal curve with the mean and *SD* of the data."
+  filled: "Fills the area under the curve."
+  rug: "Marks each case with a tick on the horizontal axis."
+  mean_line: "Vertical line at the mean."
+  notch: "Notches around the median with its approximate confidence interval; if the notches of two boxes do not overlap, the medians differ."
+  points: "Which cases are drawn over the boxes."
+  whisker: "Maximum length of the whiskers, in multiples of the interquartile range (1.5 by default, Tukey's)."
+  varwidth: "Width of each box proportional to the square root of the size of its group."
+  inner: "What is drawn inside each violin."
+  show_points: "Draws the cases over the violins."
+  trim: "Trims each violin at the observed minimum and maximum."
+  dots_style: "Type of plot: raincloud (density, box and cases; Allen et al., 2021), jittered or stacked dots."
+  jitter: "Horizontal jitter of the points, so that repeated ones are not hidden."
+  overlap: "Height of each ridge relative to the separation between groups; above 1, the ridges overlap."
+  by_group: "One colour per ridge."
+  median_line: "Marks the median of each ridge."
+  band: "Confidence band around the line: points outside it signal departures from the normal."
+  band_level: "Confidence level of the band."
+  detrended: "Shows the deviations from the line, which make patterns easier to see."
+overrides:
+  viz_qq:
+    group: "One panel for each group."
+  viz_ridge:
+    group: "One ridge for each group."
+  viz_box:
+    group: "Grouping variable on the horizontal axis: one box per group."
+  viz_violin:
+    group: "Grouping variable on the horizontal axis: one violin per group."
+  viz_dots:
+    group: "Grouping variable on the horizontal axis."

@@ -5,7 +5,7 @@ El análisis **Regresión lineal** (menú Regresión) ajusta un modelo de mínim
 ## Variables
 
 - **Variable dependiente:** continua.
-- **Predictores:** continuos, ordinales o nominales. Los categóricos entran con codificación ficticia, frente a la categoría de referencia (la primera, por defecto).
+- **Predictores:** continuos, ordinales o nominales. Los categóricos entran con codificación ficticia (codificación *dummy*), frente a la categoría de referencia (la primera, por defecto).
 - **Predictores añadidos en los bloques 2 y 3:** regresión jerárquica; cada bloque añade predictores al anterior y se informa del cambio en *R*².
 - **Interacciones:** dobles o triples entre los predictores; cada una entra en el bloque de su último componente. Con interacciones, conviene centrar los predictores cuantitativos.
 
@@ -14,7 +14,7 @@ Los casos con algún valor perdido en las variables del modelo se excluyen, de m
 ## Cálculo
 
 - **Coeficientes y ajuste:** *B*, *ET*, *t*, *p*, *R*², *R*² corregido, error típico de la estimación y *F*, como `lm()` de R. El cambio en *R*² entre bloques, con la *F* de comparación de modelos, como `anova(m1, m2)`.
-- **β:** *B* · *DT*(*x*) / *DT*(*y*) en cada columna del diseño, como SPSS y `parameters::standardize_parameters(method = "basic")`; en las variables ficticias (0/1), β parcialmente tipificado, *B* / *DT*(*y*).
+- **β:** *B* · *DT*(*x*) / *DT*(*y*) en cada columna del diseño, como SPSS y `parameters::standardize_parameters(method = "basic")`; en las variables ficticias (variables *dummy*; 0/1), β parcialmente tipificado, *B* / *DT*(*y*).
 - **Correlaciones parcial y semiparcial:** *t* / √(*t*² + *gl*) y *t* · √((1 − *R*²)/*gl*).
 - ***f*² de Cohen** de cada bloque: Δ*R*² / (1 − *R*²). El IC de *R*² se obtiene por la *F* no centrada.
 - **Supuestos:** Shapiro-Wilk de los residuos; Breusch-Pagan studentizado de Koenker; Durbin-Watson (solo tiene sentido con datos ordenados en el tiempo); tolerancia y VIF de cada columna del diseño.

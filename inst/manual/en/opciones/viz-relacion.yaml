@@ -1,0 +1,29 @@
+analyses: [viz_scatter, viz_pairs, viz_corrheat, viz_density2d]
+short: {viz_scatter: "Scatter", viz_pairs: "Matrix", viz_corrheat: "Heatmap", viz_density2d: "2D density"}
+options:
+  x: "Variable on the horizontal axis."
+  "y": "Variable on the vertical axis."
+  vars: "Variables related to each other."
+  group: "Nominal or ordinal variable whose groups are distinguished by colour."
+  panel: "Nominal or ordinal variable; one panel per category."
+  fit: "Fitted line: least squares line or smoothed curve (loess)."
+  fit_by_group: "With groups, one fitted line per group."
+  fit_se: "Band of the confidence interval of the line."
+  show_r: "Adds to the note the Pearson correlation of all cases, with its *p* and its *n*."
+  jitter: "Slightly jitters the points, useful with variables with few values (for example, Likert items)."
+  alpha: "Opacity of the points."
+  size: "Size of the points."
+  diag: "What is drawn on the diagonal: the distribution of each variable."
+  upper: "What is drawn above the diagonal."
+  method: "Correlation coefficient."
+  triangle: "Shows only the lower triangle or the whole matrix."
+  order: "Order of the variables: the chosen one or grouped by similarity (hierarchical clustering of 1 − |*r*|)."
+  values: "Writes the value of each correlation."
+  stars: "Flags significant correlations with asterisks."
+  colours: "Colour scale from −1 to 1."
+  type: "Type of representation of the joint density."
+  bins: "Number of cells per axis of the grid."
+  points: "Also draws the cases."
+overrides:
+  viz_pairs:
+    fit: "Regression line in each scatter plot."

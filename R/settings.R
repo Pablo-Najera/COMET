@@ -10,7 +10,7 @@
 #'   navegador.
 #' @export
 default_settings <- function() {
-  list(lang = "es", results_lang = "es", decimal = ".", decimals = 2L, p_decimals = 3L, ui_font = "plex")
+  list(lang = "es", results_lang = "es", decimal = ".", decimals = 2L, p_decimals = 3L, ui_font = "plex", ui_theme = "light")
 }
 
 # Ajustes con los que se calculan y muestran los resultados: idioma de los

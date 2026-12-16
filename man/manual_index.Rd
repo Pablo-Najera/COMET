@@ -7,7 +7,7 @@
 manual_index(lang = "es")
 }
 \arguments{
-\item{lang}{Idioma (por ahora, solo hay manual en español).}
+\item{lang}{Idioma ("es" o "en").}
 }
 \value{
 Lista de capítulos, cada uno con `id`, `title`, `file`, `part` y

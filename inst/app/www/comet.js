@@ -708,9 +708,17 @@
     if (UI_FONTS[ui]) st.setProperty('--cm-font-ui', UI_FONTS[ui]);
     if (RES_FONTS[res]) st.setProperty('--cm-font-res', RES_FONTS[res]);
   }
+  // Tema claro u oscuro (ajuste ui_theme): Bootstrap y las variables de comet.css.
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-bs-theme', t === 'dark' ? 'dark' : 'light');
+  }
+  window.CometTheme = applyTheme;
   try {
     var savedFonts = JSON.parse(get(KEY_SETTINGS) || 'null');
-    if (savedFonts) applyFonts(savedFonts.ui_font, savedFonts.plot_style && savedFonts.plot_style.font);
+    if (savedFonts) {
+      applyFonts(savedFonts.ui_font, savedFonts.plot_style && savedFonts.plot_style.font);
+      applyTheme(savedFonts.ui_theme);
+    }
   } catch (e) { /* sin ajustes guardados */ }
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('.cm-zoom-step');
@@ -726,7 +734,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     apply();
     Shiny.addCustomMessageHandler('store-settings', function (msg) { put(KEY_SETTINGS, JSON.stringify(msg)); });
-    Shiny.addCustomMessageHandler('cm-fonts', function (msg) { applyFonts(msg.ui, msg.res); });
+    Shiny.addCustomMessageHandler('cm-fonts', function (msg) { applyFonts(msg.ui, msg.res); applyTheme(msg.theme); });
     $(document).on('shiny:connected', function () {
       var saved = null;
       try { saved = JSON.parse(get(KEY_SETTINGS) || 'null'); } catch (e) { saved = null; }
@@ -1838,6 +1846,16 @@ document.addEventListener('click', function (ev) {
       (info.moved ? '<button type="button" data-mode="reset"><i class="bi bi-arrow-counterclockwise"></i> ' + (es ? 'Recolocar' : 'Reset layout') + '</button>' : '');
     boxEl.appendChild(bar);
     var res = fig.closest('.cm-result');
+    // Estimar el modelo desde el propio diagrama (como el botón de las opciones).
+    if (res) {
+      var est = document.createElement('button');
+      est.type = 'button';
+      est.className = 'cm-estimate cm-sem-estimate';
+      est.setAttribute('data-instance', res.getAttribute('data-id'));
+      est.title = es ? 'Estimar el modelo (Ctrl + Intro)' : 'Estimate the model (Ctrl + Enter)';
+      est.innerHTML = '<i class="bi bi-play-fill"></i> ' + (es ? 'Estimar' : 'Estimate');
+      bar.appendChild(est);
+    }
     var key = 'comet.semmode.' + (res ? res.getAttribute('data-id') : '');
     var mode = (window.sessionStorage && sessionStorage.getItem(key)) || 'link';
     function setMode(m) {
@@ -1851,6 +1869,7 @@ document.addEventListener('click', function (ev) {
       var b = ev.target.closest('button');
       if (!b) return;
       var m = b.getAttribute('data-mode');
+      if (!m) return;
       if (m === 'reset') {
         if (res && window.Shiny) Shiny.setInputValue('sem_move', { id: res.getAttribute('data-id'), reset: true, nonce: Math.random() }, { priority: 'event' });
         return;
@@ -2023,14 +2042,23 @@ document.addEventListener('click', function (ev) {
     var im = ev.target.closest('.cm-sem-import');
     if (im && window.Shiny) Shiny.setInputValue('sem_import', { id: im.getAttribute('data-instance'), nonce: Math.random() }, { priority: 'event' });
   });
-  // Ctrl + Intro en las opciones de un análisis con «Estimar». Los cuadros de
-  // texto de varias líneas se aplican antes (su propio Ctrl + Intro).
+  // Ctrl + Intro estima un análisis con «Estimar» (SEM): el de las opciones o
+  // los resultados donde está el foco o, si no, el análisis abierto en las
+  // opciones. Los cuadros de texto de varias líneas se aplican antes (su
+  // propio Ctrl + Intro).
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Enter' || !(ev.ctrlKey || ev.metaKey)) return;
-    var scope = document.activeElement && document.activeElement.closest('.cm-stack-item');
-    var b = scope && scope.querySelector('.cm-estimate');
-    if (!b) return;
-    var id = b.getAttribute('data-instance');
+    var a = document.activeElement, id = null;
+    var item = a && a.closest && a.closest('.cm-stack-item');
+    var resEl = a && a.closest && a.closest('.cm-result');
+    if (item) id = item.getAttribute('data-id');
+    else if (resEl) id = resEl.getAttribute('data-id');
+    else {
+      var open = document.querySelector('#pane-options-analysis .cm-stack-item.is-open');
+      if (open) id = open.getAttribute('data-id');
+    }
+    if (!id || !document.querySelector('.cm-estimate[data-instance="' + id + '"]')) return;
+    ev.preventDefault();
     setTimeout(function () { estimate(id); }, 60);
   });
 

@@ -12,7 +12,7 @@ en inglés.
 Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 (MECC), Departamento de Psicología, Universidad Pontificia Comillas.
 
-> **Estado:** versión 0.1.6, para pruebas con usuarios.
+> **Estado:** versión 0.1.7, para pruebas con usuarios.
 
 ## Qué incluye
 
@@ -32,7 +32,8 @@ Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
   los procedimientos y de los paquetes de R, y la sintaxis de R de cada
   análisis. Se exportan a Word (tablas APA editables), PDF o página web.
 - **Asistentes:** «¿Qué análisis hago?» y «¿Qué gráfico uso?».
-- **Manual** completo dentro del programa (y en PDF).
+- **Interfaz** en español o inglés, con tema claro u oscuro.
+- **Manual** completo dentro del programa, en español y en inglés (y en PDF).
 
 ## Instalación
 
@@ -62,7 +63,7 @@ confidenciales.
 ## Cómo citar COMET
 
 Nájera, P. (2026). *COMET: Menu-driven statistical and psychometric analysis
-built on R* (Version 0.1.6) [Computer software].
+built on R* (Version 0.1.7) [Computer software].
 https://github.com/Pablo-Najera/Comet
 
 Cita también los procedimientos y los paquetes de R que uses: con «Mostrar el

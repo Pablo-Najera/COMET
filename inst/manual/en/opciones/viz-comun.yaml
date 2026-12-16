@@ -1,0 +1,23 @@
+# Common options of all the Visualization plots (sections "Titles and axes"
+# and "Style"), in the chapter visualizacion.md.
+analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq, viz_scatter, viz_pairs, viz_corrheat, viz_density2d, viz_means, viz_interaction, viz_lollipop, viz_profile, viz_bars, viz_mosaic, viz_pie, viz_lines, viz_spaghetti]
+options:
+  viz_title: "Title of the figure, in italics above the plot (blank, the one suggested by COMET)."
+  viz_note: "Note of the figure, added below the plot after \"*Note.*\"."
+  viz_xlab: "Name of the horizontal axis (blank, that of the variable)."
+  viz_ylab: "Name of the vertical axis."
+  viz_legend_title: "Title of the legend."
+  viz_xlim: "Limits of the horizontal axis, separated by a semicolon (for example, `0; 100`)."
+  viz_ylim: "Limits of the vertical axis, separated by a semicolon."
+  viz_y0: "Makes the vertical axis start at 0."
+  viz_flip: "Swaps the axes, so that bars or boxes are horizontal."
+  st_font: "Font of this plot; *Global style* uses that of the preferences."
+  st_size: "Font size of this plot."
+  st_theme: "Theme of the plot: APA (only axes, without frame or background), minimal, black and white with frame, light or ggplot2's grey."
+  st_grid: "Grid lines."
+  st_legend: "Position of the legend."
+  st_palette: "Colour palette of the groups; Okabe-Ito can be told apart with any type of colour blindness."
+  st_fill: "Fill colour when there is a single series (without groups)."
+  st_accent: "Colour of the reference lines (means, normal curves, fitted lines…)."
+  viz_width: "Width of the figure in centimetres (also when copying or exporting it). It can be changed by dragging the corner of the plot."
+  viz_height: "Height of the figure in centimetres."

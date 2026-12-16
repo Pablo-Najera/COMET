@@ -107,3 +107,20 @@ test_that("datos de ejemplo: escala de bienestar con estructura bifactor", {
   expect_true(lavaan::lavInspect(f, "converged"))
   expect_gt(lavaan::fitMeasures(f, "cfi"), .95)
 })
+
+test_that("tema claro u oscuro: ajuste guardado, validado y con sus variables de color", {
+  expect_equal(default_settings()$ui_theme, "light")
+  expect_equal(clean_settings(list(ui_theme = "dark"))$ui_theme, "dark")
+  expect_null(clean_settings(list(ui_theme = "azul"))$ui_theme)
+  expect_true("ui_theme" %in% names(stored_settings(default_settings())))
+  css <- paste(readLines(system.file("app/www/comet.css", package = "comet"), warn = FALSE), collapse = "\n")
+  expect_match(css, "html[data-bs-theme=\"dark\"] {", fixed = TRUE)
+  # Fuera de :root y del tema oscuro, los fondos blancos usan la variable.
+  body <- sub("(?s)^.*?:root \\{.*?\\}", "", sub("(?s)/\\* Tema oscuro.*$", "", css, perl = TRUE), perl = TRUE)
+  expect_false(grepl("background(-color)?:\\s*#fff\\b", body, perl = TRUE))
+  for (l in c("es", "en")) expect_true(all(nzchar(c(tr("settings.ui_theme", l), tr("settings.theme_light", l), tr("settings.theme_dark", l)))))
+  js <- paste(readLines(system.file("app/www/comet.js", package = "comet"), warn = FALSE), collapse = "\n")
+  expect_match(js, "data-bs-theme", fixed = TRUE)
+  # SEM: botón Estimar en el diagrama.
+  expect_match(js, "cm-sem-estimate", fixed = TRUE)
+})

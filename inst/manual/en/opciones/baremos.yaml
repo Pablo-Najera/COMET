@@ -1,0 +1,15 @@
+analyses: [norms]
+options:
+  group: "Nominal or ordinal variable; one norms table for each category."
+  method: "Linear standard scores (they keep the shape of the distribution) or normalized ones (from the percentile)."
+  scale_min: "Minimum of the response scale, to reverse items (blank, the observed one)."
+  scale_max: "Maximum of the response scale, to reverse items (blank, the observed one)."
+  pct: "Percentile rank of the midpoint, from 1 to 99."
+  z: "Standard *z* scores."
+  t: "*T* scores (mean 50, *SD* 10)."
+  iq: "IQ scale (mean 100, *SD* 15)."
+  stanine: "Stanines (from 1 to 9)."
+  sten: "Stens (from 1 to 10)."
+  desc: "Table with the *n*, mean, *SD*, minimum, maximum, skewness and kurtosis of the normative group."
+  freq: "Adds the frequency of each raw score to the norms table."
+  save: "Saves the checked derived scores to the data (`pc_`, `z_`, `T_`, `ci_`, `en_` and `dec_` followed by the name of the score)."

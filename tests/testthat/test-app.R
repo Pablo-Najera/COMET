@@ -86,7 +86,7 @@ test_that("los ajustes recordados se comprueban antes de aplicarse", {
   expect_equal(clean_settings(NULL), list())
   expect_equal(clean_settings(list(ui_font = "atkinson", plot_style = list(font = "sourceserif")))[c("ui_font")], list(ui_font = "atkinson"))
   expect_null(clean_settings(list(ui_font = "comic"))$ui_font)
-  expect_equal(names(stored_settings(default_settings())), c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font"))
+  expect_equal(names(stored_settings(default_settings())), c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font", "ui_theme"))
 })
 
 test_that("proyecto .comet: datos, análisis y resultados se guardan y se recuperan", {

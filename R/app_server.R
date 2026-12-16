@@ -919,7 +919,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   shiny::observeEvent(settings(), {
     if (restored) session$sendCustomMessage("store-settings", stored_settings(settings()))
     s <- settings()
-    session$sendCustomMessage("cm-fonts", list(ui = s$ui_font %||% "plex", res = clean_plot_style(s$plot_style)$font))
+    session$sendCustomMessage("cm-fonts", list(ui = s$ui_font %||% "plex", res = clean_plot_style(s$plot_style)$font,
+                                               theme = s$ui_theme %||% "light"))
   })
 
   # Manual (R/manual.R): ventana con el índice y el capítulo elegido ----------------------
@@ -927,25 +928,25 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   manual_anchor <- NULL
   shiny::observeEvent(input$open_manual, {
     a <- input$open_manual$analysis
-    ch <- if (is.character(a) && nzchar(a)) manual_chapter_of(a) else NULL
+    ch <- if (is.character(a) && nzchar(a)) manual_chapter_of(a, shiny::isolate(ui_lang())) else NULL
     manual_anchor <<- if (is.null(ch)) NULL else a
-    if (is.null(ch)) ch <- shiny::isolate(manual_at()) %||% manual_index()[[1]]$id
+    if (is.null(ch)) ch <- shiny::isolate(manual_at()) %||% manual_index(shiny::isolate(ui_lang()))[[1]]$id
     manual_at(ch)
     session$sendCustomMessage("cm-manual-show", list())
   })
   output$manual_head <- shiny::renderUI(manual_head_ui(L))
   shiny::observeEvent(input$manual_chapter, {
     ch <- input$manual_chapter$id
-    if (is.character(ch) && ch %in% vapply(manual_index(), `[[`, "", "id")) manual_at(ch)
+    if (is.character(ch) && ch %in% vapply(manual_index(shiny::isolate(ui_lang())), `[[`, "", "id")) manual_at(ch)
   })
-  output$manual_nav <- shiny::renderUI(manual_nav_ui(manual_at()))
+  output$manual_nav <- shiny::renderUI(manual_nav_ui(manual_at(), ui_lang()))
   output$manual_page <- shiny::renderUI({
     ch <- manual_at()
     if (is.null(ch)) return(NULL)
     anchor <- manual_anchor
     manual_anchor <<- NULL
     session$onFlushed(function() session$sendCustomMessage("cm-manual-top", list(anchor = anchor)), once = TRUE)
-    htmltools::tags$article(class = "cm-man", htmltools::HTML(manual_chapter_html(ch)))
+    htmltools::tags$article(class = "cm-man", htmltools::HTML(manual_chapter_html(ch, ui_lang())))
   })
   for (o in c("manual_head", "manual_nav", "manual_page")) shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
 
@@ -1100,6 +1101,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
           shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1)),
         heading("text-aa", "settings.group_appearance"),
+        shiny::radioButtons("set_ui_theme", L("settings.ui_theme"),
+                            choiceNames = c(L("settings.theme_light"), L("settings.theme_dark")), choiceValues = c("light", "dark"),
+                            selected = s$ui_theme %||% "light", inline = TRUE),
         htmltools::tags$div(class = "cm-settings-grid",
           font_select("set_ui_font", L("settings.ui_font"), ui_font_choices(), s$ui_font %||% "plex", s$lang),
           font_select("set_st_font", L("settings.results_font"), plot_style_choices()$font,
@@ -1131,7 +1135,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # de cada control (al dibujarse el panel) no cambia nada, para no deshacer los
   # ajustes recordados al iniciar.
   last_seen <- new.env(parent = emptyenv())
-  settings_ids <- c("set_lang", "set_results_lang", "set_decimal", "set_decimals", "set_p_decimals", "set_ui_font", "set_syntax",
+  settings_ids <- c("set_lang", "set_results_lang", "set_decimal", "set_decimals", "set_p_decimals", "set_ui_font", "set_ui_theme", "set_syntax",
                     "set_auto_update", paste0("set_st_", c("font", "size", "theme", "grid", "legend", "palette", "fill", "accent")))
   settings_inputs <- shiny::reactive(lapply(settings_ids, function(i) input[[i]]))
   settings_debounced <- shiny::debounce(settings_inputs, 400)
@@ -1160,6 +1164,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       results_lang = pick("set_results_lang", "results_lang", function(v) v %in% comet_languages()),
       decimal = pick("set_decimal", "decimal", function(v) v %in% c(".", ",")),
       ui_font = pick("set_ui_font", "ui_font", function(v) v %in% names(ui_font_choices())),
+      ui_theme = pick("set_ui_theme", "ui_theme", function(v) v %in% c("light", "dark")),
       decimals = clamp(pick("set_decimals", "decimals"), 0, 6, s$decimals),
       p_decimals = clamp(pick("set_p_decimals", "p_decimals"), 2, 6, s$p_decimals),
       show_syntax = isTRUE(as.logical(pick("set_syntax", "show_syntax"))),
@@ -1643,7 +1648,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             htmltools::tags$span(class = "cm-stack-title", instance_title(inst, a, lang)),
             htmltools::tags$span(
               class = "cm-stack-actions",
-              if (!is.null(manual_chapter_of(inst$analysis)))
+              if (!is.null(manual_chapter_of(inst$analysis, lang)))
                 htmltools::tags$button(type = "button", class = "cm-stack-manual", `data-cm-manual` = inst$analysis,
                                        title = tr("manual.about", lang), `aria-label` = tr("manual.about", lang), cm_icon("book-open")),
               htmltools::tags$button(type = "button", class = "cm-stack-dup", `data-id` = iid,
@@ -1726,7 +1731,7 @@ instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title e
 # Ajustes que se recuerdan entre sesiones y comprobación de los leídos del
 # navegador (se descarta lo que no sea válido).
 stored_settings <- function(s) {
-  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font", "show_syntax", "auto_update", "plot_style"), names(s))]
+  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font", "ui_theme", "show_syntax", "auto_update", "plot_style"), names(s))]
 }
 
 clean_settings <- function(x) {
@@ -1736,6 +1741,7 @@ clean_settings <- function(x) {
   if (isTRUE(x$results_lang %in% comet_languages())) out$results_lang <- x$results_lang
   if (isTRUE(x$decimal %in% c(".", ","))) out$decimal <- x$decimal
   if (isTRUE(x$ui_font %in% names(ui_font_choices()))) out$ui_font <- x$ui_font
+  if (isTRUE(x$ui_theme %in% c("light", "dark"))) out$ui_theme <- x$ui_theme
   int <- function(v, lo, hi) { v <- suppressWarnings(as.integer(v)); if (length(v) == 1 && !is.na(v) && v >= lo && v <= hi) v }
   out$decimals <- int(x$decimals, 0, 6)
   out$p_decimals <- int(x$p_decimals, 2, 6)
