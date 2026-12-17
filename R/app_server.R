@@ -99,8 +99,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Ejecución de análisis ---------------------------------------------------------
   # Los análisis se calculan en segundo plano (comet_worker()), salvo con
   # options(comet.background = FALSE) o si el proceso no se puede iniciar.
-  # Tras un cambio en las variables se espera 2,5 s (por si se siguen
-  # eligiendo); cualquier cálculo posterior anula el pendiente.
+  # Tras un cambio en las variables se espera 1 s (por si se siguen eligiendo;
+  # Pablo, 17-12; antes, 2,5 s); cualquier cálculo posterior anula el pendiente.
   worker <- if (isTRUE(getOption("comet.background", TRUE))) tryCatch(comet_worker(), error = function(e) NULL)
   session$onSessionEnded(function() if (!is.null(worker)) worker$close())
   st$tok <- list(); st$sent <- NULL; st$data_key <- 0L
@@ -109,7 +109,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # recargar la ventana): entonces no se hace nada. Antes, leer los ajustes de
   # una sesión cerrada detenía el servidor.
   alive <- function() !isTRUE(session$isClosed())
-  var_delay <- 2.5
+  var_delay <- 1
   bump <- function(id) st$tok[[id]] <- (if (is.null(st$tok[[id]])) 0 else st$tok[[id]]) + 1
   busy_msg <- function(id, text, cancel = FALSE)
     session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = text,

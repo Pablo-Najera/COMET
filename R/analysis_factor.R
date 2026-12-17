@@ -270,9 +270,22 @@ analysis_factor <- function() {
                               "For each item, the simplest set of factors that explains at least that proportion of its communality (PVAF) is chosen."),
                      show_if = function(v) v$ecfa_rule == "r2" && !isTRUE(v$ecfa_bic)),
           opt_number("ecfa_alpha", L("Nivel de significaci\u00f3n (\u03b1)", "Significance level (\u03b1)"), .05, min = .0001, max = .5, step = .01,
-                     show_if = function(v) v$ecfa_rule %in% c("sig", "bonf")))),
+                     show_if = function(v) v$ecfa_rule %in% c("sig", "bonf")),
+          opt_checkbox("ecfa_split", L("Dividir la muestra al azar (AFE en una parte, AFC en la otra)", "Split the sample at random (EFA in one part, CFA in the other)"), FALSE,
+                       help = L("Se repite en muchas r\u00e9plicas: en cada una, el AFE y la elecci\u00f3n de las cargas se hacen en una parte de la muestra y el AFC, en la otra. Muestra la estabilidad de las cargas y un ajuste del AFC que no es optimista.",
+                                "Repeated over many replications: in each, the EFA and the choice of loadings use one part of the sample and the CFA the other. It shows how stable the loadings are and a CFA fit that is not optimistic.")),
+          opt_number("ecfa_reps", L("R\u00e9plicas", "Replications"), 100, min = 100, max = 5000, step = 50,
+                     show_if = function(v) isTRUE(v$ecfa_split)),
+          opt_number("ecfa_split_prop", L("Proporci\u00f3n de la muestra para el AFE", "Proportion of the sample for the EFA"), .5, min = .2, max = .8, step = .05,
+                     show_if = function(v) isTRUE(v$ecfa_split)),
+          opt_number("ecfa_seed", L("Semilla", "Seed"), 1234, min = 1, max = 99999999, step = 1,
+                     show_if = function(v) isTRUE(v$ecfa_split)))),
       opt_section("plots",
-        opt_checkbox("plot_path", L("Trayectoria de las cargas cruzadas", "Cross-loading path"), FALSE, show_if = model_in("reg"))),
+        opt_checkbox("plot_path", L("Trayectoria de las cargas cruzadas", "Cross-loading path"), FALSE, show_if = model_in("reg")),
+        opt_checkbox("plot_ecfa_split", L("Cargas en las r\u00e9plicas (AFEC con divisi\u00f3n de la muestra)", "Loadings across replications (ECFA with sample splitting)"), TRUE,
+                     show_if = function(v) v$model == "ecfa" && isTRUE(v$ecfa_split)),
+        opt_checkbox("ecfa_split_points", L("Mostrar cada r\u00e9plica", "Show each replication"), TRUE,
+                     show_if = function(v) v$model == "ecfa" && isTRUE(v$ecfa_split) && isTRUE(v$plot_ecfa_split))),
       opt_section("save",
         opt_checkbox("save_scores", L("Puntuaciones factoriales", "Factor scores"), FALSE),
         opt_choice("score_method", L("M\u00e9todo de las puntuaciones factoriales", "Factor score method"),
@@ -417,6 +430,7 @@ run_factor <- function(data, options, ctx) {
   groups <- NULL
   fit_rows <- list()            # filas de la tabla de ajuste: list(label, fm)
   extra_notes <- character(0)
+  split_res <- NULL; split_info <- NULL
   rot_txt <- NULL
   rot_label <- function() paste0(T("Rotaci\u00f3n: ", "Rotation: "),
     localize(list(es = c(oblimin = "oblimin (cuartim\u00edn)", geomin = "geom\u00edn", promax = "promax",
@@ -599,6 +613,59 @@ run_factor <- function(data, options, ctx) {
                                                      if (rule == "bonf") paste0(" / ", length(Le), " (Bonferroni)") else ""),
                                              sprintf("Significant loadings with \u03b1 = %s%s; each item keeps its largest loading.", fnum(options$ecfa_alpha, 3, FALSE),
                                                      if (rule == "bonf") paste0(" / ", length(Le), " (Bonferroni)") else "")))
+      }
+      if (isTRUE(options$ecfa_split)) {
+        # AFEC con división de la muestra (R/ecfa.R).
+        bic_of <- function(r) {
+          fm <- lavaan::fitMeasures(r$fit)
+          if ("bic" %in% names(fm) && !is.na(fm[["bic"]])) unname(fm[["bic"]])
+          else unname(fm[["chisq"]] + log(lavaan::lavInspect(r$fit, "nobs")) * fm[["npar"]])
+        }
+        fitq_on <- function(Q, L, idx) {
+          grp <- ecfa_groups(Q, L)
+          if (any(lengths(grp) == 0)) return(NULL)
+          r <- tryCatch(fa_fit(paste(fa_syntax("cfa", alias, k, grp, errors), collapse = "\n"), Xf[idx, , drop = FALSE],
+                               estimator, ordered, miss), error = function(e) NULL)
+          if (is.null(r) || !isTRUE(lavaan::lavInspect(r$fit, "converged"))) NULL else r
+        }
+        efa_on <- function(idx) {
+          r <- tryCatch(fa_fit(es$syntax, Xf[idx, , drop = FALSE], estimator, ordered, miss, es$rot, es$target), error = function(e) NULL)
+          if (is.null(r) || !isTRUE(lavaan::lavInspect(r$fit, "converged"))) return(NULL)
+          f <- tryCatch(fa_extract(r$fit, inames, factor_names), error = function(e) NULL)
+          if (is.null(f)) return(NULL)
+          pe_r <- f$pe[f$pe$op == "=~", ]
+          Pr <- matrix(NA_real_, length(items), k)
+          Pr[cbind(match(pe_r$rhs, alias), as.integer(sub("^F", "", pe_r$lhs)))] <- pe_r$pvalue
+          Lr <- matrix(0, length(items), k); Lr[match(rownames(f$L), alias), ] <- f$L
+          list(L = Lr, Phi = unname(f$Phi), P = Pr)
+        }
+        select_on <- function(L, Phi, P, idx) {
+          if (rule == "r2") {
+            cd <- ecfa_candidates(L, Phi)
+            if (!isTRUE(options$ecfa_bic)) return(ecfa_q_r2(cd, k, options$ecfa_phi))
+            Qs <- lapply(seq(.01, .99, by = .01), function(ph) ecfa_q_r2(cd, k, ph))
+            keyq <- vapply(Qs, function(Q) paste(which(Q), collapse = ","), "")
+            uk <- unique(keyq)
+            b <- vapply(uk, function(u) { r <- fitq_on(Qs[[match(u, keyq)]], L, idx); if (is.null(r)) NA_real_ else bic_of(r) }, 0)
+            if (all(is.na(b))) return(NULL)
+            return(Qs[[match(uk[which.min(b)], keyq)]])
+          }
+          ecfa_q_sig(L, P, options$ecfa_alpha, bonferroni = rule == "bonf")
+        }
+        cfa_on <- function(Q, L, idx) {
+          r <- fitq_on(Q, L, idx)
+          if (is.null(r)) return(NULL)
+          f <- tryCatch(fa_extract(r$fit, inames, factor_names), error = function(e) NULL)
+          if (is.null(f)) return(NULL)
+          Lc <- matrix(0, length(items), k); Lc[match(rownames(f$L), alias), ] <- f$L
+          list(L = Lc, fm = f$fm)
+        }
+        Le_items <- matrix(0, length(items), k); Le_items[match(rownames(fe$L), alias), ] <- fe$L
+        split_res <- cached("ecfa_split", list(Xf, estimator, ordered, miss, es$syntax, es$rot, es$target, errors, rule, options$ecfa_bic,
+                                               options$ecfa_phi, options$ecfa_alpha, options$ecfa_reps, options$ecfa_split_prop, options$ecfa_seed),
+          ecfa_split_run(nrow(Xf), options$ecfa_reps, options$ecfa_split_prop, options$ecfa_seed, Le_items, Q, efa_on, select_on, cfa_on,
+                         make_progress(T("AFEC, r\u00e9plicas", "ECFA, replications"), T("de", "of"))))
+        split_info <- list(Lefa = Le_items, Q = Q)
       }
       groups <- chosen$groups
       fit <- chosen$fit$fit; fa_warnings <- chosen$fit$warnings
@@ -1180,6 +1247,71 @@ run_factor <- function(data, options, ctx) {
     } else {
       out[[length(out) + 1]] <- note(T(sprintf("Ning\u00fan \u00edndice de modificaci\u00f3n alcanza %s (*p* %s).", fnum(options$mi_min, 2), p_text(mi_p, s)),
                                        sprintf("No modification index reaches %s (*p* %s).", fnum(options$mi_min, 2), p_text(mi_p, s))))
+    }
+  }
+  if (!is.null(split_res)) {
+    sp <- split_res
+    kk <- length(factor_names)
+    heading_txt <- T("AFEC con divisi\u00f3n de la muestra", "ECFA with sample splitting")
+    out[[length(out) + 1]] <- heading(heading_txt)
+    design <- T(sprintf("%d r\u00e9plicas (semilla %s): en cada una, el AFE y la elecci\u00f3n de las cargas con %d casos elegidos al azar y el AFC con los %d restantes. Factores alineados con los de la muestra completa (congruencia de Tucker).",
+                        sp$reps, options$ecfa_seed, sp$nA, sp$nB),
+                sprintf("%d replications (seed %s): in each, the EFA and the choice of loadings with %d randomly chosen cases and the CFA with the remaining %d. Factors aligned with those of the whole sample (Tucker congruence).",
+                        sp$reps, options$ecfa_seed, sp$nA, sp$nB))
+    failed <- sum(sp$fail)
+    fail_txt <- if (failed == 1) T(sprintf("1 r\u00e9plica no se pudo completar (AFE sin convergencia: %d; regla: %d; AFC sin convergencia: %d).",
+                                           sp$fail[["efa"]], sp$fail[["rule"]], sp$fail[["cfa"]]),
+                                   sprintf("1 replication could not be completed (EFA not converged: %d; rule: %d; CFA not converged: %d).",
+                                           sp$fail[["efa"]], sp$fail[["rule"]], sp$fail[["cfa"]]))
+      else if (failed) T(sprintf("%d r\u00e9plicas no se pudieron completar (AFE sin convergencia: %d; regla: %d; AFC sin convergencia: %d).",
+                                      failed, sp$fail[["efa"]], sp$fail[["rule"]], sp$fail[["cfa"]]),
+                              sprintf("%d replications could not be completed (EFA not converged: %d; rule: %d; CFA not converged: %d).",
+                                      failed, sp$fail[["efa"]], sp$fail[["rule"]], sp$fail[["cfa"]]))
+    # Retención de cada carga.
+    ret <- apply(sp$retained, c(1, 2), function(v) mean(v, na.rm = TRUE))
+    rt <- data.frame(item = items, stringsAsFactors = FALSE); rv <- rt
+    for (j in seq_len(kk)) {
+      rt[[paste0("f", j)]] <- lapply(seq_along(items), function(i) {
+        v <- ret[i, j]
+        if (isTRUE(split_info$Q[i, j])) paste0("**", fnum(v, 2, FALSE), "**") else v
+      })
+      rv[[paste0("f", j)]] <- ret[, j]
+    }
+    attr(rt, "values") <- rv
+    same <- mean(sp$same, na.rm = TRUE)
+    out[[length(out) + 1]] <- result_table(rt, c(list(res_col("item", T("\u00cdtem", "Item"), "text")),
+      lapply(seq_len(kk), function(j) res_col(paste0("f", j), factor_names[j], "number_nolead", heat = isTRUE(options$color), markup = TRUE))),
+      title = T("Retenci\u00f3n de las cargas en las r\u00e9plicas", "Retention of the loadings across replications"),
+      notes = c(T("Proporci\u00f3n de r\u00e9plicas en que cada carga se retiene para el AFC. En negrita, las retenidas con la muestra completa.",
+                  "Proportion of replications in which each loading is retained for the CFA. In bold, those retained with the whole sample."),
+                T(sprintf("La estructura de la muestra completa se reproduce en el %s %% de las r\u00e9plicas.", fnum(100 * same, 1)),
+                  sprintf("The whole-sample structure is reproduced in %s%% of the replications.", fnum(100 * same, 1))),
+                design, fail_txt))
+    # Ajuste del AFC en la otra parte de la muestra.
+    if (sp$ok > 0) {
+      idx_names <- c(cfi = "CFI", tli = "TLI", rmsea = "RMSEA", srmr = "SRMR")
+      fm_full <- fx$fm
+      full_val <- function(nm) { v <- fm_full[c(paste0(nm, ".robust"), paste0(nm, ".scaled"), nm)]; v <- v[!is.na(v)]; if (length(v)) unname(v[1]) else NA_real_ }
+      ft <- data.frame(index = unname(idx_names), stringsAsFactors = FALSE)
+      ft$med <- vapply(names(idx_names), function(nm) stats::median(sp$fits[, nm], na.rm = TRUE), 0)
+      ft$lo <- vapply(names(idx_names), function(nm) stats::quantile(sp$fits[, nm], .025, na.rm = TRUE, names = FALSE), 0)
+      ft$hi <- vapply(names(idx_names), function(nm) stats::quantile(sp$fits[, nm], .975, na.rm = TRUE, names = FALSE), 0)
+      ft$full <- vapply(names(idx_names), full_val, 0)
+      attr(ft, "values") <- ft
+      out[[length(out) + 1]] <- result_table(ft, list(res_col("index", T("\u00cdndice", "Index"), "text"),
+        res_col("med", T("Mediana", "Median"), "number_nolead"), res_col("lo", T("P2,5", "P2.5"), "number_nolead"),
+        res_col("hi", T("P97,5", "P97.5"), "number_nolead"),
+        res_col("full", T("Muestra completa", "Whole sample"), "number_nolead")),
+        title = T("Ajuste del AFC en las r\u00e9plicas", "CFA fit across replications"),
+        notes = c(T(sprintf("AFC estimado en la parte de la muestra que no se us\u00f3 para el AFE (%d r\u00e9plicas completas). P2,5 y P97,5: percentiles 2,5 y 97,5.", sp$ok),
+                    sprintf("CFA fitted to the part of the sample not used for the EFA (%d complete replications). P2.5 and P97.5: 2.5th and 97.5th percentiles.", sp$ok)),
+                  T("Muestra completa: el AFC del AFEC con todos los casos (ajuste optimista, porque usa los mismos datos que el AFE).",
+                    "Whole sample: the ECFA CFA with all cases (optimistic fit, because it uses the same data as the EFA).")))
+      if (isTRUE(options$plot_ecfa_split)) {
+        rn <- rownames(fx$L); ri <- match(rn, alias); ri[is.na(ri)] <- match(rn[is.na(ri)], items)
+        Lcfa_full <- matrix(0, length(items), kk); Lcfa_full[ri, ] <- fx$L
+        out[[length(out) + 1]] <- ecfa_split_plot(sp, split_info$Lefa, Lcfa_full, items, factor_names, options$ecfa_split_points, lang)
+      }
     }
   }
   if (isTRUE(options$plot_path) && model == "reg") out[[length(out) + 1]] <- reg_path_plot(path, idx, factor_names, items, lang)
