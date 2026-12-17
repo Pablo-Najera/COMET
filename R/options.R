@@ -122,6 +122,17 @@ opt_paths <- function(id, label, of, help = NULL, show_if = NULL) {
   new_option("paths", id, label, of = of, default = list(), help = help, show_if = show_if)
 }
 
+#' Igualdades entre parámetros de un modelo de ecuaciones estructurales
+#'
+#' Lista de `list(key, eq)` (ver [sem_eqs()]): los parámetros con la misma
+#' letra se estiman iguales. La maneja comet.js: lista de los parámetros del
+#' modelo con filtros por tipo y buscador, «Igualar» y «Liberar».
+#' @inheritParams opt_paths
+#' @export
+opt_equalities <- function(id, label, of, help = NULL, show_if = NULL) {
+  new_option("eqs", id, label, of = of, default = list(), help = help, show_if = show_if)
+}
+
 #' Botón de importar el modelo de medida de otro análisis (SEM)
 #'
 #' Abre una ventana con los análisis factoriales del proyecto; el elegido se
@@ -346,6 +357,20 @@ resolve_options <- function(analysis, values, dataset = NULL) {
       v <- normalize_subscales(v, if (!is.null(dataset) || is.function(o$choices)) subscale_choices(o, out))
     } else if (o$type == "paths") {
       v <- normalize_paths(v, sem_roles(out))
+      # Proyectos anteriores sin covarianzas entre las exógenas: se quitan una a una.
+      if (isFALSE(values$exo_cov)) {
+        ex <- sem_roles(out)$exo
+        if (length(ex) > 1) {
+          cb <- utils::combn(ex, 2)
+          v <- normalize_paths(c(v, lapply(seq_len(ncol(cb)), function(j) list(from = cb[1, j], to = cb[2, j], type = "nocov"))), sem_roles(out))
+        }
+      }
+    } else if (o$type == "eqs") {
+      e <- sem_eqs(v)
+      # Letras antiguas de los efectos (guardadas en los propios efectos).
+      if (!length(e) && length(out$paths)) for (p in out$paths) if (p$type %in% c("reg", "cov") && nzchar(p$eq %||% "")) e[[sem_param_key(p)]] <- p$eq
+      if (length(out$paths)) out$paths <- lapply(out$paths, function(p) { p$eq <- ""; p })
+      v <- unname(lapply(names(e), function(k) list(key = k, eq = e[[k]])))
     } else if (o$type == "estimate") {
       v <- if (length(v)) as.character(v[[1]]) else ""
       if (is.na(v)) v <- ""

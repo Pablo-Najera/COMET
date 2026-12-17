@@ -86,18 +86,22 @@ test_that("la identificaci\u00f3n se detecta sin datos", {
   o$paths <- list(list(from = "A", to = "z"))
   spec <- sem_spec(o)
   expect_true(sem_identification(sem_syntax(spec, sem_aliases(spec))$syntax)$identified)
-  # Efecto directo y covarianza entre las mismas variables: no identificado, y se señalan.
-  o2 <- list(items = c("x1", "x2", "x3", "y1", "y2", "y3"),
-             factors = list(list(name = "A", items = c("x1", "x2", "x3")), list(name = "B", items = c("y1", "y2", "y3"))),
-             observed = "z", exogenous = c("A", "B"), endogenous = "z",
-             paths = list(list(from = "A", to = "z"), list(from = "B", to = "z"), list(from = "A", to = "z", type = "cov")))
+  # Mediación con efecto directo y residuos de la mediadora y la endógena
+  # correlacionados: no identificado, y se señalan.
+  o2 <- list(items = c("x1", "x2", "x3"),
+             factors = list(list(name = "A", items = c("x1", "x2", "x3"))),
+             observed = c("m", "z"), exogenous = "A", mediators = "m", endogenous = "z",
+             paths = list(list(from = "A", to = "m"), list(from = "m", to = "z"), list(from = "A", to = "z"),
+                          list(from = "m", to = "z", type = "cov")))
   spec <- sem_spec(o2)
   al <- sem_aliases(spec)
   id <- sem_identification(sem_syntax(spec, al)$syntax)
   expect_false(id$identified)
-  expect_true(any(id$bad$op == "~~" & id$bad$lhs == al$lv[["A"]] & id$bad$rhs == al$ov[["z"]]))
-  r <- run_analysis("sem", data.frame(x1 = rnorm(50), x2 = rnorm(50), x3 = rnorm(50), y1 = rnorm(50), y2 = rnorm(50), y3 = rnorm(50),
-                                      z = rnorm(50)), o2)
+  expect_true(any(id$bad$op == "~~" & id$bad$lhs == al$ov[["m"]] & id$bad$rhs == al$ov[["z"]]))
+  # Una exógena y el residuo de una endógena no se pueden correlacionar (Pablo, 17-12).
+  o3 <- o2; o3$paths <- list(list(from = "A", to = "z", type = "cov"))
+  expect_length(sem_spec(o3)$paths, 0)
+  r <- run_analysis("sem", data.frame(x1 = rnorm(50), x2 = rnorm(50), x3 = rnorm(50), m = rnorm(50), z = rnorm(50)), o2)
   expect_true(any(vapply(r$items, `[[`, "", "type") == "error"))
 })
 
@@ -398,4 +402,49 @@ test_that("ordinales ex\u00f3genas: cuantitativas por defecto o categ\u00f3ricas
   o$paths <- list(list(from = "ansiedad_pre", to = "satisfaccion"))
   r3 <- sem_run_ds(ds, c(o, list(ord_categorical = TRUE)))
   expect_true(any(vapply(r3$items, `[[`, "", "type") == "error"))
+})
+
+test_that("covarianzas entre exógenas quitadas, residuos correlacionados e igualdades de varios tipos", {
+  skip_if_not_installed("lavaan")
+  set.seed(3)
+  n <- 300
+  f1 <- rnorm(n); f2 <- .4 * f1 + rnorm(n)
+  d <- data.frame(a1 = f1 + rnorm(n, sd = .6), a2 = f1 + rnorm(n, sd = .6), a3 = f1 + rnorm(n, sd = .6),
+                  b1 = f2 + rnorm(n, sd = .6), b2 = f2 + rnorm(n, sd = .6), b3 = f2 + rnorm(n, sd = .6),
+                  x = rnorm(n), w = rnorm(n))
+  d$m1 <- .4 * f1 + .3 * d$x + rnorm(n); d$m2 <- .3 * f1 + rnorm(n); d$y <- .3 * d$m1 + .3 * d$m2 + rnorm(n)
+  base <- list(items = c(paste0("a", 1:3), paste0("b", 1:3)),
+               factors = list(list(name = "A", items = paste0("a", 1:3)), list(name = "B", items = paste0("b", 1:3))),
+               observed = c("x", "w", "m1", "m2", "y"), exogenous = c("A", "x", "w"), mediators = c("m1", "m2"), endogenous = c("y", "B"),
+               paths = list(list(from = "A", to = "m1"), list(from = "x", to = "m1"), list(from = "A", to = "m2"),
+                            list(from = "m1", to = "y"), list(from = "m2", to = "y"), list(from = "w", to = "B"),
+                            list(from = "x", to = "w", type = "nocov"), list(from = "m1", to = "m2", type = "cov")),
+               equalities = list(list(key = "load:A>a2", eq = "a"), list(key = "load:A>a3", eq = "a"),
+                                 list(key = "reg:m1>y", eq = "b"), list(key = "reg:m2>y", eq = "b"),
+                                 list(key = "var:a1", eq = "c"), list(key = "var:b1", eq = "c"),
+                                 # Una letra en dos tipos: vale para el primero.
+                                 list(key = "var:a2", eq = "a")))
+  spec <- sem_spec(base)
+  expect_equal(spec$nocov, list(c("w", "x")))
+  expect_equal(spec$eqs[["var:a2"]], NULL)
+  al <- sem_aliases(spec)
+  sx <- sem_syntax(spec, al)
+  expect_true(sx$free_x)
+  expect_match(sx$syntax, paste0(al$ov[["x"]], " ~~ 0\\*", al$ov[["w"]]), fixed = FALSE)
+  expect_match(sx$syntax, "q_a\\*v2 \\+ q_a\\*v3")
+  # Contra lavaan con la sintaxis escrita a mano.
+  r <- sem_run(d, base)
+  fit <- lavaan::sem(paste("A =~ a1 + L*a2 + L*a3", "B =~ b1 + b2 + b3", "m1 ~ A + x", "m2 ~ A", "y ~ e*m1 + e*m2", "B ~ w",
+                           "m1 ~~ m2", "x ~~ 0*w", "A ~~ x", "A ~~ w", "a1 ~~ v*a1", "b1 ~~ v*b1", sep = "\n"),
+                     data = d, fixed.x = FALSE, auto.cov.y = FALSE)
+  fm <- lavaan::fitMeasures(fit, c("chisq", "df"))
+  tabs <- Filter(function(x) x$type == "table", r$items)
+  fit_tab <- attr(Filter(function(x) grepl("Ajuste|fit", localize(x$title, "es")), tabs)[[1]]$data, "values")
+  expect_equal(unname(fit_tab$chisq[1]), unname(fm[["chisq"]]), tolerance = 1e-4)
+  expect_equal(unname(fit_tab$df[1]), unname(fm[["df"]]))
+  # Lista de parámetros para Igualar: de todos los tipos que hay.
+  pl <- sem_param_list(base, d)
+  expect_true(all(c("reg", "load", "cov", "var") %in% vapply(pl, `[[`, "", "type")))
+  expect_false("cov:w|x" %in% vapply(pl, `[[`, "", "key"))
+  expect_true("cov:m1|m2" %in% vapply(pl, `[[`, "", "key"))
 })

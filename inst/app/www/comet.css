@@ -1017,3 +1017,16 @@ html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
 .res-credit-role { flex: 1 1 260px; }
 .res-credit-cite { margin-top: 2px; padding-left: 1.6em; text-indent: -1.6em; color: var(--cm-muted); font-size: .78rem; }
 .res-credits .cm-copy { font-size: .76rem; }
+
+/* SEM: covarianzas por defecto en la lista de efectos e Igualdades. */
+.cm-paths-row.is-default .cm-paths-label { color: var(--cm-muted); }
+.cm-paths-default { font-size: .72rem; color: var(--cm-muted); font-style: italic; margin-left: auto; padding-right: 4px; }
+.cm-eqs-types { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.cm-eqs-chip { border: 1px solid var(--cm-line); background: var(--cm-white); color: var(--cm-text); border-radius: 999px;
+  padding: 1px 9px; font-size: .76rem; }
+.cm-eqs-chip.is-on { background: var(--cm-accent-soft); border-color: var(--cm-accent); color: var(--cm-ink); font-weight: 600; }
+.cm-eqs-type { font-size: .7rem; color: var(--cm-muted); margin-left: auto; padding-right: 6px; }
+.cm-sem-tools .cm-sem-sep { width: 1px; align-self: stretch; background: var(--cm-line); margin: 2px 4px; }
+.cm-sem-drag .cm-sem-pick { stroke: var(--cm-accent, #4a6a8a); stroke-width: 5; stroke-opacity: .45; fill: var(--cm-accent, #4a6a8a); fill-opacity: .3; }
+.cm-sem-layer.is-cov .cm-sem-node.is-item { cursor: crosshair; }
+.cm-sem-drag line.cm-sem-pick { display: block; stroke-dasharray: none; }
