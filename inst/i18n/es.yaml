@@ -39,7 +39,7 @@ menu:
   psychometrics: "Psicometría"
   sem: "SEM"
   irt: "TRI"
-  cdm: "CDM"
+  cdm: "MDC"
   clustering: "Agrupación"
   single_case: "Caso único (N = 1)"
   classification: "Clasificación"

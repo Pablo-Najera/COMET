@@ -10,7 +10,7 @@ options:
   latent_scale: "Cómo se fija la escala de cada latente: su primera carga en 1 o su varianza en 1."
   exogenous: "Variables (latentes u observadas) que solo producen efectos."
   mediators: "Variables que reciben y producen efectos."
-  endogenous: "Variables que solo reciben efectos."
+  endogenous: "Variables que pueden recibir efectos del modelo estructural y no producen efectos estructurales. Si son latentes, sí producen los efectos sobre sus indicadores (modelo de medida reflexivo)."
   paths: "Efectos directos (→) y covarianzas (↔) del modelo estructural; «Igualar» estima iguales los efectos marcados."
   exo_cov: "Covarianzas libres entre las exógenas (por defecto); sin marcar, se fijan en 0."
   show_items: "Muestra u oculta los indicadores en el diagrama (si son muchos, el dibujo se lía)."

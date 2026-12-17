@@ -49,7 +49,7 @@ The *Compute*, *Transform* and *Filter* buttons open **windows** (the Compute wi
 
 ## The ribbon and the menus
 
-In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. The planned menus (IRT, CDM, Clustering, Classification and Single case) appear in grey; hovering over them shows the analyses they will include.
+In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. The planned modules are in the Coming soon menu: Clustering, Classification, IRT, CDM (cognitive diagnosis models) and Single case (N = 1). They appear in grey; hovering over each one shows the analyses it will include.
 
 The search box finds analyses by their name and by related terms: for example, "Brown-Forsythe" leads to the independent samples t-test and to ANOVA, and "omega" to item and scale analysis and to factor analysis.
 

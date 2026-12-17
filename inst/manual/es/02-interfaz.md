@@ -49,7 +49,7 @@ Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana
 
 ## La cinta y los menús
 
-En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los menús previstos (TRI, CDM, Agrupación, Clasificación y Caso único) aparecen en gris; al pasar el ratón se ven los análisis que incluirán.
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los módulos previstos están en el menú Próximamente: Agrupación, Clasificación, TRI, MDC (modelos de diagnóstico cognitivo) y Caso único (N = 1). Aparecen en gris; al pasar el ratón por cada uno se ven los análisis que incluirá.
 
 El buscador encuentra los análisis por su nombre y por términos relacionados: por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA, y «omega» al análisis de ítems y escalas y al análisis factorial.
 

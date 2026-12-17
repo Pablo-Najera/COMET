@@ -10,11 +10,13 @@
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; user-select: none; }
   img { width: min(520px, 70vw); height: auto; }
   p { margin: 0; font-size: 15px; letter-spacing: .02em; }
+  .tag { margin-top: -6px; font-size: 18px; color: #3c4a5c; letter-spacing: .01em; }
   .err { color: #912018; max-width: 560px; text-align: center; line-height: 1.5; display: none; }
 </style>
 </head>
 <body>
 <img src="splash.gif" alt="COMET" id="logo">
+<p class="tag">Research made easy, rigorous, and enjoyable.</p>
 <p id="msg">Abriendo COMET…</p>
 <p class="err" id="err">COMET está tardando más de lo normal en abrirse. Si no se abre, cierra esta ventana y vuelve a abrirlo. El registro está en %LOCALAPPDATA%\COMET\comet.log.</p>
 <script>

@@ -74,7 +74,7 @@ analysis_sem <- function() {
         opt_pick("mediators", L("Mediadoras (reciben y producen efectos)", "Mediators (receive and produce effects)"),
                  of = c("factors", "observed", "exogenous", "endogenous"), choices = role_choices("mediators"),
                  placeholder = L("Variables latentes u observadas\u2026", "Latent or observed variables\u2026"), show_if = no_syntax),
-        opt_pick("endogenous", L("End\u00f3genas (solo reciben efectos)", "Endogenous (only receive effects)"),
+        opt_pick("endogenous", L("End\u00f3genas (pueden recibir efectos)", "Endogenous (can receive effects)"),
                  of = c("factors", "observed", "exogenous", "mediators"), choices = role_choices("endogenous"),
                  placeholder = L("Variables latentes u observadas\u2026", "Latent or observed variables\u2026"), show_if = no_syntax),
         opt_paths("paths", L("Efectos y covarianzas", "Effects and covariances"),
