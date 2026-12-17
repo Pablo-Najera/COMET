@@ -1030,3 +1030,10 @@ html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
 .cm-sem-drag .cm-sem-pick { stroke: var(--cm-accent, #4a6a8a); stroke-width: 5; stroke-opacity: .45; fill: var(--cm-accent, #4a6a8a); fill-opacity: .3; }
 .cm-sem-layer.is-cov .cm-sem-node.is-item { cursor: crosshair; }
 .cm-sem-drag line.cm-sem-pick { display: block; stroke-dasharray: none; }
+.cm-settings-help { font-size: .8rem; color: var(--cm-muted); margin: -4px 0 10px; }
+
+/* Formatos AMA y Chicago: títulos de tabla sin cursiva; en las figuras, el
+   título va debajo. */
+.res-table.res-style-ama figcaption, .res-table.res-style-chicago figcaption { font-style: normal; }
+.res-table.res-style-ama figcaption { font-weight: 650; }
+.res-figure figcaption.res-caption-below { font-style: normal; margin: 6px 0 2px; }

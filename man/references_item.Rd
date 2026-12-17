@@ -4,7 +4,7 @@
 \alias{references_item}
 \title{Referencias de un análisis}
 \usage{
-references_item(id, options, extra = NULL)
+references_item(id, options, extra = NULL, lang = "es")
 }
 \arguments{
 \item{id}{Identificador del análisis.}

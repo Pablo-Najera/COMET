@@ -221,6 +221,7 @@ format_column <- function(x, format, settings) {
 # Convierte **negrita** y *cursiva* en HTML (tras escapar el texto).
 # "\\*" escribe un asterisco literal (p. ej., en las notas de significación).
 markup <- function(text) {
+  text <- style_text(text)
   html <- htmltools::htmlEscape(text)
   html <- gsub("\\*", "\u0001", html, fixed = TRUE)
   html <- gsub("\\*\\*([^*]+)\\*\\*", "<strong>\\1</strong>", html)
@@ -238,7 +239,7 @@ markup <- function(text) {
 #' @export
 render_results <- function(res, settings = default_settings()) {
   lang <- settings$lang
-  old <- options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal)
+  old <- with_style(settings)
   on.exit(options(old))
   items <- lapply(res$items, function(it) {
     switch(it$type,
@@ -269,7 +270,7 @@ render_report <- function(it, lang) {
     class = "res-report",
     htmltools::tags$div(
       class = "res-report-head",
-      htmltools::tags$span(htmltools::tags$i(class = "bi bi-journal-text"), tr("results.report", lang)),
+      htmltools::tags$span(htmltools::tags$i(class = "bi bi-journal-text"), report_label(lang)),
       htmltools::tags$button(type = "button", class = "cm-copy cm-copy-report",
                              `data-done` = tr("analysis.copied", lang), tr("analysis.copy", lang))
     ),
@@ -294,18 +295,30 @@ render_plot <- function(it, lang, ui_lang = lang) {
     `data-sem` = sem, `data-plot-index` = it$plot_index,
     `data-plot-title` = if (!is.null(it$plot_index)) plain_text(localize(if (is.null(it$title)) "" else it$title, lang)),
     copy_button(ui_lang),
-    if (!is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.figure", lang, n = it$number)),
-    if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
+    # APA: número y título encima; AMA y Chicago: «Figura 1. Título» debajo.
+    if (pub_style() == "apa" && !is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.figure", lang, n = it$number)),
+    if (pub_style() == "apa" && !is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
     htmltools::tags$div(
       class = "res-plot-box",
       htmltools::tags$img(src = it$src, alt = localize(if (is.null(it$title)) "" else it$title, lang),
                           style = paste0("max-width:", it$width * 96, "px")),
       if (resizable) htmltools::tags$span(class = "res-resize-handle", title = tr("results.resize", ui_lang),
                                           htmltools::tags$i(class = "bi bi-arrows-angle-expand"))),
-    if (!is.null(it$note)) htmltools::tags$div(class = "res-figure-note",
-                                              htmltools::tags$em(tr("results.note", lang)), " ",
-                                              markup(localize(it$note, lang)))
+    if (pub_style() != "apa" && (!is.null(it$title) || !is.null(it$number)))
+      htmltools::tags$figcaption(class = "res-caption-below",
+                                 if (!is.null(it$number)) htmltools::tags$strong(paste0(tr("export.figure", lang, n = it$number), ". ")),
+                                 if (!is.null(it$title)) markup(localize(it$title, lang))),
+    if (!is.null(it$note)) htmltools::tags$div(class = "res-figure-note", note_label(lang), markup(localize(it$note, lang)))
   )
+}
+
+# Etiqueta de las notas de tablas y figuras: «*Nota.*» (APA), «Nota:»
+# (Chicago) o ninguna (AMA: notas al pie de la tabla).
+note_label <- function(lang) {
+  switch(pub_style(),
+    ama = NULL,
+    chicago = htmltools::HTML(paste0("<em>", htmltools::htmlEscape(sub("\\.$", "", tr("results.note", lang))), "</em>: ")),
+    htmltools::tagList(htmltools::tags$em(tr("results.note", lang)), " "))
 }
 
 render_table <- function(it, settings) {
@@ -331,16 +344,19 @@ render_table <- function(it, settings) {
   })
   notes <- if (length(it$notes)) {
     texts <- vapply(it$notes, function(n) localize(n, lang), "")
-    htmltools::tags$div(class = "res-table-note",
-                        htmltools::tags$em(tr("results.note", lang)), " ", markup(paste(texts, collapse = " ")))
+    htmltools::tags$div(class = "res-table-note", note_label(lang), markup(paste(texts, collapse = " ")))
   }
   htmltools::tagList(
     htmltools::tags$figure(
-      class = "res-table res-copyable",
+      class = paste("res-table res-copyable", paste0("res-style-", pub_style())),
       copy_button(if (is.null(settings$ui_lang)) lang else settings$ui_lang),
-      # Al exportar, las tablas y las figuras van numeradas (APA).
-      if (!is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.table", lang, n = it$number)),
-      if (!is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
+      # Al exportar, las tablas y las figuras van numeradas: en APA, el número
+      # en su línea y el título en cursiva; en AMA y Chicago, «Tabla 1. Título».
+      if (pub_style() == "apa" && !is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.table", lang, n = it$number)),
+      if (pub_style() == "apa" && !is.null(it$title)) htmltools::tags$figcaption(markup(localize(it$title, lang))),
+      if (pub_style() != "apa" && (!is.null(it$title) || !is.null(it$number)))
+        htmltools::tags$figcaption(if (!is.null(it$number)) htmltools::tags$strong(paste0(tr("export.table", lang, n = it$number), ". ")),
+                                   if (!is.null(it$title)) markup(localize(it$title, lang))),
       htmltools::tags$div(class = "res-table-scroll",
                           htmltools::tags$table(htmltools::tags$thead(header), htmltools::tags$tbody(body))),
       notes

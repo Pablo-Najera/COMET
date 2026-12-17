@@ -4,7 +4,7 @@
 \alias{credits_item}
 \title{Paquetes de R de un análisis}
 \usage{
-credits_item(id, options, extra = NULL)
+credits_item(id, options, extra = NULL, lang = "es")
 }
 \arguments{
 \item{id}{Identificador del análisis.}

@@ -459,8 +459,16 @@ analysis_references <- function(id, o) {
 }
 
 # Cita de un paquete con su versión instalada (citation(); *cursiva*).
-package_reference <- function(pkg) {
-  if (pkg == "comet") return(comet_citation())
+package_reference <- function(pkg, lang = "es") {
+  if (pkg == "comet") {
+    if (pub_style() == "apa") return(comet_citation())
+    info <- comet_info()
+    year <- if (is.na(info$date)) format(Sys.Date(), "%Y") else format(info$date, "%Y")
+    ttl <- "*COMET: Menu-driven statistical and psychometric analysis built on R*"
+    return(if (pub_style() == "ama") paste0(ttl, ". Version ", info$version, ". ", year, ". ", comet_repo_url())
+           else paste0(ttl, ". ", year, ". Version ", info$version, ". ", comet_repo_url(), "."))
+  }
+  if (pub_style() != "apa") return(package_reference_style(pkg, pub_style(), lang))
   cit <- tryCatch(suppressWarnings(utils::citation(pkg)), error = function(e) NULL)
   ver <- tryCatch(as.character(utils::packageVersion(pkg)), error = function(e) NULL)
   if (is.null(cit) || !length(cit)) return(paste0(pkg, if (!is.null(ver)) paste0(" (", ver, ")"), "."))
@@ -484,16 +492,18 @@ package_reference <- function(pkg) {
 #'   dependen de los datos, no solo de las opciones).
 #' @return Elemento de resultados de tipo "references".
 #' @export
-references_item <- function(id, options, extra = NULL) {
+references_item <- function(id, options, extra = NULL, lang = "es") {
   r <- analysis_references(id, options)
   r$methods <- unique(c(r$methods, extra))
   db <- ref_db()
   methods <- unname(db[intersect(r$methods, names(db))])
+  # En el formato elegido (APA, AMA o Chicago), por orden alfabético.
+  methods <- vapply(methods, ref_format, "", style = pub_style(), lang = lang, USE.NAMES = FALSE)
   methods <- methods[order(tolower(gsub("[^A-Za-z ]", "", methods)))]
   # Los paquetes de R van en su propio recuadro (credits_item), siempre; aquí
   # solo se cita COMET.
   structure(list(type = "references", methods = methods,
-                 packages = package_reference("comet")),
+                 packages = package_reference("comet", lang)),
             class = "comet_item")
 }
 
@@ -540,7 +550,7 @@ package_role <- function(pkg, id, o) {
 #'   los datos).
 #' @return Elemento de resultados de tipo "credits".
 #' @export
-credits_item <- function(id, options, extra = NULL) {
+credits_item <- function(id, options, extra = NULL, lang = "es") {
   pk <- unique(c(analysis_references(id, options)$packages, extra))
   pk <- c("base", sort(setdiff(pk, c("comet", "base", "stats", "utils"))))
   pk <- pk[vapply(pk, function(p) p == "base" || requireNamespace(p, quietly = TRUE), TRUE)]
@@ -548,15 +558,17 @@ credits_item <- function(id, options, extra = NULL) {
     name = if (p == "base") "R" else p,
     version = if (p == "base") paste(R.version$major, R.version$minor, sep = ".") else as.character(utils::packageVersion(p)),
     role = package_role(p, id, options),
-    citation = package_reference(p)))
+    citation = package_reference(p, lang)))
   structure(list(type = "credits", packages = entries), class = "comet_item")
 }
 
 render_references <- function(it, lang) {
   T <- function(es, en) if (lang == "es") es else en
+  # En AMA, las referencias van numeradas.
   part <- function(title, refs) if (length(refs)) htmltools::tagList(
     htmltools::tags$h4(class = "res-refs-sub", title),
-    lapply(refs, function(r) htmltools::tags$p(class = "res-ref", markup(r))))
+    lapply(seq_along(refs), function(i) htmltools::tags$p(class = "res-ref",
+                                                          if (pub_style() == "ama") paste0(i, ". "), markup(refs[i]))))
   htmltools::tags$section(
     class = "res-refs res-copyable",
     htmltools::tags$h3(class = "res-heading", T("Referencias", "References")),

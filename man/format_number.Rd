@@ -4,7 +4,7 @@
 \alias{format_number}
 \title{Formatea números con los decimales elegidos}
 \usage{
-format_number(x, digits = 2, lang = "es", leading_zero = TRUE)
+format_number(x, digits = 2, lang = "es", leading_zero = TRUE, p = FALSE)
 }
 \arguments{
 \item{x}{Vector numérico.}
@@ -14,7 +14,11 @@ format_number(x, digits = 2, lang = "es", leading_zero = TRUE)
 \item{lang}{Idioma.}
 
 \item{leading_zero}{Si es `FALSE`, se elimina el cero inicial (estilo APA
-para valores que no pueden ser mayores que 1, como p o r).}
+para valores que no pueden ser mayores que 1, como p o r). Con los
+formatos AMA y Chicago, el cero se mantiene (en AMA, salvo en los valores
+*P*: ver [format_p()]).}
+
+\item{p}{Si es un valor *p* (sin cero inicial en APA y en AMA).}
 }
 \description{
 El separador decimal es el de los ajustes (punto por defecto; véase

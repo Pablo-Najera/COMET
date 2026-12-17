@@ -43,7 +43,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     s <- settings()
     list(lang = s$lang, show_syntax = isTRUE(s$show_syntax), rs = results_settings(s))
   })
-  rerun_key <- distinct(function() settings()[c("lang", "results_lang", "decimal", "decimals", "p_decimals", "plot_style")])
+  rerun_key <- distinct(function() settings()[c("lang", "results_lang", "decimal", "decimals", "p_decimals", "plot_style", "pub_style")])
   L <- function(key, ...) tr(key, ui_lang(), ...)
   view_of <- function(area) "analyses"
   # Cinta visible en el espacio de trabajo común: la de Análisis o la de Visualización.
@@ -1255,6 +1255,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           shiny::radioButtons("set_results_lang", L("settings.results_language"),
                               choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
                               selected = if (is.null(s$results_lang)) s$lang else s$results_lang, inline = TRUE)),
+        heading("quotes", "settings.group_style"),
+        shiny::radioButtons("set_pub_style", L("settings.pub_style"),
+                            choiceNames = c("APA 7", "AMA 11", "Chicago"), choiceValues = c("apa", "ama", "chicago"),
+                            selected = s$pub_style %||% "apa", inline = TRUE),
+        htmltools::tags$p(class = "cm-settings-help", L("settings.pub_style_help")),
         heading("hash", "settings.group_numbers"),
         htmltools::tags$div(class = "cm-settings-grid",
           shiny::radioButtons("set_decimal", L("settings.decimal_mark"),
@@ -1298,7 +1303,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # de cada control (al dibujarse el panel) no cambia nada, para no deshacer los
   # ajustes recordados al iniciar.
   last_seen <- new.env(parent = emptyenv())
-  settings_ids <- c("set_lang", "set_results_lang", "set_decimal", "set_decimals", "set_p_decimals", "set_ui_font", "set_ui_theme", "set_syntax",
+  settings_ids <- c("set_lang", "set_results_lang", "set_pub_style", "set_decimal", "set_decimals", "set_p_decimals", "set_ui_font", "set_ui_theme", "set_syntax",
                     "set_auto_update", paste0("set_st_", c("font", "size", "theme", "grid", "legend", "palette", "fill", "accent")))
   settings_inputs <- shiny::reactive(lapply(settings_ids, function(i) input[[i]]))
   settings_debounced <- shiny::debounce(settings_inputs, 400)
@@ -1326,6 +1331,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       lang = pick("set_lang", "lang", function(v) v %in% comet_languages()),
       results_lang = pick("set_results_lang", "results_lang", function(v) v %in% comet_languages()),
       decimal = pick("set_decimal", "decimal", function(v) v %in% c(".", ",")),
+      pub_style = pick("set_pub_style", "pub_style", function(v) v %in% c("apa", "ama", "chicago")),
       ui_font = pick("set_ui_font", "ui_font", function(v) v %in% names(ui_font_choices())),
       ui_theme = pick("set_ui_theme", "ui_theme", function(v) v %in% c("light", "dark")),
       decimals = clamp(pick("set_decimals", "decimals"), 0, 6, s$decimals),
@@ -1912,7 +1918,7 @@ instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title e
 # Ajustes que se recuerdan entre sesiones y comprobación de los leídos del
 # navegador (se descarta lo que no sea válido).
 stored_settings <- function(s) {
-  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font", "ui_theme", "show_syntax", "auto_update", "plot_style"), names(s))]
+  s[intersect(c("lang", "results_lang", "pub_style", "decimal", "decimals", "p_decimals", "ui_font", "ui_theme", "show_syntax", "auto_update", "plot_style"), names(s))]
 }
 
 clean_settings <- function(x) {
@@ -1921,6 +1927,7 @@ clean_settings <- function(x) {
   if (isTRUE(x$lang %in% comet_languages())) out$lang <- x$lang
   if (isTRUE(x$results_lang %in% comet_languages())) out$results_lang <- x$results_lang
   if (isTRUE(x$decimal %in% c(".", ","))) out$decimal <- x$decimal
+  if (isTRUE(x$pub_style %in% c("apa", "ama", "chicago"))) out$pub_style <- x$pub_style
   if (isTRUE(x$ui_font %in% names(ui_font_choices()))) out$ui_font <- x$ui_font
   if (isTRUE(x$ui_theme %in% c("light", "dark"))) out$ui_theme <- x$ui_theme
   int <- function(v, lo, hi) { v <- suppressWarnings(as.integer(v)); if (length(v) == 1 && !is.na(v) && v >= lo && v <= hi) v }
