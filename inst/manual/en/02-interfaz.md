@@ -96,6 +96,7 @@ The results of all the open analyses form a single document, in the order of the
 - **The title** can be changed by clicking on it.
 - **Copy, duplicate and delete:** with the buttons of the result or with the right mouse button. *Copy* copies a table or a plot with its formatting, ready to paste into a word processor.
 - **Collapse:** the arrow next to the title collapses the result.
+- **R packages used:** at the end of each analysis, a box with the R packages it was computed with (and R), their version, what each contributes and its citation. COMET exists thanks to them: if you publish the results, please cite them too. "Copy citations" copies them with their formatting.
 
 When a new analysis or plot is opened, the results panel goes straight to it. When other results change (because they are recomputed), what you are looking at does not move. The results can be exported to Word, PDF or a web page from the File menu (see [Getting started](#cap-primeros-pasos)).
 
@@ -109,6 +110,7 @@ The gear icon in the top bar opens the preferences. They are applied at once and
 |---|---|
 | Program language | Spanish or English. The manual is shown in the program language. |
 | Results and plots language | It can be different from the program language. |
+| Publication style | APA 7 (default; psychology, education and social sciences), AMA 11 (medicine and health sciences) or Chicago author-date (sociology, economics, humanities). It changes the numbers (APA drops the leading zero of values that cannot exceed 1, such as *p* or *r*; AMA only in *P* values, which it writes in capitals; Chicago never), the tables (AMA and Chicago: "Table 1. Title"), the figures (AMA and Chicago: the title below), the notes and the references (AMA: numbered, Vancouver style; Chicago: author-date). |
 | Decimal separator | Point (APA) or comma. |
 | Decimal places and decimal places for p-values | Decimals with which the statistics (2 by default) and the *p* values (3 by default) are shown. |
 | Theme | Light or dark. In the dark theme, plots are shown on a white background, as they are exported. |
