@@ -256,6 +256,7 @@ render_results <- function(res, settings = default_settings()) {
         htmltools::tags$pre(htmltools::HTML(paste0("<code>", htmltools::htmlEscape(localize(it$text, lang)), "</code>")))),
       report = render_report(it, lang),
       references = render_references(it, lang),
+      credits = render_credits(it, lang),
       plot = render_plot(it, lang, if (is.null(settings$ui_lang)) lang else settings$ui_lang),
       table = render_table(it, settings)
     )

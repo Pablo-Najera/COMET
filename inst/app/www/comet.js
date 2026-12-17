@@ -141,12 +141,19 @@
         el.textContent = el.getAttribute('data-done');
         setTimeout(function () { el.textContent = label; }, 1500);
       };
-      var report = el.closest('.res-report') || el.closest('.cm-about-cite');
+      var report = el.closest('.res-report') || el.closest('.cm-about-cite') || el.closest('.res-credits');
       if (report) {
-        // El informe APA (y la cita de COMET) se copia con formato (cursivas)
-        // para pegarlo en Word.
-        var body = report.querySelector('.res-report-body, .cm-about-cite-text');
-        var html = body.innerHTML, text = body.innerText;
+        // El informe APA (y la cita de COMET y las de los paquetes) se copia
+        // con formato (cursivas) para pegarlo en Word.
+        var html, text;
+        if (report.classList.contains('res-credits')) {
+          var cites = Array.prototype.map.call(report.querySelectorAll('.res-credit-cite'), function (c) { return c; });
+          html = cites.map(function (c) { return '<p>' + c.innerHTML + '</p>'; }).join('');
+          text = cites.map(function (c) { return c.innerText; }).join('\n');
+        } else {
+          var body = report.querySelector('.res-report-body, .cm-about-cite-text');
+          html = body.innerHTML; text = body.innerText;
+        }
         if (window.ClipboardItem && navigator.clipboard.write) {
           navigator.clipboard.write([new ClipboardItem({
             'text/html': new Blob([html], { type: 'text/html' }),
@@ -394,6 +401,7 @@
         var parts = [], texts = [];
         result.querySelectorAll('.res-copyable').forEach(function (f) {
           if (f.classList.contains('res-table')) { parts.push(tableHtml(f)); texts.push(tableText(f)); }
+          else if (!f.querySelector('img')) { parts.push(f.innerHTML); texts.push(f.innerText); }
           else {
             var img = f.querySelector('img'), cap = f.querySelector('figcaption');
             parts.push((cap ? '<p style="' + FONT + 'font-style:italic;">' + cap.innerHTML + '</p>' : '') +

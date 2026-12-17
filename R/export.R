@@ -326,7 +326,17 @@ docx_references <- function(it, lang) {
     docx_par(docx_run(list(text = title, b = TRUE)), keep_next = TRUE, before = 120),
     paste(vapply(refs, function(r) docx_par(docx_runs(r), hanging = TRUE, after = 80), ""), collapse = ""))
   paste0(docx_par(docx_run(list(text = T("Referencias", "References"))), style = "Heading2"),
-         part(T("Procedimientos", "Procedures"), it$methods), part(T("Paquetes de R", "R packages"), it$packages))
+         part(T("Procedimientos", "Procedures"), it$methods), part("COMET", it$packages))
+}
+
+docx_credits <- function(it, lang) {
+  T <- function(es, en) if (lang == "es") es else en
+  paste0(docx_par(docx_run(list(text = T("Paquetes de R utilizados", "R packages used"))), style = "Heading2"),
+         paste(vapply(it$packages, function(p) paste0(
+           docx_par(paste0(docx_run(list(text = p$name, b = TRUE)), docx_run(list(text = paste0(" ", p$version,
+                    if (nzchar(localize(p$role, lang))) paste0(". ", localize(p$role, lang)) else "")))),
+                    keep_next = TRUE, before = 80, after = 0),
+           docx_par(docx_runs(p$citation), hanging = TRUE, after = 80)), ""), collapse = ""))
 }
 
 docx_body <- function(items, settings, title) {
@@ -348,6 +358,7 @@ docx_body <- function(items, settings, title) {
                    docx_par(docx_run(list(text = l), size = 18), after = 0), "", USE.NAMES = FALSE)),
         report = docx_report(it, lang),
         references = docx_references(it, lang),
+        credits = docx_credits(it, lang),
         plot = docx_figure(it, lang, media),
         table = docx_table(it, settings),
         NULL))

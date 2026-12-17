@@ -999,3 +999,21 @@ html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
 .cm-ribbon .cm-soon + .dropdown-menu .dropdown-item { display: flex; align-items: center; gap: .55rem; }
 .cm-ribbon .cm-soon + .dropdown-menu .dropdown-item .cm-ico svg { width: 18px; height: 18px; flex: none; }
 .cm-ribbon .cm-soon + .dropdown-menu .dropdown-item:disabled { opacity: 1; }
+
+/* Recuadro de los paquetes de R usados: siempre al final de cada análisis;
+   discreto (letra pequeña), pero con marco y cabecera propios. */
+.res-credits { margin: 22px 0 8px; padding: 10px 14px 8px; border: 1px solid var(--cm-line); border-radius: 6px;
+  background: var(--cm-surface-2); font-size: .82rem; color: var(--cm-text); }
+.res-credits-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.res-credits-title { font-weight: 650; font-size: .86rem; color: var(--cm-ink); }
+.res-credits-title .bi { margin-right: 6px; color: var(--cm-accent, #b08a4a); }
+.res-credits-lead { margin: 4px 0 6px; color: var(--cm-muted); }
+.res-credits-list { list-style: none; margin: 0; padding: 0; }
+.res-credits-list li { padding: 5px 0; border-top: 1px solid var(--cm-line-soft); }
+.res-credits-list li:first-child { border-top: 0; }
+.res-credit-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.res-credit-line strong { color: var(--cm-ink); }
+.res-credit-ver { color: var(--cm-muted); font-variant-numeric: tabular-nums; }
+.res-credit-role { flex: 1 1 260px; }
+.res-credit-cite { margin-top: 2px; padding-left: 1.6em; text-indent: -1.6em; color: var(--cm-muted); font-size: .78rem; }
+.res-credits .cm-copy { font-size: .76rem; }

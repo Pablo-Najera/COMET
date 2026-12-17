@@ -213,7 +213,7 @@ analysis_references <- function(id, o) {
   k <- character(0); pk <- character(0)
   add <- function(cond, keys, pkgs = NULL) if (isTRUE(cond)) { k <<- c(k, keys); pk <<- c(pk, pkgs) }
   plots <- any(vapply(names(o), function(x) startsWith(x, "plot") && isTRUE(o[[x]]), TRUE))
-  add(plots, NULL, "ggplot2")
+  add(plots, NULL, c("ggplot2", if (requireNamespace("ragg", quietly = TRUE)) "ragg"))
   switch(id,
     descriptives = {
       add(on("skew", "kurt"), "joanes1998")
@@ -297,13 +297,13 @@ analysis_references <- function(id, o) {
     correlation = {
       add(on("spearman", "kendall") && on("es_ci"), "bonett2000")
       add(on("normality"), "shapiro1965")
-      add(on("mardia"), "mardia1970", "psych")
+      add(on("mardia"), "mardia1970")
       add(on("pearson") && on("es_ci"), "fisher1921")
       add(on("spearman"), c("spearman1904", if (on("es_ci")) "fieller1957"))
       add(on("kendall"), c("kendall1938", if (on("es_ci")) "fieller1957"))
       add(on("polychoric"), c("olsson1979", "olsson1982"), "psych")
       add(length(o$compare_group) > 0, "fisher1921")
-      add(length(o$compare_pairs) > 0, c("steiger1980", "williams1959"), "psych")
+      add(length(o$compare_pairs) > 0, c("steiger1980", "williams1959"))
       add(identical(o$p_adjust, "bh"), "benjamini1995")
       add(identical(o$p_adjust, "by"), "benjamini2001")
       add(identical(o$p_adjust, "holm"), "holm1979")
@@ -318,7 +318,7 @@ analysis_references <- function(id, o) {
       add(on("es_ci"), "steiger2004")
     },
     logreg = {
-      add(TRUE, "agresti2013", "MASS")
+      add(TRUE, "agresti2013")
       add(!identical(o$ci_method, "wald"), "venzon1988")
       add(on("hosmer"), "hosmer1980")
       add(on("brant"), c("brant1990", "mccullagh1980"))
@@ -374,7 +374,7 @@ analysis_references <- function(id, o) {
       add(on("boot_ega"), "christensen2021")
     },
     sem = {
-      add(TRUE, c("bollen1989", "kline2016", "bekker1994"), "lavaan")
+      add(TRUE, c("bollen1989", "kline2016", "bekker1994"), c("lavaan", "ggplot2"))
       est <- o$estimator
       add(est %in% c("MLR"), "satorra1994")
       add(est %in% c("ULSMV", "WLSMV"), "asparouhov2010")
@@ -403,6 +403,7 @@ analysis_references <- function(id, o) {
         add(o$model == "efa", "asparouhov2009")
       }
       if (identical(o$model, "reg")) {
+        add(TRUE, NULL, c("MASS", if (identical(o$reg_min, "target")) "GPArotation"))
         est <- o$estimator
         add(TRUE, c("jacobucci2016", "huang2017", "huang2020", "scharf2019", "tseng2009", "schwarz1978",
                     if (identical(o$reg_penalty, "mcp")) "zhang2010" else "tibshirani1996",
@@ -433,7 +434,7 @@ analysis_references <- function(id, o) {
         add(st == "higher" || (o$model == "efa" && !identical(o$bifactor_method, "jb")), "schmid1957")
         add(st == "higher", "yung1999")
         if (o$model == "efa" && st == "bifactor") {
-          add(identical(o$bifactor_method, "jb"), "jennrich2011")
+          add(identical(o$bifactor_method, "jb"), "jennrich2011", "GPArotation")
           add(identical(o$bifactor_method, "slid"), c("abad2017", "garciagarzon2019", "browne2001"))
         }
       }
@@ -489,10 +490,66 @@ references_item <- function(id, options, extra = NULL) {
   db <- ref_db()
   methods <- unname(db[intersect(r$methods, names(db))])
   methods <- methods[order(tolower(gsub("[^A-Za-z ]", "", methods)))]
-  pkgs <- c("comet", "base", sort(setdiff(r$packages, c("comet", "base", "stats"))))
+  # Los paquetes de R van en su propio recuadro (credits_item), siempre; aquí
+  # solo se cita COMET.
   structure(list(type = "references", methods = methods,
-                 packages = vapply(pkgs, package_reference, "", USE.NAMES = FALSE)),
+                 packages = package_reference("comet")),
             class = "comet_item")
+}
+
+# Qué aporta cada paquete a un análisis (recuadro de los paquetes).
+package_role <- function(pkg, id, o) {
+  L <- function(es, en) list(es = es, en = en)
+  model <- o$model %||% ""
+  switch(pkg,
+    base = L("Lenguaje y entorno de c\u00e1lculo; funciones estad\u00edsticas b\u00e1sicas (stats).",
+             "Language and computing environment; basic statistical functions (stats)."),
+    lavaan = if (id == "sem") L("Estimaci\u00f3n del modelo de ecuaciones estructurales, ajuste e \u00edndices de modificaci\u00f3n.",
+                                "Estimation of the structural equation model, fit and modification indices.")
+             else L("Estimaci\u00f3n de los modelos factoriales, ajuste e \u00edndices de modificaci\u00f3n.",
+                    "Estimation of the factor models, fit and modification indices."),
+    psych = switch(id,
+      factor = L("KMO, Bartlett, correlaciones polic\u00f3ricas y an\u00e1lisis factoriales auxiliares.",
+                 "KMO, Bartlett, polychoric correlations and auxiliary factor analyses."),
+      dimensionality = L("Correlaciones polic\u00f3ricas y an\u00e1lisis factoriales (MAP, Hull, NEST).",
+                         "Polychoric correlations and factor analyses (MAP, Hull, NEST)."),
+      correlation = L("Correlaciones polic\u00f3ricas y tetrac\u00f3ricas.", "Polychoric and tetrachoric correlations."),
+      items = L("\u03c9 (an\u00e1lisis factorial de un factor) y correlaciones polic\u00f3ricas.",
+                "\u03c9 (one-factor analysis) and polychoric correlations."),
+      L("Funciones psicom\u00e9tricas.", "Psychometric functions.")),
+    GPArotation = if (model == "reg") L("Rotaci\u00f3n target en el extremo de menor penalizaci\u00f3n.", "Target rotation at the lowest penalty.")
+                  else L("Rotaciones factoriales.", "Factor rotations."),
+    semTools = if (id == "sem") L("Indicadores producto de las interacciones latentes y modelos multigrupo.",
+                                  "Product indicators for latent interactions and multigroup models.")
+               else L("Sintaxis de los modelos de invarianza de medida.", "Syntax of the measurement invariance models."),
+    MASS = if (id == "logreg") L("Regresi\u00f3n log\u00edstica ordinal (odds proporcionales).", "Ordinal logistic regression (proportional odds).")
+           else L("\u00c1lgebra matricial (inversa generalizada).", "Matrix algebra (generalized inverse)."),
+    nortest = L("Prueba de Lilliefors.", "Lilliefors test."),
+    ggplot2 = L("Gr\u00e1ficos.", "Plots."),
+    ragg = L("Dibujo de los gr\u00e1ficos en imagen.", "Rendering of plots as images."),
+    L("", ""))
+}
+
+#' Paquetes de R de un análisis
+#'
+#' Recuadro que se añade siempre al final de los resultados: R y cada paquete
+#' usado, con su versión, lo que aporta y su cita.
+#' @param id Identificador del análisis.
+#' @param options Opciones completas.
+#' @param extra Paquetes que añade el propio resultado (los que dependen de
+#'   los datos).
+#' @return Elemento de resultados de tipo "credits".
+#' @export
+credits_item <- function(id, options, extra = NULL) {
+  pk <- unique(c(analysis_references(id, options)$packages, extra))
+  pk <- c("base", sort(setdiff(pk, c("comet", "base", "stats", "utils"))))
+  pk <- pk[vapply(pk, function(p) p == "base" || requireNamespace(p, quietly = TRUE), TRUE)]
+  entries <- lapply(pk, function(p) list(
+    name = if (p == "base") "R" else p,
+    version = if (p == "base") paste(R.version$major, R.version$minor, sep = ".") else as.character(utils::packageVersion(p)),
+    role = package_role(p, id, options),
+    citation = package_reference(p)))
+  structure(list(type = "credits", packages = entries), class = "comet_item")
 }
 
 render_references <- function(it, lang) {
@@ -504,5 +561,25 @@ render_references <- function(it, lang) {
     class = "res-refs res-copyable",
     htmltools::tags$h3(class = "res-heading", T("Referencias", "References")),
     part(T("Procedimientos", "Procedures"), it$methods),
-    part(T("Paquetes de R", "R packages"), it$packages))
+    part("COMET", it$packages))
+}
+
+render_credits <- function(it, lang) {
+  T <- function(es, en) if (lang == "es") es else en
+  htmltools::tags$aside(
+    class = "res-credits",
+    htmltools::tags$div(
+      class = "res-credits-head",
+      htmltools::tags$span(class = "res-credits-title", htmltools::tags$i(class = "bi bi-box-seam"),
+                           T("Paquetes de R utilizados", "R packages used")),
+      htmltools::tags$button(type = "button", class = "cm-copy cm-copy-credits",
+                             `data-done` = tr("analysis.copied", lang), T("Copiar las citas", "Copy citations"))),
+    htmltools::tags$p(class = "res-credits-lead",
+                      T("Estos resultados se calculan con software libre. Si los publicas, cita tambi\u00e9n estos paquetes.",
+                        "These results are computed with free software. If you publish them, please also cite these packages.")),
+    htmltools::tags$ul(class = "res-credits-list", lapply(it$packages, function(p) htmltools::tags$li(
+      htmltools::tags$div(class = "res-credit-line",
+                          htmltools::tags$strong(p$name), htmltools::tags$span(class = "res-credit-ver", p$version),
+                          if (nzchar(localize(p$role, lang))) htmltools::tags$span(class = "res-credit-role", localize(p$role, lang))),
+      htmltools::tags$div(class = "res-credit-cite", markup(p$citation))))))
 }

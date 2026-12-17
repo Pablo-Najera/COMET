@@ -636,5 +636,8 @@ run_logreg <- function(data, options, ctx) {
     save[[paste0("pred_", dv)]] <- list(values = full(as.character(pred_class)), measure = "nominal", source = dv, prefix = "pred_",
       label = T(paste("Categor\u00eda pronosticada de", dv), paste("Predicted category of", dv)))
   }
-  do.call(results, c(items, list(save = save)))
+  res <- do.call(results, c(items, list(save = save)))
+  # Paquetes usados según los datos (para el recuadro de los paquetes).
+  if (type == "ordinal") res$pkgs <- "MASS"
+  res
 }
