@@ -13,6 +13,8 @@ credits_item(id, options, extra = NULL, lang = "es")
 
 \item{extra}{Paquetes que añade el propio resultado (los que dependen de
 los datos).}
+
+\item{lang}{Idioma de los resultados (para las citas en Chicago).}
 }
 \value{
 Elemento de resultados de tipo "credits".

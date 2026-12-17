@@ -90,7 +90,7 @@ test_that("baremos: percentiles del punto medio, z lineal y normalizada, eneatip
   nn <- norm_scores(x, "normalized")
   expect_equal(nn$z, qnorm(nn$pr / 100))
   r <- run_analysis("norms", ds, list(scores = "ansiedad_pre", group = "grupo", save = TRUE))
-  expect_equal(length(r$items), 3)  # descriptivos y dos baremos
+  expect_equal(length(Filter(function(x) x$type != "credits", r$items)), 3)  # descriptivos y dos baremos
   expect_true(all(c("pc_ansiedad_pre", "z_ansiedad_pre", "T_ansiedad_pre", "en_ansiedad_pre") %in% names(r$save)))
   d <- analysis_data(ds)
   ctrl <- d$grupo == "Control"
@@ -122,7 +122,7 @@ test_that("acuerdo: Krippendorff (2011), Fleiss (1971), Cohen (psych), CCI (psyc
   Z <- matrix(c(1, 2, 3, 4, 5, 2, 1, 3, 5, 4, 1, 3, 2, 4, 5, 3, 3, 1, 5, 4), ncol = 4)
   expect_equal(kendall_w(Z)[["chisq"]], unname(stats::friedman.test(t(Z))$statistic))
   r <- run_analysis("agreement", ds, list(raters = c("ans1", "ans2", "ans3"), fleiss = TRUE, kripp = TRUE, icc = TRUE, kendall = TRUE))
-  expect_equal(vapply(r$items, `[[`, "", "type"), c("table", "table", "table"))
+  expect_equal(vapply(r$items, `[[`, "", "type"), c("table", "table", "table", "credits"))
 })
 
 test_that("correlación: covarianzas, umbrales policóricos y nominales dicotómicas", {

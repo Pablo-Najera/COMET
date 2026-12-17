@@ -996,7 +996,7 @@ html[data-bs-theme="dark"] .cm-tf-preview.is-error, html[data-bs-theme="dark"] .
 html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
 
 /* Menú «Próximamente»: módulos previstos, con su icono, en gris. */
-.cm-ribbon .cm-soon + .dropdown-menu .dropdown-item { display: flex; align-items: center; gap: .55rem; }
+.cm-ribbon .cm-soon + .dropdown-menu .dropdown-item { display: flex; align-items: center; justify-content: flex-start; text-align: left; gap: .55rem; }
 .cm-ribbon .cm-soon + .dropdown-menu .dropdown-item .cm-ico svg { width: 18px; height: 18px; flex: none; }
 .cm-ribbon .cm-soon + .dropdown-menu .dropdown-item:disabled { opacity: 1; }
 

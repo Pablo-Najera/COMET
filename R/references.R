@@ -490,6 +490,7 @@ package_reference <- function(pkg, lang = "es") {
 #' @param options Opciones completas.
 #' @param extra Claves de referencias que añade el propio resultado (las que
 #'   dependen de los datos, no solo de las opciones).
+#' @param lang Idioma de los resultados (para las referencias en Chicago).
 #' @return Elemento de resultados de tipo "references".
 #' @export
 references_item <- function(id, options, extra = NULL, lang = "es") {
@@ -548,6 +549,7 @@ package_role <- function(pkg, id, o) {
 #' @param options Opciones completas.
 #' @param extra Paquetes que añade el propio resultado (los que dependen de
 #'   los datos).
+#' @param lang Idioma de los resultados (para las citas en Chicago).
 #' @return Elemento de resultados de tipo "credits".
 #' @export
 credits_item <- function(id, options, extra = NULL, lang = "es") {

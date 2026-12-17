@@ -13,6 +13,8 @@ references_item(id, options, extra = NULL, lang = "es")
 
 \item{extra}{Claves de referencias que añade el propio resultado (las que
 dependen de los datos, no solo de las opciones).}
+
+\item{lang}{Idioma de los resultados (para las referencias en Chicago).}
 }
 \value{
 Elemento de resultados de tipo "references".
