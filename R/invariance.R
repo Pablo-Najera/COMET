@@ -52,6 +52,9 @@ inv_fit_step <- function(syntax, equal, partial, setup) {
   if (identical(setup$missing, "fiml")) args$missing <- "ml"
   if (setup$type == "groups") {
     args$group <- setup$group
+    # Grupos en el orden de las categorías (sin group.label, lavaan los
+    # numera por orden de aparición en los datos).
+    if (is.factor(setup$data[[setup$group]])) args$group.label <- levels(setup$data[[setup$group]])
     if (length(equal)) args$group.equal <- equal
     if (length(partial)) args$group.partial <- partial
   } else {

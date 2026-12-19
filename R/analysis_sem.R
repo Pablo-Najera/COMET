@@ -456,6 +456,9 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   nthr <- vapply(items, function(it) if (categorical && it %in% ordinal) length(unique(stats::na.omit(X[[al$ov[[it]]]]))) - 1L else NA_integer_, 0L)
   if (G > 1) {
     args$group <- ".grp"
+    # Sin group.label, lavaan numera los grupos por orden de aparición en los
+    # datos; las tablas los rotulan por el orden de las categorías.
+    args$group.label <- groups
     eqs <- switch(options$inv_level %||% "scalar", configural = character(0), metric = "loadings",
                   scalar = c("loadings", "intercepts"), strict = c("loadings", "intercepts", "residuals"))
     if (categorical && length(eqs)) eqs <- c("thresholds", gsub("intercepts", "thresholds", eqs))

@@ -189,8 +189,10 @@ test_that("el multigrupo coincide con lavaan y compara los efectos", {
             paths = list(list(from = "visual", to = "textual"), list(from = "textual", to = "speed"), list(from = "visual", to = "speed")),
             boot = FALSE)
   r <- sem_run(hs, o)
+  # Grupos en el orden de las categorías (Grant-White, Pasteur): sin
+  # group.label, lavaan los ordena por aparición en los datos (Pasteur primero).
   ref <- lavaan::sem("visual =~ x1+x2+x3\ntextual =~ x4+x5+x6\nspeed =~ x7+x8+x9\ntextual ~ visual\nspeed ~ textual + visual", hs,
-                     group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE)
+                     group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE, group.label = levels(hs$school))
   expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
   pe <- lavaan::parameterEstimates(ref)
   dir <- tab_of(r, "^Efectos directos")
@@ -198,7 +200,8 @@ test_that("el multigrupo coincide con lavaan y compara los efectos", {
   expect_equal(unique(dir$group), c("Grant-White", "Pasteur"))
   cmp <- tab_of(r, "Comparaci\u00f3n de los efectos")
   w <- lavaan::lavTestWald(lavaan::sem("visual =~ x1+x2+x3\ntextual =~ x4+x5+x6\nspeed =~ x7+x8+x9\ntextual ~ c(a1, a2)*visual\nspeed ~ textual + visual",
-                                       hs, group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE), "a1 == a2")
+                                       hs, group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE,
+                                       group.label = levels(hs$school)), "a1 == a2")
   expect_equal(cmp$stat[1], w$stat, tolerance = 1e-6)
   expect_true(any(vapply(r$items, function(i) i$type == "table" && grepl("Invarianza de medida", localize(i$title)), TRUE)))
   # Efecto igual en los grupos.

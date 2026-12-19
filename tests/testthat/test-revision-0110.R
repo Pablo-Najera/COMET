@@ -243,3 +243,44 @@ test_that("an\u00e1lisis factorial con un \u00edtem constante: mensaje claro (an
   r <- run_analysis("factor", comet_dataset(d), list(items = paste0("x", 1:6), model = "efa", n_factors = 1))
   expect_match(rev_errors(r), "no var\u00eda.*x3")
 })
+
+# Multigrupo: cada grupo con sus resultados -----------------------------------------------
+
+test_that("SEM multigrupo: los resultados de cada grupo llevan su etiqueta, sea cual sea el orden de las filas", {
+  hs <- lavaan::HolzingerSwineford1939
+  o <- list(items = paste0("x", 1:9), group = "school",
+            factors = list(list(name = "visual", items = paste0("x", 1:3)), list(name = "textual", items = paste0("x", 4:6)),
+                           list(name = "speed", items = paste0("x", 7:9))),
+            exogenous = "visual", endogenous = c("textual", "speed"),
+            paths = list(list(from = "visual", to = "textual"), list(from = "textual", to = "speed"), list(from = "visual", to = "speed")),
+            boot = FALSE)
+  run <- function(d) {
+    a <- get_analysis("sem")
+    o$estimate <- sem_key(apply_visibility(a, resolve_options(a, o, comet_dataset(d))))
+    r <- run_analysis("sem", d, o)
+    it <- Filter(function(i) i$type == "table" && grepl("^Efectos directos", localize(i$title)), r$items)[[1]]
+    v <- attr(it$data, "values"); if (is.null(v)) it$data else v
+  }
+  d1 <- run(hs); d2 <- run(hs[nrow(hs):1, ])
+  expect_equal(d1$b, d2$b, tolerance = 1e-5)
+  expect_equal(d1$group, d2$group)
+  # Referencia: lavaan con los grupos nombrados; en los datos originales,
+  # Pasteur aparece primero.
+  ref <- lavaan::sem("visual =~ x1+x2+x3\ntextual =~ x4+x5+x6\nspeed =~ x7+x8+x9\ntextual ~ visual\nspeed ~ textual + visual", hs,
+                     group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE)
+  pe <- lavaan::parameterEstimates(ref); lab <- lavaan::lavInspect(ref, "group.label")
+  for (g in c("Pasteur", "Grant-White")) {
+    k <- pe$op == "~" & pe$lhs == "textual" & lab[pe$group] == g
+    expect_equal(d1$b[d1$group == g][1], pe$est[k], tolerance = 1e-5, info = g)
+  }
+})
+
+test_that("invarianza entre grupos (an\u00e1lisis factorial): las cargas de cada grupo no dependen del orden de las filas", {
+  hs <- lavaan::HolzingerSwineford1939
+  f <- list(list(name = "V", items = paste0("x", 1:3)), list(name = "T", items = paste0("x", 4:6)), list(name = "S", items = paste0("x", 7:9)))
+  o <- list(items = paste0("x", 1:9), model = "cfa", factors = f, inv_type = "groups", inv_group = "school", inv_by_group = TRUE)
+  tb <- function(d) rev_tab(run_analysis("factor", comet_dataset(d), o), "Cargas estandarizadas en cada grupo u ocasi\u00f3n")
+  t1 <- tb(hs); t2 <- tb(hs[nrow(hs):1, ])
+  expect_equal(t1$unit, t2$unit)
+  expect_equal(t1$l, t2$l, tolerance = 1e-5)
+})
