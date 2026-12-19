@@ -800,6 +800,77 @@
       });
     });
     box.querySelectorAll('.cm-subscale-letter').forEach(function (el, i) { el.textContent = letter(i); });
+    renderPool(box, usage);
+    // En la lista general de variables, la letra de los grupos de cada ítem.
+    // Solo el control principal (subescalas, factores o variables latentes),
+    // no los de factores generales, de segundo orden u ocasiones.
+    var panel = /_(factors|subscales)$/.test(box.getAttribute('data-input') || '') ? box.closest('.cm-stack-item') : null;
+    if (panel) panel.querySelectorAll('.cm-varlist-item').forEach(function (li) {
+      var u = usage[li.getAttribute('data-var')];
+      if (u && u.length) li.setAttribute('data-groups', u.join(' ')); else li.removeAttribute('data-groups');
+    });
+  }
+  // Ítems sin asignar: fichas que se marcan (clic, Ctrl, Mayús) y se arrastran
+  // a un grupo (o a la zona de crear uno nuevo).
+  function renderPool(box, usage) {
+    var pool = box.querySelector('.cm-subscale-pool-items');
+    if (!pool) return;
+    var free = (box._choices || []).filter(function (c) { return !(usage[c] && usage[c].length); });
+    box._sel = (box._sel || []).filter(function (v) { return free.indexOf(v) >= 0; });
+    pool.innerHTML = '';
+    free.forEach(function (v) {
+      var c = document.createElement('span');
+      c.className = 'cm-sub-chip' + (box._sel.indexOf(v) >= 0 ? ' is-selected' : '');
+      c.setAttribute('data-v', v); c.textContent = v;
+      pool.appendChild(c);
+    });
+    var t = box._texts || {};
+    box.querySelector('.cm-subscale-pool-none').hidden = free.length > 0;
+    box.querySelector('.cm-subscale-pool-none').textContent = t.none || '';
+    box.querySelector('.cm-subscale-pool').hidden = !(box._choices || []).length;
+  }
+  function rowItems(row) { var z = row.querySelector('select').selectize; return z ? (z.getValue() || []).slice() : []; }
+  function addTo(box, row, vars) {
+    var z = row.querySelector('select').selectize;
+    if (!z) return;
+    vars.forEach(function (v) {
+      if ((box._choices || []).indexOf(v) < 0) return;
+      if (!z.options[v]) z.addOption({ value: v, text: v });
+      z.addItem(v, true);
+    });
+    z.close(); z.blur();
+    refreshOptions(box); send(box);
+  }
+  function removeFrom(box, row, vars) {
+    var z = row.querySelector('select').selectize;
+    if (!z) return;
+    vars.forEach(function (v) { z.removeItem(v, true); });
+    refreshOptions(box); send(box);
+  }
+  function newRow(box, vars, name) {
+    var row = addRow(box, { name: name || '', items: [] });
+    addTo(box, row, vars);
+    return row;
+  }
+  // Agrupar por nombre: un grupo por cada prefijo común de los ítems sin
+  // asignar (apo1, apo2… → «apo»), con dos ítems o más.
+  function groupByName(box) {
+    var free = Array.prototype.map.call(box.querySelectorAll('.cm-sub-chip'), function (c) { return c.getAttribute('data-v'); });
+    var groups = {}, order = [];
+    free.forEach(function (v) {
+      var m = v.match(/^(.*?[A-Za-z\u00c0-\u017f])[_\-.]?\d+[A-Za-z]?$/);
+      if (!m) return;
+      if (!groups[m[1]]) { groups[m[1]] = []; order.push(m[1]); }
+      groups[m[1]].push(v);
+    });
+    order = order.filter(function (k) { return groups[k].length > 1; });
+    if (!order.length) { flash(box, (box._texts || {}).group_none); return; }
+    order.forEach(function (k) { newRow(box, groups[k], k); });
+  }
+  function flash(box, text) {
+    var el = box.querySelector('.cm-subscale-msg');
+    el.textContent = text || ''; el.hidden = !text;
+    clearTimeout(el._t); el._t = setTimeout(function () { el.hidden = true; }, 5000);
   }
   function addRow(box, s) {
     var row = document.createElement('div');
@@ -817,7 +888,14 @@
     rm.type = 'button'; rm.className = 'cm-subscale-remove';
     rm.title = box.getAttribute('data-remove') || '';
     rm.innerHTML = '<i class="bi bi-x-lg"></i>';
-    row.appendChild(tag); row.appendChild(name); row.appendChild(sel); row.appendChild(rm);
+    var snd = document.createElement('button');
+    snd.type = 'button'; snd.className = 'cm-subscale-send';
+    snd.title = (box._texts || {}).send || '';
+    snd.innerHTML = '<i class="bi bi-arrow-down-short"></i>';
+    snd.addEventListener('click', function () {
+      if (box._sel && box._sel.length) { var v = box._sel.slice(); box._sel = []; addTo(box, row, v); }
+    });
+    row.appendChild(tag); row.appendChild(snd); row.appendChild(name); row.appendChild(sel); row.appendChild(rm);
     box.querySelector('.cm-subscale-rows').appendChild(row);
     var items = (s && s.items) || [];
     $(sel).selectize({
@@ -836,6 +914,20 @@
   }
   function init(box) {
     box.dataset.ready = '1';
+    try { box._texts = JSON.parse(box.getAttribute('data-texts') || '{}') || {}; } catch (e) { box._texts = {}; }
+    var t = box._texts;
+    var pool = document.createElement('div');
+    pool.className = 'cm-subscale-pool';
+    pool.innerHTML = '<div class="cm-subscale-pool-head"><span class="cm-subscale-pool-title"></span>' +
+      '<button type="button" class="cm-subscale-group"><i class="bi bi-magic"></i> <span></span></button></div>' +
+      '<div class="cm-subscale-pool-items"></div><div class="cm-subscale-pool-none"></div><div class="cm-subscale-msg" hidden></div>';
+    pool.querySelector('.cm-subscale-pool-title').textContent = t.pool || '';
+    pool.querySelector('.cm-subscale-group span').textContent = t.group || '';
+    pool.querySelector('.cm-subscale-group').addEventListener('click', function () { groupByName(box); });
+    box.insertBefore(pool, box.firstChild);
+    var zone = document.createElement('div');
+    zone.className = 'cm-subscale-new'; zone.textContent = t.drop || '';
+    box.querySelector('.cm-subscale-rows').after(zone);
     box._choices = parse(box.getAttribute('data-choices'));
     var value = parse(box.getAttribute('data-value'));
     box.dataset.sent = JSON.stringify(value);
@@ -847,6 +939,144 @@
       row.querySelector('.cm-subscale-name').focus();
     });
   }
+  // Selección en las fichas sin asignar.
+  document.addEventListener('click', function (ev) {
+    var c = ev.target.closest && ev.target.closest('.cm-sub-chip');
+    if (!c || c._dragged) { if (c) c._dragged = false; return; }
+    var box = c.closest('.cm-subscales'), v = c.getAttribute('data-v');
+    var all = Array.prototype.map.call(box.querySelectorAll('.cm-sub-chip'), function (x) { return x.getAttribute('data-v'); });
+    if (ev.shiftKey && box._anchor && all.indexOf(box._anchor) >= 0) {
+      var a = all.indexOf(box._anchor), b = all.indexOf(v);
+      box._sel = all.slice(Math.min(a, b), Math.max(a, b) + 1);
+    } else if (ev.ctrlKey || ev.metaKey) {
+      var i = box._sel.indexOf(v);
+      if (i >= 0) box._sel.splice(i, 1); else box._sel.push(v);
+      box._anchor = v;
+    } else { box._sel = box._sel.length === 1 && box._sel[0] === v ? [] : [v]; box._anchor = v; }
+    box.querySelectorAll('.cm-sub-chip').forEach(function (x) { x.classList.toggle('is-selected', box._sel.indexOf(x.getAttribute('data-v')) >= 0); });
+  });
+  // Arrastre: desde las fichas sin asignar o desde los ítems de un grupo
+  // (los marcados en él con Ctrl o Mayús, o el pulsado). Al soltar en otro
+  // grupo, se mueven (con Ctrl, se copian); en la zona nueva, crean un grupo;
+  // en «Sin asignar», se quitan del grupo de origen.
+  var sdrag = null;
+  function subTarget(x, y, box) {
+    var el = document.elementFromPoint(x, y);
+    if (!el || el.closest('.cm-subscales') !== box) return null;
+    var row = el.closest('.cm-subscale-row');
+    if (row) return { row: row };
+    if (el.closest('.cm-subscale-new')) return { fresh: true };
+    if (el.closest('.cm-subscale-pool')) return { pool: true };
+    return null;
+  }
+  function clearSub(box) {
+    box.querySelectorAll('.is-drop').forEach(function (e) { e.classList.remove('is-drop'); });
+  }
+  document.addEventListener('pointerdown', function (ev) {
+    if (ev.button !== 0) return;
+    var chip = ev.target.closest && ev.target.closest('.cm-sub-chip');
+    var item = !chip && ev.target.closest && ev.target.closest('.cm-subscale-row .selectize-input .item');
+    if (!chip && !item) return;
+    if (item && ev.target.closest('.remove')) return;
+    var box = (chip || item).closest('.cm-subscales');
+    var vars, row = null;
+    if (chip) {
+      var v = chip.getAttribute('data-v');
+      vars = box._sel.indexOf(v) >= 0 ? box._sel.slice() : [v];
+    } else {
+      // Ítems de un grupo: Ctrl + clic marca o desmarca; Mayús + clic marca un
+      // rango; se arrastran los marcados (o el pulsado). Supr quita los marcados.
+      row = item.closest('.cm-subscale-row');
+      var v2 = item.getAttribute('data-value');
+      var its = Array.prototype.slice.call(row.querySelectorAll('.selectize-input .item'));
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (ev.shiftKey && row._anchor) {
+          var a = its.indexOf(row._anchor), b = its.indexOf(item);
+          if (a >= 0) its.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function (x) { x.classList.add('cm-picked'); });
+        } else { item.classList.toggle('cm-picked'); row._anchor = item; }
+        box.querySelectorAll('.cm-subscale-row').forEach(function (r) {
+          if (r !== row) r.querySelectorAll('.cm-picked').forEach(function (x) { x.classList.remove('cm-picked'); });
+        });
+        return;
+      }
+      if (!item.classList.contains('cm-picked')) {
+        box.querySelectorAll('.cm-picked').forEach(function (x) { x.classList.remove('cm-picked'); });
+        item.classList.add('cm-picked'); row._anchor = item;
+      }
+      vars = its.filter(function (x) { return x.classList.contains('cm-picked'); }).map(function (x) { return x.getAttribute('data-value'); });
+    }
+    sdrag = { box: box, row: row, vars: vars, x: ev.clientX, y: ev.clientY, el: chip || item };
+  }, true);
+  document.addEventListener('pointermove', function (ev) {
+    if (!sdrag) return;
+    if (!sdrag.on) {
+      if (Math.abs(ev.clientX - sdrag.x) + Math.abs(ev.clientY - sdrag.y) < 6) return;
+      sdrag.on = true;
+      var g = document.createElement('div');
+      g.className = 'cm-varlist-ghost';
+      g.textContent = sdrag.vars.length > 3 ? sdrag.vars.slice(0, 3).join(', ') + ' \u2026 (' + sdrag.vars.length + ')' : sdrag.vars.join(', ');
+      document.body.appendChild(g); sdrag.ghost = g;
+      document.body.classList.add('cm-var-dragging');
+    }
+    sdrag.ghost.style.left = (ev.clientX + 12) + 'px'; sdrag.ghost.style.top = (ev.clientY + 8) + 'px';
+    clearSub(sdrag.box);
+    var tg = subTarget(ev.clientX, ev.clientY, sdrag.box);
+    if (tg && tg.row && tg.row !== sdrag.row) tg.row.classList.add('is-drop');
+    else if (tg && tg.fresh) sdrag.box.querySelector('.cm-subscale-new').classList.add('is-drop');
+    else if (tg && tg.pool && sdrag.row) sdrag.box.querySelector('.cm-subscale-pool').classList.add('is-drop');
+  });
+  document.addEventListener('pointerup', function (ev) {
+    if (!sdrag) return;
+    var d = sdrag; sdrag = null;
+    if (!d.on) return;
+    d.el._dragged = true;
+    if (d.ghost) d.ghost.remove();
+    document.body.classList.remove('cm-var-dragging');
+    clearSub(d.box);
+    var tg = subTarget(ev.clientX, ev.clientY, d.box), copy = ev.ctrlKey || ev.metaKey;
+    if (!tg) return;
+    if (tg.row && tg.row !== d.row) {
+      addTo(d.box, tg.row, d.vars);
+      if (d.row && !copy) removeFrom(d.box, d.row, d.vars);
+    } else if (tg.fresh) {
+      if (d.row && !copy) removeFrom(d.box, d.row, d.vars);
+      var nr = newRow(d.box, d.vars, '');
+      nr.querySelector('.cm-subscale-name').focus();
+    } else if (tg.pool && d.row) {
+      removeFrom(d.box, d.row, d.vars);
+    }
+    d.box._sel = [];
+    refreshOptions(d.box);
+  }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Delete' && ev.key !== 'Backspace') return;
+    var row = ev.target.closest && ev.target.closest('.cm-subscale-row');
+    if (!row) return;
+    var picked = Array.prototype.map.call(row.querySelectorAll('.selectize-input .item.cm-picked'), function (x) { return x.getAttribute('data-value'); });
+    if (!picked.length) return;
+    ev.preventDefault(); ev.stopPropagation();
+    removeFrom(row.closest('.cm-subscales'), row, picked);
+  }, true);
+  // Desde la lista general de variables (varlist.js): soltar en un grupo o en
+  // la zona de crear uno nuevo.
+  window.CometSubscales = {
+    target: function (x, y) {
+      var el = document.elementFromPoint(x, y);
+      var box = el && el.closest && el.closest('.cm-subscales');
+      if (!box) return null;
+      var tg = subTarget(x, y, box);
+      if (!tg || tg.pool) return null;
+      return { box: box, row: tg.row || null, el: tg.row || box.querySelector('.cm-subscale-new') };
+    },
+    drop: function (t, vars) {
+      var ok = vars.filter(function (v) { return (t.box._choices || []).indexOf(v) >= 0; });
+      if (!ok.length) return [];
+      if (t.row) addTo(t.box, t.row, ok); else newRow(t.box, ok, '');
+      return ok;
+    },
+    accepts: function (t, vars) { return vars.some(function (v) { return (t.box._choices || []).indexOf(v) >= 0; }); }
+  };
   function scan() {
     if (!window.jQuery || !$.fn.selectize) return;
     document.querySelectorAll('.cm-subscales:not([data-ready])').forEach(init);

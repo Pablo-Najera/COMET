@@ -222,7 +222,7 @@
     document.body.classList.add('cm-var-dragging');
   }
   function clearTargets() {
-    Array.prototype.forEach.call(document.querySelectorAll('.cm-opt-variables.is-drop, .cm-opt-variables.is-drop-no, .cm-varlist.is-drop'),
+    Array.prototype.forEach.call(document.querySelectorAll('.cm-opt-variables.is-drop, .cm-opt-variables.is-drop-no, .cm-varlist.is-drop, .cm-subscale-row.is-drop, .cm-subscale-row.is-drop-no, .cm-subscale-new.is-drop, .cm-subscale-new.is-drop-no'),
       function (el) { el.classList.remove('is-drop', 'is-drop-no'); });
   }
   function targetAt(x, y, block) {
@@ -270,6 +270,11 @@
     drag.ghost.style.left = (ev.clientX + 12) + 'px';
     drag.ghost.style.top = (ev.clientY + 8) + 'px';
     clearTargets();
+    var sub = drag.from === 'list' && window.CometSubscales ? CometSubscales.target(ev.clientX, ev.clientY) : null;
+    if (sub && sub.box.closest('.cm-stack-item') === closest(drag.list, '.cm-stack-item')) {
+      sub.el.classList.add(CometSubscales.accepts(sub, drag.vars) ? 'is-drop' : 'is-drop-no');
+      return;
+    }
     var t = targetAt(ev.clientX, ev.clientY, drag.block);
     if (t && t.box && t.box !== drag.box) {
       var any = drag.vars.some(function (v) { return accepts(t.box, v); });
@@ -293,6 +298,12 @@
     if (d.ghost) d.ghost.remove();
     document.body.classList.remove('cm-var-dragging');
     clearTargets();
+    var sub = d.from === 'list' && window.CometSubscales ? CometSubscales.target(ev.clientX, ev.clientY) : null;
+    if (sub && sub.box.closest('.cm-stack-item') === closest(d.list, '.cm-stack-item')) {
+      var got = CometSubscales.drop(sub, d.vars);
+      if (got.length < d.vars.length) message(d.list, d.vars.filter(function (v) { return got.indexOf(v) < 0; }).join(', ') + ' \u2717');
+      return;
+    }
     var t = targetAt(ev.clientX, ev.clientY, d.block);
     var list = listOf(d.block);
     if (t && t.box && t.box !== d.box) {

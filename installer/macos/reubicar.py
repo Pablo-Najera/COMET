@@ -28,7 +28,7 @@ import sys
 
 FW = re.compile(r"^/Library/Frameworks/R\.framework/(?:Versions/[^/]+/)?Resources/(.*)$")
 MAGIC = {b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xfe\xed\xfa\xcf"}
-SYSTEM = ("/usr/lib/", "/System/", "@loader_path/", "@executable_path/")
+SYSTEM = ("/usr/lib/", "/System/", "@loader_path", "@executable_path")
 
 
 def run(*cmd):
@@ -43,21 +43,22 @@ def is_macho(path):
     with open(path, "rb") as f:
         if f.read(4) not in MAGIC:
             return False
-    return subprocess.run(["otool", "-h", path], capture_output=True).returncode == 0
+    return subprocess.run(["otool", "-arch", "arm64", "-h", path], capture_output=True).returncode == 0
 
 
+# Con «-arch arm64», otool da una sola lista aunque el archivo sea universal.
 def deps(path):
-    out = run("otool", "-L", path).splitlines()[1:]
+    out = run("otool", "-arch", "arm64", "-L", path).splitlines()[1:]
     return [l.strip().split(" (compatibility")[0] for l in out if l.strip()]
 
 
 def own_id(path):
-    out = run("otool", "-D", path).splitlines()[1:]
+    out = run("otool", "-arch", "arm64", "-D", path).splitlines()[1:]
     return out[0].strip() if out else None
 
 
 def rpaths(path):
-    out = run("otool", "-l", path).splitlines()
+    out = run("otool", "-arch", "arm64", "-l", path).splitlines()
     res = []
     for i, l in enumerate(out):
         if "cmd LC_RPATH" in l:
@@ -111,10 +112,29 @@ def scripts(home):
             open(p, "w").write(t)
 
 
+# Enlaces simbólicos absolutos a /Library/Frameworks/R.framework (p. ej., en
+# fontconfig): pasan a ser relativos.
+def links(home):
+    n = 0
+    for root, dirs, names in os.walk(home):
+        for nm in dirs + names:
+            p = os.path.join(root, nm)
+            if not os.path.islink(p):
+                continue
+            t = os.readlink(p)
+            m = FW.match(t)
+            if m:
+                os.remove(p)
+                os.symlink(os.path.relpath(os.path.join(home, m.group(1)), os.path.dirname(p)), p)
+                n += 1
+    return n
+
+
 def main():
     home = os.path.realpath(sys.argv[1])
     if "--scripts" in sys.argv:
         scripts(home)
+        print(f"Enlaces reubicados: {links(home)}")
     n_fixed, files, bad, x11 = 0, 0, [], []
     for root, _, names in os.walk(home):
         for n in names:
