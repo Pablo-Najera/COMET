@@ -443,3 +443,14 @@ test_that("SEM con bootstrap: se informa de las r\u00e9plicas no admisibles o fa
   expect_gt(nna, 0)
   expect_true(any(grepl(paste0("^", nna, " r\u00e9plicas \\*bootstrap\\* dieron soluciones no admisibles"), notes)))
 })
+
+test_that("se pueden abrir datos y proyectos de m\u00e1s de 5 MB (l\u00edmite de subida de Shiny)", {
+  # Comprobado en Chrome: un CSV de 66 MB y un proyecto de 21 MB no se abrían
+  # (sin aviso); con el límite ampliado se abren en 26 s y 18 s.
+  old <- options(shiny.maxRequestSize = NULL); on.exit(options(old), add = TRUE)
+  comet_app()
+  expect_gte(getOption("shiny.maxRequestSize"), 1024^3)
+  options(shiny.maxRequestSize = 123)
+  comet_app()
+  expect_equal(getOption("shiny.maxRequestSize"), 123)
+})
