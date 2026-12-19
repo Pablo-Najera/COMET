@@ -496,6 +496,17 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   if (any(grepl("not positive definite|negative variances", warn_txt)))
     notes <- c(notes, T("lavaan avisa de varianzas negativas o de una matriz no definida positiva: revisa el modelo (puede no estar identificado emp\u00edricamente).",
                         "lavaan warns of negative variances or a non-positive-definite matrix: check the model (it may not be empirically identified)."))
+  # Bootstrap: réplicas que fallan (lavaan las descarta, así que el IC se
+  # calcula con menos réplicas de las pedidas) o con soluciones no admisibles
+  # (varianzas negativas; se conservan).
+  if (boot) {
+    bt <- tryCatch(lavaan::lavInspect(fit, "boot"), error = function(e) NULL)
+    nf <- length(attr(bt, "error.idx")); nna <- length(attr(bt, "nonadmissible"))
+    if (nf > 0) notes <- c(notes, T(sprintf("%d r\u00e9plicas *bootstrap* no convergieron y se descartan: los IC usan las dem\u00e1s.", nf),
+                                    sprintf("%d *bootstrap* replicates did not converge and are discarded: the CIs use the rest.", nf)))
+    if (nna > 0) notes <- c(notes, T(sprintf("%d r\u00e9plicas *bootstrap* dieron soluciones no admisibles (p. ej., varianzas negativas); se conservan, como en lavaan.", nna),
+                                     sprintf("%d *bootstrap* replicates gave nonadmissible solutions (e.g., negative variances); they are kept, as in lavaan.", nna)))
+  }
   # Multigrupo: comparaci\u00f3n de los efectos estructurales y la invarianza.
   compare <- NULL; inv <- NULL
   if (G > 1) {

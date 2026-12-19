@@ -424,3 +424,22 @@ test_that("M de Box: un grupo con no m\u00e1s casos que VD se excluye (antes, M 
   expect_false(any(grepl("Box", sup$data$check)))
   expect_true(any(grepl("Box no se calcula", unlist(sup$notes))))
 })
+
+test_that("SEM con bootstrap: se informa de las r\u00e9plicas no admisibles o fallidas (como las cuenta lavaan)", {
+  d <- lavaan::PoliticalDemocracy
+  o <- list(items = c(paste0("x", 1:3), paste0("y", 1:8)),
+            factors = list(list(name = "ind60", items = c("x1", "x2", "x3")), list(name = "dem60", items = paste0("y", 1:4)),
+                           list(name = "dem65", items = paste0("y", 5:8))),
+            exogenous = "ind60", endogenous = c("dem60", "dem65"),
+            paths = list(list(from = "ind60", to = "dem60"), list(from = "ind60", to = "dem65"), list(from = "dem60", to = "dem65")),
+            boot = TRUE, n_boot = 200, seed = 1)
+  a <- get_analysis("sem")
+  o$estimate <- sem_key(apply_visibility(a, resolve_options(a, o, comet_dataset(d))))
+  r <- run_analysis("sem", d, o)
+  notes <- unlist(lapply(r$items, function(it) c(it$text, it$notes)))
+  ref <- suppressWarnings(lavaan::sem("ind60 =~ x1+x2+x3\ndem60 =~ y1+y2+y3+y4\ndem65 =~ y5+y6+y7+y8\ndem60 ~ a*ind60\ndem65 ~ ind60 + b*dem60\nind := a*b",
+                                      d, se = "bootstrap", bootstrap = 200, iseed = 1, auto.cov.y = FALSE))
+  nna <- length(attr(lavaan::lavInspect(ref, "boot"), "nonadmissible"))
+  expect_gt(nna, 0)
+  expect_true(any(grepl(paste0("^", nna, " r\u00e9plicas \\*bootstrap\\* dieron soluciones no admisibles"), notes)))
+})
