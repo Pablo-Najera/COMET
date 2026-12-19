@@ -163,7 +163,8 @@ test_that("regresi\u00f3n lineal: pocos casos, predictor de una categor\u00eda y
 
 test_that("ANOVA: con un grupo de un caso, Welch y Brown-Forsythe se omiten con nota y el ANOVA sigue como lm()", {
   d <- data.frame(y = c(4.1, 5.2, 7.3, 6.1, 9.0), g = c(1, 1, 2, 2, 3))
-  r <- run_analysis("anova", edge_ds(d, "g"), list(dv = "y", between = "g", welch = TRUE, brown_forsythe = TRUE))
+  # (Levene con un grupo de un caso avisa de un ajuste perfecto: es esperable.)
+  r <- suppressWarnings(run_analysis("anova", edge_ds(d, "g"), list(dv = "y", between = "g", welch = TRUE, brown_forsythe = TRUE)))
   expect_length(rev_errors(r), 0)
   notes <- unlist(lapply(Filter(function(it) it$type == "note", r$items), `[[`, "text"))
   expect_true(any(grepl("Welch", notes)))
@@ -172,7 +173,7 @@ test_that("ANOVA: con un grupo de un caso, Welch y Brown-Forsythe se omiten con 
   expect_equal(tab$F[1], ref$`F value`[1], tolerance = 1e-10)
   # Con dos casos por grupo, la F de Welch es la de oneway.test().
   d <- data.frame(y = c(4.1, 5.2, 7.3, 6.1, 9.0, 8.2), g = c(1, 1, 2, 2, 3, 3))
-  r <- run_analysis("anova", edge_ds(d, "g"), list(dv = "y", between = "g", welch = TRUE))
+  r <- suppressWarnings(run_analysis("anova", edge_ds(d, "g"), list(dv = "y", between = "g", welch = TRUE)))
   alt <- rev_tab(r, "Pruebas alternativas")
   expect_equal(alt$stat[1], unname(oneway.test(y ~ factor(g), d)$statistic), tolerance = 1e-10)
 })
@@ -377,4 +378,27 @@ test_that("con zoom alto o ventana peque\u00f1a, Preferencias sigue a la vista y
   expect_match(css, "\\.cm-options \\{[^}]*max-width: 60%", perl = TRUE)
   js <- paste(readLines(system.file("app/www/comet.js", package = "comet"), warn = FALSE), collapse = "\n")
   expect_match(js, "if (b.disabled) { var d = b.closest('.offcanvas'); if (d) d.focus(); }", fixed = TRUE)
+})
+
+test_that("tau-b de Kendall en O(n log n): igual que cor() y cor.test(); el p de permutaci\u00f3n con muchos casos termina", {
+  set.seed(8)
+  for (n in c(4, 25, 300)) {
+    x <- round(rnorm(n), 1); y <- round(x + rnorm(n), 1); y[1:3] <- y[1]; x[2:4] <- x[2]
+    expect_equal(.Call(comet_kendall_tau, as.double(x), as.double(y)), cor(x, y, method = "kendall"), tolerance = 1e-12)
+    for (alt in c("two.sided", "less", "greater")) {
+      ct <- suppressWarnings(cor.test(x, y, method = "kendall", exact = FALSE, alternative = alt))
+      kt <- kendall_test(x, y, alt)
+      expect_equal(unname(kt$estimate), unname(ct$estimate), tolerance = 1e-12)
+      expect_equal(kt$p.value, ct$p.value, tolerance = 1e-12)
+    }
+  }
+  # Sin variación en una variable: NA, como cor().
+  expect_true(is.na(.Call(comet_kendall_tau, c(1, 1, 1), c(1, 2, 3))))
+  # 20 000 casos y 500 permutaciones: antes, horas; ahora, segundos.
+  x <- rnorm(20000); y <- x + rnorm(20000)
+  d <- comet_dataset(data.frame(x, y))
+  t0 <- proc.time()[["elapsed"]]
+  r <- run_analysis("correlation", d, list(vars = c("x", "y"), pearson = FALSE, kendall = TRUE, perm_n = 500, mardia = FALSE, normality = FALSE))
+  expect_lt(proc.time()[["elapsed"]] - t0, 60)
+  expect_length(rev_errors(r), 0)
 })

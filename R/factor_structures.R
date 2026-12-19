@@ -155,11 +155,6 @@ slid <- function(A0, sl, maxit = 20) {
 
 # Solución de Schmid-Leiman como bifactor (sin rotar a target): las cargas
 # ya ortogonalizadas.
-sl_bifactor <- function(L, Phi) {
-  sl <- schmid_leiman(L, Phi)
-  list(loadings = orient_bifactor(sl$loadings), gamma = sl$gamma)
-}
-
 # Factor específico principal de cada ítem (para ωs y PUC): el de mayor carga
 # absoluta entre los específicos.
 main_specific <- function(L, spec) {

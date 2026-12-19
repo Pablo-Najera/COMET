@@ -147,7 +147,8 @@ cor_pair <- function(x, y, Z = NULL, method = "pearson", alternative = "two.side
   if (n - k < 4 || stats::sd(x) == 0 || stats::sd(y) == 0) return(out)
   p_asym <- NA_real_; mc <- NA_real_; pci <- c(NA_real_, NA_real_)
   if (k == 0) {
-    ct <- suppressWarnings(stats::cor.test(x, y, method = method, alternative = alternative, exact = if (method == "pearson") NULL else FALSE))
+    ct <- if (method == "kendall") kendall_test(x, y, alternative)
+          else suppressWarnings(stats::cor.test(x, y, method = method, alternative = alternative, exact = if (method == "pearson") NULL else FALSE))
     r <- unname(ct$estimate); p <- ct$p.value
     if (method != "pearson" && !is.null(pc)) {
       pp <- rank_cor_perm(x, y, method, alternative, pc, r)
@@ -178,7 +179,8 @@ rank_cor_perm <- function(x, y, method, alternative, pc, r) {
   feasible <- function(forced) lfactorial(n) <= log(if (forced) exact_limits$enum_forced else exact_limits$enum)
   exact <- use_exact(pc, feasible)
   rx <- rank(x); ry <- rank(y)
-  stat <- if (method == "spearman") function(yy) stats::cor(rx, yy) else function(yy) stats::cor(x, yy, method = "kendall")
+  xd <- as.double(x)
+  stat <- if (method == "spearman") function(yy) stats::cor(rx, yy) else function(yy) .Call(comet_kendall_tau, xd, as.double(yy))
   perm <- if (exact) {
     P <- perms_of(n)
     apply(P, 1, function(i) stat(if (method == "spearman") ry[i] else y[i]))
@@ -640,4 +642,26 @@ cor_test_safe <- function(x, y, ...) {
   r <- suppressWarnings(stats::cor.test(x, y, ...))
   r$n <- sum(ok)
   r
+}
+
+# Tau-b de Kendall con su p asintótico, igual que cor.test(method = "kendall",
+# exact = FALSE) (z con la varianza corregida por empates, sin corrección por
+# continuidad), pero con la tau-b en O(n log n) (src/kendall.c): cor.test()
+# la calcula en O(n²), lo que con decenas de miles de casos tarda minutos.
+kendall_test <- function(x, y, alternative = "two.sided") {
+  n <- length(x)
+  r <- .Call(comet_kendall_tau, as.double(x), as.double(y))
+  xt <- as.numeric(table(x[duplicated(x)]) + 1)
+  yt <- as.numeric(table(y[duplicated(y)]) + 1)
+  T0 <- n * (n - 1) / 2; T1 <- sum(xt * (xt - 1)) / 2; T2 <- sum(yt * (yt - 1)) / 2
+  S <- r * sqrt((T0 - T1) * (T0 - T2))
+  v0 <- n * (n - 1) * (2 * n + 5)
+  vt <- sum(xt * (xt - 1) * (2 * xt + 5)); vu <- sum(yt * (yt - 1) * (2 * yt + 5))
+  v1 <- sum(xt * (xt - 1)) * sum(yt * (yt - 1))
+  v2 <- sum(xt * (xt - 1) * (xt - 2)) * sum(yt * (yt - 1) * (yt - 2))
+  var_S <- (v0 - vt - vu) / 18 + v1 / (2 * n * (n - 1)) + v2 / (9 * n * (n - 1) * (n - 2))
+  z <- S / sqrt(var_S)
+  p <- switch(alternative, less = stats::pnorm(z), greater = stats::pnorm(z, lower.tail = FALSE),
+              two.sided = 2 * min(stats::pnorm(z), stats::pnorm(z, lower.tail = FALSE)))
+  list(estimate = c(tau = r), p.value = p, statistic = c(z = z))
 }
