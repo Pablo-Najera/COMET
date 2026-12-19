@@ -1,7 +1,7 @@
 analyses: [manova]
 options:
   between: "Nominal or ordinal variables that form the independent groups."
-  covariates: "Continuous variables that are controlled for (MANCOVA); they are centred on their mean."
+  covariates: "Continuous variables that are controlled for (MANCOVA); they are centered on their mean."
   descriptives: "Tables of the estimated marginal means and of the descriptives of each dependent variable."
   ss_type: "Type of sums of squares (of the hypothesis matrices)."
   ci_level: "Level of all the confidence intervals of the analysis."
@@ -15,7 +15,7 @@ options:
   normality: "Shapiro-Wilk test of the residuals of each dependent variable."
   dv_corr: "Correlations between the dependent variables (of the residuals)."
   slopes: "With covariates, tests their interaction with the between-subjects factors."
-  levene_center: "Centre from which the absolute deviations are measured in Levene's test."
+  levene_center: "Center from which the absolute deviations are measured in Levene's test."
   es_etap: "Multivariate partial eta squared, from the approximate *F* of each test."
   es_omegap: "Multivariate partial omega squared."
   es_ci: "Confidence intervals of the effect sizes."

@@ -34,15 +34,12 @@ test_that("un an\u00e1lisis previsto devuelve una nota en lugar de fallar", {
   expect_equal(r$items[[1]]$type, "note")
 })
 
-test_that("los m\u00f3dulos previstos van juntos en el men\u00fa Pr\u00f3ximamente, en su orden", {
+test_that("los m\u00f3dulos previstos enteros son un solo bot\u00f3n en gris, sin desplegable", {
   shiny::testServer(comet:::app_server, {
     html <- as.character(output$ribbon_analysis$html %||% "")
     if (!nzchar(html)) skip("sin cinta renderizada")
-    expect_match(html, "cm-soon")
-    pos <- vapply(c("Agrupaci\u00f3n", "Clasificaci\u00f3n", "TRI", "MDC", "Caso \u00fanico \\(N = 1\\)"), function(m)
-      regexpr(paste0('dropdown-item is-planned[^>]*>\\s*<span class="cm-ico"><svg.*?</svg></span>\\s*<span>', m, '</span>'), html, perl = TRUE)[1], 0)
-    expect_true(all(pos > 0))
-    expect_false(is.unsorted(pos))
+    for (m in c("TRI", "MDC", "Agrupaci\u00f3n", "Clasificaci\u00f3n", "Caso \u00fanico \\(N = 1\\)"))
+      expect_match(html, paste0('is-planned[^>]*>\\s*<span class="cm-ico"><svg.*?</svg></span>\\s*<span>', m, '</span>'), info = m, perl = TRUE)
     expect_false(grepl("Modelos de TRI</button>|cm-badge", html))
   })
 })

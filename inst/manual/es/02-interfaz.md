@@ -49,7 +49,7 @@ Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana
 
 ## La cinta y los menús
 
-En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los módulos previstos están en el menú Próximamente: Agrupación, Clasificación, TRI, MDC (modelos de diagnóstico cognitivo) y Caso único (N = 1). Aparecen en gris; al pasar el ratón por cada uno se ven los análisis que incluirá.
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los módulos previstos (Agrupación, Clasificación, TRI, MDC —modelos de diagnóstico cognitivo— y Caso único) aparecen en gris en la barra; al pasar el ratón se ven los análisis que incluirán.
 
 El buscador encuentra los análisis por su nombre y por términos relacionados: por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA, y «omega» al análisis de ítems y escalas y al análisis factorial.
 
@@ -89,6 +89,14 @@ Cada caja admite solo variables de determinados niveles de medida, indicados con
 
 ![Lista de variables y cajas](img/lista-variables.png)
 
+**Grupos de ítems** (subescalas, factores del análisis factorial, variables latentes de SEM): cada grupo tiene un nombre y sus ítems.
+- Arriba están los ítems **sin asignar**: se marcan con un clic (con Ctrl, varios; con Mayús, un rango) y se arrastran a un grupo, o se pulsa la flecha ↓ de un grupo para añadir allí los marcados.
+- Desde la lista de variables también se puede arrastrar a un grupo.
+- Soltar en **«Suelta aquí para crear uno nuevo»** crea un grupo con los ítems soltados.
+- Entre grupos, arrastrar **mueve** los ítems; con Ctrl pulsado al soltar, los **copia** (un ítem puede estar en varios grupos). Dentro de un grupo, Ctrl + clic marca varios; **Supr** los quita, y arrastrarlos a «Sin asignar» también.
+- **Agrupar por nombre** crea un grupo por cada prefijo común de los ítems sin asignar (apo1, apo2… → «apo»).
+- En la lista de variables, cada ítem muestra la letra de su grupo.
+
 ## El panel de resultados
 
 Los resultados de todos los análisis abiertos forman un único documento, en el orden del panel de opciones. En cada resultado:
@@ -96,7 +104,7 @@ Los resultados de todos los análisis abiertos forman un único documento, en el
 - **El título** se puede cambiar pulsando sobre él.
 - **Copiar, duplicar y eliminar:** con los botones del resultado o con el botón derecho del ratón. *Copiar* copia una tabla o un gráfico con su formato, listo para pegar en un procesador de textos.
 - **Plegar:** la flecha junto al título pliega el resultado.
-- **Paquetes de R utilizados:** al final de cada análisis, un recuadro con los paquetes de R con los que se ha calculado (y R), su versión, lo que aporta cada uno y su cita. COMET existe gracias a ellos: si publicas los resultados, cítalos también. «Copiar las citas» las copia con formato.
+- **Software utilizado:** al final de cada análisis, un recuadro con COMET, R y los paquetes de R con los que se ha calculado, su versión, lo que aporta cada uno y su cita. COMET existe gracias a esos paquetes: si publicas los resultados, cita COMET y los paquetes. «Copiar las citas» las copia con formato.
 
 Al abrir un análisis o un gráfico nuevo, el panel de resultados va directamente a él. Cuando cambian otros resultados (porque se recalculan), lo que se está viendo no se mueve. Los resultados se pueden exportar a Word, PDF o página web desde el menú Archivo (véase [Primeros pasos](#cap-primeros-pasos)).
 

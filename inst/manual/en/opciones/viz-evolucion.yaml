@@ -2,7 +2,7 @@ analyses: [viz_lines, viz_spaghetti]
 short: {viz_lines: "Lines", viz_spaghetti: "Trajectories"}
 options:
   measures: "The variables of each time point, in order."
-  group: "Nominal or ordinal variable whose groups are distinguished by colour."
+  group: "Nominal or ordinal variable whose groups are distinguished by color."
   labels: "Names of the time points, separated by semicolons and in the order of the measures (blank, those of the variables)."
   error: "What the error bars represent."
   ci_level: "Level of the confidence interval of the error bars."

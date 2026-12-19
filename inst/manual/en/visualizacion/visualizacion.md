@@ -16,7 +16,7 @@ Plots work like analyses: they open in the options panel, their results go to th
 
 ## Global style and style of each plot
 
-The look of all plots, those of Visualization and those of the analyses, is set by the **plot style**, in the [preferences](#cap-interfaz): font and size, theme (APA by default: only the axes, without frame or background), grid, legend position, palette of the groups (Okabe-Ito by default, which can be told apart with any type of colour blindness), fill colour of a single series and colour of the reference lines. The preferences show a preview.
+The look of all plots, those of Visualization and those of the analyses, is set by the **plot style**, in the [preferences](#cap-interfaz): font and size, theme (APA by default: only the axes, without frame or background), grid, legend position, palette of the groups (Okabe-Ito by default, which can be told apart with any type of color blindness), fill color of a single series and color of the reference lines. The preferences show a preview.
 
 Each Visualization plot can change any of those elements in its **Style** section; the value *Global style* keeps the one in the preferences.
 

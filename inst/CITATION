@@ -4,8 +4,8 @@ bibentry(
   author = person("Pablo", "Nájera"),
   year = format(as.Date(meta$Date), "%Y"),
   note = paste("Version", meta$Version),
-  url = "https://github.com/Pablo-Najera/Comet",
+  url = "https://github.com/Pablo-Najera/COMET",
   textVersion = paste0("Nájera, P. (", format(as.Date(meta$Date), "%Y"),
                        "). COMET: Menu-driven statistical and psychometric analysis built on R (Version ",
-                       meta$Version, ") [Computer software]. https://github.com/Pablo-Najera/Comet")
+                       meta$Version, ") [Computer software]. https://github.com/Pablo-Najera/COMET")
 )

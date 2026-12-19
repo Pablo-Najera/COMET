@@ -997,6 +997,20 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             updated <- current
             updated[[oid]] <- value
             updated <- resolve_options(a, updated, shiny::isolate(dataset()))
+            # Un número fuera de sus límites se corrige: la caja muestra el
+            # valor que se usa, con un aviso (p. ej., 20 réplicas del AFEC → 100).
+            if (opt$type == "number" && length(value) == 1 && !is.na(suppressWarnings(as.numeric(value))) &&
+                !isTRUE(all.equal(as.numeric(value), as.numeric(updated[[oid]])))) {
+              shiny::updateNumericInput(session, iid, value = updated[[oid]])
+              lg <- ui_lang()
+              lim <- if (is.finite(opt$min %||% -Inf) && is.finite(opt$max %||% Inf))
+                sprintf(if (lg == "es") "entre %s y %s" else "between %s and %s", format(opt$min), format(opt$max))
+              else if (is.finite(opt$min %||% -Inf)) sprintf(if (lg == "es") "como m\u00ednimo %s" else "at least %s", format(opt$min))
+              else sprintf(if (lg == "es") "como m\u00e1ximo %s" else "at most %s", format(opt$max))
+              shiny::showNotification(sprintf(if (lg == "es") "%s: el valor debe ser %s; se usa %s." else "%s: the value must be %s; %s is used.",
+                                              localize(opt$label, lg), lim, format(updated[[oid]])),
+                                      type = "warning", duration = 6)
+            }
             if (!identical(updated, current)) {
               st$inst[[id]]$options <- updated
               # Opciones que se muestran u ocultan según lo elegido: se
@@ -1666,12 +1680,6 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     all <- list_analyses(area)
     groups <- unique(c(names(menu_groups())[menu_groups() == area], vapply(all, `[[`, "", "menu")))
     groups <- groups[groups %in% vapply(all, `[[`, "", "menu")]
-    # Módulos previstos enteros: van juntos en el menú «Próximamente», en este
-    # orden (Pablo, 17-12).
-    planned_mod <- Filter(function(g) all(vapply(Filter(function(a) a$menu == g, all),
-                                                 function(a) a$status != "available", TRUE)), groups)
-    planned_mod <- intersect(c("clustering", "classification", "irt", "cdm", "single_case"), planned_mod)
-    groups <- setdiff(groups, planned_mod)
     menus <- lapply(groups, function(g) {
       members <- Filter(function(a) a$menu == g, all)
       title <- if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang)
@@ -1709,20 +1717,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         }))
       )
     })
-    soon_menu <- if (length(planned_mod)) htmltools::tags$div(
-      class = "dropdown",
-      htmltools::tags$button(type = "button", class = "cm-rbtn cm-soon", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
-                             cm_icon("hourglass-medium"),
-                             htmltools::tags$span(tr("menu.soon", lang), htmltools::tags$i(class = "bi bi-chevron-down cm-caret"))),
-      htmltools::tags$ul(class = "dropdown-menu", lapply(planned_mod, function(g) {
-        members <- Filter(function(a) a$menu == g, all)
-        htmltools::tags$li(htmltools::tags$button(
-          type = "button", class = "dropdown-item is-planned", disabled = NA,
-          title = paste(vapply(members, function(a) localize(a$title, lang), ""), collapse = "; "),
-          cm_icon(menu_icon(g)), htmltools::tags$span(tr(paste0("menu.", g), lang))))
-      })))
     htmltools::tagList(
-      rgroup(menus, soon_menu),
+      rgroup(menus),
       if (area == "visual") rgroup(rbtn("signpost", tr("toolbar.assistant", lang), "assistant")),
       if (area == "analysis") rgroup(rbtn("signpost", tr("toolbar.assistant_analysis", lang), "assistant_analysis")),
       htmltools::tags$div(

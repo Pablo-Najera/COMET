@@ -230,6 +230,10 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
           `data-name-ph` = tr("analysis.subscale_name", lang),
           `data-items-ph` = tr("analysis.subscale_items", lang),
           `data-remove` = tr("analysis.subscale_remove", lang),
+          `data-texts` = as.character(jsonlite::toJSON(list(
+            pool = tr("analysis.subscale_pool", lang), none = tr("analysis.subscale_pool_none", lang),
+            drop = tr("analysis.subscale_drop", lang), group = tr("analysis.subscale_group", lang),
+            group_none = tr("analysis.subscale_group_none", lang), send = tr("analysis.subscale_send", lang)), auto_unbox = TRUE)),
           htmltools::tags$div(class = "cm-subscale-rows"),
           htmltools::tags$button(type = "button", class = "cm-subscale-add",
                                  htmltools::tags$i(class = "bi bi-plus-lg"), " ", if (is.null(o$add_label)) tr("analysis.subscale_add", lang) else localize(o$add_label, lang))

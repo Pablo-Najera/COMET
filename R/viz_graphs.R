@@ -171,7 +171,7 @@ viz_def_box <- function(kind) {
       opt_slider("alpha", L2("Opacidad de los puntos (%)", "Point opacity (%)"), 60, min = 10, max = 100, step = 5)))
   list(
     variables = list(cont_vars(), opt_var1("group", L2("Grupos (eje X)", "Groups (X axis)"), c("nominal", "ordinal"), required = FALSE),
-                     opt_var1("fill_by", L2("Subgrupos (color)", "Subgroups (colour)"), c("nominal", "ordinal"), required = FALSE)),
+                     opt_var1("fill_by", L2("Subgrupos (color)", "Subgroups (color)"), c("nominal", "ordinal"), required = FALSE)),
     plot = plot,
     conditions = c(list(fill_by = function(v) length(v$group) > 0),
                    if (kind == "dots") list(jitter = function(v) !identical(v$dots_style, "dotplot"))),
@@ -297,7 +297,7 @@ viz_def_ridge <- function() list(
                help = L2("Altura de cada cresta respecto a la separaci\u00f3n entre grupos: m\u00e1s de 1, las crestas se solapan.",
                          "Height of each ridge relative to the spacing between groups: above 1, ridges overlap.")),
     opt_number("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.1, max = 5, step = 0.1),
-    opt_checkbox("by_group", L2("Un color por grupo", "One colour per group"), TRUE),
+    opt_checkbox("by_group", L2("Un color por grupo", "One color per group"), TRUE),
     opt_checkbox("median_line", L2("Marcar la mediana", "Mark the median"), TRUE)),
   y0 = FALSE, xlim = TRUE, ylim = FALSE, height = 12,
   run = function(data, options, ctx, T, style) {
@@ -534,10 +534,10 @@ viz_def_corrheat <- function() list(
                                                                             cluster = L2("Agrupadas por similitud (conglomerados)", "Grouped by similarity (clustering)"))),
     opt_checkbox("values", L2("Mostrar los valores", "Show the values"), TRUE),
     opt_checkbox("stars", L2("Marcar las significativas (*)", "Flag significant ones (*)"), FALSE),
-    opt_choice("colours", L2("Colores", "Colours"), list(bluered = L2("Azul, blanco y rojo", "Blue, white and red"),
+    opt_choice("colours", L2("Colores", "Colors"), list(bluered = L2("Azul, blanco y rojo", "Blue, white and red"),
                                                       purplegreen = L2("Morado, blanco y verde", "Purple, white and green"),
                                                       browngreen = L2("Marr\u00f3n, blanco y verde azulado", "Brown, white and teal"),
-                                                      grey = L2("Grises (valor absoluto)", "Greys (absolute value)")))),
+                                                      grey = L2("Grises (valor absoluto)", "Grays (absolute value)")))),
   y0 = FALSE, xlim = FALSE, ylim = FALSE, height = 14,
   run = function(data, options, ctx, T, style) {
     vars <- options$vars
@@ -611,7 +611,7 @@ viz_def_means <- function(kind) {
   vars <- if (kind == "means") list(
       cont_vars("vars", L2("Variables dependientes", "Dependent variables")),
       opt_var1("x", L2("Factor (eje X)", "Factor (X axis)"), c("nominal", "ordinal"), required = FALSE),
-      opt_var1("group", L2("Segundo factor (color)", "Second factor (colour)"), c("nominal", "ordinal"), required = FALSE),
+      opt_var1("group", L2("Segundo factor (color)", "Second factor (color)"), c("nominal", "ordinal"), required = FALSE),
       opt_var1("panel", L2("Paneles", "Panels"), c("nominal", "ordinal"), required = FALSE))
     else list(
       cont_vars("vars", L2("Variable dependiente", "Dependent variable"), multiple = FALSE),
@@ -668,7 +668,7 @@ viz_def_means <- function(kind) {
         if (geom == "bars") p <- p + num_scale("y", lang, expand = ggplot2::expansion(mult = c(0, .08))) else p <- p + num_scale("y", lang)
         list(plot = p, x = xlab, y = ylab, legend = if (grp) options$group, suffix = suffix, title = title, flip_ok = kind == "means",
              note = c(error_note(options$error, level, T),
-                      if (isTRUE(options$raw)) T("Los puntos grises son los casos.", "Grey points are the cases.")))
+                      if (isTRUE(options$raw)) T("Los puntos grises son los casos.", "Gray points are the cases.")))
       }
       vars <- options$vars
       if (kind == "means" && !length(options$x)) {
@@ -804,7 +804,7 @@ viz_def_profile <- function() list(
 cat_vars <- function(id = "var", label = L2("Variable", "Variable")) opt_var1(id, label, c("nominal", "ordinal"))
 
 viz_def_bars <- function() list(
-  variables = list(cat_vars("var", L2("Variable (eje X)", "Variable (X axis)")), group_var("group", L2("Segunda variable (color)", "Second variable (colour)")),
+  variables = list(cat_vars("var", L2("Variable (eje X)", "Variable (X axis)")), group_var("group", L2("Segunda variable (color)", "Second variable (color)")),
                    opt_var1("panel", L2("Paneles", "Panels"), c("nominal", "ordinal"), required = FALSE)),
   plot = list(
     opt_choice("position", L2("Barras de los grupos", "Group bars"), list(dodge = L2("Agrupadas", "Grouped"), stack = L2("Apiladas", "Stacked"),
@@ -857,8 +857,8 @@ viz_def_mosaic <- function() list(
   variables = list(cat_vars("x", L2("Variable de las columnas (anchura)", "Column variable (width)")),
                    cat_vars("y", L2("Variable de las filas (altura)", "Row variable (height)"))),
   plot = list(
-    opt_choice("fill_by", L2("Color", "Colour"), list(category = L2("Categor\u00eda de las filas", "Row category"),
-                                                    residuals = L2("Residuos tipificados de Pearson", "Pearson standardised residuals"))),
+    opt_choice("fill_by", L2("Color", "Color"), list(category = L2("Categor\u00eda de las filas", "Row category"),
+                                                    residuals = L2("Residuos tipificados de Pearson", "Pearson standardized residuals"))),
     opt_checkbox("labels", L2("Escribir los porcentajes", "Write the percentages"), TRUE)),
   y0 = FALSE, xlim = FALSE, ylim = FALSE,
   run = function(data, options, ctx, T, style) {

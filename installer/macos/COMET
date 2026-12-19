@@ -1,0 +1,80 @@
+#!/bin/bash
+# Lanzador de COMET (macOS): el ejecutable de COMET.app.
+# 1. Si COMET ya está abierto (o abriéndose), no abre otro.
+# 2. Si no, muestra al instante la pantalla de carga en una ventana propia
+#    (Google Chrome o Microsoft Edge en modo aplicación, con un perfil aparte)
+#    y arranca en segundo plano el R que va dentro de la aplicación con
+#    launch.R, en el puerto elegido; la pantalla pasa a COMET en cuanto R
+#    responde. Sin Chrome ni Edge, R abre COMET en el navegador predeterminado
+#    cuando está listo.
+# 3. Al cerrar la ventana se cierra R (lo hace COMET) y, después, la ventana
+#    del navegador que abrió este lanzador.
+# Lo mismo que installer/COMET.vbs en Windows.
+
+res="$(cd "$(dirname "$0")/../Resources" && pwd -P)"
+data="$HOME/Library/Application Support/COMET"
+mkdir -p "$data"
+lock="$data/instancia.txt"
+inbox="$data/abrir.txt"
+project="${1:-}"
+case "$project" in -psn*) project="" ;; esac
+
+# ¿Responde COMET en este puerto?
+responde() {
+  [ "$(curl -s -o /dev/null -m 1 -w '%{http_code}' "http://127.0.0.1:$1/comet-www/favicon-32.png")" = "200" ]
+}
+
+# 1. ¿Ya está abierto o abriéndose? Si el bloqueo es reciente (menos de 90 s)
+# o COMET responde en su puerto (o en alguno de los cuatro siguientes), sí. Si
+# no, el bloqueo es de una sesión que no se cerró bien y se abre una nueva.
+if [ -f "$lock" ]; then
+  IFS=$'\t' read -r oldport _ < "$lock"
+  age=$(( $(date +%s) - $(stat -f %m "$lock") ))
+  abierto=0
+  [ "$age" -lt 90 ] && abierto=1
+  if [ "$abierto" = 0 ] && [[ "$oldport" =~ ^[0-9]+$ ]]; then
+    for k in 0 1 2 3 4; do
+      if responde $((oldport + k)); then abierto=1; break; fi
+    done
+  fi
+  if [ "$abierto" = 1 ]; then
+    [ -n "$project" ] && printf '%s' "$project" > "$inbox"
+    osascript -e 'display notification "COMET ya está abierto." with title "COMET"' >/dev/null 2>&1
+    exit 0
+  fi
+fi
+
+# 2. Nueva instancia: puerto al azar, bloqueo, pantalla de carga y R.
+port=$((47000 + RANDOM % 900))
+rm -f "$inbox"
+printf '%s\t%s\n' "$port" "$(date)" > "$lock"
+
+browser=""
+for app in "Google Chrome" "Microsoft Edge" "Chromium"; do
+  for root in /Applications "$HOME/Applications"; do
+    c="$root/$app.app/Contents/MacOS/$app"
+    if [ -z "$browser" ] && [ -x "$c" ]; then browser="$c"; fi
+  done
+done
+
+export COMET_PORT="$port" COMET_PROJECT="$project"
+bpid=""
+if [ -n "$browser" ]; then
+  export COMET_WINDOW=0
+  url="file://${res// /%20}/splash.html?port=$port"
+  "$browser" --app="$url" --user-data-dir="$data/ventana" --no-first-run \
+    --no-default-browser-check --start-maximized >/dev/null 2>&1 &
+  bpid=$!
+else
+  export COMET_WINDOW=1
+  osascript -e 'display notification "Abriendo COMET…" with title "COMET"' >/dev/null 2>&1
+fi
+
+# R en segundo plano: el lanzador termina enseguida (así no queda un icono que
+# no responde en el Dock). Al terminar R, se cierra la ventana del navegador.
+(
+  "$res/R/bin/R" --vanilla --no-echo -f "$res/launch.R" >/dev/null 2>&1
+  [ -n "$bpid" ] && kill "$bpid" >/dev/null 2>&1
+) </dev/null >/dev/null 2>&1 &
+disown
+exit 0

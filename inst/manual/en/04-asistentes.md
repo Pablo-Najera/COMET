@@ -16,7 +16,7 @@ The suggestions appear on the right, each with the question it answers and why i
 | Compare groups or time points | Compare groups or variables |
 | Relate variables | See the relationship between variables |
 | Predict or explain a variable | See the make-up of categorical variables |
-| Analyse a scale or test | See change across several time points |
+| Analyze a scale or test | See change across several time points |
 | Check agreement between raters | |
 
 The assistant does not replace the researcher's judgement: it suggests what is technically compatible with the variables and their measurement level, but the choice depends on the research question and the design.

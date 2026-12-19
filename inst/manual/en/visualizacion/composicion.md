@@ -12,7 +12,7 @@ Frequency (or percentage) of each category, with a second variable as grouped, s
 
 ## Mosaic plot {#viz_mosaic}
 
-The contingency table of two variables as rectangles with area proportional to the frequencies; coloured by the standardized residuals, they show which cells depart from independence.
+The contingency table of two variables as rectangles with area proportional to the frequencies; colored by the standardized residuals, they show which cells depart from independence.
 
 <!-- comet:opciones viz_mosaic -titulos-y-ejes -estilo -->
 

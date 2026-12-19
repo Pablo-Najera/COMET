@@ -4,7 +4,7 @@
 # se desfasen. Se muestran en la barra de estado y en la ventana «Acerca de
 # COMET» (menú Archivo o pulsando la versión), y también en el manual.
 
-comet_repo_url <- function() "https://github.com/Pablo-Najera/Comet"
+comet_repo_url <- function() "https://github.com/Pablo-Najera/COMET"
 
 # Versión y fecha de la versión instalada.
 comet_info <- function() {

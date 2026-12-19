@@ -73,7 +73,7 @@ analysis_manova <- function() {
           opt_checkbox("normality", L("Normalidad de los residuos de cada VD (Shapiro-Wilk)", "Normality of the residuals of each DV (Shapiro-Wilk)"), FALSE),
           opt_checkbox("dv_corr", L("Correlaci\u00f3n entre las VD (esfericidad de Bartlett)", "Correlation between DVs (Bartlett's sphericity)"), TRUE),
           opt_checkbox("slopes", L("Homogeneidad de pendientes (MANCOVA)", "Homogeneity of slopes (MANCOVA)"), TRUE),
-          opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test centre"),
+          opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test center"),
                      list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean")))
         )
       ),
@@ -119,7 +119,7 @@ analysis_manova <- function() {
           opt_checkbox("ph_bh", L("Benjamini-Hochberg (cada VD)", "Benjamini-Hochberg (each DV)"), FALSE),
           opt_checkbox("ph_by", L("Benjamini-Yekutieli (cada VD)", "Benjamini-Yekutieli (each DV)"), FALSE),
           opt_checkbox("ph_none", L("Sin correcci\u00f3n (cada VD)", "No correction (each DV)"), FALSE),
-          opt_checkbox("ph_games", L("Games-Howell (cada VD; A-CA)", "Games-Howell (each DV; A-CA)"), FALSE),
+          opt_checkbox("ph_games", L("Games-Howell (cada VD; A-CA)", "Games-Howell (each DV; A-CR)"), FALSE),
           opt_checkbox("ph_d", L("*d* de Cohen", "Cohen's *d*"), TRUE),
           opt_checkbox("ph_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)
         ),
@@ -243,7 +243,7 @@ run_manova <- function(data, options, ctx) {
   pre_notes <- character(0)
   if (any(!cc)) pre_notes <- T(
     sprintf("Se excluyen %d casos con valores perdidos en alguna variable del an\u00e1lisis.", sum(!cc)),
-    sprintf("%d cases with missing values in any analysed variable are excluded.", sum(!cc)))
+    sprintf("%d cases with missing values in any analyzed variable are excluded.", sum(!cc)))
   frame <- d[c(between, covariates)]
   for (b in between) {
     frame[[b]] <- droplevels(as.factor(frame[[b]]))
@@ -276,7 +276,7 @@ run_manova <- function(data, options, ctx) {
   items <- list()
   letters_f <- LETTERS[seq_along(factors)]
   code <- if (length(factors)) paste0(paste(letters_f, collapse = ""), "-",
-                                      paste(c(if (length(between)) "CA", if (is_rm) "MR"), collapse = "-")) else ""
+                                      paste(c(if (length(between)) T("CA", "CR"), if (is_rm) T("MR", "RM")), collapse = "-")) else ""
   fdesc <- vapply(seq_along(factors), function(i) {
     f <- factors[i]
     nl <- if (f %in% between) nlevels(frame[[f]]) else length(within[[match(f, wnames)]]$levels)
@@ -317,7 +317,7 @@ run_manova <- function(data, options, ctx) {
   if (isTRUE(options$levene) && length(between)) {
     cells <- interaction(frame[between], drop = TRUE)
     chk <- if (options$levene_center == "median")
-      T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centred)") else
+      T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centered)") else
       T("Homogeneidad de varianzas (*F* de Levene)", "Equality of variances (Levene's *F*)")
     for (i in seq_along(cols)) {
       l <- levene_test(Y[, i], cells, options$levene_center)
@@ -346,9 +346,11 @@ run_manova <- function(data, options, ctx) {
                                                    "Correlation between DVs (Bartlett's sphericity \u03c7\u00b2)"),
                                                  T("Todas", "All"), bs$chisq, bs$p, df = format_number(bs$df, 0, lang))
   }
+  slopes_skipped <- FALSE
   if (isTRUE(options$slopes) && length(covariates) && length(between)) {
     sl <- manova_slopes(frame, between, covariates, Y %*% tb)
-    for (r in seq_len(nrow(sl))) arows[[length(arows) + 1]] <- assumption_row(
+    if (is.null(sl)) slopes_skipped <- TRUE
+    for (r in seq_len(NROW(sl))) arows[[length(arows) + 1]] <- assumption_row(
       T("Homogeneidad de pendientes (*F* de la traza de Pillai)", "Homogeneity of slopes (Pillai's trace *F*)"), sl$effect[r], sl$F[r], sl$p[r],
       df = paste0(fnum(sl$df1[r]), "; ", fnum(sl$df2[r])))
   }
@@ -360,7 +362,8 @@ run_manova <- function(data, options, ctx) {
               "Esfericidad de Bartlett: un resultado significativo indica que las VD est\u00e1n correlacionadas (lo que justifica el MANOVA).",
               "Bartlett's sphericity: a significant result indicates that the DVs are correlated (which supports MANOVA)."),
             if (is_rm) T("Con medidas repetidas, la esfericidad de Bartlett usa la media de las celdas de cada VD.",
-                         "With repeated measures, Bartlett's sphericity uses the mean of the cells of each DV."))
+                         "With repeated measures, Bartlett's sphericity uses the mean of the cells of each DV."),
+            if (isTRUE(slopes_skipped)) slopes_skip_note(T))
     items[[length(items) + 1]] <- assumption_table(arows, lang, notes = an)
   }
 
@@ -397,7 +400,7 @@ run_manova <- function(data, options, ctx) {
   mv_notes <- c(ss_note,
     T("*F* aproximada (exacta cuando hay una sola funci\u00f3n); la de Roy es un l\u00edmite superior. Wilks, con la *F* de Rao.",
       "Approximate *F* (exact when there is a single function); Roy's is an upper bound. Wilks, with Rao's *F*."),
-    if (length(covariates)) T("Covariables centradas en su media.", "Covariates centred at their mean."),
+    if (length(covariates)) T("Covariables centradas en su media.", "Covariates centered at their mean."),
     if (length(es_sel)) T(paste0("Tama\u00f1os del efecto multivariados de cada prueba, a partir de su *F* (\u03b7\u00b2~p~ = *F* *gl*~1~ / (*F* *gl*~1~ + *gl*~2~))",
                                  if (isTRUE(options$es_ci)) sprintf(", con su IC %s %% por la *F* no centrada", lvl_txt), "."),
                           paste0("Multivariate effect sizes of each test, from its *F* (\u03b7\u00b2~p~ = *F* *df*~1~ / (*F* *df*~1~ + *df*~2~))",
@@ -522,7 +525,7 @@ run_manova <- function(data, options, ctx) {
       items[[length(items) + 1]] <- result_table(cen, c(list(res_col("level", f, "text")),
         lapply(seq_len(nf), function(j) res_col(paste0("f", j), paste0(T("Funci\u00f3n ", "Function "), j)))),
         title = paste0(T("Centroides de los grupos: ", "Group centroids: "), f),
-        notes = c(T("Medias de las puntuaciones discriminantes (centradas en la media total).", "Means of the discriminant scores (centred at the grand mean)."),
+        notes = c(T("Medias de las puntuaciones discriminantes (centradas en la media total).", "Means of the discriminant scores (centered at the grand mean)."),
                   if (length(covariates)) T("Sin ajustar por las covariables.", "Not adjusted for the covariates.")))
     }
   }

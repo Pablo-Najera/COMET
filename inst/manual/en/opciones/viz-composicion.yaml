@@ -2,7 +2,7 @@ analyses: [viz_bars, viz_mosaic, viz_pie]
 short: {viz_bars: "Bars", viz_mosaic: "Mosaic", viz_pie: "Pie"}
 options:
   var: "Nominal or ordinal variable shown."
-  group: "Second variable, distinguished by colour."
+  group: "Second variable, distinguished by color."
   panel: "Nominal or ordinal variable; one panel per category."
   position: "How the bars of the groups are placed: grouped, stacked or 100 % stacked."
   scale: "What the height of the bars represents."
@@ -10,7 +10,7 @@ options:
   sort: "Sorts the categories from highest to lowest frequency."
   x: "Variable of the columns; their width is proportional to the frequency of each category."
   "y": "Variable of the rows; their height, to the proportion within each column."
-  fill_by: "Colour of the cells: the category of the rows or the Pearson standardized residual of the table (blue, fewer cases than expected; red, more)."
+  fill_by: "Color of the cells: the category of the rows or the Pearson standardized residual of the table (blue, fewer cases than expected; red, more)."
   donut: "Draws a ring instead of a circle."
 overrides:
   viz_mosaic:

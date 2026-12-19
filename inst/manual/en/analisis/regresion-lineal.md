@@ -7,7 +7,7 @@ The **Linear regression** analysis (Regression menu) fits an ordinary least squa
 - **Dependent variable:** continuous.
 - **Predictors:** continuous, ordinal or nominal. Categorical ones enter with dummy coding, against the reference category (the first, by default).
 - **Predictors added in blocks 2 and 3:** hierarchical regression; each block adds predictors to the previous one and the change in *R*² is reported.
-- **Interactions:** two- or three-way between the predictors; each one enters in the block of its last component. With interactions, it is advisable to centre the quantitative predictors.
+- **Interactions:** two- or three-way between the predictors; each one enters in the block of its last component. With interactions, it is advisable to center the quantitative predictors.
 
 Cases with any missing value in the variables of the model are excluded, so that all blocks use the same cases.
 

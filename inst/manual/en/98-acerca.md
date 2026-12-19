@@ -1,6 +1,6 @@
 # About COMET
 
-COMET is a menu-driven program for statistical and psychometric analysis, built on R. This page gives its credits, its licence, how to cite it and how to report a problem. The same information appears in the program, in the **About COMET** window: it opens from the **File** menu or by clicking the version, on the right of the status bar.
+COMET is a menu-driven program for statistical and psychometric analysis, built on R. This page gives its credits, its license, how to cite it and how to report a problem. The same information appears in the program, in the **About COMET** window: it opens from the **File** menu or by clicking the version, on the right of the status bar.
 
 <!-- comet:acerca -->
 

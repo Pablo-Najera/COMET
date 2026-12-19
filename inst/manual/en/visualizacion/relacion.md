@@ -4,7 +4,7 @@ The **Relationship** menu shows how two or more quantitative variables are relat
 
 ## Scatter plot {#viz_scatter}
 
-One point per case, with the regression line (or a smoothed curve) and, by default, Pearson's correlation in the note. With groups, one colour and one line per group.
+One point per case, with the regression line (or a smoothed curve) and, by default, Pearson's correlation in the note. With groups, one color and one line per group.
 
 <!-- comet:opciones viz_scatter -titulos-y-ejes -estilo -->
 
@@ -18,7 +18,7 @@ The scatter plots of all pairs of variables, with the distribution of each one o
 
 ## Correlation heatmap {#viz_corrheat}
 
-The correlation matrix as colours, with the values written in; the variables can be grouped by similarity.
+The correlation matrix as colors, with the values written in; the variables can be grouped by similarity.
 
 <!-- comet:opciones viz_corrheat -titulos-y-ejes -estilo -->
 

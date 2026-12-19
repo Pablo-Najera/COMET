@@ -168,7 +168,7 @@ analysis_factor <- function() {
                                        "Additional loading information (significance, *B*, *SE*, *z*, *p*)"), FALSE,
                        show_if = function(v) v$model != "reg"),
           opt_checkbox("variance", L("Varianza explicada", "Explained variance"), TRUE, show_if = model_in("efa")),
-          opt_checkbox("color", L("Colorear las cargas", "Colour the loadings"), TRUE),
+          opt_checkbox("color", L("Colorear las cargas", "Color the loadings"), TRUE),
           opt_checkbox("unstd", L("Soluci\u00f3n sin estandarizar", "Unstandardized solution"), FALSE, show_if = function(v) v$model != "reg"),
           opt_checkbox("factor_cor", L("Correlaciones entre factores", "Factor correlations"), TRUE),
           opt_checkbox("simplicity", L("\u00cdndice de simplicidad de Bentler", "Bentler's simplicity index"), FALSE,
@@ -439,7 +439,14 @@ run_factor <- function(data, options, ctx) {
                   en = c(oblimin = "oblimin (quartimin)", geomin = "geomin", promax = "promax",
                          target = "partially specified target", varimax = "varimax", quartimax = "quartimax",
                          geomin_orth = "orthogonal geomin", target_orth = "orthogonal target", none = "unrotated")[[options$rotation]]), lang), ".")
-  lav_error <- function(e) results(error_message(paste(T("lavaan no pudo estimar el modelo:", "lavaan could not fit the model:"), conditionMessage(e))))
+  lav_error <- function(e) {
+    # WLSM/WLSMV con variables tratadas como continuas: lavaan da un error interno poco claro.
+    if (options$estimator %in% c("WLSM", "WLSMV") && !length(ordinal) && grepl("lav_step|lav_options", conditionMessage(e)))
+      return(results(error_message(T(
+        "Los estimadores WLSM y WLSMV requieren tratar los \u00edtems como ordinales. Cambia el tipo de los \u00edtems a ordinal o elige otro estimador (p. ej., ML o MLR).",
+        "The WLSM and WLSMV estimators require treating the items as ordinal. Change the type of the items to ordinal or choose another estimator (e.g., ML or MLR)."))))
+    results(error_message(paste(T("lavaan no pudo estimar el modelo:", "lavaan could not fit the model:"), conditionMessage(e))))
+  }
 
   # Primer paso del AFE (también para el ECFA).
   efa_setup <- function() {

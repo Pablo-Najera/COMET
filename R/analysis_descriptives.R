@@ -229,7 +229,7 @@ run_descriptives <- function(data, options, ctx) {
     complete <- stats::complete.cases(data[vars])
     if (any(keep & !complete)) notes <- c(notes, T(
       sprintf("Se excluyen %d casos con alg\u00fan valor perdido en las variables analizadas.", sum(keep & !complete)),
-      sprintf("%d cases with a missing value in any analysed variable are excluded.", sum(keep & !complete))))
+      sprintf("%d cases with a missing value in any analyzed variable are excluded.", sum(keep & !complete))))
     keep <- keep & complete
   }
   d <- data[keep, , drop = FALSE]

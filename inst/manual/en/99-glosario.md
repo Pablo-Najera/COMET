@@ -19,7 +19,7 @@ The names used by the program and by this manual (see the numbered screenshots i
 | Open analysis | Each use of an analysis in the options panel, with its own options. |
 | Option group | Set of options with a title within a section (for example, *Checks*). |
 | Options panel | Left panel of the Analyses and Visualization tabs. |
-| Planned analysis | Menu or analysis in grey, which will be available in future versions. |
+| Planned analysis | Menu or analysis in gray, which will be available in future versions. |
 | Plot | Each element of the menus of the Visualization tab; also, each figure of a result. |
 | Preferences | General options of the program (gear icon in the top bar). |
 | Project | `.comet` file with the data, the open analyses and their results. |

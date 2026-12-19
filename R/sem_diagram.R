@@ -227,8 +227,9 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     add_seg(a, b, paste0("reg:", p$from, ">", p$to), if (skip) .27 else .5)
     picks[[length(picks) + 1]] <- list(key = paste0("reg:", p$from, ">", p$to), p1 = edges[[length(edges)]]$p1, p2 = edges[[length(edges)]]$p2)
   }
-  # Interacciones: flecha de la moderadora al centro del efecto que modera (si
-  # ese efecto no está en el modelo, se dibuja discontinuo y sin punta).
+  # Interacciones: flecha de la moderadora al centro del efecto que modera. Si
+  # se ha quitado el efecto moderado (X → Y) o el de la moderadora (W → Y), se
+  # dibuja discontinuo, con punta abierta (efecto fijado en 0).
   dashed <- list()
   for (p in Filter(function(p) p$type == "reg" && length(p$from) == 2, spec$paths)) {
     a <- box(p$from[1]); w <- box(p$from[2]); b <- box(p$to)
@@ -240,6 +241,12 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
       dashed[[length(dashed) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2])
       # Para poder soltar otra vez la moderadora (o volver a dibujar el efecto).
       edges[[length(edges) + 1]] <- list(from = p$from[1], to = p$to, p1 = p1, p2 = p2, dashed = TRUE)
+    }
+    # Efecto directo de la moderadora quitado (W → Y): también discontinuo.
+    has_w <- any(vapply(spec$paths, function(q) q$type == "reg" && length(q$from) == 1 && q$from == p$from[2] && q$to == p$to, TRUE))
+    if (!has_w) {
+      q1 <- sem_border(w$x, w$y, w$w, w$h, w$e, b$x, b$y); q2 <- sem_border(b$x, b$y, b$w, b$h, b$e, w$x, w$y)
+      dashed[[length(dashed) + 1]] <- data.frame(x = q1[1], y = q1[2], xend = q2[1], yend = q2[2])
     }
     mid <- (p1 + p2) / 2
     s1 <- sem_border(w$x, w$y, w$w, w$h, w$e, mid[1], mid[2])
@@ -351,7 +358,8 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
                                    fill = "white", linewidth = lw)
   if (!is.null(dashed))
     g <- g + ggplot2::geom_segment(data = dashed, ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend),
-                                   colour = grey, linewidth = lw * .8, linetype = "22")
+                                   colour = ink, linewidth = lw, linetype = "42",
+                                   arrow = grid::arrow(length = grid::unit(2.2 * max(k, .6), "mm"), type = "open", angle = 22))
   if (!is.null(segs))
     g <- g + ggplot2::geom_segment(data = segs, ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend,
                                                              colour = I(.data$colour)), linewidth = lw, arrow = arrow)

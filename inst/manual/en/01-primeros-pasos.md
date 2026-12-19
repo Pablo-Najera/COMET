@@ -41,7 +41,7 @@ Each analysis produces a **result** with tables, notes and, if requested, plots,
 
 - Tables have an italic title and notes below that explain what is needed to interpret them (what is tested, how the effect size is computed, what has been excluded).
 - The **Copy** button of each table copies it with its formatting, ready to paste into a word processor.
-- The option **Show the APA report (with the references)**, in the Initial specifications section, adds at the end a written results paragraph and the references of the procedures and R packages used.
+- The option **Show the APA report (with the references)**, in the Initial specifications section, adds at the end a written results paragraph and the references of the procedures used (the software used, with its citations, always appears in its own box).
 
 ## Saving the work
 
