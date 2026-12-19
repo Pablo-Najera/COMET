@@ -209,9 +209,14 @@ cor_homogeneity <- function(r, n) {
 mardia_test <- function(X) {
   X <- scale(stats::na.omit(as.matrix(X)), scale = FALSE)
   n <- nrow(X); p <- ncol(X)
-  D <- X %*% solve(stats::cov(X)) %*% t(X)
-  b1p <- sum(D^3) / n^2
-  b2p <- sum(diag(D^2)) / n
+  # Con los datos blanqueados (z_i = R'^-1 x_i, con S = R'R), z_i'z_j es el
+  # producto de Mahalanobis x_i' S^-1 x_j. La asimetría, (1/n²) Σ_ij
+  # (z_i'z_j)³, es igual a Σ_abc m_abc², con m_abc = (1/n) Σ_i z_ia z_ib z_ic:
+  # así no hace falta la matriz n x n (18 GB con 50 000 casos).
+  Z <- X %*% solve(chol(stats::cov(X)))
+  b1p <- 0
+  for (a in seq_len(p)) b1p <- b1p + sum((crossprod(Z * Z[, a], Z) / n)^2)
+  b2p <- sum(rowSums(Z^2)^2) / n
   skew <- n * b1p / 6
   df <- p * (p + 1) * (p + 2) / 6
   kurt <- (b2p - p * (p + 2)) * sqrt(n / (8 * p * (p + 2)))

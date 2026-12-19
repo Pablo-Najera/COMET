@@ -140,7 +140,9 @@ multinom_fit <- function(X, y, ref, fix = NULL, start = NULL) {
   if (!is.null(fix)) { beta[fix[1]] <- fix[2]; free <- free[-fix[1]] }
   probs <- function(beta) {
     eta <- X %*% beta
-    m <- pmax(0, apply(eta, 1, max))
+    # Máximo de cada fila (para evitar desbordamientos), sin apply(): con
+    # muchos casos, apply() por filas era casi todo el tiempo del análisis.
+    m <- pmax(0, eta[cbind(seq_len(nrow(eta)), max.col(eta, ties.method = "first"))])
     e <- exp(eta - m)
     e / (exp(-m) + rowSums(e))
   }

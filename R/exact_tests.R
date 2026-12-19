@@ -134,7 +134,7 @@ ranksum_test <- function(x, y, alternative = "two.sided", pc = perm_control(list
   mu <- m * mean(r)
   sc <- int_scores(r)
   a0 <- sc$a - min(sc$a)
-  S <- m * max(a0)
+  S <- as.numeric(m) * max(a0)  # (con enteros se desborda con muestras grandes)
   feasible <- function(forced) as.numeric(N) * m * S <= (if (forced) exact_limits$ops_forced else exact_limits$ops) &&
     as.numeric(m + 1) * (S + 1) <= (if (forced) exact_limits$mem_forced else exact_limits$mem)
   if (use_exact(pc, feasible)) {

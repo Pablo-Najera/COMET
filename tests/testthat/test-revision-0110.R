@@ -284,3 +284,79 @@ test_that("invarianza entre grupos (an\u00e1lisis factorial): las cargas de cada
   expect_equal(t1$unit, t2$unit)
   expect_equal(t1$l, t2$l, tolerance = 1e-5)
 })
+
+# Muestras grandes ------------------------------------------------------------------------
+
+test_that("Mardia sin la matriz n x n: mismo valor que la f\u00f3rmula directa y que psych::mardia; funciona con 60 000 casos", {
+  set.seed(5)
+  X <- matrix(rexp(300 * 4), 300, 4)
+  m <- mardia_test(X)
+  Xc <- scale(X, scale = FALSE); D <- Xc %*% solve(cov(Xc)) %*% t(Xc); n <- nrow(X)
+  expect_equal(m$skew, n * (sum(D^3) / n^2) / 6, tolerance = 1e-10)
+  expect_equal(m$kurt, (sum(diag(D)^2) / n - 4 * 6) * sqrt(n / (8 * 4 * 6)), tolerance = 1e-10)
+  ps <- psych::mardia(X, plot = FALSE)
+  expect_equal(m$skew, ps$skew, tolerance = 1e-8)
+  # Con 60 000 casos (antes: «cannot allocate vector of size 26.8 Gb»).
+  big <- data.frame(a = rnorm(60000), b = rnorm(60000), c = rnorm(60000))
+  r <- run_analysis("correlation", comet_dataset(big), list(vars = c("a", "b", "c")))
+  expect_length(rev_errors(r), 0)
+  expect_equal(unname(rev_tab(r, "Correlaciones de Pearson")[[1]]["r"]), cor(big$a, big$b), tolerance = 1e-12)
+})
+
+test_that("Mann-Whitney con 50 000 casos: sin desbordamiento de enteros", {
+  set.seed(6)
+  x <- rnorm(25000); y <- rnorm(25000, .02)
+  w <- ranksum_test(x, y, pc = perm_control(list(perm_n = 2000)))
+  expect_false(is.na(w$p))
+  expect_equal(w$method, "montecarlo")
+  expect_equal(w$stat, unname(wilcox.test(x, y, exact = FALSE)$statistic))
+  expect_equal(w$p_asym, wilcox.test(x, y, exact = FALSE, correct = TRUE)$p.value)
+  # Monte Carlo y asintótico coinciden con esta n (IC del 99 % del p de Monte Carlo).
+  expect_true(abs(w$p - w$p_asym) < .05)
+})
+
+test_that("datos para los an\u00e1lisis: la conversi\u00f3n r\u00e1pida a factores da exactamente lo mismo", {
+  slow <- function(x, v) {
+    if (length(v$missing)) x[as.character(x) %in% v$missing] <- NA
+    if (is.character(x)) x[!is.na(x) & !nzchar(trimws(x))] <- NA
+    switch(v$measure, continuous = as.numeric(x), id = as.character(x), {
+      codes <- as.character(x); present <- unique(codes[!is.na(codes)])
+      extra <- setdiff(present, v$values$value)
+      extra <- if (v$type == "numeric") extra[order(as.numeric(extra))] else sort(extra)
+      labelled <- v$values[!v$values$value %in% v$missing, , drop = FALSE]
+      lc <- c(labelled$value, extra); ll <- c(labelled$label, extra)
+      f <- factor(ll[match(codes, lc)], levels = unique(ll))
+      if (v$measure == "ordinal") factor(f, levels = levels(f), ordered = TRUE) else f })
+  }
+  t <- comet_dataset(data.frame(s = c("a", " ", NA, "b", "a", "9", "c"), n = c(1, 2.5, NA, 9, 1, -1, 2.5), m = c(3, 1, 2, 2, NA, 1, 3)))
+  t <- set_measure(t, "s", "nominal"); t <- set_measure(t, "n", "ordinal"); t <- set_measure(t, "m", "nominal")
+  t$vars$s$missing <- "9"; t$vars$n$missing <- "-1"
+  t$vars$n$values <- data.frame(value = c("9", "1"), label = c("nueve", "uno"))
+  t$vars$m$values <- data.frame(value = c("1", "2", "3"), label = c("A", "A", "C"))
+  ex <- example_dataset()
+  for (d in list(t, ex)) for (v in names(d$vars))
+    expect_identical(variable_for_analysis(d$data[[v]], d$vars[[v]]), slow(d$data[[v]], d$vars[[v]]), info = v)
+})
+
+test_that("regresi\u00f3n multinomial: igual que nnet::multinom (sin apply por filas)", {
+  skip_if_not_installed("nnet")
+  set.seed(7); n <- 400
+  d <- data.frame(y = sample(1:3, n, TRUE), a = rnorm(n), b = rnorm(n))
+  d$y[d$a > 1] <- 3
+  ds <- set_measure(comet_dataset(d), "y", "nominal")
+  r <- run_analysis("logreg", ds, list(dv = "y", block1 = c("a", "b")))
+  ref <- nnet::multinom(factor(y) ~ a + b, d, trace = FALSE, reltol = 1e-14)
+  co <- Filter(function(it) it$type == "table" && grepl("^Coeficientes", it$title), r$items)[[1]]
+  v <- attr(co$data, "values"); if (is.null(v)) v <- co$data
+  expect_equal(sort(v$B), sort(as.vector(t(coef(ref)))), tolerance = 1e-4)
+})
+
+test_that("proyecto guardado con xz r\u00e1pido: se abre igual (tambi\u00e9n los de versiones anteriores)", {
+  ds <- example_dataset()
+  f <- tempfile(fileext = ".comet")
+  save_project(f, ds)
+  expect_equal(read_project(f)$dataset$data, ds$data)
+  old <- tempfile(fileext = ".comet")
+  saveRDS(list(format = "comet-project", format_version = 1L, comet_version = "0.1.9", saved = "", dataset = ds, analyses = list()), old, compress = "xz")
+  expect_equal(read_project(old)$dataset$data, ds$data)
+})
