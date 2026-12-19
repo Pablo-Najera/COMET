@@ -57,7 +57,7 @@ test_that("la lista de variables est\u00e1 siempre visible y solo muestra los no
 
 test_that("lista de variables y cajas con el mismo ancho; panel replegable", {
   css <- paste(readLines(system.file("app/www/comet.css", package = "comet"), warn = FALSE), collapse = "\n")
-  expect_match(css, ".cm-options { flex: 0 0 460px; }", fixed = TRUE)
+  expect_match(css, ".cm-options { flex: 0 0 460px; max-width: 60%; }", fixed = TRUE)
   expect_match(css, "has-varlist { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);", fixed = TRUE)
   expect_match(css, "@container cm-opts (max-width: 329px)", fixed = TRUE)
   expect_match(css, ".cm-options.is-folded { flex: 0 0 58px !important;", fixed = TRUE)
