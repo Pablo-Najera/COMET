@@ -997,6 +997,20 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             updated <- current
             updated[[oid]] <- value
             updated <- resolve_options(a, updated, shiny::isolate(dataset()))
+            # Un número fuera de sus límites se corrige: la caja muestra el
+            # valor que se usa, con un aviso (p. ej., 20 réplicas del AFEC → 100).
+            if (opt$type == "number" && length(value) == 1 && !is.na(suppressWarnings(as.numeric(value))) &&
+                !isTRUE(all.equal(as.numeric(value), as.numeric(updated[[oid]])))) {
+              shiny::updateNumericInput(session, iid, value = updated[[oid]])
+              lg <- ui_lang()
+              lim <- if (is.finite(opt$min %||% -Inf) && is.finite(opt$max %||% Inf))
+                sprintf(if (lg == "es") "entre %s y %s" else "between %s and %s", format(opt$min), format(opt$max))
+              else if (is.finite(opt$min %||% -Inf)) sprintf(if (lg == "es") "como m\u00ednimo %s" else "at least %s", format(opt$min))
+              else sprintf(if (lg == "es") "como m\u00e1ximo %s" else "at most %s", format(opt$max))
+              shiny::showNotification(sprintf(if (lg == "es") "%s: el valor debe ser %s; se usa %s." else "%s: the value must be %s; %s is used.",
+                                              localize(opt$label, lg), lim, format(updated[[oid]])),
+                                      type = "warning", duration = 6)
+            }
             if (!identical(updated, current)) {
               st$inst[[id]]$options <- updated
               # Opciones que se muestran u ocultan según lo elegido: se
