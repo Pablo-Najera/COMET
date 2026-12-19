@@ -65,7 +65,8 @@ inv_fit_step <- function(syntax, equal, partial, setup) {
     args$auto <- setup$auto
   }
   warns <- character(0)
-  fit <- withCallingHandlers(lav_call("measEq.syntax", args, pkg = "semTools"), warning = function(w) {
+  check_lavaan_syntax(args$configural.model)
+  fit <- withCallingHandlers(do.call(semTools::measEq.syntax, args), warning = function(w) {
     warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning")
   })
   list(fit = fit, warnings = warns)
