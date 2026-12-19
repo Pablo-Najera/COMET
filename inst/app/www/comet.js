@@ -734,6 +734,9 @@
     zoom = Math.min(200, Math.max(50, zoom + parseInt(b.getAttribute('data-step'), 10)));
     put(KEY_ZOOM, String(zoom));
     apply();
+    // Al llegar al límite, el botón se desactiva y pierde el foco: se lleva
+    // al panel para que Escape lo siga cerrando.
+    if (b.disabled) { var d = b.closest('.offcanvas'); if (d) d.focus(); }
   });
   new MutationObserver(function () {
     var el = document.querySelector('.cm-zoom-value');

@@ -360,3 +360,21 @@ test_that("proyecto guardado con xz r\u00e1pido: se abre igual (tambi\u00e9n los
   saveRDS(list(format = "comet-project", format_version = 1L, comet_version = "0.1.9", saved = "", dataset = ds, analyses = list()), old, compress = "xz")
   expect_equal(read_project(old)$dataset$data, ds$data)
 })
+
+# Interfaz con zoom ------------------------------------------------------------------------
+
+test_that("con zoom alto o ventana peque\u00f1a, Preferencias sigue a la vista y la cinta no deja botones fuera", {
+  # Comprobado en Chrome con 1280 x 620 y zoom del 200 %: antes, los botones del
+  # manual y de Preferencias (donde se deshace el zoom, que se recuerda entre
+  # sesiones) quedaban fuera de la pantalla, igual que «¿Qué análisis hago?» y
+  # el buscador. Aquí se comprueban las reglas que lo evitan.
+  css <- paste(readLines(system.file("app/www/comet.css", package = "comet"), warn = FALSE), collapse = "\n")
+  expect_match(css, "\\.cm-actions \\{[^}]*flex: 0 0 auto", perl = TRUE)
+  expect_match(css, "\\.cm-tabs \\{[^}]*min-width: 0;[^}]*overflow-x: auto", perl = TRUE)
+  expect_match(css, "\\.cm-ribbon \\{[^}]*flex-wrap: wrap", perl = TRUE)
+  expect_match(css, "\\.cm-ribbon:not\\(\\.cm-ribbon-analysis\\):not\\(\\.cm-ribbon-visual\\) \\{[^}]*overflow-x: auto", perl = TRUE)
+  expect_match(css, "\\.cm-search \\{[^}]*flex: 1 1 60px", perl = TRUE)
+  expect_match(css, "\\.cm-options \\{[^}]*max-width: 60%", perl = TRUE)
+  js <- paste(readLines(system.file("app/www/comet.js", package = "comet"), warn = FALSE), collapse = "\n")
+  expect_match(js, "if (b.disabled) { var d = b.closest('.offcanvas'); if (d) d.focus(); }", fixed = TRUE)
+})
