@@ -36,10 +36,14 @@ def run(*cmd):
 
 
 def is_macho(path):
-    if os.path.islink(path) or not os.path.isfile(path):
+    # 0xcafebabe es también la firma de las clases de Java: se descartan, y
+    # también lo que otool no reconozca.
+    if os.path.islink(path) or not os.path.isfile(path) or path.endswith((".class", ".jar")):
         return False
     with open(path, "rb") as f:
-        return f.read(4) in MAGIC
+        if f.read(4) not in MAGIC:
+            return False
+    return subprocess.run(["otool", "-h", path], capture_output=True).returncode == 0
 
 
 def deps(path):
