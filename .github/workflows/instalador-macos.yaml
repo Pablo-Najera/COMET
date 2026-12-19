@@ -1,0 +1,145 @@
+# Instalador de COMET para macOS (Apple Silicon: M1 y posteriores).
+#
+# 1. Instala en la máquina de compilación el R oficial de CRAN para Apple
+#    Silicon y copia su R_HOME dentro de COMET.app (Contents/Resources/R).
+# 2. installer/macos/reubicar.py cambia las rutas absolutas de R
+#    (/Library/Frameworks/R.framework) por rutas relativas, para que el R de
+#    COMET funcione desde cualquier carpeta sin tocar el R que tenga el usuario.
+# 3. Instala en ese R las dependencias de COMET (binarios de CRAN) y compila
+#    COMET; quita lo que COMET no usa; comprueba COMET y el arranque con el R
+#    del sistema apartado y desde una carpeta con espacios.
+# 4. Añade el lanzador (installer/macos/COMET), la pantalla de carga y el
+#    icono, y crea el instalador .pkg, que pone COMET.app en Aplicaciones.
+# El resultado (COMET-<versión>-macos-arm64.pkg) queda como artefacto de la
+# ejecución, para descargarlo desde la pestaña Actions de GitHub. No está
+# firmado por Apple: la primera vez hay que abrirlo desde Ajustes del Sistema
+# > Privacidad y seguridad > «Abrir igualmente».
+
+name: instalador-macos
+
+on:
+  push:
+    branches: [mac]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: R oficial de CRAN (Apple Silicon)
+        run: |
+          base=https://cloud.r-project.org/bin/macosx
+          rel=$(curl -fsSL "$base/" | grep -oE '[a-z0-9-]*arm64/base/R-[0-9]+\.[0-9]+\.[0-9]+-arm64\.pkg' | head -1)
+          test -n "$rel"
+          echo "Paquete de R: $rel"
+          curl -fsSL -o "$RUNNER_TEMP/R.pkg" "$base/$rel"
+          sudo rm -rf /Library/Frameworks/R.framework
+          sudo installer -pkg "$RUNNER_TEMP/R.pkg" -target /
+          /Library/Frameworks/R.framework/Resources/bin/R --version | head -1
+
+      - name: R dentro de COMET.app
+        run: |
+          app="$GITHUB_WORKSPACE/build/root/COMET.app"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+          src=$(cd /Library/Frameworks/R.framework/Versions/Current/Resources && pwd -P)
+          ditto "$src" "$app/Contents/Resources/R"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          echo "RH=$app/Contents/Resources/R" >> "$GITHUB_ENV"
+          echo "Enlaces simbólicos absolutos:"; find "$app/Contents/Resources/R" -type l -lname '/*' -exec ls -l {} \; || true
+          python3 installer/macos/reubicar.py "$app/Contents/Resources/R" --scripts || true
+
+      - name: Paquetes en el R de COMET
+        run: |
+          mkdir -p pkg
+          "$RH/bin/R" CMD build --no-build-vignettes --no-manual .
+          mv comet_*.tar.gz pkg/
+          "$RH/bin/R" --vanilla --no-echo -f installer/packages.R
+          otool -l "$RH/library/comet/libs/comet.so" | grep -A4 LC_BUILD_VERSION
+
+      - name: Quitar lo que COMET no usa
+        run: |
+          echo "Antes: $(du -sh "$APP" | cut -f1)"
+          rm -rf "$RH/doc" "$RH/tests" "$RH/include" "$RH/library/tcltk" "$RH/modules/R_X11.so"
+          rm -f "$RH"/lib/libtcl* "$RH"/lib/libtk*
+          for d in doc help html tests include demo examples unitTests; do
+            find "$RH/library" -mindepth 2 -maxdepth 2 -type d -name "$d" -exec rm -rf {} +
+          done
+          echo "Después: $(du -sh "$APP" | cut -f1)"
+          python3 installer/macos/reubicar.py "$RH"
+
+      - name: Comprobar COMET (sin el R del sistema, desde una carpeta con espacios)
+        run: |
+          sudo mv /Library/Frameworks/R.framework /Library/Frameworks/R.framework.apartado
+          t="$RUNNER_TEMP/prueba con espacios"
+          mkdir -p "$t"
+          ditto "$APP" "$t/COMET.app"
+          r="$t/COMET.app/Contents/Resources/R/bin/R"
+          "$r" --vanilla --no-echo -f installer/smoke.R
+          # Arranque como en la aplicación (launch.R), sin abrir ventana.
+          export COMET_PORT=47321 COMET_WINDOW=0
+          "$r" --vanilla --no-echo -f installer/launch.R &
+          code=000
+          for i in $(seq 90); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:47321/comet-www/favicon-32.png || true)
+            [ "$code" = "200" ] && break
+            sleep 1
+          done
+          echo "launch.R responde: $code"
+          cat "$HOME/Library/Application Support/COMET/comet.log" || true
+          kill %1 || true
+          test "$code" = "200"
+
+      - name: COMET.app (lanzador, pantalla de carga e icono)
+        run: |
+          ver=$(sed -n 's/^Version: *//p' DESCRIPTION)
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          install -m 755 installer/macos/COMET "$APP/Contents/MacOS/COMET"
+          sed "s/@VERSION@/$ver/g" installer/macos/Info.plist > "$APP/Contents/Info.plist"
+          plutil -lint "$APP/Contents/Info.plist"
+          cp installer/launch.R installer/splash.gif installer/favicon.png installer/favicon.svg "$APP/Contents/Resources/"
+          perl -pe 's/%LOCALAPPDATA%\\COMET\\comet\.log/~\/Library\/Application Support\/COMET\/comet.log/' \
+            installer/splash.html > "$APP/Contents/Resources/splash.html"
+          grep -c "Application Support" "$APP/Contents/Resources/splash.html"
+          ic="$RUNNER_TEMP/comet.iconset"; mkdir -p "$ic"
+          for s in 16 32 128 256 512; do
+            sips -z $s $s installer/macos/icono.png --out "$ic/icon_${s}x${s}.png" >/dev/null
+            sips -z $((2*s)) $((2*s)) installer/macos/icono.png --out "$ic/icon_${s}x${s}@2x.png" >/dev/null
+          done
+          iconutil -c icns "$ic" -o "$APP/Contents/Resources/comet.icns"
+          bash -n "$APP/Contents/MacOS/COMET"
+          echo "Tamaño de COMET.app: $(du -sh "$APP" | cut -f1)"
+
+      - name: Instalador (.pkg)
+        run: |
+          pkgbuild --analyze --root build/root build/comp.plist
+          plutil -replace 0.BundleIsRelocatable -bool NO build/comp.plist
+          pkgbuild --root build/root --component-plist build/comp.plist --identifier es.comillas.comet \
+            --version "$VER" --install-location /Applications build/comet-app.pkg
+          mkdir -p build/res dist
+          sed "s/@VERSION@/$VER/g" installer/macos/bienvenida.html > build/res/bienvenida.html
+          sed "s/@VERSION@/$VER/g" installer/macos/distribution.xml > build/distribution.xml
+          productbuild --distribution build/distribution.xml --resources build/res --package-path build \
+            "dist/COMET-$VER-macos-arm64.pkg"
+          ls -la dist
+          echo "Final size: $(stat -f %z dist/*.pkg)"
+
+      - name: Probar el instalador
+        run: |
+          sudo installer -pkg dist/*.pkg -target /
+          ls /Applications/COMET.app/Contents
+          echo "Instalado: $(du -sh /Applications/COMET.app | cut -f1)"
+          /Applications/COMET.app/Contents/Resources/R/bin/R --vanilla --no-echo \
+            -e 'cat("COMET", as.character(packageVersion("comet", lib.loc = .Library)), "instalado en", R.home(), "\n")'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COMET-macos-arm64
+          path: dist/*.pkg
+          retention-days: 30
+          compression-level: 0
