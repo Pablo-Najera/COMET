@@ -339,12 +339,12 @@ docx_references <- function(it, lang) {
     paste(vapply(seq_along(refs), function(i) docx_par(docx_runs(paste0(if (pub_style() == "ama") paste0(i, ". "), refs[i])),
                                                        hanging = TRUE, after = 80), ""), collapse = ""))
   paste0(docx_par(docx_run(list(text = T("Referencias", "References"))), style = "Heading2"),
-         part(T("Procedimientos", "Procedures"), it$methods), part("COMET", it$packages))
+         part(T("Procedimientos", "Procedures"), it$methods))
 }
 
 docx_credits <- function(it, lang) {
   T <- function(es, en) if (lang == "es") es else en
-  paste0(docx_par(docx_run(list(text = T("Paquetes de R utilizados", "R packages used"))), style = "Heading2"),
+  paste0(docx_par(docx_run(list(text = T("Software utilizado", "Software used"))), style = "Heading2"),
          paste(vapply(it$packages, function(p) paste0(
            docx_par(paste0(docx_run(list(text = p$name, b = TRUE)), docx_run(list(text = paste0(" ", p$version,
                     if (nzchar(localize(p$role, lang))) paste0(". ", localize(p$role, lang)) else "")))),

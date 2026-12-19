@@ -120,7 +120,8 @@ test_that("referencias: procedimientos según las opciones y paquetes con su ver
   # Los paquetes de R van siempre al final, en su recuadro.
   expect_equal(types[length(types)], "credits")
   cr <- r$items[[length(r$items)]]
-  expect_equal(cr$packages[[1]]$name, "R")
+  expect_equal(cr$packages[[1]]$name, "COMET")
+  expect_equal(cr$packages[[2]]$name, "R")
   expect_true(any(grepl("R Core Team", vapply(cr$packages, `[[`, "", "citation"))))
   expect_true(any(grepl("^Mann, H. B.", it$methods)))
   expect_true(any(grepl("^Kerby", it$methods)))
@@ -129,7 +130,7 @@ test_that("referencias: procedimientos según las opciones y paquetes con su ver
   r0 <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo", welch = FALSE, apa_report = TRUE))
   ref0 <- Filter(function(x) x$type == "references", r0$items)[[1]]
   expect_false(any(grepl("^Welch", ref0$methods)))
-  expect_true(any(grepl("COMET", it$packages)))
+  expect_true(any(grepl("COMET", vapply(cr$packages, `[[`, "", "citation"))))
   # Sin el informe APA, no hay referencias.
   r2 <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo"))
   expect_false(any(vapply(r2$items, `[[`, "", "type") == "references"))

@@ -556,12 +556,17 @@ credits_item <- function(id, options, extra = NULL, lang = "es") {
   pk <- unique(c(analysis_references(id, options)$packages, extra))
   pk <- c("base", sort(setdiff(pk, c("comet", "base", "stats", "utils"))))
   pk <- pk[vapply(pk, function(p) p == "base" || requireNamespace(p, quietly = TRUE), TRUE)]
+  info <- comet_info()
+  comet <- list(name = "COMET", version = info$version,
+                role = list(es = "Interfaz, procedimientos programados en COMET y presentaci\u00f3n de los resultados.",
+                            en = "Interface, procedures programmed in COMET and presentation of the results."),
+                citation = package_reference("comet", lang))
   entries <- lapply(pk, function(p) list(
     name = if (p == "base") "R" else p,
     version = if (p == "base") paste(R.version$major, R.version$minor, sep = ".") else as.character(utils::packageVersion(p)),
     role = package_role(p, id, options),
     citation = package_reference(p, lang)))
-  structure(list(type = "credits", packages = entries), class = "comet_item")
+  structure(list(type = "credits", packages = c(list(comet), entries)), class = "comet_item")
 }
 
 render_references <- function(it, lang) {
@@ -574,8 +579,7 @@ render_references <- function(it, lang) {
   htmltools::tags$section(
     class = "res-refs res-copyable",
     htmltools::tags$h3(class = "res-heading", T("Referencias", "References")),
-    part(T("Procedimientos", "Procedures"), it$methods),
-    part("COMET", it$packages))
+    part(T("Procedimientos", "Procedures"), it$methods))
 }
 
 render_credits <- function(it, lang) {
@@ -585,12 +589,12 @@ render_credits <- function(it, lang) {
     htmltools::tags$div(
       class = "res-credits-head",
       htmltools::tags$span(class = "res-credits-title", htmltools::tags$i(class = "bi bi-box-seam"),
-                           T("Paquetes de R utilizados", "R packages used")),
+                           T("Software utilizado", "Software used")),
       htmltools::tags$button(type = "button", class = "cm-copy cm-copy-credits",
                              `data-done` = tr("analysis.copied", lang), T("Copiar las citas", "Copy citations"))),
     htmltools::tags$p(class = "res-credits-lead",
-                      T("Estos resultados se calculan con software libre. Si los publicas, cita tambi\u00e9n estos paquetes.",
-                        "These results are computed with free software. If you publish them, please also cite these packages.")),
+                      T("Estos resultados se han calculado con COMET y con estos paquetes de R, todos software libre. Si los publicas, cita COMET y los paquetes.",
+                        "These results were computed with COMET and these R packages, all free software. If you publish them, please cite COMET and the packages.")),
     htmltools::tags$ul(class = "res-credits-list", lapply(it$packages, function(p) htmltools::tags$li(
       htmltools::tags$div(class = "res-credit-line",
                           htmltools::tags$strong(p$name), htmltools::tags$span(class = "res-credit-ver", p$version),

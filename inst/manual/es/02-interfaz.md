@@ -49,7 +49,7 @@ Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana
 
 ## La cinta y los menús
 
-En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los módulos previstos están en el menú Próximamente: Agrupación, Clasificación, TRI, MDC (modelos de diagnóstico cognitivo) y Caso único (N = 1). Aparecen en gris; al pasar el ratón por cada uno se ven los análisis que incluirá.
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los módulos previstos (Agrupación, Clasificación, TRI, MDC —modelos de diagnóstico cognitivo— y Caso único) aparecen en gris en la barra; al pasar el ratón se ven los análisis que incluirán.
 
 El buscador encuentra los análisis por su nombre y por términos relacionados: por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA, y «omega» al análisis de ítems y escalas y al análisis factorial.
 
@@ -96,7 +96,7 @@ Los resultados de todos los análisis abiertos forman un único documento, en el
 - **El título** se puede cambiar pulsando sobre él.
 - **Copiar, duplicar y eliminar:** con los botones del resultado o con el botón derecho del ratón. *Copiar* copia una tabla o un gráfico con su formato, listo para pegar en un procesador de textos.
 - **Plegar:** la flecha junto al título pliega el resultado.
-- **Paquetes de R utilizados:** al final de cada análisis, un recuadro con los paquetes de R con los que se ha calculado (y R), su versión, lo que aporta cada uno y su cita. COMET existe gracias a ellos: si publicas los resultados, cítalos también. «Copiar las citas» las copia con formato.
+- **Software utilizado:** al final de cada análisis, un recuadro con COMET, R y los paquetes de R con los que se ha calculado, su versión, lo que aporta cada uno y su cita. COMET existe gracias a esos paquetes: si publicas los resultados, cita COMET y los paquetes. «Copiar las citas» las copia con formato.
 
 Al abrir un análisis o un gráfico nuevo, el panel de resultados va directamente a él. Cuando cambian otros resultados (porque se recalculan), lo que se está viendo no se mueve. Los resultados se pueden exportar a Word, PDF o página web desde el menú Archivo (véase [Primeros pasos](#cap-primeros-pasos)).
 

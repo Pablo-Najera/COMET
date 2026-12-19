@@ -41,7 +41,7 @@ Cada análisis produce un **resultado** con tablas, notas y, si se piden, gráfi
 
 - Las tablas llevan título en cursiva y notas debajo que explican lo necesario para interpretarlas (qué se contrasta, cómo se calcula el tamaño del efecto, qué se ha excluido).
 - El botón **Copiar** de cada tabla la copia con su formato, lista para pegar en un procesador de textos.
-- La opción **Mostrar el informe APA**, en la sección Especificaciones iniciales, añade al final un párrafo de resultados redactado y las referencias de los procedimientos y de los paquetes de R usados.
+- La opción **Mostrar el informe APA**, en la sección Especificaciones iniciales, añade al final un párrafo de resultados redactado y las referencias de los procedimientos usados (el software utilizado, con sus citas, aparece siempre en su propio recuadro).
 
 ## Guardar el trabajo
 

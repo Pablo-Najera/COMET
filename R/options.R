@@ -175,8 +175,8 @@ opt_estimate <- function(id, label, help = NULL) {
 opt_report <- function() {
   opt_checkbox("apa_report", list(es = "Mostrar el informe APA (con las referencias)",
                                   en = "Show the APA report (with the references)"), FALSE,
-               help = list(es = "Al final de los resultados: el informe y las referencias de los procedimientos y de los paquetes de R usados.",
-                           en = "At the end of the results: the report and the references of the procedures and R packages used."))
+               help = list(es = "Al final de los resultados: el informe y las referencias de los procedimientos usados.",
+                           en = "At the end of the results: the report and the references of the procedures used."))
 }
 
 # Une las listas de opciones (p. ej., opt_report()) con el resto.

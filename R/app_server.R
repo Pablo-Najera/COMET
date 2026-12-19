@@ -1680,12 +1680,6 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     all <- list_analyses(area)
     groups <- unique(c(names(menu_groups())[menu_groups() == area], vapply(all, `[[`, "", "menu")))
     groups <- groups[groups %in% vapply(all, `[[`, "", "menu")]
-    # Módulos previstos enteros: van juntos en el menú «Próximamente», en este
-    # orden (Pablo, 17-12).
-    planned_mod <- Filter(function(g) all(vapply(Filter(function(a) a$menu == g, all),
-                                                 function(a) a$status != "available", TRUE)), groups)
-    planned_mod <- intersect(c("clustering", "classification", "irt", "cdm", "single_case"), planned_mod)
-    groups <- setdiff(groups, planned_mod)
     menus <- lapply(groups, function(g) {
       members <- Filter(function(a) a$menu == g, all)
       title <- if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang)
@@ -1723,20 +1717,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         }))
       )
     })
-    soon_menu <- if (length(planned_mod)) htmltools::tags$div(
-      class = "dropdown",
-      htmltools::tags$button(type = "button", class = "cm-rbtn cm-soon", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
-                             cm_icon("hourglass-medium"),
-                             htmltools::tags$span(tr("menu.soon", lang), htmltools::tags$i(class = "bi bi-chevron-down cm-caret"))),
-      htmltools::tags$ul(class = "dropdown-menu", lapply(planned_mod, function(g) {
-        members <- Filter(function(a) a$menu == g, all)
-        htmltools::tags$li(htmltools::tags$button(
-          type = "button", class = "dropdown-item is-planned", disabled = NA,
-          title = paste(vapply(members, function(a) localize(a$title, lang), ""), collapse = "; "),
-          cm_icon(menu_icon(g)), htmltools::tags$span(tr(paste0("menu.", g), lang))))
-      })))
     htmltools::tagList(
-      rgroup(menus, soon_menu),
+      rgroup(menus),
       if (area == "visual") rgroup(rbtn("signpost", tr("toolbar.assistant", lang), "assistant")),
       if (area == "analysis") rgroup(rbtn("signpost", tr("toolbar.assistant_analysis", lang), "assistant_analysis")),
       htmltools::tags$div(

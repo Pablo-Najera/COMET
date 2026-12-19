@@ -49,7 +49,7 @@ The *Compute*, *Transform* and *Filter* buttons open **windows** (the Compute wi
 
 ## The ribbon and the menus
 
-In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. The planned modules are in the Coming soon menu: Clustering, Classification, IRT, CDM (cognitive diagnosis models) and Single case (N = 1). They appear in grey; hovering over each one shows the analyses it will include.
+In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. The planned modules (Clustering, Classification, IRT, CDM —cognitive diagnosis models— and Single case) appear in grey in the bar; hovering over them shows the analyses they will include.
 
 The search box finds analyses by their name and by related terms: for example, "Brown-Forsythe" leads to the independent samples t-test and to ANOVA, and "omega" to item and scale analysis and to factor analysis.
 
@@ -96,7 +96,7 @@ The results of all the open analyses form a single document, in the order of the
 - **The title** can be changed by clicking on it.
 - **Copy, duplicate and delete:** with the buttons of the result or with the right mouse button. *Copy* copies a table or a plot with its formatting, ready to paste into a word processor.
 - **Collapse:** the arrow next to the title collapses the result.
-- **R packages used:** at the end of each analysis, a box with the R packages it was computed with (and R), their version, what each contributes and its citation. COMET exists thanks to them: if you publish the results, please cite them too. "Copy citations" copies them with their formatting.
+- **Software used:** at the end of each analysis, a box with COMET, R and the R packages it was computed with, their version, what each contributes and its citation. COMET exists thanks to those packages: if you publish the results, please cite COMET and the packages. "Copy citations" copies them with their formatting.
 
 When a new analysis or plot is opened, the results panel goes straight to it. When other results change (because they are recomputed), what you are looking at does not move. The results can be exported to Word, PDF or a web page from the File menu (see [Getting started](#cap-primeros-pasos)).
 
