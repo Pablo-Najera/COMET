@@ -89,6 +89,14 @@ Each box only accepts variables of certain measurement levels, shown with icons 
 
 ![Variable list and boxes](img/en/lista-variables.png)
 
+**Groups of items** (subscales, factors of the factor analysis, latent variables of SEM): each group has a name and its items.
+- At the top are the **unassigned** items: select them with a click (with Ctrl, several; with Shift, a range) and drag them to a group, or press the ↓ arrow of a group to add the selected ones there.
+- You can also drag from the variable list to a group.
+- Dropping on **"Drop here to create a new one"** creates a group with the dropped items.
+- Between groups, dragging **moves** the items; holding Ctrl when dropping **copies** them (an item can be in several groups). Within a group, Ctrl + click selects several; **Delete** removes them, and so does dragging them to "Unassigned".
+- **Group by name** creates a group for each common prefix of the unassigned items (apo1, apo2… → "apo").
+- In the variable list, each item shows the letter of its group.
+
 ## The results panel
 
 The results of all the open analyses form a single document, in the order of the options panel. In each result:

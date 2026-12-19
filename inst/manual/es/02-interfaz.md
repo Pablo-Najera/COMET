@@ -89,6 +89,14 @@ Cada caja admite solo variables de determinados niveles de medida, indicados con
 
 ![Lista de variables y cajas](img/lista-variables.png)
 
+**Grupos de ítems** (subescalas, factores del análisis factorial, variables latentes de SEM): cada grupo tiene un nombre y sus ítems.
+- Arriba están los ítems **sin asignar**: se marcan con un clic (con Ctrl, varios; con Mayús, un rango) y se arrastran a un grupo, o se pulsa la flecha ↓ de un grupo para añadir allí los marcados.
+- Desde la lista de variables también se puede arrastrar a un grupo.
+- Soltar en **«Suelta aquí para crear uno nuevo»** crea un grupo con los ítems soltados.
+- Entre grupos, arrastrar **mueve** los ítems; con Ctrl pulsado al soltar, los **copia** (un ítem puede estar en varios grupos). Dentro de un grupo, Ctrl + clic marca varios; **Supr** los quita, y arrastrarlos a «Sin asignar» también.
+- **Agrupar por nombre** crea un grupo por cada prefijo común de los ítems sin asignar (apo1, apo2… → «apo»).
+- En la lista de variables, cada ítem muestra la letra de su grupo.
+
 ## El panel de resultados
 
 Los resultados de todos los análisis abiertos forman un único documento, en el orden del panel de opciones. En cada resultado:
