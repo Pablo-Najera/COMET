@@ -49,7 +49,7 @@ Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana
 
 ## La cinta y los menús
 
-En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los menús previstos (TRI, CDM, Agrupación, Clasificación y Caso único) aparecen en gris; al pasar el ratón se ven los análisis que incluirán.
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los módulos previstos están en el menú Próximamente: Agrupación, Clasificación, TRI, MDC (modelos de diagnóstico cognitivo) y Caso único (N = 1). Aparecen en gris; al pasar el ratón por cada uno se ven los análisis que incluirá.
 
 El buscador encuentra los análisis por su nombre y por términos relacionados: por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA, y «omega» al análisis de ítems y escalas y al análisis factorial.
 
@@ -96,6 +96,7 @@ Los resultados de todos los análisis abiertos forman un único documento, en el
 - **El título** se puede cambiar pulsando sobre él.
 - **Copiar, duplicar y eliminar:** con los botones del resultado o con el botón derecho del ratón. *Copiar* copia una tabla o un gráfico con su formato, listo para pegar en un procesador de textos.
 - **Plegar:** la flecha junto al título pliega el resultado.
+- **Paquetes de R utilizados:** al final de cada análisis, un recuadro con los paquetes de R con los que se ha calculado (y R), su versión, lo que aporta cada uno y su cita. COMET existe gracias a ellos: si publicas los resultados, cítalos también. «Copiar las citas» las copia con formato.
 
 Al abrir un análisis o un gráfico nuevo, el panel de resultados va directamente a él. Cuando cambian otros resultados (porque se recalculan), lo que se está viendo no se mueve. Los resultados se pueden exportar a Word, PDF o página web desde el menú Archivo (véase [Primeros pasos](#cap-primeros-pasos)).
 
@@ -109,6 +110,7 @@ La rueda dentada de la barra superior abre las preferencias. Se aplican al momen
 |---|---|
 | Idioma del programa | Español o inglés. El manual se muestra en el idioma del programa. |
 | Idioma de los resultados y gráficos | Puede ser distinto del idioma del programa. |
+| Formato de publicación | APA 7 (por defecto; psicología, educación y ciencias sociales), AMA 11 (medicina y ciencias de la salud) o Chicago autor-fecha (sociología, economía, humanidades). Cambia los números (APA quita el cero inicial de los valores que no pasan de 1, como *p* o *r*; AMA solo en los valores *P*, que escribe con mayúscula; Chicago nunca), las tablas (AMA y Chicago: «Tabla 1. Título»), las figuras (AMA y Chicago: el título debajo), las notas y las referencias (AMA: numeradas, al estilo Vancouver; Chicago: autor-fecha). |
 | Separador decimal | Punto (APA) o coma. |
 | Decimales y decimales de los valores *p* | Decimales con que se muestran los estadísticos (2 por defecto) y los *p* (3 por defecto). |
 | Tema | Claro u oscuro. En el tema oscuro, los gráficos se muestran sobre fondo blanco, como se exportan. |

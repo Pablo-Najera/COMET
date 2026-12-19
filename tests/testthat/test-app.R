@@ -86,7 +86,9 @@ test_that("los ajustes recordados se comprueban antes de aplicarse", {
   expect_equal(clean_settings(NULL), list())
   expect_equal(clean_settings(list(ui_font = "atkinson", plot_style = list(font = "sourceserif")))[c("ui_font")], list(ui_font = "atkinson"))
   expect_null(clean_settings(list(ui_font = "comic"))$ui_font)
-  expect_equal(names(stored_settings(default_settings())), c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font", "ui_theme"))
+  expect_equal(names(stored_settings(default_settings())), c("lang", "results_lang", "pub_style", "decimal", "decimals", "p_decimals", "ui_font", "ui_theme"))
+  expect_equal(clean_settings(list(pub_style = "ama"))$pub_style, "ama")
+  expect_null(clean_settings(list(pub_style = "mla"))$pub_style)
 })
 
 test_that("proyecto .comet: datos, análisis y resultados se guardan y se recuperan", {
@@ -113,19 +115,25 @@ test_that("proyecto .comet: datos, análisis y resultados se guardan y se recupe
 test_that("referencias: procedimientos según las opciones y paquetes con su versión", {
   ds <- example_dataset()
   r <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo", mann_whitney = TRUE, apa_report = TRUE))
-  it <- r$items[[length(r$items)]]
-  expect_equal(it$type, "references")
+  types <- vapply(r$items, `[[`, "", "type")
+  it <- r$items[[which(types == "references")]]
+  # Los paquetes de R van siempre al final, en su recuadro.
+  expect_equal(types[length(types)], "credits")
+  cr <- r$items[[length(r$items)]]
+  expect_equal(cr$packages[[1]]$name, "R")
+  expect_true(any(grepl("R Core Team", vapply(cr$packages, `[[`, "", "citation"))))
   expect_true(any(grepl("^Mann, H. B.", it$methods)))
   expect_true(any(grepl("^Kerby", it$methods)))
   # Welch, por defecto (con Delacre et al., 2017); sin Welch, no se cita.
   expect_true(any(grepl("^Welch", it$methods)))
   r0 <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo", welch = FALSE, apa_report = TRUE))
-  expect_false(any(grepl("^Welch", r0$items[[length(r0$items)]]$methods)))
+  ref0 <- Filter(function(x) x$type == "references", r0$items)[[1]]
+  expect_false(any(grepl("^Welch", ref0$methods)))
   expect_true(any(grepl("COMET", it$packages)))
-  expect_true(any(grepl("R Core Team", it$packages)))
   # Sin el informe APA, no hay referencias.
   r2 <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_pre", group = "grupo"))
   expect_false(any(vapply(r2$items, `[[`, "", "type") == "references"))
+  expect_equal(r2$items[[length(r2$items)]]$type, "credits")
   # Todas las claves de todos los análisis existen en la base de referencias.
   db <- names(ref_db())
   for (a in list_analyses(available_only = TRUE)) {

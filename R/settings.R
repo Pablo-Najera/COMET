@@ -10,7 +10,8 @@
 #'   navegador.
 #' @export
 default_settings <- function() {
-  list(lang = "es", results_lang = "es", decimal = ".", decimals = 2L, p_decimals = 3L, ui_font = "plex", ui_theme = "light")
+  list(lang = "es", results_lang = "es", decimal = ".", decimals = 2L, p_decimals = 3L, ui_font = "plex", ui_theme = "light",
+       pub_style = "apa")
 }
 
 # Ajustes con los que se calculan y muestran los resultados: idioma de los
@@ -19,6 +20,17 @@ results_settings <- function(s) {
   s <- utils::modifyList(default_settings(), s)
   utils::modifyList(s, list(lang = if (is.null(s$results_lang)) s$lang else s$results_lang, ui_lang = s$lang))
 }
+
+# Formato de publicación en uso: "apa" (por defecto), "ama" o "chicago" (lo
+# fijan run_analysis, render_results y las exportaciones). Cambia los números
+# (cero inicial; *P* en AMA), las tablas, las figuras y las referencias
+# (R/pub_style.R).
+pub_style <- function() {
+  s <- getOption("comet.style", "apa")
+  if (isTRUE(s %in% c("ama", "chicago"))) s else "apa"
+}
+with_style <- function(settings) options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal,
+                                         comet.style = settings$pub_style %||% "apa")
 
 # Separador decimal en uso (lo fijan run_analysis y render_results).
 decimal_mark <- function() {
@@ -35,9 +47,13 @@ decimal_mark <- function() {
 #' @param digits Número de decimales.
 #' @param lang Idioma.
 #' @param leading_zero Si es `FALSE`, se elimina el cero inicial (estilo APA
-#'   para valores que no pueden ser mayores que 1, como p o r).
+#'   para valores que no pueden ser mayores que 1, como p o r). Con los
+#'   formatos AMA y Chicago, el cero se mantiene (en AMA, salvo en los valores
+#'   *P*: ver [format_p()]).
+#' @param p Si es un valor *p* (sin cero inicial en APA y en AMA).
 #' @export
-format_number <- function(x, digits = 2, lang = "es", leading_zero = TRUE) {
+format_number <- function(x, digits = 2, lang = "es", leading_zero = TRUE, p = FALSE) {
+  if (!leading_zero && !(pub_style() == "apa" || (p && pub_style() == "ama"))) leading_zero <- TRUE
   x <- suppressWarnings(as.numeric(x))
   out <- formatC(x, format = "f", digits = digits, big.mark = "")
   if (!leading_zero) out <- sub("^(-?)0\\.", "\\1.", out)
@@ -59,9 +75,9 @@ format_number <- function(x, digits = 2, lang = "es", leading_zero = TRUE) {
 #' @export
 format_p <- function(p, digits = 3, lang = "es") {
   limit <- 10^-digits
-  out <- format_number(p, digits, lang, leading_zero = FALSE)
+  out <- format_number(p, digits, lang, leading_zero = FALSE, p = TRUE)
   small <- !is.na(p) & p < limit
-  out[small] <- paste0("< ", format_number(limit, digits, lang, leading_zero = FALSE))
+  out[small] <- paste0("< ", format_number(limit, digits, lang, leading_zero = FALSE, p = TRUE))
   out
 }
 

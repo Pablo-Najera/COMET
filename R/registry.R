@@ -202,7 +202,7 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   # Los análisis se ejecutan sobre una vista en la que las variables se llaman
   # con su nombre para los resultados, de modo que este aparece siempre en las
   # tablas, figuras e informes; en las opciones se sigue usando el nombre.
-  old <- options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal)
+  old <- with_style(settings)
   on.exit(options(old), add = TRUE)
   # Estilo de los gráficos: tema y paletas de todos los gráficos del análisis.
   style <- clean_plot_style(settings$plot_style)
@@ -251,8 +251,11 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   }
   if (isTRUE(opts$apa_report) && length(texts)) out$items <- c(out$items, list(apa_report(texts)))
   # Con el informe APA, sus referencias (procedimientos y paquetes), al final.
-  if (isTRUE(opts$apa_report) && !any(vapply(out$items, `[[`, "", "type") == "error"))
-    out$items <- c(out$items, list(references_item(a$id, opts, out$refs)))
+  ok <- !any(vapply(out$items, `[[`, "", "type") == "error")
+  if (isTRUE(opts$apa_report) && ok)
+    out$items <- c(out$items, list(references_item(a$id, opts, out$refs, lang)))
+  # Los paquetes de R usados, siempre al final, en su recuadro (Pablo, 17-12).
+  if (ok && length(out$items)) out$items <- c(out$items, list(credits_item(a$id, opts, out$pkgs, lang)))
   out$items <- lapply(out$items, singular_notes)
   if (!is.null(kept)) {
     out$items <- c(list(note(tr("results.filter_note", lang, condition = gsub("*", "\\*", ds$filter$condition, fixed = TRUE),

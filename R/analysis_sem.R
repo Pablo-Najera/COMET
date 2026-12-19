@@ -74,17 +74,25 @@ analysis_sem <- function() {
         opt_pick("mediators", L("Mediadoras (reciben y producen efectos)", "Mediators (receive and produce effects)"),
                  of = c("factors", "observed", "exogenous", "endogenous"), choices = role_choices("mediators"),
                  placeholder = L("Variables latentes u observadas\u2026", "Latent or observed variables\u2026"), show_if = no_syntax),
-        opt_pick("endogenous", L("End\u00f3genas (solo reciben efectos)", "Endogenous (only receive effects)"),
+        opt_pick("endogenous", L("End\u00f3genas (pueden recibir efectos)", "Endogenous (can receive effects)"),
                  of = c("factors", "observed", "exogenous", "mediators"), choices = role_choices("endogenous"),
                  placeholder = L("Variables latentes u observadas\u2026", "Latent or observed variables\u2026"), show_if = no_syntax),
         opt_paths("paths", L("Efectos y covarianzas", "Effects and covariances"),
                   of = c("exogenous", "mediators", "endogenous", "group"),
                   help = L(paste("Elige uno o varios or\u00edgenes y destinos y pulsa A\u00f1adir. Tambi\u00e9n se a\u00f1aden arrastrando de una variable",
-                                 "a otra en el diagrama. Con varios efectos marcados, \u00abIgualar\u00bb los estima iguales."),
+                                 "a otra en el diagrama. Las covarianzas entre las ex\u00f3genas est\u00e1n por defecto; se quitan con \u00d7 o con Correlacionar en el diagrama."),
                            paste("Choose one or more sources and targets and press Add. They can also be added by dragging from one",
-                                 "variable to another in the diagram. With several effects selected, \u00abEqual\u00bb estimates them as equal.")),
+                                 "variable to another in the diagram. The covariances among the exogenous variables are there by default; remove them with \u00d7 or with Correlate in the diagram.")),
                   show_if = no_syntax),
-        opt_checkbox("exo_cov", L("Covarianzas libres entre las ex\u00f3genas", "Free covariances among the exogenous variables"), TRUE, show_if = no_syntax),
+        opt_equalities("equalities", L("Igualdades", "Equalities"),
+                       of = c("paths", "factors", "error_cors", "exogenous", "mediators", "endogenous", "observed", "group"),
+                       help = L("Marca varios par\u00e1metros del mismo tipo y pulsa Igualar: se estiman iguales (sin estandarizar). Los filtros muestran solo un tipo.",
+                                "Select several parameters of the same type and press Equal: they are estimated as equal (unstandardized). The filters show only one type."),
+                       show_if = no_syntax),
+        # Covarianzas entre las exógenas: siempre libres por defecto; se quitan
+        # una a una (proyectos anteriores: ver resolve_options()).
+        opt_checkbox("exo_cov", L("Covarianzas libres entre las ex\u00f3genas", "Free covariances among the exogenous variables"), TRUE,
+                     show_if = function(v) FALSE),
         opt_checkbox("center", L("Centrar en la media las variables observadas de las interacciones", "Mean-center the observed variables of the interactions"), TRUE,
                      help = L("Las variables ficticias de las categ\u00f3ricas no se centran: el efecto de la otra variable es el de la categor\u00eda de referencia.",
                               "The dummy variables of categorical variables are not centered: the effect of the other variable is that of the reference category."),
@@ -309,7 +317,7 @@ run_sem <- function(data, options, ctx) {
     ttl <- T("Diagrama del modelo", "Model diagram")
     if (G > 1) ttl <- paste0(ttl, ": ", est$groups[g])
     it <- result_plot(d$plot, title = ttl, note = paste(dia_note, collapse = " "), width = d$width, height = d$height, keep_aspect = TRUE)
-    it$sem <- list(nodes = d$nodes, items = d$items, edges = d$edges, roles = spec_d$roles, wcm = d$wcm, hcm = d$hcm, moved = length(ctx$raw_options[[".sem_pos"]]) > 0)
+    it$sem <- list(nodes = d$nodes, items = d$items, edges = d$edges, picks = d$picks, roles = spec_d$roles, wcm = d$wcm, hcm = d$hcm, moved = length(ctx$raw_options[[".sem_pos"]]) > 0)
     out <- c(out, list(it))
   }
   if (!is.null(loose_note)) out <- c(out, list(note(loose_note)))
@@ -435,7 +443,7 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
     sx <- sem_syntax(spec, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G, cat_mean = cat_mean)
   boot <- isTRUE(options$boot) && length(sx$defined) > 0
   args <- list(model = sx$syntax, data = X, estimator = estimator, auto.cov.y = FALSE,
-               fixed.x = if (isTRUE(options$exo_cov)) "default" else FALSE)
+               fixed.x = if (isTRUE(options$exo_cov) && !isTRUE(sx$free_x)) "default" else FALSE)
   if (identical(args$fixed.x, "default")) args$fixed.x <- NULL
   if (options$latent_scale == "var") args$std.lv <- FALSE
   if (categorical) args$ordered <- al$ov[ordinal]

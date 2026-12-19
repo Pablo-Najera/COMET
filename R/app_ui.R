@@ -257,8 +257,30 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
             equal = txt("Igualar", "Equal"), unequal = txt("Liberar", "Free"), remove = txt("Quitar", "Remove"),
             geq = txt("Igual en los grupos", "Equal across groups"), geqbadge = txt("igual en los grupos", "equal across groups"),
             none = txt("Ninguno con ese texto.", "None with that text."),
+            byDefault = txt("por defecto", "by default"),
             needroles = txt("Da un papel a las variables (arriba) para poder a\u00f1adir efectos.",
                             "Give the variables a role (above) to add effects.")), auto_unbox = TRUE)))
+      )
+    },
+    # Igualdades de SEM: lista de parámetros con filtros (comet.js).
+    eqs = {
+      txt <- function(es, en) if (lang == "es") es else en
+      htmltools::tags$div(
+        class = "cm-opt cm-opt-full cm-opt-eqs",
+        htmltools::tags$label(class = "control-label", label),
+        htmltools::tags$div(
+          class = "cm-eqs", `data-input` = id,
+          `data-value` = eqs_json(value),
+          `data-params` = sem_params_json(values, dataset),
+          `data-texts` = as.character(jsonlite::toJSON(list(
+            types = list(reg = txt("Efectos", "Effects"), load = txt("Cargas", "Loadings"), cov = txt("Covarianzas", "Covariances"),
+                         err = txt("Errores correlacionados", "Correlated errors"), var = txt("Varianzas", "Variances"),
+                         int = txt("Interceptos y medias", "Intercepts and means"), thr = txt("Umbrales", "Thresholds")),
+            all = txt("Todos", "All"), search = txt("Buscar\u2026", "Search\u2026"),
+            equal = txt("Igualar", "Equal"), unequal = txt("Liberar", "Free"),
+            mixed = txt("Solo se igualan par\u00e1metros del mismo tipo.", "Only parameters of the same type can be equal."),
+            empty = txt("Todav\u00eda no hay par\u00e1metros.", "No parameters yet."),
+            none = txt("Ninguno con ese texto.", "None with that text.")), auto_unbox = TRUE)))
       )
     },
     # Importar el modelo de medida (SEM): el servidor abre la ventana.
@@ -373,6 +395,18 @@ paths_json <- function(x) {
   if (!length(x)) return("[]")
   as.character(jsonlite::toJSON(lapply(x, function(p) list(from = I(as.character(p$from)), to = p$to, type = p$type, eq = p$eq, geq = isTRUE(p$geq))),
                                 auto_unbox = TRUE))
+}
+
+eqs_json <- function(x) {
+  e <- sem_eqs(x)
+  if (!length(e)) return("[]")
+  as.character(jsonlite::toJSON(unname(lapply(names(e), function(k) list(key = k, eq = e[[k]]))), auto_unbox = TRUE))
+}
+sem_params_json <- function(values, dataset = NULL) {
+  data <- if (!is.null(dataset)) tryCatch(analysis_data(dataset), error = function(e) NULL)
+  pl <- tryCatch(sem_param_list(values, data), error = function(e) list())
+  if (!length(pl)) return("[]")
+  as.character(jsonlite::toJSON(pl, auto_unbox = TRUE))
 }
 
 subscale_json <- function(x) {

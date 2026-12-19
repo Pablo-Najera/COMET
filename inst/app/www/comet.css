@@ -994,3 +994,46 @@ html[data-bs-theme="dark"] .res-error { background: #3a2424; color: #f5b5ad; }
 html[data-bs-theme="dark"] .cm-tf-preview { background: #20352a; color: #a9d8b4; }
 html[data-bs-theme="dark"] .cm-tf-preview.is-error, html[data-bs-theme="dark"] .cm-derived.is-error { background: #3a2424; color: #f5b5ad; border-color: #6b3a3a; }
 html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
+
+/* Menú «Próximamente»: módulos previstos, con su icono, en gris. */
+.cm-ribbon .cm-soon + .dropdown-menu .dropdown-item { display: flex; align-items: center; justify-content: flex-start; text-align: left; gap: .55rem; }
+.cm-ribbon .cm-soon + .dropdown-menu .dropdown-item .cm-ico svg { width: 18px; height: 18px; flex: none; }
+.cm-ribbon .cm-soon + .dropdown-menu .dropdown-item:disabled { opacity: 1; }
+
+/* Recuadro de los paquetes de R usados: siempre al final de cada análisis;
+   discreto (letra pequeña), pero con marco y cabecera propios. */
+.res-credits { margin: 22px 0 8px; padding: 10px 14px 8px; border: 1px solid var(--cm-line); border-radius: 6px;
+  background: var(--cm-surface-2); font-size: .82rem; color: var(--cm-text); }
+.res-credits-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.res-credits-title { font-weight: 650; font-size: .86rem; color: var(--cm-ink); }
+.res-credits-title .bi { margin-right: 6px; color: var(--cm-accent, #b08a4a); }
+.res-credits-lead { margin: 4px 0 6px; color: var(--cm-muted); }
+.res-credits-list { list-style: none; margin: 0; padding: 0; }
+.res-credits-list li { padding: 5px 0; border-top: 1px solid var(--cm-line-soft); }
+.res-credits-list li:first-child { border-top: 0; }
+.res-credit-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.res-credit-line strong { color: var(--cm-ink); }
+.res-credit-ver { color: var(--cm-muted); font-variant-numeric: tabular-nums; }
+.res-credit-role { flex: 1 1 260px; }
+.res-credit-cite { margin-top: 2px; padding-left: 1.6em; text-indent: -1.6em; color: var(--cm-muted); font-size: .78rem; }
+.res-credits .cm-copy { font-size: .76rem; }
+
+/* SEM: covarianzas por defecto en la lista de efectos e Igualdades. */
+.cm-paths-row.is-default .cm-paths-label { color: var(--cm-muted); }
+.cm-paths-default { font-size: .72rem; color: var(--cm-muted); font-style: italic; margin-left: auto; padding-right: 4px; }
+.cm-eqs-types { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.cm-eqs-chip { border: 1px solid var(--cm-line); background: var(--cm-white); color: var(--cm-text); border-radius: 999px;
+  padding: 1px 9px; font-size: .76rem; }
+.cm-eqs-chip.is-on { background: var(--cm-accent-soft); border-color: var(--cm-accent); color: var(--cm-ink); font-weight: 600; }
+.cm-eqs-type { font-size: .7rem; color: var(--cm-muted); margin-left: auto; padding-right: 6px; }
+.cm-sem-tools .cm-sem-sep { width: 1px; align-self: stretch; background: var(--cm-line); margin: 2px 4px; }
+.cm-sem-drag .cm-sem-pick { stroke: var(--cm-accent, #4a6a8a); stroke-width: 5; stroke-opacity: .45; fill: var(--cm-accent, #4a6a8a); fill-opacity: .3; }
+.cm-sem-layer.is-cov .cm-sem-node.is-item { cursor: crosshair; }
+.cm-sem-drag line.cm-sem-pick { display: block; stroke-dasharray: none; }
+.cm-settings-help { font-size: .8rem; color: var(--cm-muted); margin: -4px 0 10px; }
+
+/* Formatos AMA y Chicago: títulos de tabla sin cursiva; en las figuras, el
+   título va debajo. */
+.res-table.res-style-ama figcaption, .res-table.res-style-chicago figcaption { font-style: normal; }
+.res-table.res-style-ama figcaption { font-weight: 650; }
+.res-figure figcaption.res-caption-below { font-style: normal; margin: 6px 0 2px; }

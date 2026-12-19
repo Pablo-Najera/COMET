@@ -71,7 +71,7 @@ test_that("tablas de frecuencias, separadas y combinadas", {
   r <- run_analysis("descriptives", ds, list(vars = c("ans1", "ans2", "ans4"), freq = TRUE, n = FALSE,
                                              missing_n = FALSE, mean = FALSE, median = FALSE, sd = FALSE,
                                              min = FALSE, max = FALSE))
-  expect_length(r$items, 3)
+  expect_length(Filter(function(x) x$type != "credits", r$items), 3)
   t1 <- r$items[[1]]$data
   expect_equal(t1$n[t1$value == "Total"], 120)
   rc <- run_analysis("descriptives", ds, list(vars = c("ans1", "ans2", "ans4"), freq = TRUE, freq_combine = TRUE))

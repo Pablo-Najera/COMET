@@ -212,6 +212,9 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   }
   # Efectos directos (y sus extremos, para soltar una moderadora encima en el navegador).
   edges <- list()
+  # Lo que se puede seleccionar en el navegador (para quitarlo con Supr): cada
+  # efecto, covarianza y correlación entre errores, con su clave y un tramo.
+  picks <- list()
   for (p in Filter(function(p) p$type == "reg", spec$paths)) {
     if (length(p$from) != 1) next
     a <- box(p$from); b <- box(p$to)
@@ -222,6 +225,7 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     # centro caería junto a la mediadora que salta).
     skip <- abs(nodes$col[match(p$to, nodes$name)] - nodes$col[match(p$from, nodes$name)]) > 1
     add_seg(a, b, paste0("reg:", p$from, ">", p$to), if (skip) .27 else .5)
+    picks[[length(picks) + 1]] <- list(key = paste0("reg:", p$from, ">", p$to), p1 = edges[[length(edges)]]$p1, p2 = edges[[length(edges)]]$p2)
   }
   # Interacciones: flecha de la moderadora al centro del efecto que modera (si
   # ese efecto no está en el modelo, se dibuja discontinuo y sin punta).
@@ -232,10 +236,15 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     p1 <- sem_border(a$x, a$y, a$w, a$h, a$e, b$x, b$y)
     p2 <- sem_border(b$x, b$y, b$w, b$h, b$e, a$x, a$y)
     has_main <- any(vapply(spec$paths, function(q) q$type == "reg" && length(q$from) == 1 && q$from == p$from[1] && q$to == p$to, TRUE))
-    if (!has_main) dashed[[length(dashed) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2])
+    if (!has_main) {
+      dashed[[length(dashed) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2])
+      # Para poder soltar otra vez la moderadora (o volver a dibujar el efecto).
+      edges[[length(edges) + 1]] <- list(from = p$from[1], to = p$to, p1 = p1, p2 = p2, dashed = TRUE)
+    }
     mid <- (p1 + p2) / 2
     s1 <- sem_border(w$x, w$y, w$w, w$h, w$e, mid[1], mid[2])
     key <- paste0("reg:", paste(p$from, collapse = " \u00d7 "), ">", p$to)
+    picks[[length(picks) + 1]] <- list(key = key, p1 = s1, p2 = mid)
     colr <- if (key %in% bad) red else ink
     segs[[length(segs) + 1]] <- data.frame(x = s1[1], y = s1[2], xend = mid[1], yend = mid[2], colour = colr)
     if (!is.null(coef[[key]]))
@@ -248,7 +257,9 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   exo <- spec$roles$exo
   if (length(exo) > 1 && !isFALSE(spec$exo_cov)) {
     cb <- utils::combn(exo, 2)
-    cov_pairs <- c(lapply(seq_len(ncol(cb)), function(j) cb[, j]), cov_pairs)
+    off <- vapply(spec$nocov %||% list(), paste, "", collapse = "|")
+    ex_pairs <- Filter(function(pr) !paste(sort(pr), collapse = "|") %in% off, lapply(seq_len(ncol(cb)), function(j) cb[, j]))
+    cov_pairs <- c(ex_pairs, Filter(function(pr) !all(pr %in% exo), cov_pairs))
   }
   for (pr in cov_pairs) {
     a <- box(pr[1]); b <- box(pr[2])
@@ -263,6 +274,7 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     dist <- sqrt(sum((p1 - p2)^2))
     curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = colr,
                                                curv = if (left) .35 else -.35, depth = dist * .35 / 2, top = FALSE)
+    picks[[length(picks) + 1]] <- list(key = key, p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + c(sx * dist * .35 / 2, 0), curve = TRUE)
     if (!is.null(coef[[key]])) {
       mx <- (p1[1] + p2[1]) / 2 + sx * dist * .35 / 2 * .9; my <- (p1[2] + p2[2]) / 2
       labs[[length(labs) + 1]] <- data.frame(x = mx, y = my, label = coef[[key]], colour = colr)
@@ -284,6 +296,10 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = ink,
                                                curv = if (side == "left") .4 else -.4, depth = sqrt(sum((p1 - p2)^2)) * .2,
                                                top = side == "top")
+    dd <- sqrt(sum((p1 - p2)^2)) * .2
+    off_v <- if (side == "top") c(0, dd) else c(if (side == "left") -dd else dd, 0)
+    picks[[length(picks) + 1]] <- list(key = paste0("err:", paste(sort(pr), collapse = "|")), p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + off_v,
+                                       curve = TRUE)
   }
   segs <- if (length(segs)) do.call(rbind, segs) else NULL
   labs <- if (length(labs)) do.call(rbind, labs) else NULL
@@ -366,6 +382,8 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     w = items$w[i] / width, h = items$h[i] / height))
   fx <- function(v) (v - xmin) / width; fy <- function(v) (ymax - v) / height
   hot_edges <- lapply(edges, function(e) list(from = e$from, to = e$to, x1 = fx(e$p1[1]), y1 = fy(e$p1[2]), x2 = fx(e$p2[1]), y2 = fy(e$p2[2])))
+  hot_picks <- lapply(picks, function(e) list(key = e$key, curve = isTRUE(e$curve), x1 = fx(e$p1[1]), y1 = fy(e$p1[2]),
+                                              x2 = fx(e$p2[1]), y2 = fy(e$p2[2])))
   list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot, items = hot_items, edges = hot_edges,
-       wcm = width, hcm = height)
+       picks = hot_picks, wcm = width, hcm = height)
 }

@@ -289,3 +289,27 @@ test_that("AFC con un ítem en dos factores: carga cruzada libre, como en lavaan
   expect_equal(fa_tab(r, "Ajuste del modelo")$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
   expect_equal(fa_tab(r, "Ajuste del modelo")$df, unname(lavaan::fitMeasures(ref, "df")))
 })
+
+test_that("AFEC con división de la muestra: alineación, retención, ajuste y gráfico", {
+  # Alineación: una permutación con un signo cambiado se deshace.
+  L <- matrix(c(.8, .7, .6, 0, 0, 0, 0, 0, 0, .7, .6, .5), 6, 2)
+  al <- ecfa_align(-L[, 2:1], L)
+  expect_equal(sweep((-L[, 2:1])[, al$perm], 2, al$sign, "*"), L)
+  skip_if_not_installed("lavaan")
+  ds <- example_dataset()
+  it <- c(paste0("apo", 1:4), paste0("pro", 1:4), paste0("evi", 1:4))
+  r <- run_analysis("factor", ds, list(items = it, model = "ecfa", n_factors = 3, ecfa_rule = "sig",
+                                       ecfa_split = TRUE, ecfa_reps = 4, ecfa_seed = 7))
+  titles <- vapply(r$items, function(x) if (is.null(x$title)) "" else localize(x$title, "es"), "")
+  expect_true(any(grepl("Retenci\u00f3n de las cargas", titles)))
+  expect_true(any(grepl("Ajuste del AFC en las r\u00e9plicas", titles)))
+  expect_true(any(grepl("cargas en las r\u00e9plicas", titles)))
+  ret <- attr(r$items[[which(grepl("Retenci\u00f3n", titles))]]$data, "values")
+  expect_true(all(unlist(ret[-1]) >= 0 & unlist(ret[-1]) <= 1))
+  # Las cargas principales (con la regla de significación) se retienen siempre.
+  expect_equal(ret$f1[1:3], c(1, 1, 1))
+  # Misma semilla, mismo resultado.
+  r2 <- run_analysis("factor", ds, list(items = it, model = "ecfa", n_factors = 3, ecfa_rule = "sig",
+                                        ecfa_split = TRUE, ecfa_reps = 4, ecfa_seed = 7))
+  expect_equal(attr(r2$items[[which(grepl("Retenci\u00f3n", titles))]]$data, "values"), ret)
+})

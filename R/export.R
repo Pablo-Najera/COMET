@@ -186,7 +186,23 @@ docx_run <- function(r, size = NULL, italic = FALSE, bold = FALSE, color = NULL)
   paste0("<w:r>", if (nzchar(props)) paste0("<w:rPr>", props, "</w:rPr>"), txt, "</w:r>")
 }
 
-docx_runs <- function(text, ...) paste(vapply(markup_runs(text), docx_run, "", ...), collapse = "")
+docx_runs <- function(text, ...) paste(vapply(markup_runs(style_text(text)), docx_run, "", ...), collapse = "")
+
+# Etiqueta de las notas en Word, según el formato (ver note_label()).
+docx_note_label <- function(lang) switch(pub_style(),
+  ama = "",
+  chicago = paste0(docx_run(list(text = sub("\\.$", "", tr("results.note", lang)), i = TRUE)), docx_run(list(text = ": "))),
+  paste0(docx_run(list(text = tr("results.note", lang), i = TRUE)), docx_run(list(text = " "))))
+
+# Número y título de una tabla o figura: APA, «Tabla 1» en negrita y el
+# título en cursiva en la línea siguiente; AMA y Chicago, «Tabla 1. Título».
+docx_caption <- function(key, it, lang, before = 240) {
+  if (pub_style() == "apa") return(paste0(
+    docx_par(docx_run(list(text = tr(key, lang, n = it$number), b = TRUE)), keep_next = TRUE, before = before, after = 0),
+    if (!is.null(it$title)) docx_par(docx_runs(localize(it$title, lang), italic = TRUE), keep_next = TRUE, after = 120)))
+  docx_par(paste0(docx_run(list(text = paste0(tr(key, lang, n = it$number), ". "), b = TRUE)),
+                  if (!is.null(it$title)) docx_runs(localize(it$title, lang))), keep_next = key == "export.table", before = before, after = 120)
+}
 
 docx_par <- function(content, style = NULL, keep_next = FALSE, align = NULL, after = NULL, before = NULL,
                      hanging = FALSE, page_break = FALSE) {
@@ -271,14 +287,12 @@ docx_table <- function(it, settings) {
                 "<w:right w:w=\"120\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr>",
                 paste0("<w:tblGrid>", paste0(sprintf("<w:gridCol w:w=\"%d\"/>", width), collapse = ""), "</w:tblGrid>"),
                 head, paste(rows, collapse = ""), "</w:tbl>")
-  label <- docx_par(docx_run(list(text = tr("export.table", lang, n = it$number), b = TRUE)), keep_next = TRUE,
-                    before = 240, after = 0)
-  title <- if (!is.null(it$title)) docx_par(docx_runs(localize(it$title, lang), italic = TRUE), keep_next = TRUE, after = 120)
-  notes <- if (length(it$notes)) docx_par(paste0(docx_run(list(text = tr("results.note", lang), i = TRUE)), docx_run(list(text = " ")),
+  cap <- docx_caption("export.table", it, lang)
+  notes <- if (length(it$notes)) docx_par(paste0(docx_note_label(lang),
                                                  docx_runs(paste(vapply(it$notes, localize, "", lang = lang), collapse = " "))),
                                           style = "COMETNota", before = 80)
   report <- if (!is.null(it$report)) docx_report(it$report, lang)
-  paste0(label, title, tbl, notes, report)
+  paste0(cap, tbl, notes, report)
 }
 
 docx_report <- function(it, lang) {
@@ -312,21 +326,30 @@ docx_figure <- function(it, lang, media) {
     "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"%d\" cy=\"%d\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>",
     "</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"),
     cx, cy, k, name, k, name, rid, cx, cy)
-  label <- docx_par(docx_run(list(text = tr("export.figure", lang, n = it$number), b = TRUE)), keep_next = TRUE, before = 240, after = 0)
-  title <- if (!is.null(it$title)) docx_par(docx_runs(localize(it$title, lang), italic = TRUE), keep_next = TRUE, after = 120)
-  img <- docx_par(drawing, keep_next = !is.null(it$note))
-  note <- if (!is.null(it$note)) docx_par(paste0(docx_run(list(text = tr("results.note", lang), i = TRUE)), docx_run(list(text = " ")),
-                                                 docx_runs(localize(it$note, lang))), style = "COMETNota")
-  paste0(label, title, img, note)
+  note <- if (!is.null(it$note)) docx_par(paste0(docx_note_label(lang), docx_runs(localize(it$note, lang))), style = "COMETNota")
+  # APA: número y título encima; AMA y Chicago: debajo de la figura.
+  if (pub_style() == "apa") return(paste0(docx_caption("export.figure", it, lang), docx_par(drawing, keep_next = !is.null(it$note)), note))
+  paste0(docx_par(drawing, keep_next = TRUE, before = 240), docx_caption("export.figure", it, lang, before = 60), note)
 }
 
 docx_references <- function(it, lang) {
   T <- function(es, en) if (lang == "es") es else en
   part <- function(title, refs) if (length(refs)) paste0(
     docx_par(docx_run(list(text = title, b = TRUE)), keep_next = TRUE, before = 120),
-    paste(vapply(refs, function(r) docx_par(docx_runs(r), hanging = TRUE, after = 80), ""), collapse = ""))
+    paste(vapply(seq_along(refs), function(i) docx_par(docx_runs(paste0(if (pub_style() == "ama") paste0(i, ". "), refs[i])),
+                                                       hanging = TRUE, after = 80), ""), collapse = ""))
   paste0(docx_par(docx_run(list(text = T("Referencias", "References"))), style = "Heading2"),
-         part(T("Procedimientos", "Procedures"), it$methods), part(T("Paquetes de R", "R packages"), it$packages))
+         part(T("Procedimientos", "Procedures"), it$methods), part("COMET", it$packages))
+}
+
+docx_credits <- function(it, lang) {
+  T <- function(es, en) if (lang == "es") es else en
+  paste0(docx_par(docx_run(list(text = T("Paquetes de R utilizados", "R packages used"))), style = "Heading2"),
+         paste(vapply(it$packages, function(p) paste0(
+           docx_par(paste0(docx_run(list(text = p$name, b = TRUE)), docx_run(list(text = paste0(" ", p$version,
+                    if (nzchar(localize(p$role, lang))) paste0(". ", localize(p$role, lang)) else "")))),
+                    keep_next = TRUE, before = 80, after = 0),
+           docx_par(docx_runs(p$citation), hanging = TRUE, after = 80)), ""), collapse = ""))
 }
 
 docx_body <- function(items, settings, title) {
@@ -348,6 +371,7 @@ docx_body <- function(items, settings, title) {
                    docx_par(docx_run(list(text = l), size = 18), after = 0), "", USE.NAMES = FALSE)),
         report = docx_report(it, lang),
         references = docx_references(it, lang),
+        credits = docx_credits(it, lang),
         plot = docx_figure(it, lang, media),
         table = docx_table(it, settings),
         NULL))
@@ -393,7 +417,7 @@ docx_styles <- function(font = "Times New Roman") {
 #' @export
 export_results_docx <- function(items, file, settings = default_settings(), title = "COMET") {
   items <- export_number(items)
-  old <- options(comet.decimal = if (is.null(settings$decimal)) "." else settings$decimal)
+  old <- with_style(settings)
   on.exit(options(old), add = TRUE)
   b <- docx_body(items, settings, title)
   ns <- paste0("xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" ",

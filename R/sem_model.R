@@ -24,32 +24,39 @@ normalize_paths <- function(v, roles = NULL) {
     from <- as.character(unlist(p$from)); to <- as.character(unlist(p$to))[1]
     type <- as.character(unlist(p$type))[1]
     if (!length(from) || is.na(to) || !nzchar(to) || any(!nzchar(from))) next
-    if (is.na(type) || !type %in% c("reg", "cov")) type <- "reg"
+    if (is.na(type) || !type %in% c("reg", "cov", "nocov")) type <- "reg"
     eq <- as.character(unlist(p$eq))[1]
     if (is.na(eq)) eq <- ""
     eq <- gsub("[^A-Za-z0-9]", "", eq)
     from <- utils::head(from, 2)
-    if (type == "cov") from <- from[1]
+    if (type != "reg") from <- from[1]
     if (!is.null(roles)) {
       if (!sem_path_allowed(from, to, type, roles)) next
     }
-    key <- if (type == "cov") paste(sort(c(from, to)), collapse = "\r") else paste(c(paste(sort(from), collapse = "\t"), to), collapse = "\r")
-    key <- paste(type, key)
+    key <- if (type != "reg") paste(sort(c(from, to)), collapse = "\r") else paste(c(paste(sort(from), collapse = "\t"), to), collapse = "\r")
+    # Una pareja es covarianza («cov») o covarianza quitada («nocov»), no las dos.
+    key <- paste(if (type == "reg") "reg" else "pair", key)
     if (key %in% seen) next
     seen <- c(seen, key)
     geq <- isTRUE(as.logical(unlist(p$geq))[1])
-    out[[length(out) + 1]] <- list(from = from, to = to, type = type, eq = if (type == "reg") eq else "", geq = type == "reg" && geq)
+    out[[length(out) + 1]] <- list(from = from, to = to, type = type, eq = if (type == "nocov") "" else eq, geq = type == "reg" && geq)
   }
   out
 }
 
 # ¿Tiene sentido el efecto según los papeles? Directo: de una exógena o
 # mediadora a una mediadora o endógena, nunca a sí misma. Covarianza: entre
-# dos variables distintas del modelo (las de las exógenas ya son libres).
+# dos exógenas (las hay por defecto; «nocov» quita una) o entre los residuos
+# de dos mediadoras o endógenas; nunca entre una exógena y el residuo de una
+# endógena (Pablo, 17-12).
 sem_path_allowed <- function(from, to, type, roles) {
   src <- c(roles$exo, roles$med); dst <- c(roles$med, roles$endo)
-  all <- c(roles$exo, roles$med, roles$endo)
-  if (type == "cov") return(length(from) == 1 && from != to && from %in% all && to %in% all)
+  if (type %in% c("cov", "nocov")) {
+    if (length(from) != 1 || from == to) return(FALSE)
+    both_exo <- from %in% roles$exo && to %in% roles$exo
+    if (type == "nocov") return(both_exo)
+    return(both_exo || (from %in% dst && to %in% dst))
+  }
   all(from %in% src) && to %in% dst && !to %in% from
 }
 
@@ -77,8 +84,87 @@ sem_spec <- function(options) {
   latents <- sem_latents(options)
   in_model <- c(roles$exo, roles$med, roles$endo)
   paths <- normalize_paths(options$paths, roles)
+  eqs <- sem_eqs(options$equalities)
+  # Las letras de los efectos están en las igualdades; la de cada efecto (si
+  # no está allí, la antigua del propio efecto).
+  for (k in seq_along(paths)) if (paths[[k]]$type %in% c("reg", "cov")) {
+    e <- eqs[[sem_param_key(paths[[k]])]]
+    if (!is.null(e)) paths[[k]]$eq <- e else if (length(eqs)) paths[[k]]$eq <- ""
+  }
+  nocov <- lapply(Filter(function(p) p$type == "nocov", paths), function(p) sort(c(p$from, p$to)))
+  paths <- Filter(function(p) p$type != "nocov", paths)
   list(latents = latents, observed = as.character(options$observed), roles = roles, vars = in_model,
-       paths = paths, errors = options$error_cors %||% character(0))
+       paths = paths, errors = options$error_cors %||% character(0), nocov = nocov, eqs = eqs)
+}
+
+# Parámetros e igualdades -------------------------------------------------
+#
+# Cada parámetro que se puede igualar tiene una clave:
+#   reg:X>Y (efecto; X×W>Y en las interacciones), load:F>i (carga),
+#   cov:A|B (covarianza entre variables del modelo estructural, ordenadas),
+#   err:i|j (correlación entre errores de dos indicadores), var:X (varianza o
+#   varianza residual), int:X (intercepto o media), thr:i|k (umbral k).
+# Las igualdades (`equalities`) son una lista de list(key, eq): los
+# parámetros con la misma letra se estiman iguales (sin estandarizar). Solo se
+# igualan parámetros del mismo tipo: si una letra aparece en tipos distintos,
+# vale para el primero.
+sem_param_key <- function(p) {
+  if (p$type == "reg") paste0("reg:", paste(p$from, collapse = "\u00d7"), ">", p$to)
+  else paste0("cov:", paste(sort(c(p$from, p$to)), collapse = "|"))
+}
+sem_param_type <- function(key) sub(":.*$", "", key)
+
+sem_eqs <- function(v) {
+  if (is.character(v)) v <- if (length(v) && nzchar(v[1])) tryCatch(jsonlite::fromJSON(v[1], simplifyVector = FALSE), error = function(e) list()) else list()
+  if (!is.list(v)) return(list())
+  out <- list(); type_of <- list()
+  for (x in v) {
+    key <- as.character(unlist(x$key))[1]; eq <- gsub("[^A-Za-z0-9]", "", as.character(unlist(x$eq))[1] %||% "")
+    if (is.na(key) || !nzchar(key) || is.na(eq) || !nzchar(eq)) next
+    ty <- sem_param_type(key)
+    if (!is.null(type_of[[eq]]) && type_of[[eq]] != ty) next
+    type_of[[eq]] <- ty
+    out[[key]] <- eq
+  }
+  out
+}
+
+# Parámetros que se pueden igualar con los datos y opciones actuales, para la
+# lista de Igualar: clave, tipo y texto.
+sem_param_list <- function(options, data = NULL) {
+  spec <- sem_spec(options)
+  out <- list()
+  add <- function(key, label) out[[length(out) + 1]] <<- list(key = key, type = sem_param_type(key), label = label)
+  for (p in Filter(function(p) p$type == "reg", spec$paths))
+    add(sem_param_key(p), paste0(paste(p$from, collapse = " \u00d7 "), " \u2192 ", p$to))
+  lat <- intersect(names(spec$latents), c(spec$vars, sem_latents_needed(spec)))
+  for (f in lat) for (i in spec$latents[[f]]) add(paste0("load:", f, ">", i), paste0(f, " \u2192 ", i))
+  exo <- spec$roles$exo
+  if (length(exo) > 1) {
+    cb <- utils::combn(exo, 2)
+    off <- vapply(spec$nocov, paste, "", collapse = "|")
+    for (j in seq_len(ncol(cb))) {
+      pr <- sort(cb[, j])
+      if (!paste(pr, collapse = "|") %in% off) add(paste0("cov:", paste(pr, collapse = "|")), paste0(pr[1], " \u2194 ", pr[2]))
+    }
+  }
+  for (p in Filter(function(p) p$type == "cov" && !(p$from %in% exo && p$to %in% exo), spec$paths)) {
+    pr <- sort(c(p$from, p$to)); add(paste0("cov:", paste(pr, collapse = "|")), paste0(pr[1], " \u2194 ", pr[2]))
+  }
+  for (e in spec$errors) {
+    pr <- strsplit(e, " \u2013 ", fixed = TRUE)[[1]]
+    if (length(pr) == 2) { pr <- sort(pr); add(paste0("err:", paste(pr, collapse = "|")), paste0(pr[1], " \u2194 ", pr[2])) }
+  }
+  items <- unique(unlist(spec$latents[lat]))
+  obs <- setdiff(intersect(spec$observed, spec$vars), items)
+  for (v in c(spec$vars, items)) add(paste0("var:", v), v)
+  if (length(options$group)) for (v in c(intersect(spec$vars, lat), items, obs)) add(paste0("int:", v), v)
+  if (!is.null(data)) for (i in items) if (is.factor(data[[i]])) {
+    nl <- length(levels(droplevels(data[[i]][!is.na(data[[i]])])))
+    for (k in seq_len(max(0, nl - 1))) add(paste0("thr:", i, "|", k), paste0(i, " | t", k))
+  }
+  keys <- vapply(out, `[[`, "", "key")
+  out[!duplicated(keys)]
 }
 
 # Variables categóricas del modelo estructural ------------------------------
@@ -261,12 +347,24 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
     if (G > 1) paste0("c(", paste(l, collapse = ", "), ")") else l
   }
   lines <- character(0)
+  eqs <- spec$eqs %||% list()
+  # Etiqueta de un parámetro igualado (con «*»), o "" si es libre. Con varios
+  # grupos, las letras igualan dentro de cada grupo (Pablo, 17-12).
+  plab <- function(key) {
+    e <- eqs[[key]]
+    if (is.null(e)) return("")
+    l <- paste0("q_", e, if (G > 1) paste0("_g", seq_len(G)) else "")
+    paste0(if (G > 1) paste0("c(", paste(l, collapse = ", "), ")") else l, "*")
+  }
   for (f in names(al$lv)) {
-    it <- al$ov[spec$latents[[f]]]
+    nm <- spec$latents[[f]]
+    it <- al$ov[nm]
+    ll <- vapply(nm, function(i) plab(paste0("load:", f, ">", i)), "")
     if (latent_scale == "var") {
-      lines <- c(lines, paste0(al$lv[[f]], " =~ NA*", it[1], if (length(it) > 1) paste0(" + ", paste(it[-1], collapse = " + "))),
+      first <- if (nzchar(ll[1])) ll[1] else "NA*"
+      lines <- c(lines, paste0(al$lv[[f]], " =~ ", first, it[1], if (length(it) > 1) paste0(" + ", paste(paste0(ll[-1], it[-1]), collapse = " + "))),
                  paste0(al$lv[[f]], " ~~ 1*", al$lv[[f]]))
-    } else lines <- c(lines, paste0(al$lv[[f]], " =~ ", paste(it, collapse = " + ")))
+    } else lines <- c(lines, paste0(al$lv[[f]], " =~ ", paste(paste0(ll, it), collapse = " + ")))
   }
   # Latentes producto: sus indicadores, con los errores de los que comparten
   # un indicador de una latente correlacionados (Marsh et al., 2004). Una
@@ -297,23 +395,57 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
       lines <- c(lines, paste0(a[[y]], " ~ ", paste(terms, collapse = " + ")))
     }
   }
-  for (p in Filter(function(p) p$type == "cov", spec$paths)) lines <- c(lines, paste0(a[[p$from]], " ~~ ", a[[p$to]]))
+  exo <- spec$roles$exo
+  for (p in Filter(function(p) p$type == "cov" && !(p$from %in% exo && p$to %in% exo), spec$paths))
+    lines <- c(lines, paste0(a[[p$from]], " ~~ ", plab(sem_param_key(p)), a[[p$to]]))
   if (length(spec$errors)) {
     for (e in spec$errors) {
       pr <- strsplit(e, " \u2013 ", fixed = TRUE)[[1]]
-      if (length(pr) == 2 && all(pr %in% names(al$ov))) lines <- c(lines, paste0(al$ov[[pr[1]]], " ~~ ", al$ov[[pr[2]]]))
+      if (length(pr) == 2 && all(pr %in% names(al$ov)))
+        lines <- c(lines, paste0(al$ov[[pr[1]]], " ~~ ", plab(paste0("err:", paste(sort(pr), collapse = "|"))), al$ov[[pr[2]]]))
     }
   }
-  # Covarianzas entre las exógenas: libres (como lavaan) o fijadas en 0.
-  exo <- spec$roles$exo
-  if (!exo_cov && length(exo) > 1) {
+  # Covarianzas entre las exógenas: libres por defecto (como lavaan); se
+  # quitan una a una («nocov», fijadas en 0) o todas (exo_cov = FALSE, de
+  # versiones anteriores) y se pueden igualar. Si se toca alguna entre
+  # observadas, se estiman todas (fixed.x = FALSE; `free_x`).
+  free_x <- !exo_cov
+  if (length(exo) > 1) {
     cb <- utils::combn(exo, 2)
     # Las ficticias de una misma categórica siempre covarían (son excluyentes).
     same <- if (length(spec$dummy_of)) !is.na(spec$dummy_of[cb[1, ]]) & spec$dummy_of[cb[1, ]] %in% spec$dummy_of[cb[2, ]] &
       spec$dummy_of[cb[1, ]] == spec$dummy_of[cb[2, ]] else rep(FALSE, ncol(cb))
     same[is.na(same)] <- FALSE
-    cb <- cb[, !same, drop = FALSE]
-    if (ncol(cb)) lines <- c(lines, paste0(a[cb[1, ]], " ~~ 0*", a[cb[2, ]]))
+    orig <- function(v) if (length(spec$dummy_of) && !is.na(spec$dummy_of[v])) unname(spec$dummy_of[v]) else v
+    off_keys <- vapply(spec$nocov %||% list(), paste, "", collapse = "|")
+    kind <- vapply(seq_len(ncol(cb)), function(j) {
+      if (same[j]) return("free")
+      key <- paste(sort(c(orig(cb[1, j]), orig(cb[2, j]))), collapse = "|")
+      if (!exo_cov || key %in% off_keys) "zero" else if (!is.null(eqs[[paste0("cov:", key)]])) "label" else "free"
+    }, "")
+    obs_pair <- !(cb[1, ] %in% names(al$lv)) | !(cb[2, ] %in% names(al$lv))
+    if (any(kind != "free" & obs_pair)) free_x <- TRUE
+    for (j in seq_len(ncol(cb))) {
+      key <- paste0("cov:", paste(sort(c(orig(cb[1, j]), orig(cb[2, j]))), collapse = "|"))
+      if (kind[j] == "zero") lines <- c(lines, paste0(a[[cb[1, j]]], " ~~ 0*", a[[cb[2, j]]]))
+      else if (kind[j] == "label") lines <- c(lines, paste0(a[[cb[1, j]]], " ~~ ", plab(key), a[[cb[2, j]]]))
+      else if (free_x && obs_pair[j]) lines <- c(lines, paste0(a[[cb[1, j]]], " ~~ ", a[[cb[2, j]]]))
+    }
+  }
+  # Varianzas, interceptos y umbrales igualados.
+  for (key in names(eqs)) {
+    ty <- sem_param_type(key); v <- sub("^[a-z]+:", "", key)
+    if (ty == "var") {
+      if (!v %in% names(a)) next
+      if (latent_scale == "var" && v %in% names(al$lv)) next
+      if (v %in% exo && !(v %in% names(al$lv))) free_x <- TRUE
+      lines <- c(lines, paste0(a[[v]], " ~~ ", plab(key), a[[v]]))
+    } else if (ty == "int") {
+      if (v %in% names(a)) lines <- c(lines, paste0(a[[v]], " ~ ", plab(key), "1"))
+    } else if (ty == "thr") {
+      pr <- strsplit(v, "|", fixed = TRUE)[[1]]
+      if (length(pr) == 2 && pr[1] %in% names(al$ov)) lines <- c(lines, paste0(al$ov[[pr[1]]], " | ", plab(key), "t", pr[2]))
+    }
   }
   defined <- list()
   # Varianza de las moderadoras latentes exógenas (para sus DT).
@@ -489,7 +621,7 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
       }
     }
   }
-  list(syntax = paste(lines, collapse = "\n"), defined = defined, labels = sem_path_labels(spec))
+  list(syntax = paste(lines, collapse = "\n"), defined = defined, labels = sem_path_labels(spec), free_x = free_x)
 }
 
 # Identificación ------------------------------------------------------------
@@ -582,7 +714,7 @@ sem_identification <- function(syntax, latent_scale = "first", seed = 1) {
 # Clave de la especificación que se estima: cambia con cualquier opción que
 # cambie el modelo o su estimación (no con las de la salida).
 sem_spec_ids <- function() c("items", "observed", "factors", "error_cors", "latent_scale", "exogenous", "mediators",
-                             "endogenous", "paths", "exo_cov", "estimator", "missing", "boot", "n_boot", "boot_type",
+                             "endogenous", "paths", "equalities", "exo_cov", "estimator", "missing", "boot", "n_boot", "boot_type",
                              "seed", "ci_level", "center", "group", "inv_level", "inv_free", "syntax",
                              "ord_categorical", "reference")
 sem_key <- function(options) {

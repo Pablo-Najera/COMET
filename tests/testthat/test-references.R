@@ -177,3 +177,29 @@ test_that("EGAnet: red del lazo gráfico con EBIC y dimensiones de EGA", {
     expect_equal(unname(ega(R, n, alg)$membership), unname(as.integer(e$wc)), info = alg)
   }
 })
+
+test_that("formatos de publicación: números, P en AMA, notas y referencias", {
+  db <- ref_db()
+  # Todas las referencias de la base se descomponen (si no, quedarían en APA).
+  expect_true(all(vapply(db, function(x) !is.null(ref_parse(x)), TRUE)))
+  expect_equal(ref_format(db[["shrout1979"]], "ama", "en"),
+               "Shrout PE, Fleiss JL. Intraclass correlations: Uses in assessing rater reliability. *Psychological Bulletin*. 1979;86(2):420-428.")
+  expect_equal(ref_format(db[["shrout1979"]], "chicago", "en"),
+               "Shrout, P. E., and J. L. Fleiss. 1979. \u201cIntraclass correlations: Uses in assessing rater reliability.\u201d *Psychological Bulletin* 86 (2): 420\u2013428.")
+  expect_equal(ref_format(db[["cohen1988"]], "ama"), "Cohen J. *Statistical power analysis for the behavioral sciences*. 2nd ed. Erlbaum; 1988.")
+  old <- options(comet.style = "ama"); on.exit(options(old))
+  expect_equal(format_p(.0234, 3, "en"), ".023")
+  expect_equal(format_number(.456, 2, "en", leading_zero = FALSE), "0.46")
+  options(comet.style = "chicago")
+  expect_equal(format_p(.0234, 3, "en"), "0.023")
+  options(comet.style = "apa")
+  expect_equal(format_number(.456, 2, "en", leading_zero = FALSE), ".46")
+  ds <- example_dataset()
+  st <- utils::modifyList(default_settings(), list(pub_style = "ama"))
+  r <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_post", group = "grupo", apa_report = TRUE), settings = st)
+  h <- as.character(render_results(r, st))
+  expect_match(h, "<em>P</em>")
+  expect_false(grepl("<em>Nota.</em>", h, fixed = TRUE))
+  refs <- Filter(function(x) x$type == "references", r$items)[[1]]
+  expect_true(any(grepl("^Welch BL\\. ", refs$methods)))
+})

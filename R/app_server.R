@@ -43,7 +43,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     s <- settings()
     list(lang = s$lang, show_syntax = isTRUE(s$show_syntax), rs = results_settings(s))
   })
-  rerun_key <- distinct(function() settings()[c("lang", "results_lang", "decimal", "decimals", "p_decimals", "plot_style")])
+  rerun_key <- distinct(function() settings()[c("lang", "results_lang", "decimal", "decimals", "p_decimals", "plot_style", "pub_style")])
   L <- function(key, ...) tr(key, ui_lang(), ...)
   view_of <- function(area) "analyses"
   # Cinta visible en el espacio de trabajo común: la de Análisis o la de Visualización.
@@ -99,8 +99,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Ejecución de análisis ---------------------------------------------------------
   # Los análisis se calculan en segundo plano (comet_worker()), salvo con
   # options(comet.background = FALSE) o si el proceso no se puede iniciar.
-  # Tras un cambio en las variables se espera 2,5 s (por si se siguen
-  # eligiendo); cualquier cálculo posterior anula el pendiente.
+  # Tras un cambio en las variables se espera 1 s (por si se siguen eligiendo;
+  # Pablo, 17-12; antes, 2,5 s); cualquier cálculo posterior anula el pendiente.
   worker <- if (isTRUE(getOption("comet.background", TRUE))) tryCatch(comet_worker(), error = function(e) NULL)
   session$onSessionEnded(function() if (!is.null(worker)) worker$close())
   st$tok <- list(); st$sent <- NULL; st$data_key <- 0L
@@ -109,7 +109,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # recargar la ventana): entonces no se hace nada. Antes, leer los ajustes de
   # una sesión cerrada detenía el servidor.
   alive <- function() !isTRUE(session$isClosed())
-  var_delay <- 2.5
+  var_delay <- 1
   bump <- function(id) st$tok[[id]] <- (if (is.null(st$tok[[id]])) 0 else st$tok[[id]]) + 1
   busy_msg <- function(id, text, cancel = FALSE)
     session$sendCustomMessage("cm-busy", list(id = id, on = TRUE, text = text,
@@ -704,6 +704,57 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     shiny::showNotification(msg, type = if (length(imp$shared)) "warning" else "message", duration = if (length(imp$shared)) 8 else 3)
     request(id)
   })
+  # SEM: historial de lo hecho en el diagrama (efectos, covarianzas,
+  # correlaciones entre errores, igualdades y posiciones), para Deshacer y
+  # Rehacer. Es de la sesión: no se guarda en el proyecto.
+  sem_hist_ids <- c("paths", "error_cors", "equalities", ".sem_pos")
+  st$sem_hist <- list()
+  sem_snapshot <- function(opts) opts[intersect(sem_hist_ids, names(opts))]
+  sem_commit <- function(id, old_opts, new_opts) {
+    h <- st$sem_hist[[id]] %||% list(undo = list(), redo = list())
+    h$undo <- utils::tail(c(h$undo, list(sem_snapshot(old_opts))), 50)
+    h$redo <- list()
+    st$sem_hist[[id]] <- h
+    sem_apply(id, new_opts)
+  }
+  # Opciones nuevas del análisis: se guardan, se llevan al panel de opciones
+  # (efectos, igualdades y correlaciones entre errores) y se recalcula.
+  sem_apply <- function(id, opts) {
+    ds <- shiny::isolate(dataset())
+    opts$paths <- normalize_paths(opts$paths, sem_roles(opts))
+    st$inst[[id]]$options <- opts
+    session$sendCustomMessage("paths-update", list(id = option_input_id(id, "paths"), roles = lapply(sem_roles(opts), I),
+                                                   multigroup = length(opts$group) > 0,
+                                                   value = jsonlite::fromJSON(paths_json(opts$paths), simplifyVector = FALSE)))
+    session$sendCustomMessage("eqs-update", list(id = option_input_id(id, "equalities"),
+                                                 params = jsonlite::fromJSON(sem_params_json(opts, ds), simplifyVector = FALSE),
+                                                 value = jsonlite::fromJSON(eqs_json(opts$equalities), simplifyVector = FALSE)))
+    a <- get_analysis(st$inst[[id]]$analysis)
+    eo <- Filter(function(o) o$id == "error_cors", flatten_options(a$options))
+    if (length(eo)) {
+      sel <- as.character(opts$error_cors %||% character(0))
+      ch <- eo[[1]]$choices(opts)
+      shiny::updateSelectizeInput(session, option_input_id(id, "error_cors"), choices = c(intersect(sel, ch), setdiff(ch, sel)),
+                                  selected = sel)
+    }
+    request(id)
+  }
+  shiny::observeEvent(input$sem_history, {
+    m <- input$sem_history
+    id <- m$id; inst <- st$inst[[id]]
+    h <- st$sem_hist[[id]]
+    if (is.null(inst) || is.null(h)) return()
+    from <- if (identical(m$dir, "redo")) "redo" else "undo"
+    to <- if (from == "undo") "redo" else "undo"
+    if (!length(h[[from]])) return()
+    snap <- h[[from]][[length(h[[from]])]]
+    h[[from]] <- h[[from]][-length(h[[from]])]
+    h[[to]] <- c(h[[to]], list(sem_snapshot(inst$options)))
+    st$sem_hist[[id]] <- h
+    opts <- inst$options
+    for (k in sem_hist_ids) opts[k] <- list(snap[[k]])
+    sem_apply(id, opts)
+  })
   # SEM: variable movida en el diagrama (modo Mover) o «Recolocar».
   shiny::observeEvent(input$sem_move, {
     m <- input$sem_move
@@ -723,12 +774,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       }
       opts[[".sem_pos"]] <- pos
     }
-    st$inst[[id]]$options <- opts
-    request(id)
+    sem_commit(id, inst$options, opts)
   })
-  # SEM: efectos creados arrastrando en el diagrama: de una o varias variables a
-  # otra, o de una o varias moderadoras a un efecto (interacción con su efecto
-  # principal).
+  # SEM: efectos dibujados en el diagrama (modo Conectar): de una o varias
+  # variables a otra, o de una o varias moderadoras a un efecto. Dibujar un
+  # efecto que ya existe lo quita; dibujarlo al revés lo invierte; soltar una
+  # moderadora en un efecto que ya modera quita solo la moderación (Pablo,
+  # 17-12). Los papeles no cambian: un efecto imposible con ellos se avisa.
   shiny::observeEvent(input$sem_edit, {
     e <- input$sem_edit
     id <- e$id
@@ -736,44 +788,149 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (is.null(inst) || is.null(e$from) || is.null(e$to)) return()
     opts <- inst$options
     roles <- sem_roles(opts)
+    paths <- normalize_paths(opts$paths, roles)
     froms <- unique(as.character(unlist(e$from))); to <- as.character(e$to)
     lang <- ui_lang()
     T <- function(es, en) if (lang == "es") es else en
-    add <- list(); bad <- character(0)
+    is_reg <- function(p, f, d) p$type == "reg" && identical(sort(p$from), sort(f)) && p$to == d
+    has <- function(f, d) any(vapply(paths, is_reg, TRUE, f = f, d = d))
+    drop <- function(f, d) paths <<- Filter(function(p) !is_reg(p, f, d), paths)
+    bad <- character(0); warn_main <- FALSE; changed <- FALSE
     if (!is.null(e$x)) {
-      # Moderación: cada moderadora W del efecto X -> Y añade W -> Y y X × W -> Y.
       x <- as.character(e$x)
       for (w in froms) {
+        if (has(c(x, w), to)) { drop(c(x, w), to); changed <- TRUE; next }
         if (w %in% c(x, to) || !sem_path_allowed(w, to, "reg", roles) || !sem_path_allowed(x, to, "reg", roles)) { bad <- c(bad, w); next }
-        add <- c(add, list(list(from = w, to = to, type = "reg", eq = ""), list(from = c(x, w), to = to, type = "reg", eq = "")))
+        if (!has(w, to)) paths <- c(paths, list(list(from = w, to = to, type = "reg", eq = "")))
+        paths <- c(paths, list(list(from = c(x, w), to = to, type = "reg", eq = "")))
+        changed <- TRUE
       }
       msg_bad <- T("Esa variable no puede moderar ese efecto: debe poder predecir la variable a la que llega.",
                    "That variable cannot moderate that effect: it must be able to predict the variable the effect points to.")
     } else {
       for (from in froms) {
         f <- from; d <- to
+        if (f == d) next
+        if (has(f, d)) {
+          # Quitar. Si modera ese efecto o es su moderadora, la interacción se queda (con aviso).
+          drop(f, d); changed <- TRUE
+          if (any(vapply(paths, function(p) p$type == "reg" && length(p$from) == 2 && p$to == d && f %in% p$from, TRUE))) warn_main <- TRUE
+          next
+        }
+        if (has(d, f) && sem_path_allowed(f, d, "reg", roles)) {
+          # Al revés: se invierte.
+          drop(d, f); paths <- c(paths, list(list(from = f, to = d, type = "reg", eq = ""))); changed <- TRUE
+          next
+        }
         # Si el sentido no es posible pero el contrario sí, se usa el contrario (con una sola variable de origen).
-        if (length(froms) == 1 && !sem_path_allowed(f, d, "reg", roles) && sem_path_allowed(d, f, "reg", roles)) { f <- to; d <- from }
-        if (f == d || !sem_path_allowed(f, d, "reg", roles)) { bad <- c(bad, from); next }
-        add <- c(add, list(list(from = f, to = d, type = "reg", eq = "")))
+        if (length(froms) == 1 && !sem_path_allowed(f, d, "reg", roles) && sem_path_allowed(d, f, "reg", roles)) {
+          if (has(d, f)) { drop(d, f); changed <- TRUE; next }
+          f <- to; d <- from
+        }
+        if (!sem_path_allowed(f, d, "reg", roles)) { bad <- c(bad, from); next }
+        paths <- c(paths, list(list(from = f, to = d, type = "reg", eq = ""))); changed <- TRUE
       }
-      msg_bad <- T("Ese efecto no es posible con los papeles de las variables: de ex\u00f3genas o mediadoras a mediadoras o end\u00f3genas.",
-                   "That effect is not possible with the roles of the variables: from exogenous or mediators to mediators or endogenous.")
+      msg_bad <- T(paste("Ese efecto no es posible con los papeles de las variables: de ex\u00f3genas o mediadoras a mediadoras o end\u00f3genas.",
+                         "Si hace falta, cambia antes el papel de la variable."),
+                   paste("That effect is not possible with the roles of the variables: from exogenous or mediators to mediators or endogenous.",
+                         "If needed, change the role of the variable first."))
     }
-    if (length(bad)) shiny::showNotification(if (length(add)) paste0(msg_bad, " (", paste(bad, collapse = ", "), ")") else msg_bad,
-                                             type = "warning", duration = 4)
-    if (!length(add)) return()
-    new <- normalize_paths(c(opts$paths, add), roles)
-    if (identical(new, opts$paths)) return()
-    opts$paths <- new
-    if (!is.null(sem_cycle(sem_spec(opts)))) {
+    if (length(bad)) shiny::showNotification(if (changed) paste0(msg_bad, " (", paste(bad, collapse = ", "), ")") else msg_bad,
+                                             type = "warning", duration = 5)
+    if (!changed) return()
+    new <- opts; new$paths <- normalize_paths(paths, roles)
+    if (!is.null(sem_cycle(sem_spec(new)))) {
       shiny::showNotification(T("Ese efecto formar\u00eda un ciclo.", "That effect would form a cycle."), type = "warning", duration = 4)
       return()
     }
-    st$inst[[id]]$options <- opts
-    session$sendCustomMessage("paths-update", list(id = option_input_id(id, "paths"), roles = lapply(roles, I), multigroup = length(opts$group) > 0,
-                                                   value = jsonlite::fromJSON(paths_json(new), simplifyVector = FALSE)))
-    request(id)
+    if (warn_main)
+      shiny::showNotification(T(paste("Sin el efecto directo, la interacci\u00f3n es dif\u00edcil de interpretar y depende del centrado",
+                                      "(principio de marginalidad). Se dibuja discontinuo."),
+                                paste("Without the direct effect, the interaction is hard to interpret and depends on centering",
+                                      "(principle of marginality). It is drawn dashed.")), type = "warning", duration = 7)
+    sem_commit(id, opts, new)
+  })
+  # SEM: Correlacionar en el diagrama. Entre dos variables del modelo
+  # estructural: entre exógenas, quita o vuelve a poner su covarianza (están
+  # por defecto); entre mediadoras o endógenas, pone o quita la correlación de
+  # sus residuos. Entre dos indicadores: la correlación entre sus errores.
+  shiny::observeEvent(input$sem_cov, {
+    e <- input$sem_cov
+    id <- e$id; inst <- st$inst[[id]]
+    a <- as.character(e$a); b <- as.character(e$b)
+    if (is.null(inst) || length(a) != 1 || length(b) != 1 || a == b) return()
+    lang <- ui_lang()
+    T <- function(es, en) if (lang == "es") es else en
+    opts <- inst$options; new <- opts
+    roles <- sem_roles(opts)
+    ia <- grepl("::", a, fixed = TRUE); ib <- grepl("::", b, fixed = TRUE)
+    if (ia != ib) {
+      shiny::showNotification(T("Solo se correlacionan dos indicadores (sus errores) o dos variables del modelo estructural.",
+                                "Only two indicators (their errors) or two variables of the structural model can be correlated."),
+                              type = "warning", duration = 5)
+      return()
+    }
+    if (ia) {
+      ia_ <- sub("^.*::", "", a); ib_ <- sub("^.*::", "", b)
+      if (ia_ == ib_) return()
+      ec <- as.character(opts$error_cors %||% character(0))
+      k1 <- paste(ia_, ib_, sep = " \u2013 "); k2 <- paste(ib_, ia_, sep = " \u2013 ")
+      if (any(c(k1, k2) %in% ec)) new$error_cors <- setdiff(ec, c(k1, k2))
+      else {
+        items <- as.character(opts$items)
+        new$error_cors <- c(ec, if (match(ia_, items, nomatch = 0) <= match(ib_, items, nomatch = 0)) k1 else k2)
+      }
+    } else {
+      paths <- normalize_paths(opts$paths, roles)
+      pair <- function(p) p$type != "reg" && setequal(c(p$from, p$to), c(a, b))
+      exo_pair <- a %in% roles$exo && b %in% roles$exo
+      if (exo_pair) {
+        if (any(vapply(paths, function(p) pair(p) && p$type == "nocov", TRUE))) paths <- Filter(Negate(pair), paths)
+        else paths <- c(Filter(Negate(pair), paths), list(list(from = a, to = b, type = "nocov", eq = "")))
+      } else if (sem_path_allowed(a, b, "cov", roles)) {
+        if (any(vapply(paths, pair, TRUE))) paths <- Filter(Negate(pair), paths)
+        else paths <- c(paths, list(list(from = a, to = b, type = "cov", eq = "")))
+      } else {
+        shiny::showNotification(T(paste("Solo se correlacionan dos ex\u00f3genas o los residuos de dos mediadoras o end\u00f3genas;",
+                                        "no una ex\u00f3gena con una end\u00f3gena."),
+                                  paste("Only two exogenous variables or the residuals of two mediators or endogenous variables can be correlated;",
+                                        "not an exogenous with an endogenous variable.")), type = "warning", duration = 6)
+        return()
+      }
+      new$paths <- paths
+    }
+    sem_commit(id, opts, new)
+  })
+  # SEM: quitar lo seleccionado en el diagrama (tecla Supr): efectos,
+  # covarianzas y correlaciones entre errores, por sus claves del dibujo.
+  shiny::observeEvent(input$sem_delete, {
+    e <- input$sem_delete
+    id <- e$id; inst <- st$inst[[id]]
+    keys <- as.character(unlist(e$keys))
+    if (is.null(inst) || !length(keys)) return()
+    opts <- inst$options; new <- opts
+    roles <- sem_roles(opts)
+    paths <- normalize_paths(opts$paths, roles)
+    for (k in keys) {
+      if (startsWith(k, "reg:")) {
+        body <- sub("^reg:", "", k); to <- sub("^.*>", "", body); from <- strsplit(sub(">[^>]*$", "", body), " \u00d7 ", fixed = TRUE)[[1]]
+        paths <- Filter(function(p) !(p$type == "reg" && setequal(p$from, from) && length(p$from) == length(from) && p$to == to), paths)
+      } else if (startsWith(k, "cov:")) {
+        pr <- strsplit(sub("^cov:", "", k), "|", fixed = TRUE)[[1]]
+        if (length(pr) != 2) next
+        if (all(pr %in% roles$exo)) {
+          paths <- c(Filter(function(p) !(p$type != "reg" && setequal(c(p$from, p$to), pr)), paths),
+                     list(list(from = pr[1], to = pr[2], type = "nocov", eq = "")))
+        } else paths <- Filter(function(p) !(p$type == "cov" && setequal(c(p$from, p$to), pr)), paths)
+      } else if (startsWith(k, "err:")) {
+        pr <- strsplit(sub("^err:", "", k), "|", fixed = TRUE)[[1]]
+        ec <- as.character(new$error_cors %||% character(0))
+        new$error_cors <- setdiff(ec, c(paste(pr[1], pr[2], sep = " \u2013 "), paste(pr[2], pr[1], sep = " \u2013 ")))
+      }
+    }
+    new$paths <- paths
+    if (identical(new, opts)) return()
+    sem_commit(id, opts, new)
   })
   # Gráfico redimensionado arrastrando su esquina: nuevo ancho y alto (cm).
   shiny::observeEvent(input$plot_resize, {
@@ -866,6 +1023,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                   session$sendCustomMessage("paths-update", list(
                     id = option_input_id(id, dep$id), roles = lapply(sem_roles(updated), I), multigroup = length(updated$group) > 0,
                     value = jsonlite::fromJSON(paths_json(updated[[dep$id]]), simplifyVector = FALSE)))
+                  next
+                }
+                if (dep$type == "eqs") {
+                  session$sendCustomMessage("eqs-update", list(
+                    id = option_input_id(id, dep$id), params = jsonlite::fromJSON(sem_params_json(updated, shiny::isolate(dataset())), simplifyVector = FALSE),
+                    value = jsonlite::fromJSON(eqs_json(updated[[dep$id]]), simplifyVector = FALSE)))
                   next
                 }
                 if (dep$type == "subscales") {
@@ -1092,6 +1255,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           shiny::radioButtons("set_results_lang", L("settings.results_language"),
                               choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
                               selected = if (is.null(s$results_lang)) s$lang else s$results_lang, inline = TRUE)),
+        heading("quotes", "settings.group_style"),
+        shiny::radioButtons("set_pub_style", L("settings.pub_style"),
+                            choiceNames = c("APA 7", "AMA 11", "Chicago"), choiceValues = c("apa", "ama", "chicago"),
+                            selected = s$pub_style %||% "apa", inline = TRUE),
+        htmltools::tags$p(class = "cm-settings-help", L("settings.pub_style_help")),
         heading("hash", "settings.group_numbers"),
         htmltools::tags$div(class = "cm-settings-grid",
           shiny::radioButtons("set_decimal", L("settings.decimal_mark"),
@@ -1135,7 +1303,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # de cada control (al dibujarse el panel) no cambia nada, para no deshacer los
   # ajustes recordados al iniciar.
   last_seen <- new.env(parent = emptyenv())
-  settings_ids <- c("set_lang", "set_results_lang", "set_decimal", "set_decimals", "set_p_decimals", "set_ui_font", "set_ui_theme", "set_syntax",
+  settings_ids <- c("set_lang", "set_results_lang", "set_pub_style", "set_decimal", "set_decimals", "set_p_decimals", "set_ui_font", "set_ui_theme", "set_syntax",
                     "set_auto_update", paste0("set_st_", c("font", "size", "theme", "grid", "legend", "palette", "fill", "accent")))
   settings_inputs <- shiny::reactive(lapply(settings_ids, function(i) input[[i]]))
   settings_debounced <- shiny::debounce(settings_inputs, 400)
@@ -1163,6 +1331,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       lang = pick("set_lang", "lang", function(v) v %in% comet_languages()),
       results_lang = pick("set_results_lang", "results_lang", function(v) v %in% comet_languages()),
       decimal = pick("set_decimal", "decimal", function(v) v %in% c(".", ",")),
+      pub_style = pick("set_pub_style", "pub_style", function(v) v %in% c("apa", "ama", "chicago")),
       ui_font = pick("set_ui_font", "ui_font", function(v) v %in% names(ui_font_choices())),
       ui_theme = pick("set_ui_theme", "ui_theme", function(v) v %in% c("light", "dark")),
       decimals = clamp(pick("set_decimals", "decimals"), 0, 6, s$decimals),
@@ -1497,6 +1666,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     all <- list_analyses(area)
     groups <- unique(c(names(menu_groups())[menu_groups() == area], vapply(all, `[[`, "", "menu")))
     groups <- groups[groups %in% vapply(all, `[[`, "", "menu")]
+    # Módulos previstos enteros: van juntos en el menú «Próximamente», en este
+    # orden (Pablo, 17-12).
+    planned_mod <- Filter(function(g) all(vapply(Filter(function(a) a$menu == g, all),
+                                                 function(a) a$status != "available", TRUE)), groups)
+    planned_mod <- intersect(c("clustering", "classification", "irt", "cdm", "single_case"), planned_mod)
+    groups <- setdiff(groups, planned_mod)
     menus <- lapply(groups, function(g) {
       members <- Filter(function(a) a$menu == g, all)
       title <- if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang)
@@ -1534,8 +1709,20 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         }))
       )
     })
+    soon_menu <- if (length(planned_mod)) htmltools::tags$div(
+      class = "dropdown",
+      htmltools::tags$button(type = "button", class = "cm-rbtn cm-soon", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+                             cm_icon("hourglass-medium"),
+                             htmltools::tags$span(tr("menu.soon", lang), htmltools::tags$i(class = "bi bi-chevron-down cm-caret"))),
+      htmltools::tags$ul(class = "dropdown-menu", lapply(planned_mod, function(g) {
+        members <- Filter(function(a) a$menu == g, all)
+        htmltools::tags$li(htmltools::tags$button(
+          type = "button", class = "dropdown-item is-planned", disabled = NA,
+          title = paste(vapply(members, function(a) localize(a$title, lang), ""), collapse = "; "),
+          cm_icon(menu_icon(g)), htmltools::tags$span(tr(paste0("menu.", g), lang))))
+      })))
     htmltools::tagList(
-      rgroup(menus),
+      rgroup(menus, soon_menu),
       if (area == "visual") rgroup(rbtn("signpost", tr("toolbar.assistant", lang), "assistant")),
       if (area == "analysis") rgroup(rbtn("signpost", tr("toolbar.assistant_analysis", lang), "assistant_analysis")),
       htmltools::tags$div(
@@ -1731,7 +1918,7 @@ instance_title <- function(inst, a, lang) if (!is.null(inst$title)) inst$title e
 # Ajustes que se recuerdan entre sesiones y comprobación de los leídos del
 # navegador (se descarta lo que no sea válido).
 stored_settings <- function(s) {
-  s[intersect(c("lang", "results_lang", "decimal", "decimals", "p_decimals", "ui_font", "ui_theme", "show_syntax", "auto_update", "plot_style"), names(s))]
+  s[intersect(c("lang", "results_lang", "pub_style", "decimal", "decimals", "p_decimals", "ui_font", "ui_theme", "show_syntax", "auto_update", "plot_style"), names(s))]
 }
 
 clean_settings <- function(x) {
@@ -1740,6 +1927,7 @@ clean_settings <- function(x) {
   if (isTRUE(x$lang %in% comet_languages())) out$lang <- x$lang
   if (isTRUE(x$results_lang %in% comet_languages())) out$results_lang <- x$results_lang
   if (isTRUE(x$decimal %in% c(".", ","))) out$decimal <- x$decimal
+  if (isTRUE(x$pub_style %in% c("apa", "ama", "chicago"))) out$pub_style <- x$pub_style
   if (isTRUE(x$ui_font %in% names(ui_font_choices()))) out$ui_font <- x$ui_font
   if (isTRUE(x$ui_theme %in% c("light", "dark"))) out$ui_theme <- x$ui_theme
   int <- function(v, lo, hi) { v <- suppressWarnings(as.integer(v)); if (length(v) == 1 && !is.na(v) && v >= lo && v <= hi) v }
