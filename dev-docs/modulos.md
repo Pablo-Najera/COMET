@@ -579,3 +579,10 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **Inglés:** ortografía estadounidense en la interfaz, los resultados y el manual; notación de los diseños en inglés CR y RM (en español, CA y MR).
 - **Barrido** (`dev-docs/ci/barrido.R`): cada análisis y gráfico con las opciones por defecto, todas las casillas y cada valor de cada elección, en tres combinaciones de idioma, separador y formato, con dibujo y exportación a Word y HTML.
 - **Instalador de macOS** (`.github/workflows/instalador-macos.yaml`, `installer/macos/`): R oficial de CRAN reubicado dentro de `COMET.app` (`reubicar.py`: rutas, rpath, bibliotecas universales y enlaces), `.pkg` para Aplicaciones; macOS 14 o posterior.
+
+## Versión 0.1.10
+
+- **SEM, papeles:** dos cajas (exógenas y endógenas); la opción `mediators` ya no existe y `resolve_options()` pasa sus variables a `endogenous` (proyectos anteriores). `sem_roles(options, paths)` da los papeles efectivos según los efectos: una exógena que recibe un efecto es endógena; `med` son las endógenas que además producen efectos (solo para colocar y describir). `sem_path_allowed()` admite efectos entre dos variables cualesquiera; los efectos hacia nominales se bloquean en `sem_edit` (`sem_nominal()`) y dan error al estimar. `sem_role_changes()` y `sem_role_notice()` avisan del cambio de papel; `sem_keep_moved()` deja en su sitio las variables movidas a mano que cambian de columna.
+- **SEM, moderaciones:** el efecto principal quitado no se dibuja (se queda su zona invisible para volver a soltar).
+- **SEM, barra del diagrama:** encima del diagrama, en un hueco propio (no tapa las variables).
+- **AFEC:** réplicas desde 1 (sin mínimo de 100).

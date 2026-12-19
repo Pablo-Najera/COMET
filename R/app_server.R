@@ -717,11 +717,38 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$sem_hist[[id]] <- h
     sem_apply(id, new_opts)
   }
+  # Aviso cuando una variable cambia de papel al añadir o quitar efectos
+  # (Pablo, 19-12): lo que cambia en el modelo.
+  sem_role_notice <- function(old, new) {
+    ch <- sem_role_changes(old, new)
+    lang <- shiny::isolate(ui_lang())
+    T <- function(es, en) if (lang == "es") es else en
+    q <- function(v) paste0("\u00ab", v, "\u00bb", collapse = ", ")
+    if (length(ch$to_endo))
+      shiny::showNotification(T(sprintf(paste("%s recibe ahora un efecto y pasa a ser end\u00f3gena: sus covarianzas con las ex\u00f3genas",
+                                              "dejan de estimarse y su varianza pasa a ser residual."), q(ch$to_endo)),
+                                sprintf(paste("%s now receives an effect and becomes endogenous: its covariances with the exogenous variables",
+                                              "are no longer estimated and its variance becomes a residual variance."), q(ch$to_endo))),
+                              type = "message", duration = 7)
+    if (length(ch$to_exo))
+      shiny::showNotification(T(sprintf("%s ya no recibe efectos y vuelve a ser ex\u00f3gena.", q(ch$to_exo)),
+                                sprintf("%s no longer receives effects and is exogenous again.", q(ch$to_exo))),
+                              type = "message", duration = 5)
+  }
+  # Variables nominales del modelo (no pueden recibir efectos).
+  sem_nominal <- function(opts) {
+    ds <- shiny::isolate(dataset())
+    if (is.null(ds)) return(character(0))
+    ms <- c("nominal", if (isTRUE(opts$ord_categorical)) "ordinal")
+    intersect(as.character(opts$observed), variables_by_measure(ds, ms))
+  }
   # Opciones nuevas del análisis: se guardan, se llevan al panel de opciones
   # (efectos, igualdades y correlaciones entre errores) y se recalcula.
   sem_apply <- function(id, opts) {
     ds <- shiny::isolate(dataset())
     opts$paths <- normalize_paths(opts$paths, sem_roles(opts))
+    sem_role_notice(st$inst[[id]]$options, opts)
+    opts <- sem_keep_moved(st$inst[[id]]$options, opts)
     st$inst[[id]]$options <- opts
     session$sendCustomMessage("paths-update", list(id = option_input_id(id, "paths"), roles = lapply(sem_roles(opts), I),
                                                    multigroup = length(opts$group) > 0,
@@ -796,11 +823,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     has <- function(f, d) any(vapply(paths, is_reg, TRUE, f = f, d = d))
     drop <- function(f, d) paths <<- Filter(function(p) !is_reg(p, f, d), paths)
     bad <- character(0); warn_main <- FALSE; changed <- FALSE
+    nominal <- sem_nominal(opts)
     if (!is.null(e$x)) {
       x <- as.character(e$x)
       for (w in froms) {
         if (has(c(x, w), to)) { drop(c(x, w), to); changed <- TRUE; next }
-        if (w %in% c(x, to) || !sem_path_allowed(w, to, "reg", roles) || !sem_path_allowed(x, to, "reg", roles)) { bad <- c(bad, w); next }
+        if (w %in% c(x, to) || to %in% nominal || !sem_path_allowed(w, to, "reg", roles) || !sem_path_allowed(x, to, "reg", roles)) { bad <- c(bad, w); next }
         if (!has(w, to)) paths <- c(paths, list(list(from = w, to = to, type = "reg", eq = "")))
         paths <- c(paths, list(list(from = c(x, w), to = to, type = "reg", eq = "")))
         changed <- TRUE
@@ -817,6 +845,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
           if (any(vapply(paths, function(p) p$type == "reg" && length(p$from) == 2 && p$to == d && f %in% p$from, TRUE))) warn_main <- TRUE
           next
         }
+        if (d %in% nominal) { bad <- c(bad, from); next }
         if (has(d, f) && sem_path_allowed(f, d, "reg", roles)) {
           # Al revés: se invierte.
           drop(d, f); paths <- c(paths, list(list(from = f, to = d, type = "reg", eq = ""))); changed <- TRUE
@@ -830,10 +859,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         if (!sem_path_allowed(f, d, "reg", roles)) { bad <- c(bad, from); next }
         paths <- c(paths, list(list(from = f, to = d, type = "reg", eq = ""))); changed <- TRUE
       }
-      msg_bad <- T(paste("Ese efecto no es posible con los papeles de las variables: de ex\u00f3genas o mediadoras a mediadoras o end\u00f3genas.",
-                         "Si hace falta, cambia antes el papel de la variable."),
-                   paste("That effect is not possible with the roles of the variables: from exogenous or mediators to mediators or endogenous.",
-                         "If needed, change the role of the variable first."))
+      msg_bad <- T(paste("Una variable nominal no puede recibir efectos: entra como variables ficticias, que solo pueden ser predictoras o moderadoras.",
+                         "Para que reciba efectos har\u00eda falta otro tipo de modelo (p. ej., una regresi\u00f3n log\u00edstica o multinomial)."),
+                   paste("A nominal variable cannot receive effects: it enters as dummy variables, which can only be predictors or moderators.",
+                         "For it to receive effects, another kind of model would be needed (e.g., a logistic or multinomial regression)."))
     }
     if (length(bad)) shiny::showNotification(if (changed) paste0(msg_bad, " (", paste(bad, collapse = ", "), ")") else msg_bad,
                                              type = "warning", duration = 5)
@@ -845,9 +874,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     }
     if (warn_main)
       shiny::showNotification(T(paste("Sin el efecto directo, la interacci\u00f3n es dif\u00edcil de interpretar y depende del centrado",
-                                      "(principio de marginalidad). Se dibuja discontinuo."),
+                                      "(principio de marginalidad). El efecto quitado no se dibuja."),
                                 paste("Without the direct effect, the interaction is hard to interpret and depends on centering",
-                                      "(principle of marginality). It is drawn dashed.")), type = "warning", duration = 7)
+                                      "(principle of marginality). The removed effect is not drawn.")), type = "warning", duration = 7)
     sem_commit(id, opts, new)
   })
   # SEM: Correlacionar en el diagrama. Entre dos variables del modelo
@@ -891,9 +920,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         if (any(vapply(paths, pair, TRUE))) paths <- Filter(Negate(pair), paths)
         else paths <- c(paths, list(list(from = a, to = b, type = "cov", eq = "")))
       } else {
-        shiny::showNotification(T(paste("Solo se correlacionan dos ex\u00f3genas o los residuos de dos mediadoras o end\u00f3genas;",
+        shiny::showNotification(T(paste("Solo se correlacionan dos ex\u00f3genas o los residuos de dos end\u00f3genas;",
                                         "no una ex\u00f3gena con una end\u00f3gena."),
-                                  paste("Only two exogenous variables or the residuals of two mediators or endogenous variables can be correlated;",
+                                  paste("Only two exogenous variables or the residuals of two endogenous variables can be correlated;",
                                         "not an exogenous with an endogenous variable.")), type = "warning", duration = 6)
         return()
       }
@@ -1030,6 +1059,18 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
               request(id, delay = opt$type == "variables")
               # Los selectores que dependen de esta opción se actualizan en su
               # sitio (sin redibujar el panel, que cerraría el desplegable).
+              # SEM: un efecto añadido o quitado en la lista puede cambiar el papel de una variable.
+              if (opt$type == "paths") {
+                ro <- sem_roles(current); rn <- sem_roles(updated)
+                if (!identical(ro, rn)) {
+                  sem_role_notice(current, updated)
+                  updated <- sem_keep_moved(current, updated)
+                  st$inst[[id]]$options <- updated
+                  session$sendCustomMessage("paths-update", list(
+                    id = iid, roles = lapply(rn, I), multigroup = length(updated$group) > 0,
+                    value = jsonlite::fromJSON(paths_json(updated[[oid]]), simplifyVector = FALSE)))
+                }
+              }
               dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
               for (dep in dependents) {
                 if (dep$type == "paths") {

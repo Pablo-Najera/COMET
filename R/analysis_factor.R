@@ -274,7 +274,7 @@ analysis_factor <- function() {
           opt_checkbox("ecfa_split", L("Dividir la muestra al azar (AFE en una parte, AFC en la otra)", "Split the sample at random (EFA in one part, CFA in the other)"), FALSE,
                        help = L("Se repite en muchas r\u00e9plicas: en cada una, el AFE y la elecci\u00f3n de las cargas se hacen en una parte de la muestra y el AFC, en la otra. Muestra la estabilidad de las cargas y un ajuste del AFC que no es optimista.",
                                 "Repeated over many replications: in each, the EFA and the choice of loadings use one part of the sample and the CFA the other. It shows how stable the loadings are and a CFA fit that is not optimistic.")),
-          opt_number("ecfa_reps", L("R\u00e9plicas", "Replications"), 100, min = 100, max = 5000, step = 50,
+          opt_number("ecfa_reps", L("R\u00e9plicas", "Replications"), 100, min = 1, max = 5000, step = 1,
                      show_if = function(v) isTRUE(v$ecfa_split)),
           opt_number("ecfa_split_prop", L("Proporci\u00f3n de la muestra para el AFE", "Proportion of the sample for the EFA"), .5, min = .2, max = .8, step = .05,
                      show_if = function(v) isTRUE(v$ecfa_split)),

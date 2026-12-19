@@ -312,4 +312,9 @@ test_that("AFEC con división de la muestra: alineación, retención, ajuste y g
   r2 <- run_analysis("factor", ds, list(items = it, model = "ecfa", n_factors = 3, ecfa_rule = "sig",
                                         ecfa_split = TRUE, ecfa_reps = 4, ecfa_seed = 7))
   expect_equal(attr(r2$items[[which(grepl("Retenci\u00f3n", titles))]]$data, "values"), ret)
+  # Cualquier n\u00famero de r\u00e9plicas, sin m\u00ednimo de 100 (Pablo, 19-12), tambi\u00e9n una sola.
+  expect_equal(resolve_options(get_analysis("factor"), list(ecfa_reps = 4))$ecfa_reps, 4)
+  r1 <- run_analysis("factor", ds, list(items = it, model = "ecfa", n_factors = 3, ecfa_rule = "sig",
+                                        ecfa_split = TRUE, ecfa_reps = 1, ecfa_seed = 7))
+  expect_false(any(vapply(r1$items, `[[`, "", "type") == "error"))
 })

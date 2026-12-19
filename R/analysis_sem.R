@@ -31,9 +31,9 @@ analysis_sem <- function() {
         opt_variables("observed", L("Variables observadas del modelo estructural", "Observed variables of the structural model"),
                       measures = c("continuous", "ordinal", "nominal"), required = FALSE,
                       help = L(paste("Variables que entran en el modelo estructural tal cual, sin variable latente (*path analysis*).",
-                                     "Las nominales entran como variables ficticias y solo pueden ser ex\u00f3genas (predictoras o moderadoras)."),
+                                     "Las nominales entran como variables ficticias y no pueden recibir efectos (solo pueden ser predictoras o moderadoras)."),
                                paste("Variables that enter the structural model as they are, without a latent variable (path analysis).",
-                                     "Nominal variables enter as dummy variables and can only be exogenous (predictors or moderators)."))),
+                                     "Nominal variables enter as dummy variables and cannot receive effects (they can only be predictors or moderators)."))),
         opt_variables("group", L("Grupos (multigrupo)", "Groups (multigroup)"), measures = c("nominal", "ordinal"), multiple = FALSE,
                       required = FALSE, help = L("Con una variable de grupos, el modelo se estima en cada grupo y se comparan sus efectos.",
                                                  "With a grouping variable, the model is fitted in each group and its effects are compared."))),
@@ -68,24 +68,26 @@ analysis_sem <- function() {
                    help = L("Con la varianza fijada en 1, solo en las latentes ex\u00f3genas tiene sentido; en las dem\u00e1s se fija la varianza residual.",
                             "With the variance fixed at 1; for the other latent variables, the residual variance is fixed."))),
       opt_section("custom", label = L("Modelo estructural", "Structural model"),
-        opt_pick("exogenous", L("Ex\u00f3genas (solo producen efectos)", "Exogenous (only produce effects)"),
-                 of = c("factors", "observed", "mediators", "endogenous"), choices = role_choices("exogenous"),
+        opt_pick("exogenous", L("Ex\u00f3genas (no reciben efectos)", "Exogenous (do not receive effects)"),
+                 of = c("factors", "observed", "endogenous"), choices = role_choices("exogenous"),
                  placeholder = L("Variables latentes u observadas\u2026", "Latent or observed variables\u2026"), show_if = no_syntax),
-        opt_pick("mediators", L("Mediadoras (reciben y producen efectos)", "Mediators (receive and produce effects)"),
-                 of = c("factors", "observed", "exogenous", "endogenous"), choices = role_choices("mediators"),
-                 placeholder = L("Variables latentes u observadas\u2026", "Latent or observed variables\u2026"), show_if = no_syntax),
-        opt_pick("endogenous", L("End\u00f3genas (pueden recibir efectos)", "Endogenous (can receive effects)"),
-                 of = c("factors", "observed", "exogenous", "mediators"), choices = role_choices("endogenous"),
-                 placeholder = L("Variables latentes u observadas\u2026", "Latent or observed variables\u2026"), show_if = no_syntax),
+        opt_pick("endogenous", L("End\u00f3genas (reciben efectos)", "Endogenous (receive effects)"),
+                 of = c("factors", "observed", "exogenous"), choices = role_choices("endogenous"),
+                 placeholder = L("Variables latentes u observadas\u2026", "Latent or observed variables\u2026"),
+                 help = L(paste("Las cajas dan el papel de partida. Una ex\u00f3gena que recibe un efecto pasa a ser end\u00f3gena, y una end\u00f3gena",
+                                "que adem\u00e1s produce efectos act\u00faa como mediadora; el diagrama las coloca seg\u00fan los efectos."),
+                          paste("The boxes give the starting role. An exogenous variable that receives an effect becomes endogenous, and an endogenous",
+                                "variable that also produces effects acts as a mediator; the diagram places them according to the effects.")),
+                 show_if = no_syntax),
         opt_paths("paths", L("Efectos y covarianzas", "Effects and covariances"),
-                  of = c("exogenous", "mediators", "endogenous", "group"),
+                  of = c("exogenous", "endogenous", "group"),
                   help = L(paste("Elige uno o varios or\u00edgenes y destinos y pulsa A\u00f1adir. Tambi\u00e9n se a\u00f1aden arrastrando de una variable",
                                  "a otra en el diagrama. Las covarianzas entre las ex\u00f3genas est\u00e1n por defecto; se quitan con \u00d7 o con Correlacionar en el diagrama."),
                            paste("Choose one or more sources and targets and press Add. They can also be added by dragging from one",
                                  "variable to another in the diagram. The covariances among the exogenous variables are there by default; remove them with \u00d7 or with Correlate in the diagram.")),
                   show_if = no_syntax),
         opt_equalities("equalities", L("Igualdades", "Equalities"),
-                       of = c("paths", "factors", "error_cors", "exogenous", "mediators", "endogenous", "observed", "group"),
+                       of = c("paths", "factors", "error_cors", "exogenous", "endogenous", "observed", "group"),
                        help = L("Marca varios par\u00e1metros del mismo tipo y pulsa Igualar: se estiman iguales (sin estandarizar). Los filtros muestran solo un tipo.",
                                 "Select several parameters of the same type and press Equal: they are estimated as equal (unstandardized). The filters show only one type."),
                        show_if = no_syntax),
@@ -164,7 +166,7 @@ analysis_sem <- function() {
           opt_checkbox("measurement", L("Modelo de medida (cargas)", "Measurement model (loadings)"), TRUE),
           opt_checkbox("reliability", L("Fiabilidad de las variables latentes (\u03c9)", "Reliability of the latent variables (\u03c9)"), TRUE),
           opt_checkbox("direct", L("Efectos directos", "Direct effects"), TRUE),
-          opt_checkbox("r2", L("*R*\u00b2 de las mediadoras y end\u00f3genas", "*R*\u00b2 of the mediators and endogenous variables"), TRUE),
+          opt_checkbox("r2", L("*R*\u00b2 de las variables end\u00f3genas", "*R*\u00b2 of the endogenous variables"), TRUE),
           opt_checkbox("indirect", L("Efectos indirectos y totales", "Indirect and total effects"), TRUE),
           opt_checkbox("plot_slopes", L("Gr\u00e1fico de pendientes simples", "Simple slopes plot"), FALSE, show_if = function(v) sem_has_int(v)),
           opt_checkbox("covariances", L("Covarianzas y varianzas residuales", "Covariances and residual variances"), FALSE),
@@ -212,9 +214,9 @@ run_sem <- function(data, options, ctx) {
                                    sprintf("The latent variable \u00ab%s\u00bb has the name of a variable in the data: rename it.", clash[1])))))
   if (!length(spec$vars)) {
     return(results(note(T(paste("Define las variables latentes en el modelo de medida (o elige variables observadas) y dale a cada variable",
-                                "un papel en el modelo estructural: ex\u00f3gena, mediadora o end\u00f3gena."),
+                                "un papel en el modelo estructural: ex\u00f3gena o end\u00f3gena."),
                           paste("Define the latent variables in the measurement model (or choose observed variables) and give each variable",
-                                "a role in the structural model: exogenous, mediator or endogenous.")))))
+                                "a role in the structural model: exogenous or endogenous.")))))
   }
   both <- intersect(spec$observed[spec$observed %in% spec$vars], unlist(latents[intersect(names(latents), spec$vars)]))
   if (length(both))
@@ -226,8 +228,8 @@ run_sem <- function(data, options, ctx) {
     cats <- sem_categorical(options, data)
     bad_role <- intersect(names(cats), c(spec$roles$med, spec$roles$endo))
     if (length(bad_role))
-      return(results(error_message(T(sprintf("\u00ab%s\u00bb es categ\u00f3rica: solo puede ser ex\u00f3gena (predictora o moderadora).", bad_role[1]),
-                                     sprintf("\u00ab%s\u00bb is categorical: it can only be exogenous (a predictor or a moderator).", bad_role[1])))))
+      return(results(error_message(T(sprintf("\u00ab%s\u00bb es nominal: no puede recibir efectos (solo puede ser predictora o moderadora).", bad_role[1]),
+                                     sprintf("\u00ab%s\u00bb is nominal: it cannot receive effects (it can only be a predictor or a moderator).", bad_role[1])))))
     if (length(options$group) && options$group[1] %in% intersect(names(cats), spec$vars))
       return(results(error_message(T(sprintf("\u00ab%s\u00bb no puede ser a la vez variable del modelo y variable de grupos.", options$group[1]),
                                      sprintf("\u00ab%s\u00bb cannot be both a variable of the model and the grouping variable.", options$group[1])))))
@@ -736,7 +738,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
     if (length(rows)) {
       cols <- est_cols(T("Par\u00e1metro", "Parameter")); cols[[length(cols)]]$title <- T("Estandarizado", "Standardized")
       out <- c(out, list(result_table(as_df(rows), cols, title = T("Covarianzas y varianzas", "Covariances and variances"),
-                                      notes = T("Varianzas residuales en las mediadoras y end\u00f3genas.", "Residual variances in the mediators and endogenous variables."))))
+                                      notes = T("Varianzas residuales en las variables end\u00f3genas.", "Residual variances in the endogenous variables."))))
     }
   }
   if (isTRUE(options$mod_indices)) {
