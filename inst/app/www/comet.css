@@ -915,7 +915,10 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .cm-sem-node.is-selected, .cm-sem-node.is-marked { outline: 2px solid var(--cm-hi-line, #ba9450); outline-offset: 1px; background: rgba(232, 163, 23, .12); }
 .cm-sem-marquee { position: absolute; display: none; border: 1px dashed var(--cm-hi-line, #ba9450); background: rgba(232, 163, 23, .08); pointer-events: none; }
 .cm-sem-drag line.cm-sem-edge-hi { stroke: var(--cm-hi-line, #ba9450); stroke-width: 6; stroke-opacity: .55; stroke-dasharray: none; display: none; }
-.cm-sem-tools { position: absolute; top: -2px; right: 0; display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+/* La barra va encima del diagrama, en un hueco propio: así no tapa las
+   variables de arriba en los diagramas pequeños (0.1.10). */
+.res-sem .res-plot-box { margin-top: 40px; }
+.cm-sem-tools { position: absolute; bottom: calc(100% + 3px); left: 0; display: flex; gap: 2px; width: max-content; opacity: 0; transition: opacity .15s; }
 .res-sem:hover .cm-sem-tools, .cm-sem-tools:focus-within { opacity: 1; }
 .cm-sem-tools button { border: 1px solid var(--cm-line); background: var(--cm-white); border-radius: 5px; font-size: .75rem; padding: .05rem .45rem; color: var(--cm-muted); }
 .cm-sem-tools button.is-on { background: var(--cm-ink, #23251f); color: #fff; border-color: var(--cm-ink, #23251f); }

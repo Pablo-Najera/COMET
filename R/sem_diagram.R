@@ -237,17 +237,10 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     p1 <- sem_border(a$x, a$y, a$w, a$h, a$e, b$x, b$y)
     p2 <- sem_border(b$x, b$y, b$w, b$h, b$e, a$x, a$y)
     has_main <- any(vapply(spec$paths, function(q) q$type == "reg" && length(q$from) == 1 && q$from == p$from[1] && q$to == p$to, TRUE))
-    if (!has_main) {
-      dashed[[length(dashed) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2])
-      # Para poder soltar otra vez la moderadora (o volver a dibujar el efecto).
-      edges[[length(edges) + 1]] <- list(from = p$from[1], to = p$to, p1 = p1, p2 = p2, dashed = TRUE)
-    }
-    # Efecto directo de la moderadora quitado (W → Y): también discontinuo.
-    has_w <- any(vapply(spec$paths, function(q) q$type == "reg" && length(q$from) == 1 && q$from == p$from[2] && q$to == p$to, TRUE))
-    if (!has_w) {
-      q1 <- sem_border(w$x, w$y, w$w, w$h, w$e, b$x, b$y); q2 <- sem_border(b$x, b$y, b$w, b$h, b$e, w$x, w$y)
-      dashed[[length(dashed) + 1]] <- data.frame(x = q1[1], y = q1[2], xend = q2[1], yend = q2[2])
-    }
+    # Efecto principal quitado: no se dibuja (Pablo, 19-12: una raya para un
+    # efecto quitado confunde; basta con el aviso). Queda su zona invisible,
+    # para poder soltar otra vez la moderadora o volver a dibujar el efecto.
+    if (!has_main) edges[[length(edges) + 1]] <- list(from = p$from[1], to = p$to, p1 = p1, p2 = p2, dashed = TRUE)
     mid <- (p1 + p2) / 2
     s1 <- sem_border(w$x, w$y, w$w, w$h, w$e, mid[1], mid[2])
     key <- paste0("reg:", paste(p$from, collapse = " \u00d7 "), ">", p$to)
@@ -394,4 +387,21 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
                                               x2 = fx(e$p2[1]), y2 = fy(e$p2[2])))
   list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot, items = hot_items, edges = hot_edges,
        picks = hot_picks, wcm = width, hcm = height)
+}
+
+# Posiciones movidas a mano cuando una variable cambia de columna al añadir o
+# quitar efectos (Pablo, 19-12): la variable movida se queda donde estaba; las
+# demás se colocan solas según los efectos.
+sem_keep_moved <- function(old_opts, new_opts) {
+  pos <- new_opts[[".sem_pos"]]
+  if (!length(pos)) return(new_opts)
+  lo <- tryCatch(sem_layout(sem_spec(old_opts), pos = pos)$nodes, error = function(e) NULL)
+  ln <- tryCatch(sem_layout(sem_spec(new_opts), pos = list())$nodes, error = function(e) NULL)
+  if (is.null(lo) || is.null(ln)) return(new_opts)
+  for (v in intersect(names(pos), intersect(lo$name, ln$name))) {
+    i <- match(v, lo$name); j <- match(v, ln$name)
+    if (lo$col[i] != ln$col[j]) pos[[v]] <- round(c(lo$x[i] - ln$x[j], lo$y[i] - ln$y[j]), 2)
+  }
+  new_opts[[".sem_pos"]] <- pos
+  new_opts
 }

@@ -109,9 +109,10 @@ test_that("los efectos se normalizan seg\u00fan los papeles y se detectan los ci
   roles <- list(exo = "x", med = c("m1", "m2"), endo = "y")
   p <- normalize_paths(list(list(from = "y", to = "x"), list(from = "x", to = "m1"), list(from = "x", to = "m1"),
                             list(from = "m1", to = "m1"), list(from = "y", to = "m1", type = "cov")), roles)
-  expect_length(p, 2)
-  expect_equal(p[[1]]$to, "m1")
-  expect_equal(p[[2]]$type, "cov")
+  # Los efectos pueden ir entre dos variables cualesquiera (Pablo, 19-12); no a s\u00ed mismas ni repetidos.
+  expect_length(p, 3)
+  expect_equal(vapply(p, `[[`, "", "to"), c("x", "m1", "m1"))
+  expect_equal(p[[3]]$type, "cov")
   spec <- sem_spec(list(observed = c("x", "m1", "m2", "y"), exogenous = "x", mediators = c("m1", "m2"), endogenous = "y",
                         paths = list(list(from = "m1", to = "m2"), list(from = "m2", to = "m1"))))
   expect_setequal(sem_cycle(spec), c("m1", "m2"))
@@ -447,4 +448,53 @@ test_that("covarianzas entre exógenas quitadas, residuos correlacionados e igua
   expect_true(all(c("reg", "load", "cov", "var") %in% vapply(pl, `[[`, "", "type")))
   expect_false("cov:w|x" %in% vapply(pl, `[[`, "", "key"))
   expect_true("cov:m1|m2" %in% vapply(pl, `[[`, "", "key"))
+})
+
+test_that("los papeles salen de los efectos: ex\u00f3genas que reciben efectos y mediadoras (Pablo, 19-12)", {
+  o <- list(observed = c("x", "w", "m", "y"), exogenous = c("x", "w"), endogenous = c("m", "y"),
+            paths = list(list(from = "x", to = "m"), list(from = "m", to = "y")))
+  r <- sem_roles(o)
+  expect_equal(r$exo, c("x", "w")); expect_equal(r$med, "m"); expect_equal(r$endo, "y")
+  # Un efecto hacia una ex\u00f3gena la convierte en end\u00f3gena (y su covarianza quitada deja de tener sentido).
+  o2 <- o; o2$paths <- c(o$paths, list(list(from = "x", to = "w"), list(from = "x", to = "w", type = "nocov")))
+  r2 <- sem_roles(o2)
+  expect_equal(r2$exo, "x"); expect_equal(r2$endo, c("w", "y"))
+  expect_false(any(vapply(sem_spec(o2)$paths, function(p) p$type == "nocov", TRUE)))
+  ch <- sem_role_changes(o, o2)
+  expect_equal(ch$to_endo, "w"); expect_length(ch$to_exo, 0)
+  expect_equal(sem_role_changes(o2, o)$to_exo, "w")
+  # Las end\u00f3genas de la caja lo siguen siendo aunque a\u00fan no reciban efectos.
+  expect_true("y" %in% sem_roles(list(exogenous = "x", endogenous = "y"))$endo)
+  # Proyectos anteriores: las mediadoras pasan a la caja de end\u00f3genas.
+  ro <- resolve_options(get_analysis("sem"), list(observed = c("x", "m", "y"), exogenous = "x", mediators = "m", endogenous = "y",
+                                                  paths = list(list(from = "x", to = "m"), list(from = "m", to = "y"))))
+  expect_setequal(ro$endogenous, c("m", "y"))
+  expect_length(ro$paths, 2)
+  expect_equal(sem_roles(ro)$med, "m")
+  # El modelo estimado con una ex\u00f3gena convertida coincide con lavaan.
+  set.seed(4); n <- 200
+  d <- data.frame(x = rnorm(n)); d$w <- .5 * d$x + rnorm(n); d$m <- .4 * d$w + rnorm(n); d$y <- .3 * d$m + .2 * d$x + rnorm(n)
+  o3 <- list(observed = c("x", "w", "m", "y"), exogenous = c("x", "w"), endogenous = c("m", "y"),
+             paths = list(list(from = "x", to = "w"), list(from = "w", to = "m"), list(from = "m", to = "y"), list(from = "x", to = "y")))
+  r3 <- sem_run(d, o3)
+  expect_false(any(vapply(r3$items, `[[`, "", "type") == "error"))
+  fit <- lavaan::sem("w ~ x\n m ~ w\n y ~ m + x", data = d)
+  pe <- lavaan::parameterEstimates(fit)
+  expect_equal(sort(tab_of(r3, "^Efectos directos")$b), sort(pe$est[pe$op == "~"]), tolerance = 1e-6)
+  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(fit, "chisq")), tolerance = 1e-6)
+})
+
+test_that("una variable movida a mano se queda donde estaba al cambiar de columna (Pablo, 19-12)", {
+  o <- list(observed = c("x", "w", "m", "y"), exogenous = c("x", "w"), endogenous = c("m", "y"),
+            paths = list(list(from = "x", to = "m"), list(from = "m", to = "y")), .sem_pos = list(w = c(.5, -.3)))
+  o2 <- o; o2$paths <- c(o$paths, list(list(from = "x", to = "w")))
+  before <- sem_layout(sem_spec(o), pos = o$.sem_pos)$nodes
+  o2 <- sem_keep_moved(o, o2)
+  after <- sem_layout(sem_spec(o2), pos = o2$.sem_pos)$nodes
+  i <- match("w", before$name); j <- match("w", after$name)
+  expect_equal(c(after$x[j], after$y[j]), c(before$x[i], before$y[i]), tolerance = .02)
+  # Sin moverla a mano, se coloca sola: ahora en una columna intermedia.
+  o4 <- o; o4$.sem_pos <- NULL; o4$paths <- o2$paths
+  n4 <- sem_layout(sem_spec(o4))$nodes
+  expect_gt(n4$col[match("w", n4$name)], n4$col[match("x", n4$name)])
 })

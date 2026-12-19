@@ -44,27 +44,47 @@ normalize_paths <- function(v, roles = NULL) {
   out
 }
 
-# ¿Tiene sentido el efecto según los papeles? Directo: de una exógena o
-# mediadora a una mediadora o endógena, nunca a sí misma. Covarianza: entre
+# ¿Tiene sentido el efecto según los papeles? Directo: entre dos variables
+# del modelo cualesquiera (el papel se ajusta solo), nunca a sí misma; las
+# variables nominales que lo reciban se avisan al dibujarlo y al estimar. Covarianza: entre
 # dos exógenas (las hay por defecto; «nocov» quita una) o entre los residuos
 # de dos mediadoras o endógenas; nunca entre una exógena y el residuo de una
 # endógena (Pablo, 17-12).
 sem_path_allowed <- function(from, to, type, roles) {
-  src <- c(roles$exo, roles$med); dst <- c(roles$med, roles$endo)
+  all_vars <- c(roles$exo, roles$med, roles$endo); dst <- c(roles$med, roles$endo)
   if (type %in% c("cov", "nocov")) {
     if (length(from) != 1 || from == to) return(FALSE)
     both_exo <- from %in% roles$exo && to %in% roles$exo
     if (type == "nocov") return(both_exo)
     return(both_exo || (from %in% dst && to %in% dst))
   }
-  all(from %in% src) && to %in% dst && !to %in% from
+  all(from %in% all_vars) && to %in% all_vars && !to %in% from
 }
 
-# Papeles de las variables (cada variable, en un solo papel; el primero gana).
-sem_roles <- function(options) {
-  exo <- as.character(options$exogenous); med <- setdiff(as.character(options$mediators), exo)
-  endo <- setdiff(as.character(options$endogenous), c(exo, med))
-  list(exo = exo, med = med, endo = endo)
+# Papeles de las variables (Pablo, 19-12). Las cajas dan solo el papel de
+# partida (exógenas o endógenas); el papel efectivo sale de los efectos:
+# - una exógena que recibe algún efecto pasa a ser endógena;
+# - una endógena que además produce efectos se muestra como mediadora (`med`).
+# Las endógenas de la caja siguen siéndolo aunque aún no reciban efectos.
+# `mediators` es de proyectos anteriores a la 0.1.10: cuenta como endógena.
+sem_roles <- function(options, paths = options$paths) {
+  exo0 <- unique(as.character(options$exogenous))
+  endo0 <- setdiff(unique(c(as.character(options$mediators), as.character(options$endogenous))), exo0)
+  vars <- c(exo0, endo0)
+  reg <- Filter(function(p) p$type == "reg" && all(p$from %in% vars) && p$to %in% vars && !p$to %in% p$from,
+                normalize_paths(paths))
+  recv <- unique(vapply(reg, function(p) p$to, ""))
+  send <- unique(unlist(lapply(reg, function(p) p$from)))
+  exo <- setdiff(exo0, recv)
+  en <- setdiff(vars, exo)
+  list(exo = exo, med = en[en %in% send], endo = en[!en %in% send])
+}
+
+# Variables que han cambiado de papel (exógena <-> endógena) entre dos
+# versiones de las opciones, para avisar de ello.
+sem_role_changes <- function(old, new) {
+  ro <- sem_roles(old); rn <- sem_roles(new)
+  list(to_endo = intersect(ro$exo, c(rn$med, rn$endo)), to_exo = intersect(c(ro$med, ro$endo), rn$exo))
 }
 
 # Variables latentes con nombre e indicadores.

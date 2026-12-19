@@ -1848,7 +1848,10 @@ document.addEventListener('click', function (ev) {
       var dst = r.med.concat(r.endo);
       return (r.exo.indexOf(from) >= 0 && r.exo.indexOf(to) >= 0) || (dst.indexOf(from) >= 0 && dst.indexOf(to) >= 0);
     }
-    return r.exo.concat(r.med).indexOf(from) >= 0 && r.med.concat(r.endo).indexOf(to) >= 0;
+    // Efectos: entre dos variables cualesquiera del modelo; el papel se ajusta
+    // solo (una exógena que recibe un efecto pasa a ser endógena).
+    var all = allVars(r);
+    return all.indexOf(from) >= 0 && all.indexOf(to) >= 0;
   }
   function isPair(t) { return t === 'cov' || t === 'nocov'; }
   function same(a, b) {
@@ -1883,11 +1886,10 @@ document.addEventListener('click', function (ev) {
   }
   function refreshPick(box) {
     var r = box._roles, type = box._type;
-    var from = type === 'cov' ? allVars(r) : r.exo.concat(r.med);
-    var to = type === 'cov' ? allVars(r) : r.med.concat(r.endo);
+    var from = allVars(r), to = allVars(r);
     setChoices(box._from, from);
     setChoices(box._to, to);
-    setChoices(box._mod, r.exo.concat(r.med));
+    setChoices(box._mod, allVars(r));
     box.querySelector('.cm-paths-pick').classList.toggle('is-int', type === 'int');
     box.querySelector('.cm-paths-pick').classList.toggle('is-disabled', !from.length || !to.length);
     box.querySelector('.cm-paths-needroles').hidden = !!(from.length && to.length) || box._value.length > 0;

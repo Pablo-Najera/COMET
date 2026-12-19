@@ -329,6 +329,9 @@ resolve_options <- function(analysis, values, dataset = NULL) {
   out <- default_options(analysis)
   for (o in flatten_options(analysis$options)) {
     v <- values[[o$id]]
+    # SEM, proyectos anteriores a la 0.1.10: las mediadoras pasan a la caja de endógenas.
+    if (o$type == "pick" && o$id == "endogenous" && length(values$mediators))
+      v <- unique(c(as.character(values$mediators), as.character(v)))
     if (is.null(v)) next
     if (o$type == "variables") {
       v <- as.character(v)
@@ -356,13 +359,13 @@ resolve_options <- function(analysis, values, dataset = NULL) {
     } else if (o$type == "subscales") {
       v <- normalize_subscales(v, if (!is.null(dataset) || is.function(o$choices)) subscale_choices(o, out))
     } else if (o$type == "paths") {
-      v <- normalize_paths(v, sem_roles(out))
+      v <- normalize_paths(v, sem_roles(out, v))
       # Proyectos anteriores sin covarianzas entre las exógenas: se quitan una a una.
       if (isFALSE(values$exo_cov)) {
-        ex <- sem_roles(out)$exo
+        ex <- sem_roles(out, v)$exo
         if (length(ex) > 1) {
           cb <- utils::combn(ex, 2)
-          v <- normalize_paths(c(v, lapply(seq_len(ncol(cb)), function(j) list(from = cb[1, j], to = cb[2, j], type = "nocov"))), sem_roles(out))
+          v <- normalize_paths(c(v, lapply(seq_len(ncol(cb)), function(j) list(from = cb[1, j], to = cb[2, j], type = "nocov"))), sem_roles(out, v))
         }
       }
     } else if (o$type == "eqs") {
