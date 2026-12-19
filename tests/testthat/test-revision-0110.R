@@ -402,3 +402,25 @@ test_that("tau-b de Kendall en O(n log n): igual que cor() y cor.test(); el p de
   expect_lt(proc.time()[["elapsed"]] - t0, 60)
   expect_length(rev_errors(r), 0)
 })
+
+test_that("M de Box: un grupo con no m\u00e1s casos que VD se excluye (antes, M infinita y p = 0)", {
+  set.seed(9)
+  d <- data.frame(y1 = rnorm(63), y2 = rnorm(63), y3 = rnorm(63), g = c(rep(1:3, each = 20), 4, 4, 4))
+  b <- box_m(as.matrix(d[1:3]), d$g)
+  ref <- box_m(as.matrix(d[d$g != 4, 1:3]), d$g[d$g != 4])
+  expect_true(is.finite(b$F))
+  expect_equal(b$F, ref$F); expect_equal(b$p, ref$p); expect_equal(b$dropped, 1)
+  # Fórmula de Box (1949) a mano para los tres grupos válidos (χ²).
+  Y <- as.matrix(d[d$g != 4, 1:3]); g <- d$g[d$g != 4]
+  S <- lapply(1:3, function(l) cov(Y[g == l, ])); n <- rep(20, 3); N <- 60; k <- 3; p <- 3
+  Sp <- Reduce(`+`, Map(function(Si, ni) (ni - 1) * Si, S, n)) / (N - k)
+  M <- (N - k) * log(det(Sp)) - sum((n - 1) * vapply(S, function(x) log(det(x)), 0))
+  c1 <- (sum(1 / (n - 1)) - 1 / (N - k)) * (2 * p^2 + 3 * p - 1) / (6 * (p + 1) * (k - 1))
+  expect_equal(b$chisq, M * (1 - c1), tolerance = 1e-10)
+  # En el MANOVA, con un solo grupo válido: nota en lugar de la fila.
+  d2 <- data.frame(y1 = rnorm(24), y2 = rnorm(24), y3 = rnorm(24), g = c(rep(1, 20), 2, 2, 3, 3))
+  r <- run_analysis("manova", edge_ds(d2, "g"), list(dv = c("y1", "y2", "y3"), between = "g"))
+  sup <- Filter(function(it) it$type == "table" && grepl("^Comprobaci", it$title), r$items)[[1]]
+  expect_false(any(grepl("Box", sup$data$check)))
+  expect_true(any(grepl("Box no se calcula", unlist(sup$notes))))
+})

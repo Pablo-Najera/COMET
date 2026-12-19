@@ -120,9 +120,18 @@ manova_pair <- function(m, grid, cols, a, b) {
 box_m <- function(Y, g) {
   g <- droplevels(as.factor(g))
   p <- ncol(Y)
-  ok <- table(g) > 1
-  g <- droplevels(g[g %in% names(ok)[ok]]); Y <- Y[!is.na(g), , drop = FALSE]
+  # Solo las celdas con más casos que VD: con n <= p, la matriz de
+  # covarianzas de la celda es singular (su logaritmo del determinante es -Inf
+  # o, por redondeo, enorme) y M sale infinita con p = 0. Como SPSS, se usan las
+  # celdas no singulares; con menos de dos, no se calcula.
+  ok <- table(g) > p
+  # (Antes se recortaba g pero no Y: las filas quedaban desalineadas.)
+  keep <- !is.na(g) & g %in% names(ok)[ok]
+  g <- droplevels(g[keep]); Y <- Y[keep, , drop = FALSE]
   lv <- levels(g); k <- length(lv)
+  none <- list(M = NA_real_, chisq = NA_real_, df = NA_real_, p_chisq = NA_real_, F = NA_real_, df1 = NA_real_, df2 = NA_real_,
+               p = NA_real_, dropped = sum(!ok))
+  if (k < 2) return(none)
   n <- as.numeric(table(g)); N <- sum(n)
   S <- lapply(lv, function(l) stats::cov(Y[g == l, , drop = FALSE]))
   Sp <- Reduce(`+`, Map(function(Si, ni) (ni - 1) * Si, S, n)) / (N - k)
@@ -143,8 +152,9 @@ box_m <- function(Y, g) {
     b <- df2 / (1 - c1 + 2 / df2)
     F <- df2 * M / (df1 * (b - M))
   }
+  if (!is.finite(M) || !is.finite(F) || F < 0) return(none)
   list(M = M, chisq = chisq, df = df1, p_chisq = stats::pchisq(chisq, df1, lower.tail = FALSE),
-       F = F, df1 = df1, df2 = df2, p = stats::pf(F, df1, df2, lower.tail = FALSE))
+       F = F, df1 = df1, df2 = df2, p = stats::pf(F, df1, df2, lower.tail = FALSE), dropped = sum(!ok))
 }
 
 # Prueba de esfericidad de Bartlett sobre la matriz de correlaciones residual

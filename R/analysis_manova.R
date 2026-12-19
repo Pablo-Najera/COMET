@@ -314,12 +314,18 @@ run_manova <- function(data, options, ctx) {
   # Supuestos ------------------------------------------------------------------------
   arows <- list()
   resid <- m$Y - m$X %*% m$B
+  box_note <- NULL
   if (isTRUE(options$box_m) && length(between)) {
     cells <- interaction(frame[between], drop = TRUE)
     bm <- box_m(Y, cells)
     if (!is.na(bm$F)) arows[[length(arows) + 1]] <- assumption_row(
       T("Igualdad de las matrices de covarianzas (*F* de la *M* de Box)", "Equality of covariance matrices (Box's *M* *F*)"),
       T("Todas", "All"), bm$F, bm$p, df = paste0(format_number(bm$df1, 0, lang), "; ", fnum(bm$df2)))
+    box_note <- if (is.na(bm$F)) T(
+      "La *M* de Box no se calcula: hacen falta al menos dos grupos con m\u00e1s casos que variables dependientes.",
+      "Box's *M* is not computed: at least two groups with more cases than dependent variables are needed.")
+      else if (bm$dropped > 0) T(sprintf("*M* de Box sin %d grupos con no m\u00e1s casos que variables dependientes (matrices singulares).", bm$dropped),
+                                 sprintf("Box's *M* without %d groups with no more cases than dependent variables (singular matrices).", bm$dropped))
   }
   if (isTRUE(options$levene) && length(between)) {
     cells <- interaction(frame[between], drop = TRUE)
@@ -365,6 +371,7 @@ run_manova <- function(data, options, ctx) {
     an <- c(if (isTRUE(options$box_m) && length(between)) T(
               "*M* de Box: con muestras grandes es muy sensible; suele valorarse con \u03b1 = ,001 (Tabachnick y Fidell).",
               "Box's *M*: very sensitive with large samples; it is usually evaluated at \u03b1 = .001 (Tabachnick & Fidell)."),
+            box_note,
             if (isTRUE(options$dv_corr)) T(
               "Esfericidad de Bartlett: un resultado significativo indica que las VD est\u00e1n correlacionadas (lo que justifica el MANOVA).",
               "Bartlett's sphericity: a significant result indicates that the DVs are correlated (which supports MANOVA)."),
