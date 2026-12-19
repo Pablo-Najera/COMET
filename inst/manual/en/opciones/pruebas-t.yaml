@@ -7,7 +7,7 @@ short:
   ttest_ind: "Independent"
   ttest_paired: "Paired"
 options:
-  vars: "Continuous variables analysed; each one gives a row in the tables."
+  vars: "Continuous variables analyzed; each one gives a row in the tables."
   group: "Nominal or ordinal variable that defines the groups."
   levels: "The two categories to compare, if the grouping variable has more than two. Group 1 is the first in the order of the categories."
   vars1: "First measure of each pair."
@@ -21,7 +21,7 @@ options:
   mu: "Value with which the mean (and, in Wilcoxon, the location) is compared."
   shapiro: "Shapiro-Wilk normality test."
   levene: "Test of homogeneity of variances between the two groups."
-  levene_center: "Centre from which the absolute deviations are measured. The median (Brown-Forsythe) is more robust to non-normality than the mean (original Levene)."
+  levene_center: "Center from which the absolute deviations are measured. The median (Brown-Forsythe) is more robust to non-normality than the mean (original Levene)."
   welch: "*t* that does not assume equal variances, with the Welch-Satterthwaite *df*."
   student: "Classical *t*; for independent samples, with the pooled variance."
   wilcoxon: "Nonparametric signed-rank test."

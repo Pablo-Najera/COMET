@@ -1,7 +1,7 @@
 analyses: [anova]
 options:
   between: "Nominal or ordinal variables that form the independent groups."
-  covariates: "Continuous variables that are controlled for (ANCOVA); they are centred on their mean."
+  covariates: "Continuous variables that are controlled for (ANCOVA); they are centered on their mean."
   descriptives: "Table of the estimated marginal means of each factor and of their combinations, with their standard error and CI, and the observed *n* and *SD*."
   ss_type: "Type of sums of squares. It only changes the results with groups of different sizes or with covariates."
   ci_level: "Level of all the confidence intervals of the analysis."
@@ -9,7 +9,7 @@ options:
   levene: "Levene's test on the between-subjects groups (in each measure, if there are repeated measures)."
   sphericity: "Mauchly's test of each within effect with more than two levels."
   slopes: "With covariates, tests the interaction between each covariate and the between-subjects factors."
-  levene_center: "Centre from which the absolute deviations are measured in Levene's test."
+  levene_center: "Center from which the absolute deviations are measured in Levene's test."
   sph_none: "Shows the within effects uncorrected."
   sph_gg: "Greenhouse-Geisser correction of the *df* of the within effects."
   sph_hf: "Huynh-Feldt correction (with Lecoutre's formula); maximum epsilon, 1."

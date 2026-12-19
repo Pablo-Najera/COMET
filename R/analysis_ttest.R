@@ -80,7 +80,7 @@ ttest_options <- function(design) {
     L("Normalidad (Shapiro-Wilk)", "Normality (Shapiro-Wilk)"), TRUE))
   if (design == "ind") checks <- c(checks, list(
     opt_checkbox("levene", L("Homogeneidad de varianzas (Levene)", "Equality of variances (Levene)"), TRUE),
-    opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test centre"),
+    opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test center"),
                list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean")))))
   effect <- list(
     opt_checkbox("es_d", L("*d* de Cohen", "Cohen's *d*"), TRUE),
@@ -466,7 +466,7 @@ run_ttest <- function(data, options, ctx, design) {
   }
   if (design == "ind" && isTRUE(options$levene)) {
     chk <- if (options$levene_center == "median")
-      T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centred)") else
+      T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centered)") else
       T("Homogeneidad de varianzas (*F* de Levene)", "Equality of variances (Levene's *F*)")
     for (cp in comps) {
       l <- levene_test(c(cp$x, cp$y), rep(1:2, c(length(cp$x), length(cp$y))), options$levene_center)

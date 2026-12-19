@@ -21,4 +21,4 @@ options:
   boot_reps: "Number of bootEGA replications."
   plot_scree: "Observed eigenvalues and those of parallel analysis."
   plot_hull: "Fit against degrees of freedom, with the convex hull and the chosen solution."
-  plot_network: "EGA network, with the items coloured by their community."
+  plot_network: "EGA network, with the items colored by their community."

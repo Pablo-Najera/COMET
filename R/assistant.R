@@ -31,7 +31,7 @@ assistant_goals <- function(area) {
     compare = A2("Comparar grupos o momentos", "Compare groups or time points"),
     relate = A2("Relacionar variables", "Relate variables"),
     predict = A2("Predecir o explicar una variable", "Predict or explain a variable"),
-    scale = A2("Analizar una escala o test", "Analyse a scale or test"),
+    scale = A2("Analizar una escala o test", "Analyze a scale or test"),
     agreement = A2("Comprobar el acuerdo entre jueces", "Check agreement between raters"))
 }
 
@@ -298,7 +298,7 @@ assistant_signatures_visual <- function() {
       check = function(ctx) { r <- R(ctx)
         if (!length(r$cat)) return(no_sig(A2("Necesita una variable categ\u00f3rica.", "Needs a categorical variable.")))
         ok_sig(list(var = r$cat, group = setdiff(r$group, r$cat)), A2("Una variable categ\u00f3rica (y, si quieres, otra para los colores).",
-                                                                     "A categorical variable (and, optionally, another for colours).")) }),
+                                                                     "A categorical variable (and, optionally, another for colors).")) }),
     viz_pie = list(goals = "composition", desc = A2("Partes de un todo (pocas categor\u00edas).", "Parts of a whole (few categories)."),
       check = function(ctx) { r <- R(ctx)
         if (!length(r$cat)) return(no_sig(A2("Necesita una variable categ\u00f3rica.", "Needs a categorical variable.")))

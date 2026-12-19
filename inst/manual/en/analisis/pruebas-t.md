@@ -8,7 +8,7 @@ They compare a mean with a reference value or two means with each other. COMET h
 | Independent samples t-test | Do the means of two groups differ? | Mann-Whitney U |
 | Paired samples t-test | Do the means of two measures of the same cases differ? | Wilcoxon signed-rank and sign test |
 
-In all three, several variables can be analysed at once: each variable (or pair of variables) is a row of the tables.
+In all three, several variables can be analyzed at once: each variable (or pair of variables) is a row of the tables.
 
 ## Variables
 
@@ -29,7 +29,7 @@ The results have been validated against R's `t.test()`, `wilcox.test()` and `bin
 ### Assumptions
 
 - **Normality:** Shapiro-Wilk test of each variable (one sample), of each variable in each group (independent) or of the differences (paired).
-- **Homogeneity of variances** (independent): Levene's test, centred by default on the median (Brown & Forsythe, 1974), more robust to non-normality than the version centred on the mean (Levene, 1960).
+- **Homogeneity of variances** (independent): Levene's test, centered by default on the median (Brown & Forsythe, 1974), more robust to non-normality than the version centered on the mean (Levene, 1960).
 
 Both tests appear in a single table. Their *p* indicates whether there is evidence against the assumption, not whether the assumption holds: with large samples they detect irrelevant departures and with small samples they miss important ones. The Q-Q plot helps to judge the shape of the distribution.
 

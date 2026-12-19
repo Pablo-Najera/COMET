@@ -40,13 +40,13 @@ plot_style_choices <- function() {
                  minimal = L("Minimalista", "Minimal"),
                  bw = L("Blanco y negro (con marco)", "Black and white (framed)"),
                  light = L("Claro", "Light"),
-                 gray = L("Fondo gris (ggplot2)", "Grey background (ggplot2)")),
+                 gray = L("Fondo gris (ggplot2)", "Gray background (ggplot2)")),
     grid = list(none = L("Sin cuadr\u00edcula", "No grid"), major = L("L\u00edneas principales", "Major lines"),
                 all = L("Principales y secundarias", "Major and minor lines")),
     legend = list(bottom = L("Abajo", "Bottom"), right = L("A la derecha", "Right"), top = L("Arriba", "Top"),
                   left = L("A la izquierda", "Left"), none = L("Sin leyenda", "No legend")),
-    palette = list(okabe = L("Okabe-Ito (apta para daltonismo)", "Okabe-Ito (colour-blind safe)"),
-                   grey = L("Escala de grises", "Greyscale"), viridis = "Viridis",
+    palette = list(okabe = L("Okabe-Ito (apta para daltonismo)", "Okabe-Ito (color-blind safe)"),
+                   grey = L("Escala de grises", "Grayscale"), viridis = "Viridis",
                    set2 = L("Suave (Set2)", "Soft (Set2)"), dark2 = L("Intensa (Dark2)", "Strong (Dark2)"),
                    tableau = "Tableau", blues = L("Azules", "Blues")),
     fill = colour_choices(),
@@ -55,7 +55,7 @@ plot_style_choices <- function() {
 
 colour_choices <- function() {
   L <- function(es, en) list(es = es, en = en)
-  list(grey = L("Gris", "Grey"), black = L("Negro", "Black"), ochre = L("Ocre", "Ochre"), blue = L("Azul", "Blue"),
+  list(grey = L("Gris", "Gray"), black = L("Negro", "Black"), ochre = L("Ocre", "Ochre"), blue = L("Azul", "Blue"),
        green = L("Verde", "Green"), red = L("Rojo", "Red"), orange = L("Naranja", "Orange"), purple = L("Morado", "Purple"))
 }
 

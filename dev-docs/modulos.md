@@ -569,3 +569,13 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **SEM:** `paths` admite el tipo `"nocov"` (covarianza entre exógenas quitada; las demás están por defecto) y `"cov"` entre dos exógenas o entre residuos de mediadoras o endógenas (nunca exógena con endógena). Las igualdades de todos los parámetros están en la opción `equalities` (tipo `"eqs"`, lista de `list(key, eq)`; claves en `sem_param_key()`/`sem_param_list()`; etiquetas `q_<letra>` en la sintaxis, `e_<letra>` en los efectos). En el diagrama: `sem_cov` (Correlacionar), `sem_delete` (Supr, con las claves de `picks`), `sem_history` (Deshacer y Rehacer; historial de la sesión en `st$sem_hist`), y `sem_edit` quita, invierte o añade. `sem_apply()` lleva los cambios al panel de opciones (`paths-update`, `eqs-update` y la caja de correlaciones entre errores). Si se quita alguna covarianza entre exógenas observadas, `sem_syntax()` devuelve `free_x` y se estima con `fixed.x = FALSE`.
 - **AFEC con división de la muestra** (`R/ecfa.R`): `ecfa_split_run()` (réplicas), `ecfa_align()` (permutación y signo por congruencia de Tucker) y `ecfa_split_plot()`.
 - Menú **Próximamente** en la cinta (módulos previstos agrupados), espera de 1 s tras elegir variables y frase en la pantalla de carga.
+
+## Versión 0.1.9
+
+- **Grupos de ítems** (`opt_subscales`, comet.js «Subescalas»): fichas «sin asignar» con selección múltiple, zona de crear un grupo, mover o copiar (Ctrl) entre grupos, Supr, «Agrupar por nombre» y letras en la lista de variables (solo el control `factors` o `subscales`). varlist.js entrega a `window.CometSubscales` lo que se suelta sobre un grupo. El valor guardado no cambia.
+- **Números fuera de límites:** el servidor los corrige con `resolve_options()` y ahora devuelve a la caja el valor usado, con un aviso.
+- **SEM:** efectos directos quitados en una moderación (X → Y o W → Y), discontinuos con punta abierta.
+- **Software utilizado:** `credits_item()` empieza por COMET; el informe APA solo lleva las referencias de los procedimientos.
+- **Inglés:** ortografía estadounidense en la interfaz, los resultados y el manual; notación de los diseños en inglés CR y RM (en español, CA y MR).
+- **Barrido** (`dev-docs/ci/barrido.R`): cada análisis y gráfico con las opciones por defecto, todas las casillas y cada valor de cada elección, en tres combinaciones de idioma, separador y formato, con dibujo y exportación a Word y HTML.
+- **Instalador de macOS** (`.github/workflows/instalador-macos.yaml`, `installer/macos/`): R oficial de CRAN reubicado dentro de `COMET.app` (`reubicar.py`: rutas, rpath, bibliotecas universales y enlaces), `.pkg` para Aplicaciones; macOS 14 o posterior.

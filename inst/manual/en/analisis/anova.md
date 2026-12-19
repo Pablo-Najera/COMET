@@ -1,15 +1,15 @@
 # ANOVA
 
-The **ANOVA** analysis (ANOVA menu) compares means in between-subjects, repeated measures and mixed designs, with or without covariates (ANCOVA). A single analysis covers all designs: the type is inferred from the chosen variables, and the results begin with a line that describes it (for example, "Design: ANOVA AB-CA-MR. A = grupo (2 levels, between-subjects); B = tiempo (3 levels, within-subjects)").
+The **ANOVA** analysis (ANOVA menu) compares means in between-subjects, repeated measures and mixed designs, with or without covariates (ANCOVA). A single analysis covers all designs: the type is inferred from the chosen variables, and the results begin with a line that describes it (for example, "Design: ANOVA AB-CR-RM. A = grupo (2 levels, between-subjects); B = tiempo (3 levels, within-subjects)").
 
-COMET uses the design notation common in Spanish teaching: **CA** (*completamente aleatorizado*, completely randomized: independent groups, between-subjects factor) and **MR** (*medidas repetidas*, repeated measures: within-subjects factor). Each factor gets a letter: *A-CA* is one between-subjects factor, *A-MR* one within factor and *AB-CA-MR* a mixed design with two factors.
+COMET uses a compact design notation: **CR** (completely randomized: independent groups, between-subjects factor) and **RM** (repeated measures: within-subjects factor); in Spanish, CA and MR. Each factor gets a letter: *A-CR* is one between-subjects factor, *A-RM* one within factor and *AB-CR-RM* a mixed design with two factors.
 
 ## Variables
 
 - **Dependent variable:** one continuous variable if there are no repeated measures. With repeated measures, one variable for each level of the within factor (or for each combination of levels, if there are several within factors).
 - **Between-subjects factors:** nominal or ordinal variables.
 - **Within-subjects factors:** written as text, with the name of each factor and its levels in brackets: `tiempo(pre, post, seguimiento)`. With several factors, separated by semicolons: `tiempo(pre, post); tarea(A, B)`. The dependent variables must be in the order in which the last factor changes fastest (pre-A, pre-B, post-A, post-B). If left empty, a factor *Measure* is created with one level per variable. The results include the table matching variables and levels.
-- **Covariates:** continuous variables (ANCOVA). They are centred on their mean, as in the afex package.
+- **Covariates:** continuous variables (ANCOVA). They are centered on their mean, as in the afex package.
 
 Cases with any missing value in the variables of the analysis are excluded.
 
@@ -21,7 +21,7 @@ Cases with any missing value in the variables of the analysis are excluded.
 - **Alternatives** (one between-subjects factor, without covariates): Welch's *F* (by default) and Brown-Forsythe's; Kruskal-Wallis, with ε²; Friedman (one within factor), with Kendall's *W*. The *p* values of Kruskal-Wallis and Friedman are exact or Monte Carlo, as in the other nonparametric tests.
 - **Effect sizes:** ω²~p~ by default, less biased than η²~p~ (Olejnik & Algina, 2003). Also η²~p~, η²~G~ (generalized; Bakeman, 2005), ω² and η². Confidence intervals are obtained by inverting the noncentral *F*; negative ω² values are truncated at 0.
 - **Estimated marginal means:** with their standard errors and confidence intervals from the model, like emmeans; with covariates, adjusted to their mean.
-- **Post hoc comparisons:** by factor, with Tukey (by default), Bonferroni, Holm, Scheffé, Benjamini-Hochberg, Benjamini-Yekutieli or uncorrected; Games-Howell and Dunn in A-CA; Durbin-Conover in A-MR. Nonparametric comparisons use exact or Monte Carlo *p* values, with the same corrections. The *d* of each comparison is the difference divided by the residual *SD*.
+- **Post hoc comparisons:** by factor, with Tukey (by default), Bonferroni, Holm, Scheffé, Benjamini-Hochberg, Benjamini-Yekutieli or uncorrected; Games-Howell and Dunn in A-CR; Durbin-Conover in A-RM. Nonparametric comparisons use exact or Monte Carlo *p* values, with the same corrections. The *d* of each comparison is the difference divided by the residual *SD*.
 - **Simple effects:** the effect of each factor at each level of the other, in both directions (joint *F* and pairwise comparisons, with Holm by default), and the comparison of the simple effects with each other (differences of differences), like `emmeans::contrast(..., interaction = )`. With three factors, the first two are compared at each level of the third.
 - **Error bars with within factors:** by default, within-subjects (Cousineau, 2005; Morey, 2008), which remove individual differences as the ANOVA itself does.
 

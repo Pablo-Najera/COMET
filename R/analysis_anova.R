@@ -67,7 +67,7 @@ analysis_anova <- function() {
           opt_checkbox("levene", L("Homogeneidad de varianzas (Levene)", "Equality of variances (Levene)"), TRUE),
           opt_checkbox("sphericity", L("Esfericidad (Mauchly)", "Sphericity (Mauchly)"), TRUE),
           opt_checkbox("slopes", L("Homogeneidad de pendientes (ANCOVA)", "Homogeneity of slopes (ANCOVA)"), TRUE),
-          opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test centre"),
+          opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test center"),
                      list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean")))
         ),
         opt_group(L("Correcci\u00f3n de esfericidad", "Sphericity correction"),
@@ -76,10 +76,10 @@ analysis_anova <- function() {
           opt_checkbox("sph_hf", L("Huynh-Feldt", "Huynh-Feldt"), FALSE)
         ),
         opt_group(L("Alternativas", "Alternatives"),
-          opt_checkbox("welch", L("*F* de Welch (A-CA)", "Welch's *F* (A-CA)"), TRUE),
-          opt_checkbox("brown_forsythe", L("*F* de Brown-Forsythe (A-CA)", "Brown-Forsythe *F* (A-CA)"), FALSE),
-          opt_checkbox("kruskal", L("Kruskal-Wallis (A-CA)", "Kruskal-Wallis (A-CA)"), FALSE),
-          opt_checkbox("friedman", L("Friedman (A-MR)", "Friedman (A-MR)"), FALSE),
+          opt_checkbox("welch", L("*F* de Welch (A-CA)", "Welch's *F* (A-CR)"), TRUE),
+          opt_checkbox("brown_forsythe", L("*F* de Brown-Forsythe (A-CA)", "Brown-Forsythe *F* (A-CR)"), FALSE),
+          opt_checkbox("kruskal", L("Kruskal-Wallis (A-CA)", "Kruskal-Wallis (A-CR)"), FALSE),
+          opt_checkbox("friedman", L("Friedman (A-MR)", "Friedman (A-RM)"), FALSE),
           asymptotic_option()
         )
       ),
@@ -111,9 +111,9 @@ analysis_anova <- function() {
           opt_checkbox("ph_bh", "Benjamini-Hochberg", FALSE),
           opt_checkbox("ph_by", "Benjamini-Yekutieli", FALSE),
           opt_checkbox("ph_none", L("Sin correcci\u00f3n", "No correction"), FALSE),
-          opt_checkbox("ph_games", L("Games-Howell (A-CA)", "Games-Howell (A-CA)"), FALSE),
-          opt_checkbox("ph_dunn", L("Dunn, no param\u00e9trica (A-CA)", "Dunn, non-parametric (A-CA)"), FALSE),
-          opt_checkbox("ph_conover", L("Durbin-Conover, no param\u00e9trica (A-MR)", "Durbin-Conover, non-parametric (A-MR)"), FALSE),
+          opt_checkbox("ph_games", L("Games-Howell (A-CA)", "Games-Howell (A-CR)"), FALSE),
+          opt_checkbox("ph_dunn", L("Dunn, no param\u00e9trica (A-CA)", "Dunn, non-parametric (A-CR)"), FALSE),
+          opt_checkbox("ph_conover", L("Durbin-Conover, no param\u00e9trica (A-MR)", "Durbin-Conover, non-parametric (A-RM)"), FALSE),
           opt_checkbox("ph_d", L("*d* de Cohen", "Cohen's *d*"), TRUE),
           opt_checkbox("ph_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)
         ),
@@ -255,7 +255,7 @@ run_anova <- function(data, options, ctx) {
   pre_notes <- character(0)
   if (any(!cc)) pre_notes <- c(pre_notes, T(
     sprintf("Se excluyen %d casos con valores perdidos en alguna variable del an\u00e1lisis.", sum(!cc)),
-    sprintf("%d cases with missing values in any analysed variable are excluded.", sum(!cc))))
+    sprintf("%d cases with missing values in any analyzed variable are excluded.", sum(!cc))))
   frame <- d[c(between, covariates)]
   for (b in between) {
     frame[[b]] <- droplevels(as.factor(frame[[b]]))
@@ -282,7 +282,7 @@ run_anova <- function(data, options, ctx) {
   # Diseño: notación A-CA, AB-MR, AB-CA-MR...
   letters_f <- LETTERS[seq_along(factors)]
   code <- paste0(paste(letters_f, collapse = ""), "-",
-                 paste(c(if (length(between)) "CA", if (is_rm) "MR"), collapse = "-"))
+                 paste(c(if (length(between)) T("CA", "CR"), if (is_rm) T("MR", "RM")), collapse = "-"))
   fdesc <- vapply(seq_along(factors), function(i) {
     f <- factors[i]
     nl <- if (f %in% between) nlevels(frame[[f]]) else length(within[[match(f, wnames)]]$levels)
@@ -318,7 +318,7 @@ run_anova <- function(data, options, ctx) {
   if (isTRUE(options$levene) && length(between)) {
     cells <- interaction(frame[between], drop = TRUE)
     chk <- if (options$levene_center == "median")
-      T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centred)") else
+      T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centered)") else
       T("Homogeneidad de varianzas (*F* de Levene)", "Equality of variances (Levene's *F*)")
     for (i in seq_along(ycols)) {
       l <- levene_test(Y[, i], cells, options$levene_center)
@@ -331,10 +331,12 @@ run_anova <- function(data, options, ctx) {
     for (stt in strata[-1]) if (stt$q > 1) arows[[length(arows) + 1]] <- assumption_row(chk, stt$name, stt$sph$W, stt$sph$p,
       df = format_number(stt$sph$df, 0, lang))
   }
+  slopes_skipped <- FALSE
   if (isTRUE(options$slopes) && length(covariates) && length(between)) {
     chk <- T("Homogeneidad de pendientes (*F*)", "Homogeneity of slopes (*F*)")
     sl <- anova_slopes(d, frame, between, covariates, Y)
-    for (r in seq_len(nrow(sl))) arows[[length(arows) + 1]] <- assumption_row(chk, sl$effect[r], sl$F[r], sl$p[r],
+    if (is.null(sl)) slopes_skipped <- TRUE
+    for (r in seq_len(NROW(sl))) arows[[length(arows) + 1]] <- assumption_row(chk, sl$effect[r], sl$F[r], sl$p[r],
       df = paste0(format_number(sl$df[r], 0, lang), "; ", format_number(sl$df_e[r], 0, lang)))
   }
   if (length(arows)) {
@@ -343,6 +345,7 @@ run_anova <- function(data, options, ctx) {
       "Homogeneidad de pendientes: interacciones de cada covariable con los factores entre-sujetos, a\u00f1adidas al modelo.",
       "Homogeneity of slopes: interactions of each covariate with the between-subjects factors, added to the model.")
     if (is_rm && isTRUE(options$normality)) an <- c(an, T("Residuos de cada medida repetida.", "Residuals of each repeated measure."))
+    if (isTRUE(slopes_skipped)) an <- c(an, slopes_skip_note(T))
     items[[length(items) + 1]] <- assumption_table(arows, lang, notes = an)
   }
 
@@ -385,7 +388,7 @@ run_anova <- function(data, options, ctx) {
   if (!length(corr)) corr <- "none"
   ss_note <- T(sprintf("Sumas de cuadrados de tipo %s.", c("I", "II", "III")[type]),
                sprintf("Type %s sums of squares.", c("I", "II", "III")[type]))
-  cov_note <- if (length(covariates)) T("Covariables centradas en su media.", "Covariates centred at their mean.")
+  cov_note <- if (length(covariates)) T("Covariables centradas en su media.", "Covariates centered at their mean.")
   report <- list()
   fmt_df <- function(x) if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x)
   if (is_rm) {
@@ -505,6 +508,10 @@ anova_sentence <- function(effect, F, df1, df2, p, s) {
   paste0(effect, ": *F*(", fd(df1), list_sep(), fd(df2), ") = ", format_number(F, s$decimals, lang), ", *p* ", p_text(p, s), ".")
 }
 
+slopes_skip_note <- function(T) T(
+  "No se ha podido contrastar la homogeneidad de pendientes: hay demasiadas combinaciones de niveles para los casos disponibles.",
+  "Homogeneity of slopes could not be tested: there are too many combinations of levels for the available cases.")
+
 # Pendientes homogéneas: interacciones covariable x factores, tipo III.
 anova_slopes <- function(d, frame, between, covariates, Y) {
   bq <- function(x) paste0("`", x, "`")
@@ -513,8 +520,11 @@ anova_slopes <- function(d, frame, between, covariates, Y) {
   tt <- stats::terms(stats::as.formula(paste("~", paste(rhs, collapse = " + "))))
   X <- stats::model.matrix(tt, frame, contrasts.arg = stats::setNames(rep(list("contr.sum"), length(between)), between))
   y <- Y %*% rep(1 / sqrt(ncol(Y)), ncol(Y))
-  m <- list(X = X, assign = attr(X, "assign"), labels = attr(tt, "term.labels"), factors = attr(tt, "factors"),
-            XtXi = solve(crossprod(X)))
+  # Con muchas combinaciones de niveles y pocos casos, el modelo con las
+  # interacciones no se puede estimar: la prueba se omite (con nota).
+  XtXi <- if (qr(X)$rank < ncol(X) || nrow(X) <= ncol(X)) NULL else tryCatch(solve(crossprod(X)), error = function(e) NULL)
+  if (is.null(XtXi)) return(NULL)
+  m <- list(X = X, assign = attr(X, "assign"), labels = attr(tt, "term.labels"), factors = attr(tt, "factors"), XtXi = XtXi)
   sc <- term_sscp(m, y, 3)
   df_e <- nrow(X) - ncol(X)
   ms_e <- sc$E[1, 1] / df_e
@@ -609,12 +619,12 @@ anova_alternatives <- function(options, d, frame, between, covariates, within, Y
     rows[[length(rows) + 1]] <- row(T("*F* de Welch", "Welch's *F*"), unname(w$statistic),
       paste0(format_number(w$parameter[1], 0, lang), "; ", format_number(w$parameter[2], 2, lang)), w$p.value)
   }
-  if (isTRUE(options$brown_forsythe) && needs(one_between, c(T("La *F* de Brown-Forsythe", "The Brown-Forsythe *F*"), "A-CA"))) {
+  if (isTRUE(options$brown_forsythe) && needs(one_between, c(T("La *F* de Brown-Forsythe", "The Brown-Forsythe *F*"), T("A-CA", "A-CR")))) {
     b <- brown_forsythe_f(y, frame[[between]])
     rows[[length(rows) + 1]] <- row(T("*F* de Brown-Forsythe", "Brown-Forsythe *F*"), b$F,
       paste0(format_number(b$df1, 0, lang), "; ", format_number(b$df2, 2, lang)), b$p)
   }
-  if (isTRUE(options$kruskal) && needs(one_between, c("Kruskal-Wallis", "A-CA"))) {
+  if (isTRUE(options$kruskal) && needs(one_between, c("Kruskal-Wallis", T("A-CA", "A-CR")))) {
     k <- stats::kruskal.test(y, frame[[between]])
     kp <- kruskal_perm(y, frame[[between]], pc)
     mc_used <- TRUE; methods_used <- c(methods_used, kp$method); fallback <- fallback || kp$fallback
@@ -622,7 +632,7 @@ anova_alternatives <- function(options, d, frame, between, covariates, within, Y
     rows[[length(rows) + 1]] <- row("Kruskal-Wallis (*H*)", unname(k$statistic), format_number(k$parameter, 0, lang),
       kp$p, unname(k$statistic) / ((N^2 - 1) / (N + 1)), "\u03b5\u00b2", k$p.value, kp$p_ci)
   }
-  if (isTRUE(options$friedman) && needs(one_within, c("Friedman", "A-MR"))) {
+  if (isTRUE(options$friedman) && needs(one_within, c("Friedman", T("A-MR", "A-RM")))) {
     f <- stats::friedman.test(Y)
     fp <- friedman_perm(Y, pc)
     mc_used <- TRUE; methods_used <- c(methods_used, fp$method); fallback <- fallback || fp$fallback
@@ -758,7 +768,7 @@ anova_posthoc <- function(options, m, d, frame, between, covariates, within, Y, 
   }
   if (length(skipped)) out[[length(out) + 1]] <- note(T(
     sprintf("%s: solo en el dise\u00f1o A-CA (Games-Howell y Dunn) o A-MR (Durbin-Conover), sin covariables.", paste(skipped, collapse = ", ")),
-    sprintf("%s: only in the A-CA (Games-Howell and Dunn) or A-MR (Durbin-Conover) design, without covariates.", paste(skipped, collapse = ", "))))
+    sprintf("%s: only in the A-CR (Games-Howell and Dunn) or A-RM (Durbin-Conover) design, without covariates.", paste(skipped, collapse = ", "))))
   out
 }
 

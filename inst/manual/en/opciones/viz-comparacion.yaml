@@ -3,7 +3,7 @@ short: {viz_means: "Means", viz_interaction: "Interaction", viz_lollipop: "Lolli
 options:
   vars: "Dependent variables, one figure per variable."
   x: "Factor on the horizontal axis."
-  group: "Second factor, distinguished by colour (or forming separate lines)."
+  group: "Second factor, distinguished by color (or forming separate lines)."
   panel: "Nominal or ordinal variable; one panel per category."
   error: "What the error bars represent."
   ci_level: "Level of the confidence interval of the error bars."

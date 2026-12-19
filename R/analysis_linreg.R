@@ -53,7 +53,7 @@ analysis_linreg <- function() {
                           "Each interaction enters in the block of its last component."))
       ),
       opt_section("initial",
-        opt_checkbox("center", L("Centrar los predictores cuantitativos", "Centre quantitative predictors"), FALSE,
+        opt_checkbox("center", L("Centrar los predictores cuantitativos", "Center quantitative predictors"), FALSE,
                      help = L("Recomendable con interacciones.", "Recommended with interactions.")),
         opt_choice("reference", L("Categor\u00eda de referencia", "Reference category"),
                    list(first = L("Primera", "First"), last = L("\u00daltima", "Last"))),
@@ -226,7 +226,7 @@ run_linreg <- function(data, options, ctx) {
   ref_note <- if (length(refs)) paste0(T("Categor\u00edas de referencia: ", "Reference categories: "),
                                        paste(sprintf("%s = %s", names(refs), unlist(refs)), collapse = "; "), ".")
   center_note <- if (isTRUE(options$center) && any(vapply(preds, function(p) is.numeric(d[[p]]), TRUE)))
-    T("Predictores cuantitativos centrados en su media.", "Quantitative predictors centred at their mean.")
+    T("Predictores cuantitativos centrados en su media.", "Quantitative predictors centered at their mean.")
 
   # Resumen del modelo -----------------------------------------------------------------
   ms <- do.call(rbind, lapply(seq_len(nb), function(b) {

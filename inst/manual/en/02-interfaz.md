@@ -13,14 +13,14 @@ Each part of the COMET window has a name, which is the same in the program and t
 | 3 | **Tabs** | *Data*, *Analyses* and *Visualization*. Each tab has its own ribbon. |
 | 4 | **Ribbon** | The strip of buttons below the top bar. It changes with the tab. |
 | 5 | **Menu** | Ribbon button that opens a list of analyses of the same family (for example, the *T-tests* menu). In the Visualization tab, the menus open plots. |
-| 6 | **Planned analysis** | Menu or analysis in grey: it will be available in future versions. |
+| 6 | **Planned analysis** | Menu or analysis in gray: it will be available in future versions. |
 | 7 | **Assistant** | *Which analysis?* (in Analyses) or *Which chart should I use?* (in Visualization): suggests analyses or plots according to the goal and the variables. |
 | 8 | **Search box** | Finds an analysis or a plot by its name or by related terms. |
 | 9 | **Manual** | Opens the window of this manual. The window does not block the program: you can read it while choosing the options, move it by its top bar, resize it by its edges and maximize it by double-clicking the bar. |
 | 10 | **Preferences** | General options of the program: language, decimals, fonts, theme, plot style… |
 | 11 | **Options panel** | On the left: the open analyses, one below the other, with their options. |
 | 12 | **Analysis header** | Title of the analysis in the options panel, with the manual, duplicate and delete buttons. The **active analysis** is the expanded one, marked with a yellow bar. |
-| 13 | **Variable list** | To the left of the boxes: the variables in the data (their names; the description, on hover), to move them to the boxes. Those already in a box are shown in grey. |
+| 13 | **Variable list** | To the left of the boxes: the variables in the data (their names; the description, on hover), to move them to the boxes. Those already in a box are shown in gray. |
 | 14 | **Variable box** | To the right of the list: where the variables with a given role go (for example, *Dependent variables*). The variables are stacked one below the other and the box grows. |
 | 15 | **Section** | Each collapsible block of options of the analysis (*Initial specifications*, *Hypothesis*…). |
 | 16 | **Results panel** | On the right: the results of all the open analyses, as a single document. |
@@ -49,7 +49,7 @@ The *Compute*, *Transform* and *Filter* buttons open **windows** (the Compute wi
 
 ## The ribbon and the menus
 
-In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. The planned modules (Clustering, Classification, IRT, CDM —cognitive diagnosis models— and Single case) appear in grey in the bar; hovering over them shows the analyses they will include.
+In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. The planned modules (Clustering, Classification, IRT, CDM —cognitive diagnosis models— and Single case) appear in gray in the bar; hovering over them shows the analyses they will include.
 
 The search box finds analyses by their name and by related terms: for example, "Brown-Forsythe" leads to the independent samples t-test and to ANOVA, and "omega" to item and scale analysis and to factor analysis.
 
@@ -74,7 +74,7 @@ The analysis options are grouped in **sections**, which appear collapsed except 
 | Plots | Plots of the analysis. |
 | Save | Variables that the analysis adds to the data (scores, residuals…). |
 
-Within a section, the options can be in **groups** with a title (for example, *Checks* and *Tests* in Assumptions). Some options only appear when they make sense: the centre of Levene's test, for example, is only shown if Levene's test is checked. The **?** icon next to an option explains what it does.
+Within a section, the options can be in **groups** with a title (for example, *Checks* and *Tests* in Assumptions). Some options only appear when they make sense: the center of Levene's test, for example, is only shown if Levene's test is checked. The **?** icon next to an option explains what it does.
 
 ### Choosing the variables
 
@@ -108,7 +108,7 @@ The results of all the open analyses form a single document, in the order of the
 
 When a new analysis or plot is opened, the results panel goes straight to it. When other results change (because they are recomputed), what you are looking at does not move. The results can be exported to Word, PDF or a web page from the File menu (see [Getting started](#cap-primeros-pasos)).
 
-If the data change (a value is corrected, a variable is recomputed or a filter is applied), the affected analyses are computed again. While an analysis is being computed, its result says so and the computation can be cancelled.
+If the data change (a value is corrected, a variable is recomputed or a filter is applied), the affected analyses are computed again. While an analysis is being computed, its result says so and the computation can be canceled.
 
 ## Preferences {#preferencias}
 
@@ -127,6 +127,6 @@ The gear icon in the top bar opens the preferences. They are applied at once and
 | Zoom | Size of the whole interface. |
 | Show the R syntax of each analysis | Adds to each result the R code that reproduces it. |
 | Update results automatically | If turned off, each analysis is computed when *Update* is pressed; useful with large datasets or slow analyses. |
-| Plot style | Font size, theme, grid, legend, palette and colours of all plots, with a preview (chapter [Visualization](#cap-visualizacion)). |
+| Plot style | Font size, theme, grid, legend, palette and colors of all plots, with a preview (chapter [Visualization](#cap-visualizacion)). |
 
 ![Preferences](img/en/preferencias.png)

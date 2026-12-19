@@ -153,7 +153,7 @@ results:
   waiting: "Waiting until you finish choosing variables…"
   computing_step: "Computing ({step})…"
   cancel: "Cancel"
-  cancelled: "The computation was cancelled."
+  cancelled: "The computation was canceled."
   rerun: "Compute again"
   update: "Update"
   suggest_manual: "This analysis took {secs} s. With large data you can turn off “Update results automatically” in Preferences (gear icon in the top bar): each analysis will then be computed when you press Update."

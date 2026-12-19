@@ -18,7 +18,7 @@ options:
   ecfa_table: "In ECFA, the EFA solution with the loadings that are retained."
   load_extra: "Adds to the loadings their significance, the unstandardized loading, *SE*, *z* and *p*."
   variance: "Variance explained by each factor."
-  color: "Colours the loadings according to their size."
+  color: "Colors the loadings according to their size."
   unstd: "Also shows the unstandardized solution."
   factor_cor: "Matrix of correlations between the factors."
   simplicity: "Bentler's simplicity index of the loadings matrix."

@@ -12,7 +12,7 @@ en inglés.
 Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 (MECC), Departamento de Psicología, Universidad Pontificia Comillas.
 
-> **Estado:** versión 0.1.8, para pruebas con usuarios.
+> **Estado:** versión 0.1.9, para pruebas con usuarios.
 
 ## Qué incluye
 
@@ -38,14 +38,19 @@ Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 
 ## Instalación
 
-Para Windows habrá un instalador con R y todos los paquetes incluidos (en
-[Releases](https://github.com/Pablo-Najera/Comet/releases)).
+Instaladores con R y todos los paquetes incluidos, sin tocar el R que ya se
+tenga:
+
+- **Windows** (10 u 11): `COMET-<versión>-setup.exe`.
+- **macOS** con Apple Silicon (M1 o posterior) y macOS 14 (Sonoma) o posterior:
+  `COMET-<versión>-macos-arm64.pkg`. No está firmado por Apple: la primera vez,
+  Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente».
 
 Como paquete de R (R ≥ 4.2):
 
 ```r
 # install.packages("remotes")
-remotes::install_github("Pablo-Najera/Comet")
+remotes::install_github("Pablo-Najera/COMET")
 comet::run_app()
 ```
 
@@ -58,14 +63,14 @@ Para desarrollar: `devtools::load_all()` y `run_app()`; las pruebas, con
 En el programa: menú **Archivo → Acerca de COMET → Informar de un problema**
 (se abre una incidencia con la versión de COMET, el sistema operativo y la
 versión de R ya escritos). También directamente en
-[Issues](https://github.com/Pablo-Najera/Comet/issues). No adjuntes datos
+[Issues](https://github.com/Pablo-Najera/COMET/issues). No adjuntes datos
 confidenciales.
 
 ## Cómo citar COMET
 
 Nájera, P. (2026). *COMET: Menu-driven statistical and psychometric analysis
-built on R* (Version 0.1.8) [Computer software].
-https://github.com/Pablo-Najera/Comet
+built on R* (Version 0.1.9) [Computer software].
+https://github.com/Pablo-Najera/COMET
 
 Cita también los procedimientos y los paquetes de R que uses: con «Mostrar el
 informe APA», cada análisis da sus referencias.

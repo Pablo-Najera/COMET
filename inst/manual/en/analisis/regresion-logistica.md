@@ -17,7 +17,7 @@ Predictors, interactions and blocks work as in [linear regression](#cap-regresio
 
 ## Computation
 
-- **Binary:** maximum likelihood, like R's `glm()` (binomial family); *B*, *SE*, Wald *z* and *p*. The probability of the category that is not the reference one (by default, the second) is modelled.
+- **Binary:** maximum likelihood, like R's `glm()` (binomial family); *B*, *SE*, Wald *z* and *p*. The probability of the category that is not the reference one (by default, the second) is modeled.
 - **Ordinal:** like `MASS::polr()`, with thresholds and slopes; a positive *B* indicates higher categories.
 - **Multinomial:** Newton-Raphson for the multinomial logit, with the standard errors from the observed information (like `nnet::multinom()`).
 - **Confidence intervals of *B* and OR:** by profile likelihood by default (Venzon & Moolgavkar, 1988), like R's `confint()`; they do not assume that *B* is normally distributed and behave better with small samples or large effects. Wald, as an option.
