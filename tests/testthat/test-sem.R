@@ -37,7 +37,7 @@ test_that("el modelo de PoliticalDemocracy coincide con lavaan", {
                            "dem60 ~ a*ind60", "dem65 ~ ind60 + b*dem60", "y1 ~~ y5", "y2 ~~ y4 + y6", "y3 ~~ y7", "y4 ~~ y8", "y6 ~~ y8",
                            "ind := a*b", sep = "\n"), d)
   fit <- attr(tab_of(r, "^Ajuste"), "values")
-  expect_equal(fit$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
+  expect_equal(fit$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
   expect_equal(fit$df, 35)
   pe <- lavaan::parameterEstimates(ref, standardized = TRUE)
   dir <- tab_of(r, "^Efectos directos")
@@ -172,7 +172,7 @@ test_that("la interacci\u00f3n entre latentes coincide con semTools::indProd y l
   pn <- setdiff(names(dp), names(d))
   ref <- lavaan::sem(paste("X =~ x1+x2+x3", "W =~ w1+w2+w3", "Y =~ y1+y2+y3", paste("XW =~", paste(pn, collapse = "+")), "Y ~ X + W + XW", sep = "\n"),
                      dp, auto.cov.y = FALSE)
-  expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
+  expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
   pe <- lavaan::parameterEstimates(ref)
   expect_equal(tab_of(r, "^Efectos directos")$b, pe$est[pe$op == "~"], tolerance = 1e-6)
   # Las latentes producto no salen en el modelo de medida.
@@ -191,7 +191,7 @@ test_that("el multigrupo coincide con lavaan y compara los efectos", {
   r <- sem_run(hs, o)
   ref <- lavaan::sem("visual =~ x1+x2+x3\ntextual =~ x4+x5+x6\nspeed =~ x7+x8+x9\ntextual ~ visual\nspeed ~ textual + visual", hs,
                      group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE)
-  expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
+  expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
   pe <- lavaan::parameterEstimates(ref)
   dir <- tab_of(r, "^Efectos directos")
   expect_equal(dir$b, pe$est[pe$op == "~"], tolerance = 1e-6)
@@ -381,7 +381,7 @@ test_that("interacci\u00f3n latente \u00d7 nominal: indicadores producto con los
                           "y ~ b1*F + B + C + b3*IB + b4*IC\n",
                           "sA := b1 - b3*", mB, " - b4*", mC, "\nsB := b1 + b3*(1 - ", mB, ") - b4*", mC, "\nsC := b1 - b3*", mB, " + b4*(1 - ", mC, ")"), D)
   fit <- attr(tab_of(r, "^Ajuste"), "values")
-  expect_equal(fit$chisq, unname(lavaan::fitMeasures(f, "chisq")), tolerance = 1e-5)
+  expect_equal(fit$chisq, as.numeric(lavaan::fitMeasures(f, "chisq")), tolerance = 1e-5)
   pe <- lavaan::parameterEstimates(f)
   expect_equal(tab_of(r, "^Efectos condicionados")$b, pe$est[pe$op == ":="], tolerance = 1e-5)
 })
@@ -481,7 +481,7 @@ test_that("los papeles salen de los efectos: ex\u00f3genas que reciben efectos y
   fit <- lavaan::sem("w ~ x\n m ~ w\n y ~ m + x", data = d)
   pe <- lavaan::parameterEstimates(fit)
   expect_equal(sort(tab_of(r3, "^Efectos directos")$b), sort(pe$est[pe$op == "~"]), tolerance = 1e-6)
-  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(fit, "chisq")), tolerance = 1e-6)
+  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, as.numeric(lavaan::fitMeasures(fit, "chisq")), tolerance = 1e-6)
 })
 
 test_that("una variable movida a mano se queda donde estaba al cambiar de columna (Pablo, 19-12)", {

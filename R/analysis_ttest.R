@@ -299,6 +299,10 @@ run_ttest <- function(data, options, ctx, design) {
       groups <- options$levels
       if (length(groups) < 2) {
         observed <- levels(droplevels(g))
+        if (length(observed) < 2)
+          return(results(error_message(T(
+            sprintf("La variable %s tiene menos de dos categor\u00edas con datos: no hay grupos que comparar.", options$group),
+            sprintf("Variable %s has fewer than two categories with data: there are no groups to compare.", options$group)))))
         if (length(observed) != 2)
           return(results(error_message(T(
             sprintf("La variable %s tiene %d categor\u00edas: elige las dos que quieres comparar.", options$group, length(observed)),
@@ -526,7 +530,7 @@ run_ttest <- function(data, options, ctx, design) {
   # Correlación entre las medidas
   if (design == "paired" && isTRUE(options$pair_cor)) {
     ct <- do.call(rbind, lapply(comps, function(cp) {
-      k <- stats::cor.test(cp$x, cp$y)
+      k <- cor_test_safe(cp$x, cp$y)
       data.frame(variable = cp$label, n = length(cp$x), r = unname(k$estimate), p = k$p.value)
     }))
     items[[length(items) + 1]] <- result_table(ct, list(res_col("variable", T("Pareja", "Pair"), "text"),

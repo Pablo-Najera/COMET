@@ -624,3 +624,15 @@ correlation_plots <- function(num, vars, Z, methods, res, pairs, options, T) {
   }
   items
 }
+
+# cor.test() sin errores con pocos casos o sin variación: con menos de tres
+# parejas completas (o una variable constante) devuelve r y p perdidos, que
+# se muestran como «—», en lugar de detener el análisis.
+cor_test_safe <- function(x, y, ...) {
+  ok <- stats::complete.cases(x, y)
+  if (sum(ok) < 3 || stats::sd(x[ok]) == 0 || stats::sd(y[ok]) == 0)
+    return(list(estimate = c(cor = NA_real_), p.value = NA_real_, n = sum(ok)))
+  r <- suppressWarnings(stats::cor.test(x, y, ...))
+  r$n <- sum(ok)
+  r
+}

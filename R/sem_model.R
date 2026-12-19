@@ -652,7 +652,7 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
 # puntos aleatorios de los parámetros. Los parámetros no identificados son los
 # que intervienen en el espacio nulo de esa matriz.
 sem_identification <- function(syntax, latent_scale = "first", seed = 1) {
-  pt <- tryCatch(lavaan::lavaanify(syntax, model.type = "sem", auto = TRUE, fixed.x = FALSE, meanstructure = FALSE,
+  pt <- tryCatch(safe_lavaanify(syntax, model.type = "sem", auto = TRUE, fixed.x = FALSE, meanstructure = FALSE,
                                    int.ov.free = FALSE, int.lv.free = FALSE, std.lv = FALSE, auto.cov.y = FALSE,
                                    auto.fix.first = latent_scale != "var", auto.th = FALSE, auto.delta = FALSE),
                  error = function(e) NULL)

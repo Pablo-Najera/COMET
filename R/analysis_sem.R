@@ -468,7 +468,7 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   key <- list(sx$syntax, X, args[setdiff(names(args), "data")])
   res <- cached("sem_fit", key, {
     warns <- character(0)
-    fit <- tryCatch(withCallingHandlers(do.call(lavaan::sem, args), warning = function(w) {
+    fit <- tryCatch(withCallingHandlers(lav_call("sem", args), warning = function(w) {
       warns <<- c(warns, conditionMessage(w)); invokeRestart("muffleWarning")
     }), error = function(e) e)
     list(fit = fit, warnings = warns)
@@ -913,8 +913,8 @@ sem_group_compare <- function(fit, args, spec, al, options, mod_sd, G, cat_mean 
   a2 <- args; a2$model <- sx_c$syntax; a2$se <- NULL; a2$bootstrap <- NULL; a2$iseed <- NULL
   a1 <- args; a1$se <- NULL; a1$bootstrap <- NULL; a1$iseed <- NULL
   joint <- tryCatch({
-    f0 <- cached("sem_fit_free", list(a1[setdiff(names(a1), "data")], a1$data), suppressWarnings(do.call(lavaan::sem, a1)))
-    f1 <- cached("sem_fit_eq", list(a2[setdiff(names(a2), "data")], a2$data), suppressWarnings(do.call(lavaan::sem, a2)))
+    f0 <- cached("sem_fit_free", list(a1[setdiff(names(a1), "data")], a1$data), suppressWarnings(lav_call("sem", a1)))
+    f1 <- cached("sem_fit_eq", list(a2[setdiff(names(a2), "data")], a2$data), suppressWarnings(lav_call("sem", a2)))
     lr <- suppressWarnings(lavaan::lavTestLRT(f0, f1))
     list(chisq = lr[2, "Chisq diff"], df = lr[2, "Df diff"], p = lr[2, "Pr(>Chisq)"])
   }, error = function(e) NULL)
@@ -1016,7 +1016,7 @@ sem_uses_syntax <- function(v) nzchar(trimws(paste(v$syntax %||% "", collapse = 
 # indicadores, correlaciones de errores) y papeles deducidos de los efectos.
 # Devuelve spec, al (alias = los propios nombres) y sx, o un error.
 sem_from_syntax <- function(syntax, data_names) {
-  pt <- tryCatch(lavaan::lavaanify(syntax, auto = FALSE), error = function(e) e)
+  pt <- tryCatch(safe_lavaanify(syntax, auto = FALSE), error = function(e) e)
   if (inherits(pt, "error")) return(list(error = conditionMessage(pt)))
   pt <- pt[pt$user == 1, , drop = FALSE]
   lat <- unique(pt$lhs[pt$op == "=~"])

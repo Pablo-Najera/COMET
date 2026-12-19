@@ -1,0 +1,245 @@
+# Revisión de la versión 0.1.10: una prueba por cada error corregido.
+
+rev_tab <- function(r, title) {
+  it <- Filter(function(it) it$type == "table" && identical(it$title, title), r$items)
+  if (!length(it)) return(NULL)
+  v <- attr(it[[1]]$data, "values")
+  if (is.null(v)) it[[1]]$data else v
+}
+rev_errors <- function(r) vapply(Filter(function(it) identical(it$type, "error"), r$items), function(it) as.character(it$text)[1], "")
+
+# Seguridad: sintaxis de lavaan ------------------------------------------------------------
+
+test_that("la sintaxis de lavaan no puede ejecutar c\u00f3digo de R (modificadores, := y restricciones)", {
+  flag <- tempfile()
+  bad <- c(
+    sprintf("f =~ x1 + c(file.create('%s'))*x2 + x3", flag),
+    sprintf("f =~ x1 + start(file.create('%s'))*x2 + x3", flag),
+    sprintf("f =~ x1 + x2 + x3\nd := file.create('%s')", flag),
+    sprintf("f =~ x1 + a*x2 + x3\na == file.create('%s')", flag),
+    sprintf("f =~ x1 + x2 + x3; f ~~ system('touch %s')*f", flag),
+    sprintf("f =~ x1 + x2 +\n c(file.create('%s'))*x3", flag),
+    sprintf("f =~ x1 + x2 + x3\n# comentario\nx1 ~ base::file.create('%s')*1", flag)
+  )
+  for (b in bad) expect_error(check_lavaan_syntax(b), class = "comet_bad_syntax", info = b)
+  # Lo habitual de lavaan se acepta.
+  ok <- c(
+    "visual =~ x1 + x2 + x3\ntextual =~ x4 + x5 + x6 # comentario\nvisual ~~ textual",
+    "f =~ NA*x1 + c(a, b)*x2 + start(0.5)*x3 + label(\"z\")*x4 + 0.7?x5\nf ~~ 1*f",
+    "y ~ c(a1, a2)*x + -0.3*w + 1\nind := a1*b + exp(a2)\na1 == a2\nb > 0",
+    "efa(\"blk\")*F1 + efa(\"blk\")*F2 =~ x1 + x2 + x3 + x4\nx1 | t1 + t2",
+    "f =~ x1 + x2 +\n  x3; f ~ 1\ngroup: 1\nf =~ x1"
+  )
+  for (o in ok) expect_silent(check_lavaan_syntax(o))
+  # Ni el análisis factorial ni SEM ejecutan la sintaxis manipulada.
+  ds <- comet_dataset(lavaan::HolzingerSwineford1939[, paste0("x", 1:6)])
+  r <- run_analysis("factor", ds, list(items = paste0("x", 1:6), model = "cfa",
+                                       syntax = sprintf("V =~ x1 + c(file.create('%s'))*x2 + x3\nT =~ x4 + x5 + x6", flag)))
+  expect_true(length(rev_errors(r)) > 0)
+  r <- run_analysis("sem", ds, list(syntax = sprintf("V =~ x1 + x2 + x3\nT =~ x4 + x5 + x6\nT ~ c(file.create('%s'))*V", flag)))
+  expect_true(length(rev_errors(r)) > 0)
+  expect_false(file.exists(flag))
+})
+
+test_that("una etiqueta de igualdad manipulada en un proyecto no llega a lavaan como c\u00f3digo", {
+  flag <- tempfile()
+  expect_error(lav_call("sem", list(model = sprintf("y ~ q_a)*x + c(file.create('%s')", flag),
+                                    data = data.frame(x = rnorm(20), y = rnorm(20)))), class = "comet_bad_syntax")
+  expect_false(file.exists(flag))
+})
+
+test_that("lavaan se llama por su nombre: funciona tambi\u00e9n con lavaan < 0.6-18", {
+  # do.call(lavaan::cfa, ...) fallaba en lavaan 0.6-17 («cannot coerce type
+  # 'closure'»); por su nombre da lo mismo que llamar a cfa() directamente.
+  d <- lavaan::HolzingerSwineford1939
+  m <- "V =~ x1 + x2 + x3\nT =~ x4 + x5 + x6"
+  f1 <- lav_call("cfa", list(model = m, data = d, estimator = "ML"))
+  f2 <- lavaan::cfa(m, data = d, estimator = "ML")
+  expect_equal(as.numeric(lavaan::fitMeasures(f1, "chisq")), as.numeric(lavaan::fitMeasures(f2, "chisq")))
+  r <- run_analysis("factor", comet_dataset(d[, paste0("x", 1:6)]),
+                    list(items = paste0("x", 1:6), model = "cfa",
+                         factors = list(list(name = "V", items = paste0("x", 1:3)), list(name = "T", items = paste0("x", 4:6)))))
+  expect_length(rev_errors(r), 0)
+  expect_equal(rev_tab(r, "Ajuste del modelo")$chisq, as.numeric(lavaan::fitMeasures(f2, "chisq")), tolerance = 1e-6)
+})
+
+# Seguridad: proyectos ajenos --------------------------------------------------------------
+
+test_that("un proyecto con funciones, entornos o expresiones no se abre", {
+  ds <- comet_dataset(data.frame(a = 1:5, b = c(2, 4, 3, 5, 1)))
+  good <- tempfile(fileext = ".comet")
+  save_project(good, ds, list(list(analysis = "descriptives", options = list(vars = "a"))))
+  expect_s3_class(read_project(good)$dataset, "comet_dataset")
+  flag <- tempfile()
+  evil <- function() file.create(flag)
+  craft <- function(modify) {
+    p <- readRDS(good); p <- modify(p)
+    f <- tempfile(fileext = ".comet"); saveRDS(p, f); f
+  }
+  # Una «variable» que es una función con el nombre de una función permitida
+  # en las fórmulas: mean(a) la ejecutaría.
+  f1 <- craft(function(p) { p$dataset$data <- structure(list(a = 1:5, mean = evil), class = "data.frame", row.names = 1:5); p })
+  # Un entorno con un enlace activo: leer cualquiera de sus elementos ejecuta código.
+  f2 <- craft(function(p) { e <- new.env(); makeActiveBinding("type", evil, e); p$analyses[[1]]$result <- list(items = list(e)); p })
+  f3 <- craft(function(p) { p$analyses[[1]]$options$vars <- quote(file.create("x")); p })
+  f4 <- craft(function(p) { attr(p$dataset$data$a, "x") <- evil; p })
+  for (f in c(f1, f2, f3, f4)) expect_error(read_project(f), class = "comet_bad_project")
+  expect_false(file.exists(flag))
+  # Datos con columnas que no son números ni textos.
+  f5 <- craft(function(p) { p$dataset$data$a <- as.list(1:5); p })
+  expect_error(read_project(f5), class = "comet_bad_project")
+})
+
+test_that("los gr\u00e1ficos guardados en un proyecto solo pueden ser im\u00e1genes incrustadas", {
+  ds <- comet_dataset(data.frame(a = c(1, 2, 2, 3, 5, 8)))
+  r <- run_analysis("descriptives", ds, list(vars = "a", plot_hist = TRUE))
+  f <- tempfile(fileext = ".comet")
+  save_project(f, ds, list(list(analysis = "descriptives", options = r$options, result = r)))
+  expect_false(is.null(read_project(f)$analyses[[1]]$result))
+  p <- readRDS(f)
+  k <- which(vapply(p$analyses[[1]]$result$items, `[[`, "", "type") == "plot")[1]
+  p$analyses[[1]]$result$items[[k]]$src <- "https://example.org/rastreo.png"
+  saveRDS(p, f)
+  # Se descartan los resultados (se recalculan) en lugar de cargar la dirección.
+  expect_null(read_project(f)$analyses[[1]]$result)
+})
+
+test_that("rotaci\u00f3n target parcial: m\u00e1scara expl\u00edcita, igual que GPArotation::pstQ (todas las versiones de lavaan)", {
+  d <- lavaan::HolzingerSwineford1939[paste0("x", 1:9)]
+  f <- list(list(name = "V", items = paste0("x", 1:3)), list(name = "T", items = paste0("x", 4:6)), list(name = "S", items = paste0("x", 7:9)))
+  r <- run_analysis("factor", comet_dataset(d), list(items = paste0("x", 1:9), rotation = "target", factors = f))
+  expect_length(rev_errors(r), 0)
+  L <- as.matrix(rev_tab(r, "Cargas factoriales")[, 2:4])
+  # Referencia: AFE ML sin rotar (lavaan) rotado con GPArotation.
+  me <- 'efa("e")*f1 + efa("e")*f2 + efa("e")*f3 =~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9'
+  L0 <- unclass(lavaan::lavInspect(lavaan::cfa(me, d, rotation = "none"), "std")$lambda)
+  W <- matrix(1, 9, 3); W[1:3, 1] <- 0; W[4:6, 2] <- 0; W[7:9, 3] <- 0
+  best <- NULL
+  for (s in 1:10) {
+    set.seed(s)
+    g <- suppressWarnings(GPArotation::pstQ(L0, W = W, Target = matrix(0, 9, 3), Tmat = qr.Q(qr(matrix(rnorm(9), 3))), normalize = FALSE, eps = 1e-10, maxit = 10000))
+    if (is.null(best) || g$Table[nrow(g$Table), 2] < best$Table[nrow(best$Table), 2]) best <- g
+  }
+  Lg <- unclass(best$loadings)
+  # Mismo orden y signo de los factores que COMET.
+  perm <- apply(abs(stats::cor(L, Lg)), 1, which.max)
+  Lg <- Lg[, perm]; Lg <- sweep(Lg, 2, sign(colSums(Lg)), "*")
+  expect_equal(unname(L), unname(Lg), tolerance = 1e-4)
+})
+
+# Casos límite --------------------------------------------------------------------------------
+
+edge_ds <- function(d, nominal = character(0)) {
+  ds <- comet_dataset(d)
+  for (v in nominal) ds <- set_measure(ds, v, "nominal")
+  ds
+}
+
+test_that("regresi\u00f3n lineal: pocos casos, predictor de una categor\u00eda y VD constante dan un mensaje, no un error de R", {
+  d <- data.frame(y = c(3, 5), x = c(1, 2), g = c(1, 2), check.names = FALSE)
+  r <- run_analysis("linreg", edge_ds(d, "g"), list(dv = "y", block1 = c("x", "g")))
+  expect_match(rev_errors(r), "redundantes|casos suficientes")
+  expect_false(any(grepl("subscript|\\[", rev_errors(r))))
+  set.seed(2)
+  d <- stats::setNames(data.frame(rnorm(20), rnorm(20), 1), c("puntuaci\u00f3n", "edad (a\u00f1os)", "g"))
+  r <- run_analysis("linreg", edge_ds(d, "g"), list(dv = "puntuaci\u00f3n", block1 = c("edad (a\u00f1os)", "g")))
+  expect_match(rev_errors(r), "menos de dos categor")
+  d[["puntuaci\u00f3n"]] <- 4
+  r <- run_analysis("linreg", edge_ds(d, "g"), list(dv = "puntuaci\u00f3n", block1 = "edad (a\u00f1os)"))
+  expect_match(rev_errors(r), "no var\u00eda")
+  # Con la VD entera perdida: sin casos.
+  d[["puntuaci\u00f3n"]] <- NA_real_
+  r <- run_analysis("linreg", edge_ds(d, "g"), list(dv = "puntuaci\u00f3n", block1 = "edad (a\u00f1os)"))
+  expect_match(rev_errors(r), "casos suficientes")
+  # El caso normal, con nombres con tildes y espacios, sigue igual que lm().
+  set.seed(3)
+  d <- stats::setNames(data.frame(rnorm(30), rnorm(30), rep(1:2, 15)), c("puntuaci\u00f3n", "edad (a\u00f1os)", "g"))
+  d[["puntuaci\u00f3n"]] <- d[["puntuaci\u00f3n"]] + .5 * d[["edad (a\u00f1os)"]] + .3 * d$g
+  r <- run_analysis("linreg", edge_ds(d, "g"), list(dv = "puntuaci\u00f3n", block1 = c("edad (a\u00f1os)", "g")))
+  ref <- lm(d[[1]] ~ d[[2]] + factor(d$g))
+  co <- rev_tab(r, "Coeficientes")
+  expect_equal(co$B, unname(coef(ref)), tolerance = 1e-10)
+})
+
+test_that("ANOVA: con un grupo de un caso, Welch y Brown-Forsythe se omiten con nota y el ANOVA sigue como lm()", {
+  d <- data.frame(y = c(4.1, 5.2, 7.3, 6.1, 9.0), g = c(1, 1, 2, 2, 3))
+  r <- run_analysis("anova", edge_ds(d, "g"), list(dv = "y", between = "g", welch = TRUE, brown_forsythe = TRUE))
+  expect_length(rev_errors(r), 0)
+  notes <- unlist(lapply(Filter(function(it) it$type == "note", r$items), `[[`, "text"))
+  expect_true(any(grepl("Welch", notes)))
+  ref <- anova(lm(y ~ factor(g), d))
+  tab <- Filter(function(it) it$type == "table" && grepl("^ANOVA", it$title), r$items)[[1]]$data
+  expect_equal(tab$F[1], ref$`F value`[1], tolerance = 1e-10)
+  # Con dos casos por grupo, la F de Welch es la de oneway.test().
+  d <- data.frame(y = c(4.1, 5.2, 7.3, 6.1, 9.0, 8.2), g = c(1, 1, 2, 2, 3, 3))
+  r <- run_analysis("anova", edge_ds(d, "g"), list(dv = "y", between = "g", welch = TRUE))
+  alt <- rev_tab(r, "Pruebas alternativas")
+  expect_equal(alt$stat[1], unname(oneway.test(y ~ factor(g), d)$statistic), tolerance = 1e-10)
+})
+
+test_that("MANOVA con una VD constante: mensaje en lugar de \u00abLapack routine dgesv\u00bb", {
+  set.seed(4)
+  d <- data.frame(a = rnorm(20), b = 7, g = rep(1:2, 10))
+  r <- run_analysis("manova", edge_ds(d, "g"), list(dv = c("a", "b"), between = "g"))
+  expect_match(rev_errors(r), "singular")
+  # VD combinación lineal de otra: tampoco.
+  d$b <- 2 * d$a + 1
+  r <- run_analysis("manova", edge_ds(d, "g"), list(dv = c("a", "b"), between = "g"))
+  expect_match(rev_errors(r), "singular")
+  # El caso normal coincide con summary.manova (Pillai).
+  d$b <- rnorm(20)
+  r <- run_analysis("manova", edge_ds(d, "g"), list(dv = c("a", "b"), between = "g"))
+  expect_length(rev_errors(r), 0)
+  ref <- summary(manova(cbind(a, b) ~ factor(g), d), test = "Pillai")$stats[1, 2]
+  vals <- unlist(lapply(Filter(function(it) it$type == "table", r$items), function(it) {
+    v <- attr(it$data, "values"); if (is.null(v)) v <- it$data
+    if ("value" %in% names(v)) v$value else NULL
+  }))
+  expect_true(any(abs(vals - ref) < 1e-10))
+})
+
+test_that("prueba t independiente con una sola categor\u00eda: mensaje claro (antes, \u00abtiene 1 categor\u00edas\u00bb)", {
+  d <- data.frame(y = rnorm(10), g = 1)
+  r <- run_analysis("ttest_ind", edge_ds(d, "g"), list(vars = "y", group = "g"))
+  expect_match(rev_errors(r), "menos de dos categor")
+})
+
+test_that("correlaci\u00f3n entre las medidas (t relacionada) y mapa de calor con dos casos: sin error de R", {
+  d <- data.frame(a = c(1, 3), b = c(2, 5))
+  r <- run_analysis("ttest_paired", edge_ds(d), list(vars1 = "a", vars2 = "b", pair_cor = TRUE))
+  expect_false(any(grepl("finite|\\[", rev_errors(r))))
+  # Con tres casos, r y p como cor.test().
+  d <- data.frame(a = c(1, 3, 4), b = c(2, 5, 4))
+  r <- run_analysis("ttest_paired", edge_ds(d), list(vars1 = "a", vars2 = "b", pair_cor = TRUE))
+  ct <- rev_tab(r, "Correlaci\u00f3n entre las medidas")
+  expect_equal(ct$r, unname(cor.test(d$a, d$b)$estimate), tolerance = 1e-12)
+  expect_equal(ct$p, cor.test(d$a, d$b)$p.value, tolerance = 1e-12)
+  r <- run_analysis("viz_corrheat", edge_ds(data.frame(a = c(1, 3), b = c(2, 5), c = c(1, 0))), list(vars = c("a", "b", "c"), stars = TRUE))
+  expect_false(any(grepl("finite|\\[", rev_errors(r))))
+})
+
+test_that("baremos sin casos suficientes: mensaje en lugar de resultados vac\u00edos; grupos omitidos, con nota", {
+  r <- run_analysis("norms", edge_ds(data.frame(x = c(3, NA))), list(scores = "x"))
+  expect_match(rev_errors(r), "casos suficientes")
+  d <- data.frame(x = c(3, 5, 4, 6, 2, 9), g = c(1, 1, 1, 1, 1, 2))
+  r <- run_analysis("norms", edge_ds(d, "g"), list(scores = "x", group = "g"))
+  notes <- unlist(lapply(Filter(function(it) it$type == "note", r$items), `[[`, "text"))
+  expect_true(any(grepl("menos de dos casos", notes)))
+  # El baremo del grupo con casos: percentil del punto medio como su definición.
+  tb <- rev_tab(r, "Baremo: x (g = 1)")
+  x <- c(3, 5, 4, 6, 2)
+  pmid <- vapply(tb$value, function(v) 100 * (sum(x < v) + sum(x == v) / 2) / length(x), 0)
+  expect_equal(tb$pct, pmin(99, pmax(1, round(pmid))))
+})
+
+test_that("diagrama de viol\u00edn sin dos casos en ning\u00fan grupo: aviso en lugar de un gr\u00e1fico vac\u00edo", {
+  r <- run_analysis("viz_violin", edge_ds(data.frame(y = c(1, 2, 3), g = c(1, 2, 3)), "g"), list(vars = "y", group = "g"))
+  expect_match(rev_errors(r), "datos suficientes")
+})
+
+test_that("an\u00e1lisis factorial con un \u00edtem constante: mensaje claro (antes, el error de lavaan en ingl\u00e9s)", {
+  d <- lavaan::HolzingerSwineford1939[paste0("x", 1:6)]
+  d$x3 <- 2
+  r <- run_analysis("factor", comet_dataset(d), list(items = paste0("x", 1:6), model = "efa", n_factors = 1))
+  expect_match(rev_errors(r), "no var\u00eda.*x3")
+})

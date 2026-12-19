@@ -329,11 +329,16 @@ fa_fit <- function(syntax, data, estimator, ordered, missing, rot = NULL, target
   if (!is.null(rot)) {
     args$rotation <- rot$rotation
     ra <- list(orthogonal = rot$orthogonal)
-    if (!is.null(target)) ra$target <- target
+    # Target parcialmente especificada: los NA son libres. Se pasa también la
+    # máscara (1 = especificado), que lavaan < 0.6-18 exige.
+    if (!is.null(target)) {
+      ra$target.mask <- 1 * !is.na(target)
+      ra$target <- ifelse(is.na(target), 0, target)
+    }
     args$rotation.args <- ra
   }
   warns <- character(0)
-  fit <- withCallingHandlers(do.call(lavaan::cfa, args), warning = function(w) {
+  fit <- withCallingHandlers(lav_call("cfa", args), warning = function(w) {
     warns <<- c(warns, conditionMessage(w))
     invokeRestart("muffleWarning")
   })
@@ -406,6 +411,10 @@ run_factor <- function(data, options, ctx) {
   Xf <- X[keep, , drop = FALSE]
   if (any(!keep)) notes_pre <- c(notes_pre, T(sprintf("Se excluyen %d casos.", sum(!keep)), sprintf("%d cases are excluded.", sum(!keep))))
   if (nrow(Xf) <= length(items)) return(results(error_message(T("Hay menos casos que \u00edtems.", "There are fewer cases than items."))))
+  constant <- items[vapply(Xf, function(x) length(unique(stats::na.omit(x))) < 2, TRUE)]
+  if (length(constant)) return(results(error_message(T(
+    paste0("Alg\u00fan \u00edtem no var\u00eda (todos los casos tienen la misma respuesta): ", paste(constant, collapse = ", "), "."),
+    paste0("Some item does not vary (all cases give the same answer): ", paste(constant, collapse = ", "), ".")))))
   ordered <- if (categorical) alias[ordinal] else character(0)
 
   # Correlaciones entre errores.
@@ -724,7 +733,7 @@ run_factor <- function(data, options, ctx) {
     use_syntax <- nzchar(trimws(options$syntax))
     if (use_syntax) {
       syntax <- options$syntax
-      lat <- tryCatch(lavaan::lavaanify(syntax), error = function(e) NULL)
+      lat <- tryCatch(safe_lavaanify(syntax), error = function(e) NULL)
       if (is.null(lat)) return(results(error_message(T("La sintaxis de lavaan no es v\u00e1lida.", "The lavaan syntax is not valid."))))
       used <- unique(lat$rhs[lat$op == "=~"])
       missing_vars <- setdiff(used, c(items, unique(lat$lhs[lat$op == "=~"])))

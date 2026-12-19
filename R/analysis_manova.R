@@ -262,6 +262,13 @@ run_manova <- function(data, options, ctx) {
     "Some factor combinations have no cases (empty cells): the model cannot be estimated."))
   if (inherits(m, "comet_anova_df") || m$df_e < p * max(1, k)) return(err(
     "No hay casos suficientes para estimar el modelo multivariado.", "Not enough cases to estimate the multivariate model."))
+  # Las pruebas multivariadas invierten la matriz de error: una VD sin
+  # variación (dentro de los grupos) o que es combinación lineal de otras la
+  # hace singular.
+  ev <- eigen(m$E, symmetric = TRUE, only.values = TRUE)$values
+  if (!all(is.finite(ev)) || min(ev) <= max(ev) * 1e-10) return(err(
+    "Alguna variable dependiente no var\u00eda dentro de los grupos o es combinaci\u00f3n lineal de otras: la matriz de error es singular y el MANOVA no se puede calcular.",
+    "Some dependent variable does not vary within groups or is a linear combination of others: the error matrix is singular and the MANOVA cannot be computed."))
   # Modelo de cada VD (para los análisis de seguimiento).
   mv <- lapply(col_of, function(ix) fit(Y[, ix, drop = FALSE]))
   names(mv) <- measures

@@ -208,16 +208,27 @@ run_linreg <- function(data, options, ctx) {
   notes_pre <- if (any(!cc)) T(sprintf("Se excluyen %d casos con valores perdidos (exclusi\u00f3n por casos).", sum(!cc)),
                                sprintf("%d cases with missing values are excluded (listwise).", sum(!cc)))
   y <- d[[dv]]
+  if (length(y) < 2) return(results(error_message(T("No hay casos suficientes para estimar el modelo.",
+                                                    "Not enough cases to estimate the model."))))
+  if (stats::var(y) == 0) return(results(error_message(T(
+    sprintf("La variable dependiente %s no var\u00eda (todos los casos tienen el mismo valor).", dv),
+    sprintf("The dependent variable %s does not vary (all cases have the same value).", dv)))))
+  # Un predictor categórico necesita al menos dos categorías con datos.
+  for (p in preds) if (!is.numeric(d[[p]]) && length(unique(stats::na.omit(as.character(d[[p]])))) < 2)
+    return(results(error_message(T(sprintf("El predictor %s tiene menos de dos categor\u00edas con datos.", p),
+                                   sprintf("The predictor %s has fewer than two categories with data.", p)))))
   fits <- list(); designs <- list()
   for (b in seq_along(blocks)) {
     terms <- unlist(terms_by_block[seq_len(b)])
     designs[[b]] <- linreg_design(d, terms, options$reference, isTRUE(options$center))
-    fits[[b]] <- linreg_fit(designs[[b]]$X, y)
-    if (is.null(fits[[b]])) return(results(error_message(T(
+    # (Con fits[[b]] <- NULL el elemento no se crea: se comprueba antes.)
+    fb <- linreg_fit(designs[[b]]$X, y)
+    if (is.null(fb)) return(results(error_message(T(
       "Hay predictores redundantes (colinealidad perfecta) o categor\u00edas sin casos: el modelo no se puede estimar.",
       "There are redundant predictors (perfect collinearity) or empty categories: the model cannot be estimated."))))
-    if (fits[[b]]$df < 1) return(results(error_message(T("No hay casos suficientes para estimar el modelo.",
-                                                         "Not enough cases to estimate the model."))))
+    if (fb$df < 1) return(results(error_message(T("No hay casos suficientes para estimar el modelo.",
+                                                  "Not enough cases to estimate the model."))))
+    fits[[b]] <- fb
   }
   nb <- length(fits)
   final <- fits[[nb]]
