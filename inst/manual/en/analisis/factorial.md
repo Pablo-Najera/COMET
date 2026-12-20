@@ -62,7 +62,7 @@ The coping questionnaire with three factors and oblimin rotation:
 
 <!-- comet:resultado {"analysis": "factor", "options": {"items": ["apo1", "apo2", "apo3", "apo4", "pro1", "pro2", "pro3", "pro4", "evi1", "evi2", "evi3", "evi4"], "n_factors": 3, "estimator": "ML"}} -->
 
-The loadings matrix shows the pattern (loadings of each item on each factor), colored by default according to their size, and the communality *h*²; the correlations between factors show whether the oblique rotation was justified.
+The loadings matrix shows the pattern (loadings of each item on each factor), colored by default according to their size, and the communality *h*²; the correlations between factors show whether the oblique rotation was justified. The explained variance table gives, for each factor, the sum of its squared loadings, its percentage and the cumulative percentage; with correlated factors, each factor's sum is diag(ΦΛ′Λ), as in psych and jamovi, which splits the variance the factors share, so the cumulative value reaches the total common variance (the mean communality).
 
 ### Example: bifactor CFA
 

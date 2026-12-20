@@ -14,7 +14,7 @@ El análisis **Descriptivos** (menú Descriptivos) resume variables continuas, o
 - **Nominales:** *N*, perdidos y moda; siempre tienen tabla de frecuencias.
 - **Moda:** si hay varias, se muestra la menor, con una nota.
 - **Media recortada:** quita el porcentaje elegido de casos de cada extremo, como `mean(x, trim = )` de R (puede diferir ligeramente de la de SPSS, que pondera los casos del límite).
-- **Cuantiles:** por defecto, el tipo 6 de Hyndman y Fan (1996), el de SPSS; el tipo 7 es el de R y Excel.
+- **Cuantiles:** por defecto, el tipo 6 de Hyndman y Fan (1996), el de SPSS; el tipo 7 es el de R, jamovi y Excel, así que con muestras pequeñas las medianas y los cuartiles pueden no coincidir con los de jamovi.
 - **Asimetría y curtosis:** *G*~1~ y *G*~2~ (exceso respecto a la normal), con los errores típicos de SPSS (Joanes y Gill, 1998); los cocientes *z* son el estadístico entre su error típico.
 - **Normalidad:** Shapiro-Wilk y Kolmogorov-Smirnov con la corrección de Lilliefors (paquete nortest).
 - **Tablas de frecuencias:** frecuencia, porcentaje, porcentaje válido y, en las ordinales y continuas, acumulados. Las variables continuas con más de 50 valores distintos no tienen tabla (con una nota).

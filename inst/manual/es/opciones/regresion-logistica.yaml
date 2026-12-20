@@ -15,6 +15,7 @@ options:
   classification: "Tabla de casos clasificados correcta e incorrectamente, con el área bajo la curva ROC (binaria)."
   cutoff: "Probabilidad a partir de la cual un caso se clasifica como evento."
   lrt: "Prueba de razón de verosimilitudes de cada predictor (el modelo con y sin él)."
+  firth: "Corrección de Firth (binaria): máxima verosimilitud penalizada, con estimaciones finitas aunque haya separación (Heinze y Schemper, 2002)."
   ic: "Criterios de información de Akaike y Bayesiano de cada bloque."
   all_models: "Muestra los coeficientes de cada bloque (por defecto, solo los del último)."
   plot_roc: "Curva ROC de la probabilidad pronosticada."

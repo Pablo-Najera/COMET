@@ -827,7 +827,7 @@ body.cm-resizing-v, body.cm-resizing-v * { cursor: ns-resize !important; user-se
 
 /* Desplegables: las variables ya elegidas siguen en la lista, marcadas
    (pulsarlas otra vez las quita). */
-.selectize-dropdown .option.selected { background: var(--cm-hi-soft, #fff4d6); }
+.selectize-dropdown .option.selected { background: var(--cm-hi-soft, #fff4d6); color: var(--cm-text, #1f2933); }
 .selectize-dropdown .option.selected::after { content: "\2713"; float: right; color: var(--cm-slate, #2f3d4c); font-weight: 600; margin-left: .5rem; }
 .selectize-dropdown .option.selected.active { background: var(--cm-hi, #f2c14e); }
 /* El visor no se mueve solo (comet.js se encarga de mantener lo que se ve). */
@@ -1073,3 +1073,16 @@ html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
   padding-left: 6px; letter-spacing: .04em; }
 .cm-subscale-row .cm-subscale-send { grid-row: 2; grid-column: 1; align-self: start; padding-top: .3rem; }
 .cm-subscale-row .selectize-input .item.cm-picked { background: var(--cm-accent, #4a6a8a) !important; color: #fff !important; border-color: var(--cm-accent, #4a6a8a) !important; }
+
+/* Cajas de selección múltiple: la misma altura y el mismo relleno con
+   variables elegidas o sin ellas, para que no se muevan al elegir. */
+.cm-opt .selectize-control.multi .selectize-input,
+.cm-opt .selectize-control.multi .selectize-input.has-items { padding: 5px 8px; min-height: 38px; }
+.cm-opt .selectize-control.multi .selectize-input > input,
+.cm-opt .selectize-control.multi .selectize-input.has-items > input { margin: 2px 0 !important; height: 22px; line-height: 22px; }
+.cm-opt .selectize-control.multi .selectize-input > .item { margin: 2px 3px 2px 0; height: 22px; line-height: 20px; box-sizing: border-box; }
+.cm-opt-variables .selectize-control.multi .selectize-input,
+.cm-opt-variables .selectize-control.multi .selectize-input.has-items { min-height: 58px; padding: 4px 6px; }
+.cm-opt-variables .selectize-control.multi .selectize-input > .item { margin: 1px 0; }
+.cm-opt-variables .selectize-control.multi .selectize-input > input,
+.cm-opt-variables .selectize-control.multi .selectize-input.has-items > input { margin-top: 2px !important; }

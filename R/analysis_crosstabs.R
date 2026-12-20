@@ -113,6 +113,9 @@ analysis_chisq_ind <- function() {
         opt_group(L("Nominales", "Nominal"),
           opt_checkbox("phi", L("\u03c6 (2 \u00d7 2)", "\u03c6 (2 \u00d7 2)"), FALSE),
           opt_checkbox("v", L("*V* de Cram\u00e9r", "Cram\u00e9r's *V*"), TRUE),
+          opt_checkbox("v_corr", L("*V* de Cram\u00e9r corregida por sesgo", "Bias-corrected Cram\u00e9r's *V*"), FALSE,
+                       help = L("Con tablas grandes y pocos casos, *V* sobrestima la asociaci\u00f3n; la correcci\u00f3n de Bergsma (2013) lo evita.",
+                                "With large tables and few cases, *V* overestimates the association; Bergsma's (2013) correction avoids it.")),
           opt_checkbox("cc", L("Coeficiente de contingencia (*C*)", "Contingency coefficient (*C*)"), FALSE)),
         opt_group(L("Ordinales", "Ordinal"),
           opt_checkbox("gamma", "Gamma", FALSE),
@@ -124,7 +127,13 @@ analysis_chisq_ind <- function() {
           opt_checkbox("rr", L("Riesgo relativo (RR)", "Relative risk (RR)"), FALSE),
           opt_checkbox("rd", L("Diferencia de riesgos", "Risk difference"), FALSE),
           opt_choice("rd_ci", L("IC de la diferencia de riesgos", "Risk difference CI"),
-                     list(newcombe = L("Newcombe (h\u00edbrido de Wilson)", "Newcombe (hybrid Wilson)"), wald = "Wald"))),
+                     list(newcombe = L("Newcombe (h\u00edbrido de Wilson)", "Newcombe (hybrid Wilson)"), wald = "Wald")),
+          opt_levels("risk_event", L("Categor\u00eda de inter\u00e9s (columnas)", "Category of interest (columns)"), of = "cols", max = 1,
+                     help = L("El riesgo es la proporci\u00f3n de esta categor\u00eda en cada fila. En blanco, la primera.",
+                              "The risk is the proportion of this category in each row. Blank: the first one.")),
+          opt_levels("risk_group", L("Grupo que se compara (filas)", "Group compared (rows)"), of = "rows", max = 1,
+                     help = L("Su riesgo se compara con el de la otra fila (OR, RR y diferencia). En blanco, la primera.",
+                              "Its risk is compared with that of the other row (OR, RR and difference). Blank: the first one."))),
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)),
       do.call(opt_section, c(list("advanced"), permutation_options())),
       opt_section("plots",
@@ -136,6 +145,8 @@ analysis_chisq_ind <- function() {
     conditions = list(
       mh = function(v) length(v$layers) > 0,
       rd_ci = function(v) isTRUE(v$rd) && isTRUE(v$es_ci),
+      risk_event = function(v) isTRUE(v$or) || isTRUE(v$rr) || isTRUE(v$rd),
+      risk_group = function(v) isTRUE(v$or) || isTRUE(v$rr) || isTRUE(v$rd),
       p_method = function(v) isTRUE(v$fisher), perm_n = function(v) isTRUE(v$fisher), perm_seed = function(v) isTRUE(v$fisher),
       mc_ci_level = function(v) FALSE,
       plot_scale = function(v) isTRUE(v$plot),
@@ -153,6 +164,8 @@ run_chisq_ind <- function(data, options, ctx) {
   if (identical(rv, cv)) return(results(error_message(T("Filas y columnas deben ser variables distintas.", "Rows and columns must be different variables."))))
   x <- data[[rv]]; y <- data[[cv]]
   lx <- freq_levels(x); ly <- freq_levels(y)
+  ev_lab <- if (length(options$risk_event) && options$risk_event[1] %in% ly) options$risk_event[1] else ly[1]
+  gr_lab <- if (length(options$risk_group) && options$risk_group[1] %in% lx) options$risk_group[1] else lx[1]
   layer_levels <- if (length(lyr)) freq_levels(data[[lyr]]) else NA
   stats <- c(count = isTRUE(options$c_count), expected = isTRUE(options$c_expected), row = isTRUE(options$c_row),
              col = isTRUE(options$c_col), total = isTRUE(options$c_total), resid = isTRUE(options$c_resid), adj = isTRUE(options$c_adj))
@@ -225,6 +238,12 @@ run_chisq_ind <- function(data, options, ctx) {
       add_es(T("*V* de Cram\u00e9r", "Cram\u00e9r's *V*"), sqrt(chisq / (n * q)), sqrt(ncp[1] / (n * q)), sqrt(ncp[2] / (n * q)), p = ch$p.value)
       report[length(report)] <- paste0(report[length(report)], ", *V* = ", format_number(sqrt(chisq / (n * q)), s$decimals, lang, leading_zero = FALSE))
     }
+    if (isTRUE(options$v_corr)) {
+      # Bergsma (2013): φ² y número de categorías corregidos por sesgo.
+      phi2 <- max(0, chisq / n - (k - 1) * (r - 1) / (n - 1))
+      kt <- k - (k - 1)^2 / (n - 1); rt_ <- r - (r - 1)^2 / (n - 1)
+      add_es(T("*V* de Cram\u00e9r corregida", "Bias-corrected Cram\u00e9r's *V*"), sqrt(phi2 / min(kt - 1, rt_ - 1)), p = ch$p.value)
+    }
     if (isTRUE(options$cc)) add_es(T("*C* de contingencia", "Contingency *C*"), sqrt(chisq / (chisq + n)), p = ch$p.value)
     om <- if (any(isTRUE(options$gamma), isTRUE(options$taub), isTRUE(options$tauc), isTRUE(options$somers))) ordinal_measures(tab)
     zq <- stats::qnorm((1 + level) / 2)
@@ -241,6 +260,9 @@ run_chisq_ind <- function(data, options, ctx) {
     # Riesgo (2 x 2)
     if (r == 2 && k == 2 && any(isTRUE(options$or), isTRUE(options$rr), isTRUE(options$rd))) {
       a <- unclass(tab)
+      # Categoría de interés (columna) y grupo que se compara (fila), primero.
+      ce <- match(ev_lab, colnames(a)); ge <- match(gr_lab, rownames(a))
+      a <- a[c(if (is.na(ge)) 1 else ge, if (is.na(ge)) 2 else 3 - ge), c(if (is.na(ce)) 1 else ce, if (is.na(ce)) 2 else 3 - ce), drop = FALSE]
       zero <- any(a == 0)
       a2 <- if (zero) a + 0.5 else a
       add_risk <- function(measure, est, lo, hi) risk_rows[[length(risk_rows) + 1]] <<- data.frame(
@@ -312,10 +334,10 @@ run_chisq_ind <- function(data, options, ctx) {
     items[[length(items) + 1]] <- result_table(rt, c(layer_col, list(res_col("measure", T("Medida", "Measure"), "text"),
       res_col("est", T("Valor", "Value")), res_col("ci", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "ci"))),
       title = T("Estimaci\u00f3n del riesgo", "Risk estimate"),
-      notes = T(sprintf("Riesgo: proporci\u00f3n de la primera columna (%s = %s) en cada fila; primera fila (%s = %s) frente a la segunda. IC de OR (Woolf) y RR en escala logar\u00edtmica; diferencia de riesgos, %s.",
-                        cv, ly[1], rv, lx[1], if (identical(options$rd_ci, "wald")) "de Wald" else "de Newcombe (h\u00edbrido de Wilson)"),
-                sprintf("Risk: proportion in the first column (%s = %s) in each row; first row (%s = %s) vs. the second. OR (Woolf) and RR CIs on the log scale; %s CI for the risk difference.",
-                        cv, ly[1], rv, lx[1], if (identical(options$rd_ci, "wald")) "Wald" else "Newcombe (hybrid Wilson)")))
+      notes = T(sprintf("Riesgo: proporci\u00f3n de %s = %s en cada fila; %s = %s frente a la otra categor\u00eda. IC de OR (Woolf) y RR en escala logar\u00edtmica; diferencia de riesgos, %s.",
+                        cv, ev_lab, rv, gr_lab, if (identical(options$rd_ci, "wald")) "de Wald" else "de Newcombe (h\u00edbrido de Wilson)"),
+                sprintf("Risk: proportion of %s = %s in each row; %s = %s vs. the other category. OR (Woolf) and RR CIs on the log scale; %s CI for the risk difference.",
+                        cv, ev_lab, rv, gr_lab, if (identical(options$rd_ci, "wald")) "Wald" else "Newcombe (hybrid Wilson)")))
   }
   if (has_layer && isTRUE(options$mh)) {
     arr <- array(0, c(length(lx), length(ly), length(layer_levels)), dimnames = list(lx, ly, layer_levels))

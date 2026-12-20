@@ -13,7 +13,7 @@ options:
   boot_ega: "Stability of EGA by resampling (slow)."
   details: "A table with the detail of each method (eigenvalues, criteria, fit…)."
   pa_base: "Eigenvalues that are compared: of components or of factors."
-  pa_crit: "Reference from the data without structure with which each eigenvalue is compared."
+  pa_crit: "Reference from the data without structure with which each eigenvalue is compared. Automatic: the mean with polychoric correlations (Garrido et al., 2013) and the 95th percentile with Pearson."
   pa_data: "How the data without structure are generated."
   hull_fit: "Fit index of the Hull method."
   ega_algorithm: "Algorithm that detects the communities of the network."

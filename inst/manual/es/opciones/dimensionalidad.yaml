@@ -13,7 +13,7 @@ options:
   boot_ega: "Estabilidad de EGA por remuestreo (lento)."
   details: "Una tabla con el detalle de cada método (autovalores, criterios, ajuste…)."
   pa_base: "Autovalores que se comparan: de componentes o de factores."
-  pa_crit: "Referencia de los datos sin estructura con la que se compara cada autovalor."
+  pa_crit: "Referencia de los datos sin estructura con la que se compara cada autovalor. Automática: la media con policóricas (Garrido et al., 2013) y el percentil 95 con Pearson."
   pa_data: "Cómo se generan los datos sin estructura."
   hull_fit: "Índice de ajuste del método Hull."
   ega_algorithm: "Algoritmo que detecta las comunidades de la red."

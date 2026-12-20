@@ -93,8 +93,8 @@ analysis_correlation <- function() {
         opt_checkbox("show_n", L("Mostrar *n*", "Show *n*"), FALSE),
         opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE),
         opt_choice("p_adjust", L("Correcci\u00f3n de los *p* por comparaciones m\u00faltiples", "Multiple comparison correction of *p*"),
-                   list(bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli", holm = "Holm", bonferroni = "Bonferroni",
-                        none = L("Sin correcci\u00f3n", "No correction")),
+                   list(none = L("Sin correcci\u00f3n", "No correction"), bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                        holm = "Holm", bonferroni = "Bonferroni"),
                    help = L(paste("Se aplica a todas las correlaciones de la matriz de cada coeficiente. Con muchas correlaciones",
                                   "exploratorias, Benjamini-Hochberg controla la proporci\u00f3n esperada de falsos positivos;",
                                   "Holm y Bonferroni, la probabilidad de cometer alguno. Los IC no se corrigen."),
@@ -293,6 +293,9 @@ run_correlation <- function(data, options, ctx) {
   pairs <- utils::combn(length(vars), 2)
   report <- character(0)
   control_txt <- if (length(partial)) paste0(T(" (controlando ", " (controlling for "), paste(partial, collapse = ", "), ")") else ""
+  # Con corrección, la columna lo dice: «*p* (BH)».
+  p_lab <- if (is.null(options$p_adjust) || options$p_adjust == "none") "*p*"
+           else paste0("*p* (", c(bh = "BH", by = "BY", holm = "Holm", bonferroni = "Bonferroni")[[options$p_adjust]], ")")
   res <- list()
   for (mt in methods) {
     res[[mt]] <- lapply(seq_len(ncol(pairs)), function(j) cor_pair(num[[vars[pairs[1, j]]]], num[[vars[pairs[2, j]]]], Z, mt, alt, level,
@@ -352,7 +355,7 @@ run_correlation <- function(data, options, ctx) {
     for (mt in methods) {
       stat_rows <- c("r", if (isTRUE(options$show_p)) "p", if (show_asym(mt)) "pa", if (isTRUE(options$es_ci)) "ci", if (isTRUE(options$r2)) "r2",
                      if (isTRUE(options$show_n)) "n")
-      stat_lab <- c(r = msym[[mt]], p = "*p*", pa = T("*p* asint\u00f3tico", "Asymptotic *p*"), ci = T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)),
+      stat_lab <- c(r = msym[[mt]], p = p_lab, pa = T("*p* asint\u00f3tico", "Asymptotic *p*"), ci = T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)),
                     r2 = paste0(msym[[mt]], "\u00b2"), n = "*n*")
       rows <- list()
       for (i in seq_len(k)) for (st in if (i == 1) "r" else stat_rows) {
@@ -394,7 +397,7 @@ run_correlation <- function(data, options, ctx) {
       tab[[paste0(mt, "_r2")]] <- vapply(res[[mt]], function(v) v[["r"]]^2, 0)
       cols <- c(cols, list(res_col(paste0(mt, "_r"), msym[[mt]], "number")),
                 if (isTRUE(options$r2)) list(res_col(paste0(mt, "_r2"), paste0(msym[[mt]], "\u00b2"), "number_nolead")),
-                if (isTRUE(options$show_p)) list(res_col(paste0(mt, "_p"), paste0("*p*", if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")),
+                if (isTRUE(options$show_p)) list(res_col(paste0(mt, "_p"), paste0(p_lab, if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")),
                 if (show_asym(mt)) list(res_col(paste0(mt, "_pa"), paste0(T("*p* asint\u00f3tico", "Asymptotic *p*"),
                                                                           if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")))
     }

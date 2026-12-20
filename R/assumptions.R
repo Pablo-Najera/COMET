@@ -25,8 +25,12 @@ assumption_table <- function(rows, lang, notes = NULL) {
   if (all(is.na(tab$df))) cols <- Filter(function(cl) cl$name != "df", cols)
   result_table(tab, cols, title = T("Comprobaci\u00f3n de supuestos", "Assumption checks"),
                notes = c(notes, T(
-                 "En cada contraste, la hip\u00f3tesis nula es que el supuesto se cumple; un valor *p* peque\u00f1o indica que puede no cumplirse.",
-                 "For each test, the null hypothesis is that the assumption holds; a small *p* value indicates that it may be violated.")))
+                 paste("En cada contraste, la hip\u00f3tesis nula es que el supuesto se cumple; un valor *p* peque\u00f1o indica que puede no cumplirse.",
+                       "Son orientativos: la prueba que se informa no debe elegirse seg\u00fan su resultado, porque eso altera las tasas de error",
+                       "(Zimmerman, 2004; Rochon et al., 2012); las alternativas robustas se pueden informar siempre."),
+                 paste("For each test, the null hypothesis is that the assumption holds; a small *p* value indicates that it may be violated.",
+                       "They are only a guide: the test that is reported should not be chosen from their result, because that distorts the error rates",
+                       "(Zimmerman, 2004; Rochon et al., 2012); the robust alternatives can always be reported."))))
 }
 
 # Shapiro-Wilk protegido (necesita al menos 3 valores y varianza no nula).

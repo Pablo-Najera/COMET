@@ -75,7 +75,7 @@ test_that("independientes: hay que elegir dos grupos si la variable tiene mas", 
 test_that("t para muestras relacionadas: d_z, d_av, Wilcoxon y signos", {
   ds <- example_dataset()
   r <- run_analysis("ttest_paired", ds, list(vars1 = "ansiedad_pre", vars2 = "ansiedad_post", wilcoxon = TRUE,
-                                             sign = TRUE, pair_cor = TRUE))
+                                             sign = TRUE, pair_cor = TRUE, es_standardizer = "dz"))
   d <- analysis_data(ds)
   ok <- !is.na(d$ansiedad_pre) & !is.na(d$ansiedad_post)
   x <- d$ansiedad_pre[ok]; y <- d$ansiedad_post[ok]

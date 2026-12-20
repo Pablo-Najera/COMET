@@ -28,6 +28,7 @@ options:
   mh: "Prueba de Mantel-Haenszel de independencia condicional, controlando las capas."
   phi: "Coeficiente φ (tablas 2 × 2)."
   v: "*V* de Cramér."
+  v_corr: "*V* de Cramér corregida por sesgo (Bergsma, 2013)."
   cc: "Coeficiente de contingencia de Pearson."
   gamma: "Gamma de Goodman y Kruskal."
   taub: "Tau-b de Kendall."
@@ -37,6 +38,8 @@ options:
   rr: "Riesgo relativo."
   rd: "Diferencia de riesgos."
   rd_ci: "Método del intervalo de confianza de la diferencia de riesgos."
+  risk_event: "Categoría de las columnas cuya proporción es el riesgo (por defecto, la primera)."
+  risk_group: "Fila cuyo riesgo se compara con el de la otra (por defecto, la primera)."
   plot_scale: "Qué muestran las barras: recuentos o porcentajes de fila."
   vars: "Variables nominales u ordinales."
 overrides:

@@ -90,8 +90,12 @@ ttest_options <- function(design) {
     opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE))
   if (design == "paired") effect <- c(effect, list(
     opt_choice("es_standardizer", L("Estandarizador de *d* y *g*", "Standardizer of *d* and *g*"),
-               list(dz = L("DT de las diferencias (*d*~z~)", "SD of the differences (*d*~z~)"),
-                    dav = L("Media de las DT (*d*~av~)", "Mean of the SDs (*d*~av~)"))),
+               list(dav = L("Media de las DT (*d*~av~)", "Mean of the SDs (*d*~av~)"),
+                    dz = L("DT de las diferencias (*d*~z~)", "SD of the differences (*d*~z~)")),
+               help = L(paste("*d*~av~ (por defecto) se expresa en la escala de las puntuaciones y se puede comparar con los dise\u00f1os",
+                              "entre-sujetos y en metaan\u00e1lisis; *d*~z~ crece con la correlaci\u00f3n entre las medidas (Lakens, 2013)."),
+                        paste("*d*~av~ (default) is on the scale of the scores and is comparable with between-subjects designs and in",
+                              "meta-analyses; *d*~z~ grows with the correlation between the measures (Lakens, 2013)."))),
     opt_checkbox("pair_cor", L("Correlaci\u00f3n entre las medidas", "Correlation between measures"), FALSE)))
   plots <- list(
     opt_checkbox("plot_means", L("Medias con IC", "Means with CI"), FALSE),

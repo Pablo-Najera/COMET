@@ -232,7 +232,10 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
     expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3, info = est)
     if (est == "ULS") {
       # Residual de Browne con teoría normal (el χ² de ULS por defecto desde lavaan 0.6-18).
-      expect_equal(ft$chisq, lavaan::lavTest(ref, test = "browne.residual.nt")$stat, tolerance = 1e-3, info = est)
+      # lavaan 0.6 devuelve la prueba sola; lavaan 0.7, una lista con la est\u00e1ndar y esta.
+      bt <- lavaan::lavTest(ref, test = "browne.residual.nt")
+      if (is.null(bt$stat)) bt <- bt[["browne.residual.nt"]]
+      expect_equal(ft$chisq, bt$stat, tolerance = 1e-3, info = est)
     } else {
       expect_equal(ft$chisq, unname(fm["chisq.scaled"]), tolerance = 1e-3, info = est)
       expect_equal(ft$cfi, unname(fm["cfi.scaled"]), tolerance = 1e-3, info = est)
@@ -318,4 +321,22 @@ test_that("AFEC con división de la muestra: alineación, retención, ajuste y g
   r1 <- run_analysis("factor", ds, list(items = it, model = "ecfa", n_factors = 3, ecfa_rule = "sig",
                                         ecfa_split = TRUE, ecfa_reps = 1, ecfa_seed = 7))
   expect_false(any(vapply(r1$items, `[[`, "", "type") == "error"))
+})
+
+test_that("varianza explicada: % acumulado por defecto, tambi\u00e9n oblicua (referencia: psych::fa, como jamovi)", {
+  skip_if_not_installed("lavaan"); skip_if_not_installed("psych"); skip_if_not_installed("GPArotation")
+  ds <- example_dataset()
+  items <- c(paste0("apo", 1:4), paste0("pro", 1:4), paste0("evi", 1:4))
+  d <- stats::na.omit(analysis_data(ds)[items])
+  for (rot in c("oblimin", "varimax")) {
+    r <- run_analysis("factor", ds, list(items = items, n_factors = 3, estimator = "ML", rotation = rot))
+    vt <- fa_tab(r, "Varianza explicada")
+    expect_true(all(c("ss", "pct", "cum") %in% names(vt)))
+    ref <- psych::fa(d, nfactors = 3, fm = "ml", rotate = rot)
+    va <- ref$Vaccounted
+    # Los factores pueden salir en otro orden: se comparan ordenados.
+    expect_equal(sort(vt$ss), sort(unname(va["SS loadings", ])), tolerance = 2e-3)
+    expect_equal(vt$cum[3], 100 * unname(va["Cumulative Var", 3]), tolerance = 2e-3)
+    expect_equal(vt$cum, cumsum(vt$pct), tolerance = 1e-10)
+  }
 })

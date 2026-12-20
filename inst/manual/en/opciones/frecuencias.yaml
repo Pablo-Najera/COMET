@@ -28,6 +28,7 @@ options:
   mh: "Mantel-Haenszel test of conditional independence, controlling for the layers."
   phi: "φ coefficient (2 × 2 tables)."
   v: "Cramér's *V*."
+  v_corr: "Bias-corrected Cramér's *V* (Bergsma, 2013)."
   cc: "Pearson's contingency coefficient."
   gamma: "Goodman and Kruskal's gamma."
   taub: "Kendall's tau-b."
@@ -37,6 +38,8 @@ options:
   rr: "Relative risk."
   rd: "Risk difference."
   rd_ci: "Method for the confidence interval of the risk difference."
+  risk_event: "Column category whose proportion is the risk (by default, the first one)."
+  risk_group: "Row whose risk is compared with that of the other one (by default, the first one)."
   plot_scale: "What the bars show: counts or row percentages."
   vars: "Nominal or ordinal variables."
 overrides:

@@ -34,9 +34,9 @@ It tests whether the frequencies of a variable fit some expected proportions: eq
 Contingency table of two variables (rows and columns), optionally split by a third one (layers), with the tests of independence and the measures of association.
 
 - **Tests:** Pearson's χ² always; Yates' correction (2 × 2), likelihood ratio *G*², Fisher's exact test (with its two-sided *p* and Lancaster's, 1961, mid-*p*), linear-by-linear association (ordinal) and Mantel-Haenszel (with layers), like R's `chisq.test()`, `fisher.test()` and `mantelhaen.test()`.
-- **Nominal measures:** Cramér's *V* by default; φ and contingency coefficient. CI from the noncentral χ²; their *p* is that of Pearson's χ².
+- **Nominal measures:** Cramér's *V* by default; φ, contingency coefficient and bias-corrected *V* (Bergsma, 2013), which avoids the overestimation with large tables and few cases. CI from the noncentral χ²; their *p* is that of Pearson's χ².
 - **Ordinal measures:** gamma, Kendall's tau-b and tau-c and Somers' *d* (in both directions), with asymptotic standard errors like SPSS (Agresti, 2010).
-- **Risk (2 × 2):** odds ratio (Woolf CI), relative risk (log CI) and risk difference (Newcombe CI by default, or Wald). The risk is the proportion of the first column in each row, first row against the second; with zero cells, 0.5 is added.
+- **Risk (2 × 2):** odds ratio (Woolf CI), relative risk (log CI) and risk difference (Newcombe CI by default, or Wald). The risk is the proportion of the category of interest (columns; by default, the first one) in each row, and the group compared (rows; by default, the first one) against the other; with zero cells, 0.5 is added.
 
 <!-- comet:opciones chisq_ind -->
 
@@ -59,6 +59,8 @@ In McNemar, the default test is the **exact mid-*p*** from the binomial of the d
 ## References
 
 Agresti, A. (2010). *Analysis of ordinal categorical data* (2nd ed.). Wiley.
+
+Bergsma, W. (2013). A bias-correction for Cramér's *V* and Tschuprow's *T*. *Journal of the Korean Statistical Society, 42*(3), 323–328.
 
 Brown, L. D., Cai, T. T., & DasGupta, A. (2001). Interval estimation for a binomial proportion. *Statistical Science, 16*(2), 101–133.
 
