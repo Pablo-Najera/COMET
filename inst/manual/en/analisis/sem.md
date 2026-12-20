@@ -45,7 +45,7 @@ Unlike the other analyses, the model is **not estimated with every change**: it 
 - **Scale of the latent variables:** first loading fixed to 1 (by default) or variance fixed to 1.
 - **Covariances among the exogenous variables:** free by default, as in lavaan; they can be fixed to 0.
 - The residual variances of the endogenous variables are not correlated unless a covariance is requested.
-- **Indirect effects:** COMET lists all the paths from one variable to another that go through mediators (also in series) and gives each indirect effect (the product of the effects along the path), the total indirect effect and the total effect. By default, their *SE*s are computed with the delta method, which is fast but assumes that the indirect effect is normally distributed (which it usually is not). For a report, it is advisable to turn on the bootstrap CIs (1000 replicates by default, percentile or BCa, with a seed), which take longer; with bootstrap, all the CIs of the output are bootstrap ones.
+- **Indirect effects:** COMET lists all the paths from one variable to another that go through mediators (also in series) and gives each indirect effect (the product of the effects along the path), the total indirect effect and the total effect. By default, their *SE*s and *p* values are computed with the delta method and their CIs by Monte Carlo (20,000 simulations, with a seed; Preacher & Selig, 2012): the parameters are simulated from their estimated normal distribution, so the CI is asymmetric like that of a product of effects, and the model is not re-estimated. Symmetric delta-method CIs or bootstrap CIs (1000 replicates by default, percentile or BCa), which take longer, can also be requested; with bootstrap, all the CIs of the output are bootstrap ones.
 
 ### Equalities
 
@@ -118,8 +118,12 @@ The conditional effects table gives the effect of prior anxiety in each group; t
 
 ## References
 
+Hayduk, L. A., & Littvay, L. (2012). Should researchers use single indicators, best indicators, or multiple indicators in structural equation models? *BMC Medical Research Methodology, 12*, 159.
+
 Hayes, A. F. (2015). An index and test of linear moderated mediation. *Multivariate Behavioral Research, 50*(1), 1–22.
 
 Hayes, A. F., & Preacher, K. J. (2014). Statistical mediation analysis with a multicategorical independent variable. *British Journal of Mathematical and Statistical Psychology, 67*(3), 451–470.
+
+Preacher, K. J., & Selig, J. P. (2012). Advantages of Monte Carlo confidence intervals for indirect effects. *Communication Methods and Measures, 6*(2), 77–98.
 
 Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. *Journal of Statistical Software, 48*(2), 1–36.

@@ -43,9 +43,10 @@ El modelo **no se estima con cada cambio**, a diferencia de los demás análisis
 
 - **Estimador:** automático (ML; ULSMV si alguna variable es ordinal), ML, MLR, ULSMV o WLSMV.
 - **Escala de las latentes:** primera carga fijada en 1 (por defecto) o varianza fijada en 1.
+- **Latentes con un solo indicador:** como en lavaan, la varianza de error del indicador se fija en 0 (se supone medido sin error, lo que sesga sus efectos hacia 0), con una nota. Si se conoce su fiabilidad (p. ej., su α), en *Fiabilidad de los indicadores únicos* se fija en (1 − fiabilidad) × su varianza (Hayduk y Littvay, 2012).
 - **Covarianzas entre las exógenas:** libres por defecto, como en lavaan; se pueden fijar en 0.
 - Las varianzas residuales de las endógenas no se correlacionan si no se pide una covarianza.
-- **Efectos indirectos:** COMET enumera todos los caminos de una variable a otra que pasan por mediadoras (también en serie) y da cada efecto indirecto (el producto de los efectos del camino), el indirecto total y el total. Por defecto, sus *ET* se calculan por el método delta, que es rápido pero supone que el efecto indirecto se distribuye normalmente (y no suele hacerlo). Para un informe, conviene activar los IC *bootstrap* (1000 réplicas por defecto, percentil o BCa, con semilla), que tardan más; con *bootstrap*, todos los IC de la salida son *bootstrap*.
+- **Efectos indirectos:** COMET enumera todos los caminos de una variable a otra que pasan por mediadoras (también en serie) y da cada efecto indirecto (el producto de los efectos del camino), el indirecto total y el total. Por defecto, sus *ET* y *p* se calculan por el método delta y sus IC por Monte Carlo (20 000 simulaciones, con semilla; Preacher y Selig, 2012): se simulan los parámetros con su distribución normal estimada, así que el IC es asimétrico como el del producto de efectos, y no hace falta reestimar el modelo. También se pueden pedir IC simétricos del método delta o IC *bootstrap* (1000 réplicas por defecto, percentil o BCa), que tardan más; con *bootstrap*, todos los IC de la salida son *bootstrap*.
 
 ### Igualdades
 
@@ -102,7 +103,7 @@ El apoyo social y la edad predicen la resolución de problemas, que a su vez pre
 
 <!-- comet:resultado {"analysis": "sem", "options": {"items": ["apo1", "apo2", "apo3", "apo4", "pro1", "pro2", "pro3", "pro4", "bie_emo1", "bie_emo2", "bie_emo3", "bie_emo4"], "observed": ["edad"], "factors": [{"name": "Apoyo social", "items": ["apo1", "apo2", "apo3", "apo4"]}, {"name": "Resolución", "items": ["pro1", "pro2", "pro3", "pro4"]}, {"name": "Bienestar emocional", "items": ["bie_emo1", "bie_emo2", "bie_emo3", "bie_emo4"]}], "exogenous": ["Apoyo social", "edad"], "mediators": ["Resolución"], "endogenous": ["Bienestar emocional"], "paths": [{"from": "Apoyo social", "to": "Resolución"}, {"from": "edad", "to": "Resolución"}, {"from": "Resolución", "to": "Bienestar emocional"}, {"from": "Apoyo social", "to": "Bienestar emocional"}], "boot": false, "estimate": "auto"}} -->
 
-El efecto indirecto del apoyo social sobre el bienestar a través de la resolución de problemas es el producto de sus dos efectos directos; en el ejemplo, con *ET* por el método delta (la opción por defecto).
+El efecto indirecto del apoyo social sobre el bienestar a través de la resolución de problemas es el producto de sus dos efectos directos; en el ejemplo, con *ET* por el método delta e IC de Monte Carlo (la opción por defecto).
 
 Con una interacción: la edad modera el efecto de la ansiedad previa sobre la ansiedad posterior (variables observadas, centradas en la media):
 
@@ -118,8 +119,12 @@ La tabla de efectos condicionados da el efecto de la ansiedad previa en cada gru
 
 ## Referencias
 
+Hayduk, L. A. y Littvay, L. (2012). Should researchers use single indicators, best indicators, or multiple indicators in structural equation models? *BMC Medical Research Methodology, 12*, 159.
+
 Hayes, A. F. (2015). An index and test of linear moderated mediation. *Multivariate Behavioral Research, 50*(1), 1–22.
 
 Hayes, A. F. y Preacher, K. J. (2014). Statistical mediation analysis with a multicategorical independent variable. *British Journal of Mathematical and Statistical Psychology, 67*(3), 451–470.
+
+Preacher, K. J. y Selig, J. P. (2012). Advantages of Monte Carlo confidence intervals for indirect effects. *Communication Methods and Measures, 6*(2), 77–98.
 
 Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. *Journal of Statistical Software, 48*(2), 1–36.

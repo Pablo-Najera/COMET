@@ -32,7 +32,7 @@ options:
   es_g: "*d* with the exact small-sample bias correction."
   es_rb: "Effect size of the nonparametric tests, between −1 and 1."
   es_ci: "Confidence intervals of the effect sizes."
-  es_standardizer: "Standard deviation by which the difference of means is divided. The CI of *d*~av~ is obtained by BCa bootstrap."
+  es_standardizer: "Standard deviation by which the difference of means is divided: the mean of the two *SD*s (*d*~av~, default) or that of the differences (*d*~z~). The CI of *d*~av~ is obtained by BCa bootstrap."
   pair_cor: "Pearson correlation between the two measures of each pair, with *n* and *p*."
   p_method: "How the *p* of the nonparametric tests is obtained. The exact one goes through the full permutation distribution; Monte Carlo estimates it with random permutations. In automatic mode, if the exact one is not feasible, Monte Carlo is used, with a warning."
   perm_n: "Number of random permutations of the Monte Carlo *p*."

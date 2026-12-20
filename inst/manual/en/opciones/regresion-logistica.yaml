@@ -15,6 +15,7 @@ options:
   classification: "Table of correctly and incorrectly classified cases, with the area under the ROC curve (binary)."
   cutoff: "Probability from which a case is classified as an event."
   lrt: "Likelihood ratio test of each predictor (the model with and without it)."
+  firth: "Firth's correction (binary): penalized maximum likelihood, with finite estimates even with separation (Heinze & Schemper, 2002)."
   ic: "Akaike and Bayesian information criteria of each block."
   all_models: "Shows the coefficients of each block (by default, only those of the last one)."
   plot_roc: "ROC curve of the predicted probability."
