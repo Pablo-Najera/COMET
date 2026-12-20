@@ -62,7 +62,7 @@ El cuestionario de afrontamiento con tres factores y rotación oblimin:
 
 <!-- comet:resultado {"analysis": "factor", "options": {"items": ["apo1", "apo2", "apo3", "apo4", "pro1", "pro2", "pro3", "pro4", "evi1", "evi2", "evi3", "evi4"], "n_factors": 3, "estimator": "ML"}} -->
 
-La matriz de cargas muestra el patrón (cargas de cada ítem en cada factor), coloreadas por defecto según su magnitud, y la comunalidad *h*²; las correlaciones entre factores indican si la rotación oblicua estaba justificada.
+La matriz de cargas muestra el patrón (cargas de cada ítem en cada factor), coloreadas por defecto según su magnitud, y la comunalidad *h*²; las correlaciones entre factores indican si la rotación oblicua estaba justificada. La tabla de varianza explicada da, para cada factor, la suma de sus cargas al cuadrado, su porcentaje y el porcentaje acumulado; con factores correlacionados, la suma de cada factor es diag(ΦΛ′Λ), como en psych y jamovi, que reparte la varianza que comparten los factores, de modo que el acumulado llega a la varianza común total (la comunalidad media).
 
 ### Ejemplo: AFC bifactor
 

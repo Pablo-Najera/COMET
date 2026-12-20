@@ -968,19 +968,24 @@ run_factor <- function(data, options, ctx) {
   # Varianza explicada (AFE).
   L <- if (isTRUE(options$unstd)) fx$Lu else fx$L
   if (isTRUE(options$variance) && model == "efa") {
-    ss <- colSums(fx$L^2)
-    vt <- data.frame(factor = colnames(fx$L), ss = ss, pct = 100 * ss / nrow(fx$L), cum = cumsum(100 * ss / nrow(fx$L)))
-    oblique <- k > 1 && any(abs(fx$Phi[upper.tri(fx$Phi)]) > 1e-8)
+    # Con factores correlacionados, la suma de cargas al cuadrado de cada
+    # factor es diag(Phi L'L) (como psych::fa y jamovi): reparte la varianza
+    # compartida y las columnas suman la varianza común total, de modo que
+    # el porcentaje acumulado tiene sentido también con rotación oblicua.
+    oblique <- k > 1 && any(abs(fx$Phi[upper.tri(fx$Phi, diag = FALSE)]) > 1e-8)
+    ss <- if (oblique) diag(fx$Phi %*% crossprod(fx$L)) else colSums(fx$L^2)
+    vt <- data.frame(factor = colnames(fx$L), ss = unname(ss), pct = 100 * unname(ss) / nrow(fx$L),
+                     cum = cumsum(100 * unname(ss) / nrow(fx$L)))
     attr(vt, "values") <- vt
-    out[[length(out) + 1]] <- result_table(vt, c(list(res_col("factor", T("Factor", "Factor"), "text"),
-                                                      res_col("ss", T("Suma de cargas al cuadrado", "Sum of squared loadings"), "number"),
-                                                      res_col("pct", T("% de varianza", "% of variance"), "number")),
-                                                 if (!oblique) list(res_col("cum", T("% acumulado", "Cumulative %"), "number"))),
+    out[[length(out) + 1]] <- result_table(vt, list(res_col("factor", T("Factor", "Factor"), "text"),
+                                                    res_col("ss", T("Suma de cargas al cuadrado", "Sum of squared loadings"), "number"),
+                                                    res_col("pct", T("% de varianza", "% of variance"), "number"),
+                                                    res_col("cum", T("% acumulado", "Cumulative %"), "number")),
       title = T("Varianza explicada", "Explained variance"),
       notes = c(T(sprintf("Comunalidad media: %s.", fnum(mean(rowSums((fx$L %*% fx$Phi) * fx$L)), lead = FALSE)),
                   sprintf("Mean communality: %s.", fnum(mean(rowSums((fx$L %*% fx$Phi) * fx$L)), lead = FALSE))),
-                if (oblique) T("Con factores correlacionados, la varianza de cada factor (cargas de configuraci\u00f3n) no se suma.",
-                               "With correlated factors, the variance of each factor (pattern loadings) does not add up.")))
+                if (oblique) T("Con factores correlacionados, la suma de cargas al cuadrado de cada factor incluye su parte de la varianza que comparte con los dem\u00e1s (diag(\u03a6\u039b\u2032\u039b), como psych y jamovi); as\u00ed, el % acumulado llega a la varianza com\u00fan total.",
+                               "With correlated factors, each factor's sum of squared loadings includes its share of the variance it shares with the others (diag(\u03a6\u039b\u2032\u039b), as in psych and jamovi); thus the cumulative % reaches the total common variance.")))
   }
   out <- c(out, pre_out)
 

@@ -605,4 +605,6 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **Regresión logística:** `firth` (binaria): `firth_fit()` y perfil penalizado.
 - **χ² de independencia:** `risk_event` y `risk_group` (categoría y grupo del riesgo); `v_corr` (Bergsma, 2013).
 - **Supuestos:** la nota común de `assumption_table()` dice que son orientativos.
+- **Análisis factorial:** la tabla de varianza explicada da siempre el % acumulado; con factores correlacionados, la suma de cada factor es diag(ΦΛ′Λ), como psych y jamovi (prueba en `test-factor.R`).
+- **Desplegables de selección (`comet.js`, `patchSelectize`):** mientras la lista está abierta, `positionDropdown` conserva su posición inicial (no sigue a la caja cuando crece) y no se le añade relleno; la caja tiene el mismo relleno con elementos o sin ellos (prueba en `test-estetica.R`).
 - Pruebas: `tests/testthat/test-v0111.R`.

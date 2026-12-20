@@ -17,7 +17,7 @@ options:
   reg_table: "In RFA, the table of the penalty path with the fit and BIC of each one."
   ecfa_table: "In ECFA, the EFA solution with the loadings that are retained."
   load_extra: "Adds to the loadings their significance, the unstandardized loading, *SE*, *z* and *p*."
-  variance: "Variance explained by each factor."
+  variance: "Variance explained by each factor, with its percentage and the cumulative percentage."
   color: "Colors the loadings according to their size."
   unstd: "Also shows the unstandardized solution."
   factor_cor: "Matrix of correlations between the factors."

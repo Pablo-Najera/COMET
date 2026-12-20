@@ -1465,20 +1465,38 @@
     goto: function (id) { goto.id = id; goto.until = Date.now() + 2500; keepUntil = 0; setTimeout(applyGoto, 0); }
   };
 
-  // 3. Desplegables de selección (selectize): al añadir o quitar una variable,
-  // la opción pulsada se queda bajo el ratón. Las elegidas siguen en la lista,
-  // marcadas; pulsarlas otra vez las quita.
+  // 3. Desplegables de selección (selectize): mientras la lista está abierta,
+  // no se mueve. Queda fija donde se abrió aunque la caja crezca al añadir
+  // variables, sin relleno ni desplazamientos; la opción pulsada sigue bajo el
+  // ratón. Las elegidas siguen en la lista, marcadas; pulsarlas otra vez las
+  // quita.
   function patchSelectize() {
     var S = window.Selectize;
     if (!S || S.prototype.cmPatched) return;
     S.prototype.cmPatched = true;
+    var origPos = S.prototype.positionDropdown;
+    S.prototype.positionDropdown = function () {
+      var self = this;
+      if (self.isOpen && self.cmTop !== undefined && self.$dropdown) {
+        var top = self.cmTop;
+        origPos.apply(this, arguments);
+        self.$dropdown.css({ top: top });
+        return;
+      }
+      origPos.apply(this, arguments);
+      if (self.isOpen && self.$dropdown) {
+        self.cmTop = self.$dropdown.css('top');
+        if (!self.cmPosReset) {
+          self.cmPosReset = true;
+          self.on('dropdown_close', function () { self.cmTop = undefined; });
+        }
+      }
+    };
     var orig = S.prototype.onOptionSelect;
     S.prototype.onOptionSelect = function (e) {
       var self = this, dc = self.$dropdown_content;
       var target = e && e.currentTarget ? $(e.currentTarget) : null;
       var value = target ? target.attr('data-value') : undefined;
-      var before = target && target.length ? target[0].getBoundingClientRect().top : null;
-      var ddBefore = self.$dropdown && self.$dropdown[0] ? self.$dropdown[0].getBoundingClientRect().top : null;
       var scroll = dc ? dc.scrollTop() : 0;
       // Selectize llama a esta función con mouseup y otra vez con click: el
       // segundo aviso de la misma pulsación no hace nada.
@@ -1500,36 +1518,11 @@
       if (!dc || !self.isOpen) return;
       dc.stop(true, true);
       dc.scrollTop(scroll);
-      // Se corrige al momento y durante un instante más (el control crece al
-      // añadir la variable, y el panel puede cambiar al responder el servidor).
-      var fix = function () {
-        if (!self.isOpen) return;
-        var now = value !== undefined ? self.getOption(value) : null;
-        var delta = 0;
-        if (now && now.length && before !== null) delta = now[0].getBoundingClientRect().top - before;
-        else if (ddBefore !== null) delta = self.$dropdown[0].getBoundingClientRect().top - ddBefore;
-        if (Math.abs(delta) >= 1) {
-          // Si la lista no tiene recorrido suficiente (opciones del final), se
-          // le da un margen inferior mientras esté abierta.
-          var want = dc.scrollTop() + delta, el = dc[0];
-          var room = el.scrollHeight - el.clientHeight;
-          if (want > room) {
-            var pad = (parseFloat(el.style.paddingBottom) || 0) + (want - room);
-            el.style.paddingBottom = pad + 'px';
-            if (!self.cmPadReset) { self.cmPadReset = true; self.on('dropdown_close', function () { el.style.paddingBottom = ''; }); }
-          }
-          dc.scrollTop(want);
-        }
-        if (now && now.length && !now.hasClass('active')) {
-          if (self.$activeOption) self.$activeOption.removeClass('active');
-          self.$activeOption = now.addClass('active');
-        }
-      };
-      fix();
-      var t0 = Date.now(), stop = false;
-      var off = function () { stop = true; };
-      dc.one('wheel', off);
-      (function loop() { if (stop || Date.now() - t0 > 600) return; fix(); requestAnimationFrame(loop); })();
+      var now = value !== undefined ? self.getOption(value) : null;
+      if (now && now.length && !now.hasClass('active')) {
+        if (self.$activeOption) self.$activeOption.removeClass('active');
+        self.$activeOption = now.addClass('active');
+      }
     };
   }
   // Selectize se carga con el primer control que lo usa: se parchea en cuanto

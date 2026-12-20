@@ -124,3 +124,16 @@ test_that("tema claro u oscuro: ajuste guardado, validado y con sus variables de
   # SEM: botón Estimar en el diagrama.
   expect_match(js, "cm-sem-estimate", fixed = TRUE)
 })
+
+test_that("desplegables de selecci\u00f3n: la lista no se mueve ni crece al elegir", {
+  css <- paste(readLines(system.file("app/www/comet.css", package = "comet"), warn = FALSE), collapse = "\n")
+  js <- paste(readLines(system.file("app/www/comet.js", package = "comet"), warn = FALSE), collapse = "\n")
+  # La lista se queda donde se abri\u00f3 y no se le a\u00f1ade relleno.
+  expect_match(js, "S.prototype.positionDropdown = function", fixed = TRUE)
+  expect_match(js, "self.$dropdown.css({ top: top })", fixed = TRUE)
+  expect_false(grepl("el.style.paddingBottom = pad", js, fixed = TRUE))
+  # La caja tiene el mismo relleno con variables elegidas o sin ellas.
+  expect_match(css, ".cm-opt .selectize-control.multi .selectize-input.has-items { padding: 5px 8px; min-height: 38px; }", fixed = TRUE)
+  # Las opciones elegidas se leen (texto oscuro sobre el fondo claro).
+  expect_match(css, ".selectize-dropdown .option.selected { background: var(--cm-hi-soft, #fff4d6); color: var(--cm-text, #1f2933); }", fixed = TRUE)
+})
