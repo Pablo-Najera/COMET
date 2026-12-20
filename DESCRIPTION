@@ -45,6 +45,7 @@ Suggests:
     afex,
     car,
     boot,
+    brglm2,
     coin,
     EFAtools,
     effectsize,
@@ -59,6 +60,7 @@ Suggests:
     pkgload,
     polycor,
     sandwich,
+    xml2,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0

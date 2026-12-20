@@ -232,7 +232,10 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
     expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3, info = est)
     if (est == "ULS") {
       # Residual de Browne con teoría normal (el χ² de ULS por defecto desde lavaan 0.6-18).
-      expect_equal(ft$chisq, lavaan::lavTest(ref, test = "browne.residual.nt")$stat, tolerance = 1e-3, info = est)
+      # lavaan 0.6 devuelve la prueba sola; lavaan 0.7, una lista con la est\u00e1ndar y esta.
+      bt <- lavaan::lavTest(ref, test = "browne.residual.nt")
+      if (is.null(bt$stat)) bt <- bt[["browne.residual.nt"]]
+      expect_equal(ft$chisq, bt$stat, tolerance = 1e-3, info = est)
     } else {
       expect_equal(ft$chisq, unname(fm["chisq.scaled"]), tolerance = 1e-3, info = est)
       expect_equal(ft$cfi, unname(fm["cfi.scaled"]), tolerance = 1e-3, info = est)
