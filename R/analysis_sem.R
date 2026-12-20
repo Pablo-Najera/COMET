@@ -62,6 +62,12 @@ analysis_sem <- function() {
                    cb <- utils::combn(v, 2)
                    paste(cb[1, ], cb[2, ], sep = " \u2013 ")
                  }, placeholder = L("Parejas de indicadores\u2026", "Pairs of indicators\u2026")),
+        opt_number("single_rel", L("Fiabilidad de los indicadores \u00fanicos", "Reliability of single indicators"), NA, min = 0.01, max = 1, step = 0.01,
+                   show_if = function(v) any(vapply(v$factors %||% list(), function(f) length(f$items) == 1, TRUE)),
+                   help = L(paste("Para las variables latentes con un solo indicador. En blanco, la varianza de error del indicador se fija en 0",
+                                  "(como lavaan); con una fiabilidad (p. ej., su \u03b1), en (1 \u2212 fiabilidad) \u00d7 su varianza."),
+                            paste("For latent variables with a single indicator. Blank: the error variance of the indicator is fixed at 0",
+                                  "(as in lavaan); with a reliability (e.g., its \u03b1), at (1 \u2212 reliability) \u00d7 its variance."))),
         opt_choice("latent_scale", L("Escala de las variables latentes", "Scale of the latent variables"),
                    list(first = L("Primera carga fijada en 1", "First loading fixed at 1"),
                         var = L("Varianza fijada en 1", "Variance fixed at 1")),
@@ -183,7 +189,19 @@ analysis_sem <- function() {
         opt_choice("boot_type", L("Tipo de IC *bootstrap*", "Type of bootstrap CI"),
                    list(perc = L("Percentil", "Percentile"), bca = L("BCa (corregido por sesgo)", "BCa (bias-corrected)")),
                    show_if = function(v) isTRUE(v$boot)),
-        opt_number("seed", L("Semilla", "Seed"), 1234, min = 1, max = 1e9, step = 1, show_if = function(v) isTRUE(v$boot)))
+        opt_choice("indirect_ci", L("IC de los efectos indirectos sin *bootstrap*", "CIs of the indirect effects without bootstrap"),
+                   list(mc = L("Monte Carlo", "Monte Carlo"), delta = L("M\u00e9todo delta (sim\u00e9trico)", "Delta method (symmetric)")),
+                   show_if = function(v) !isTRUE(v$boot),
+                   help = L(paste("Monte Carlo: se simulan los par\u00e1metros con su distribuci\u00f3n normal estimada y se calcula el efecto en cada",
+                                  "simulaci\u00f3n; el IC es asim\u00e9trico, como el del producto de efectos, y no hace falta reestimar el modelo",
+                                  "(Preacher y Selig, 2012)."),
+                                  paste("Monte Carlo: the parameters are simulated from their estimated normal distribution and the effect is computed",
+                                  "in each simulation; the CI is asymmetric, like that of a product of effects, and the model is not re-estimated",
+                                  "(Preacher & Selig, 2012)."))),
+        opt_number("n_mc", L("Simulaciones de Monte Carlo", "Monte Carlo simulations"), 20000, min = 1000, max = 1e6, step = 1000,
+                   show_if = function(v) !isTRUE(v$boot) && !identical(v$indirect_ci, "delta")),
+        opt_number("seed", L("Semilla", "Seed"), 1234, min = 1, max = 1e9, step = 1,
+                   show_if = function(v) isTRUE(v$boot) || !identical(v$indirect_ci, "delta")))
     ),
     run = run_sem
   )
@@ -443,6 +461,35 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   }
   if ((length(al$prod) || G > 1) && !isTRUE(spec$user_syntax))
     sx <- sem_syntax(spec, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G, cat_mean = cat_mean)
+  # Latentes con un solo indicador: lavaan fija en 0 la varianza de error del
+  # indicador (medición sin error). Con una fiabilidad conocida, se fija en
+  # (1 - fiabilidad) x varianza del indicador (Hayduk y Littvay, 2012).
+  single <- Filter(function(f) length(spec$latents[[f]]) == 1, names(al$lv))
+  if (length(single) && !isTRUE(spec$user_syntax)) {
+    rel <- suppressWarnings(as.numeric(options$single_rel))
+    if (length(rel) == 1 && !is.na(rel) && rel > 0 && rel <= 1) {
+      fixed <- character(0)
+      for (f in single) {
+        a <- al$ov[[spec$latents[[f]]]]
+        v <- if (G > 1) vapply(levels(X$.grp), function(g) stats::var(X[[a]][X$.grp == g], na.rm = TRUE), 0)
+             else stats::var(X[[a]], na.rm = TRUE)
+        ev <- signif((1 - rel) * v, 8)
+        sx$syntax <- paste0(sx$syntax, "\n", a, " ~~ ", if (G > 1) paste0("c(", paste(ev, collapse = ", "), ")") else ev, "*", a)
+        fixed <- c(fixed, paste0(f, " (", spec$latents[[f]], ")"))
+      }
+      notes <- c(notes, T(sprintf("Latentes con un solo indicador: %s. Varianza de error del indicador fijada en (1 \u2212 %s) \u00d7 su varianza (fiabilidad indicada; Hayduk y Littvay, 2012).",
+                                  paste(fixed, collapse = ", "), format_number(rel, 2, ctx$lang, leading_zero = FALSE)),
+                          sprintf("Latent variables with a single indicator: %s. Error variance of the indicator fixed at (1 \u2212 %s) \u00d7 its variance (given reliability; Hayduk & Littvay, 2012).",
+                                  paste(fixed, collapse = ", "), format_number(rel, 2, ctx$lang, leading_zero = FALSE))))
+    } else {
+      notes <- c(notes, T(sprintf(paste("Latentes con un solo indicador: %s. Como en lavaan, la varianza de error del indicador se fija en 0, es decir,",
+                                        "se supone medido sin error, lo que sesga sus efectos hacia 0. Si se conoce su fiabilidad, ind\u00edcala en",
+                                        "\u00abFiabilidad de los indicadores \u00fanicos\u00bb (Hayduk y Littvay, 2012)."), paste(single, collapse = ", ")),
+                          sprintf(paste("Latent variables with a single indicator: %s. As in lavaan, the error variance of the indicator is fixed at 0,",
+                                        "that is, it is assumed to be measured without error, which biases its effects towards 0. If its reliability is",
+                                        "known, enter it in \u00abReliability of single indicators\u00bb (Hayduk & Littvay, 2012)."), paste(single, collapse = ", "))))
+    }
+  }
   boot <- isTRUE(options$boot) && length(sx$defined) > 0
   args <- list(model = sx$syntax, data = X, estimator = estimator, auto.cov.y = FALSE,
                fixed.x = if (isTRUE(options$exo_cov) && !isTRUE(sx$free_x)) "default" else FALSE)
@@ -485,6 +532,16 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   pe <- withCallingHandlers(lavaan::parameterEstimates(fit, standardized = TRUE, level = options$ci_level,
                                                        boot.ci.type = if (boot && options$boot_type == "bca") "bca.simple" else "perc"),
                             warning = function(w) { pe_warn <<- c(pe_warn, conditionMessage(w)); invokeRestart("muffleWarning") })
+  # Sin bootstrap, IC de Monte Carlo de los parámetros definidos (efectos
+  # indirectos, condicionados y totales): el producto de efectos no es normal y
+  # el IC simétrico del método delta tiene peor cobertura (MacKinnon et al., 2004).
+  mc <- !boot && length(sx$defined) > 0 && !identical(options$indirect_ci, "delta")
+  if (mc) {
+    ci <- sem_mc_ci(fit, options$ci_level, options$n_mc %||% 20000, options$seed %||% 1234)
+    k <- which(pe$op == ":=")
+    if (!is.null(ci)) { m <- match(pe$lhs[k], rownames(ci)); pe$ci.lower[k] <- ci[m, 1]; pe$ci.upper[k] <- ci[m, 2] }
+    else mc <- FALSE
+  }
   if (any(grepl("ambiguous", pe_warn)))
     notes <- c(notes, T(paste("Con efectos igualados, los efectos sin estandarizar son iguales, pero los estandarizados pueden no serlo:",
                               "el \u03b2 de los efectos indirectos que los usan se calcula con el primero de ellos (como lavaan)."),
@@ -527,7 +584,7 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
     }
   }
   cat_tests <- if (length(spec$cat)) sem_cat_tests(fit, spec, G, groups) else NULL
-  list(fit = fit, pe = pe, r2 = r2, fm = fm, estimator = estimator, boot = boot, notes = notes, n = nrow(X), sx = sx, mod_sd = mod_sd,
+  list(fit = fit, pe = pe, r2 = r2, fm = fm, estimator = estimator, boot = boot, mc = mc, n_mc = options$n_mc %||% 20000, notes = notes, n = nrow(X), sx = sx, mod_sd = mod_sd,
        cat_mean = cat_mean, cat_tests = cat_tests, G = G, groups = groups, compare = compare, inv = inv,
        robust = estimator %in% c("MLR", "ULSMV", "WLSMV"))
 }
@@ -550,6 +607,12 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
   ci_col <- T(sprintf("IC %s %%", format_number(100 * options$ci_level, 0, lang)), sprintf("%s%% CI", format_number(100 * options$ci_level, 0, lang)))
   ci_note <- if (est$boot) T(sprintf("IC *bootstrap* (%s, %d r\u00e9plicas).", if (options$boot_type == "bca") "BCa" else T("percentil", "percentile"), options$n_boot),
                              sprintf("Bootstrap CIs (%s, %d replicates).", if (options$boot_type == "bca") "BCa" else "percentile", options$n_boot)) else NULL
+  # El IC de Monte Carlo solo afecta a los efectos definidos (indirectos,
+  # condicionados, totales): su nota va en esas tablas.
+  mc_note <- if (isTRUE(est$mc)) T(sprintf("IC de Monte Carlo (%s simulaciones; Preacher y Selig, 2012); *ET* y *p* por el m\u00e9todo delta.",
+                                           format_number(est$n_mc, 0, lang)),
+                                   sprintf("Monte Carlo CIs (%s simulations; Preacher & Selig, 2012); *SE* and *p* by the delta method.",
+                                           format_number(est$n_mc, 0, lang))) else ci_note
   out <- list(); report <- character(0)
   if (length(est$notes)) out <- c(out, list(note(paste(est$notes, collapse = " "))))
   # Ajuste.
@@ -687,7 +750,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
                                                 paste("Effect of the first variable of each interaction at three values of the moderator (\u22121 SD, mean and +1 SD;",
                                                       "observed variables mean-centered if requested).")),
                                               if (has_cat_simple) T("Con una moderadora categ\u00f3rica, el efecto en cada una de sus categor\u00edas.",
-                                                                    "With a categorical moderator, the effect in each of its categories."), ci_note))))
+                                                                    "With a categorical moderator, the effect in each of its categories."), mc_note))))
   }
   if (isTRUE(options$indirect) && length(sx$defined)) {
     rows <- def_rows(c("indirect", "cond_indirect", "index_mm", "cat_cond_indirect", "cat_index_mm", "total_indirect", "total", "diff_indirect", "user"))
@@ -708,7 +771,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
                                                                  "(the index of moderated mediation of each category).")),
                                                 if (cind) T("Con una predictora categ\u00f3rica, efectos indirectos relativos: de cada categor\u00eda frente a la de referencia (Hayes y Preacher, 2014).",
                                                             "With a categorical predictor, relative indirect effects: of each category against the reference one (Hayes & Preacher, 2014)."),
-                                                if (is.null(ci_note)) T("*ET* por el m\u00e9todo delta.", "*SE* by the delta method.") else ci_note))))
+                                                if (is.null(mc_note)) T("*ET* e IC por el m\u00e9todo delta.", "*SE* and CI by the delta method.") else mc_note))))
       for (d in Filter(function(d) d$kind %in% c("indirect", "index_mm", "cat_index_mm"), sx$defined)) {
         r <- which(pe$op == ":=" & pe$lhs == d$name)
         what <- if (d$kind == "indirect") T("Efecto indirecto ", "Indirect effect ")
@@ -1086,4 +1149,23 @@ sem_builder_syntax <- function(options) {
   sx <- sem_syntax(spec, al2, options$latent_scale, isTRUE(options$exo_cov))
   lines <- strsplit(sx$syntax, "\n", fixed = TRUE)[[1]]
   paste(lines[!grepl("^cs[0-9]", lines)], collapse = "\n")
+}
+
+# IC de Monte Carlo de los parámetros definidos (:=) de un modelo de lavaan
+# (Preacher y Selig, 2012): se simulan los parámetros libres de una normal con
+# las estimaciones y su matriz de covarianzas, y en cada simulación se calculan
+# los parámetros definidos con la misma función que usa lavaan. Como
+# semTools::monteCarloCI(). El estado aleatorio de R se restaura.
+sem_mc_ci <- function(fit, level, R, seed) {
+  tryCatch({
+    def <- fit@Model@def.function
+    x <- lavaan::coef(fit); V <- lavaan::vcov(fit)
+    sims <- with_seed(seed, MASS::mvrnorm(R, x, V))
+    vals <- t(apply(sims, 1, function(p) def(.x. = unname(p))))
+    if (nrow(vals) == 1 && R > 1) vals <- t(vals)
+    a <- (1 - level) / 2
+    ci <- t(apply(vals, 2, stats::quantile, probs = c(a, 1 - a), na.rm = TRUE, names = FALSE))
+    rownames(ci) <- names(def(.x. = unname(x)))
+    ci
+  }, error = function(e) NULL)
 }

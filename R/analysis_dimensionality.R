@@ -46,7 +46,13 @@ analysis_dimensionality <- function() {
                      list(components = L("De componentes (matriz de correlaciones)", "Of components (correlation matrix)"),
                           factors = L("De factores (matriz reducida)", "Of factors (reduced matrix)"))),
           opt_choice("pa_crit", L("Referencia", "Reference"),
-                     list(p95 = L("Percentil 95", "95th percentile"), mean = L("Media", "Mean"))),
+                     list(auto = L("Autom\u00e1tica: media con polic\u00f3ricas; percentil 95 con Pearson",
+                                   "Automatic: mean with polychoric; 95th percentile with Pearson"),
+                          p95 = L("Percentil 95", "95th percentile"), mean = L("Media", "Mean")),
+                     help = L(paste("Con \u00edtems ordinales (polic\u00f3ricas), la media de los autovalores de referencia recupera mejor el",
+                                    "n\u00famero de factores que el percentil 95, que tiende a subestimarlo (Garrido, Abad y Ponsoda, 2013)."),
+                              paste("With ordinal items (polychoric), the mean of the reference eigenvalues recovers the number of factors",
+                                    "better than the 95th percentile, which tends to underestimate it (Garrido, Abad & Ponsoda, 2013)."))),
           opt_choice("pa_data", L("Datos de referencia", "Reference data"),
                      list(permutation = L("Permutaciones de los datos", "Permutations of the data"),
                           normal = L("Normales simulados", "Simulated normal"))),
@@ -134,6 +140,7 @@ run_dimensionality <- function(data, options, ctx) {
 
   pa <- NULL
   if (is.null(options$pa_reps) || is.na(options$pa_reps)) options$pa_reps <- if (type == "polychoric") 100 else 500
+  if (is.null(options$pa_crit) || options$pa_crit == "auto") options$pa_crit <- if (type == "polychoric") "mean" else "p95"
   if (isTRUE(options$pa) || isTRUE(options$hull) || isTRUE(options$plot_scree)) {
     pa <- cached("pa", list(X, R, type, options$pa_base, options$pa_crit, options$pa_reps, options$pa_data, options$seed), {
       set.seed(options$seed)

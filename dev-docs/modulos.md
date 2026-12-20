@@ -586,3 +586,23 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **SEM, moderaciones:** el efecto principal quitado no se dibuja (se queda su zona invisible para volver a soltar).
 - **SEM, barra del diagrama:** encima del diagrama, en un hueco propio (no tapa las variables).
 - **AFEC:** réplicas desde 1 (sin mínimo de 100).
+
+## Revisión de la 0.1.10 (rama `revision-0110`)
+
+- **Sintaxis de lavaan segura** (`R/lavaan_safe.R`): `check_lavaan_syntax()` antes de cualquier llamada a lavaan o semTools con sintaxis (modificadores con números, textos, etiquetas y las funciones de los modificadores; `:=` y restricciones solo con funciones matemáticas). `lav_call(fn, args)` llama a lavaan por su nombre (lavaan < 0.6-18 falla con `do.call(lavaan::cfa, …)`).
+- **Proyectos:** `read_project()` rechaza archivos con funciones, entornos o expresiones (`project_plain_data()`), comprueba la estructura de los datos (`valid_project_dataset()`) y solo acepta gráficos incrustados (`valid_project_result()`). Se guardan con xz de nivel 1.
+- **Multigrupo:** `group.label` con el orden de las categorías (SEM e invarianza).
+- **Rendimiento:** `variable_for_analysis()` convierte los valores distintos; `mardia_test()` sin la matriz n × n; tau-b de Kendall en O(n log n) (`src/kendall.c`, `kendall_test()`); `shiny.maxRequestSize` de 2 GB en `comet_app()`.
+- Pruebas: `tests/testthat/test-revision-0110.R`.
+
+## Versión 0.1.11
+
+- **SEM:** IC de Monte Carlo de los parámetros definidos sin *bootstrap* (`sem_mc_ci()`, opciones `indirect_ci` y `n_mc`; la semilla se comparte con el *bootstrap*); `single_rel` fija la varianza de error de los indicadores únicos.
+- **Dimensionalidad:** `pa_crit = "auto"` (media con policóricas, percentil 95 con Pearson).
+- **Pruebas *t* relacionadas:** *d*~av~ por defecto.
+- **ANOVA:** con factores intra, η²~G~ siempre y en el informe APA.
+- **Correlación:** sin corrección por defecto; la columna dice la corrección («*p* (BH)»).
+- **Regresión logística:** `firth` (binaria): `firth_fit()` y perfil penalizado.
+- **χ² de independencia:** `risk_event` y `risk_group` (categoría y grupo del riesgo); `v_corr` (Bergsma, 2013).
+- **Supuestos:** la nota común de `assumption_table()` dice que son orientativos.
+- Pruebas: `tests/testthat/test-v0111.R`.

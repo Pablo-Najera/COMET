@@ -14,7 +14,7 @@ The **Descriptives** analysis (Descriptives menu) summarizes continuous, ordinal
 - **Nominal:** *N*, missing and mode; they always have a frequency table.
 - **Mode:** if there are several, the smallest is shown, with a note.
 - **Trimmed mean:** removes the chosen percentage of cases from each end, like R's `mean(x, trim = )` (it may differ slightly from SPSS's, which weights the cases at the limit).
-- **Quantiles:** by default, Hyndman and Fan's (1996) type 6, the one used by SPSS; type 7 is the one used by R and Excel.
+- **Quantiles:** by default, Hyndman and Fan's (1996) type 6, the one used by SPSS; type 7 is the one used by R, jamovi and Excel, so with small samples the medians and quartiles may differ from jamovi's.
 - **Skewness and kurtosis:** *G*~1~ and *G*~2~ (excess over the normal), with SPSS's standard errors (Joanes & Gill, 1998); the *z* ratios are the statistic divided by its standard error.
 - **Normality:** Shapiro-Wilk and Kolmogorov-Smirnov with Lilliefors' correction (nortest package).
 - **Frequency tables:** frequency, percentage, valid percentage and, for ordinal and continuous variables, cumulative ones. Continuous variables with more than 50 distinct values have no table (with a note).

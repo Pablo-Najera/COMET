@@ -86,7 +86,12 @@ analysis_anova <- function() {
       opt_section("effect",
         opt_checkbox("es_omegap", "\u03c9\u00b2~p~", TRUE),
         opt_checkbox("es_etap", "\u03b7\u00b2~p~", FALSE),
-        opt_checkbox("es_etag", L("\u03b7\u00b2~G~ (generalizada)", "\u03b7\u00b2~G~ (generalized)"), FALSE),
+        opt_checkbox("es_etag", L("\u03b7\u00b2~G~ (generalizada; siempre con factores intra)", "\u03b7\u00b2~G~ (generalized; always with within factors)"), FALSE,
+                     help = L(paste("Con factores intra-sujetos, \u03b7\u00b2~G~ se da siempre y es el del informe APA: \u03c9\u00b2~p~ y \u03b7\u00b2~p~",
+                                    "dependen del dise\u00f1o y no se comparan con los de dise\u00f1os entre-sujetos (Olejnik y Algina, 2003; Bakeman, 2005)."),
+                              paste("With within-subjects factors, \u03b7\u00b2~G~ is always given and is the one in the APA report: \u03c9\u00b2~p~ and",
+                                    "\u03b7\u00b2~p~ depend on the design and are not comparable with those of between-subjects designs",
+                                    "(Olejnik & Algina, 2003; Bakeman, 2005)."))),
         opt_checkbox("es_omega", "\u03c9\u00b2", FALSE),
         opt_checkbox("es_eta", "\u03b7\u00b2", FALSE),
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)
@@ -350,7 +355,8 @@ run_anova <- function(data, options, ctx) {
   }
 
   # Tamaños del efecto (en las propias tablas de efectos) ----------------------
-  es_sel <- c(omega2p = isTRUE(options$es_omegap), eta2p = isTRUE(options$es_etap), eta2g = isTRUE(options$es_etag),
+  # Con factores intra, η²G siempre (y es el del informe).
+  es_sel <- c(omega2p = isTRUE(options$es_omegap), eta2p = isTRUE(options$es_etap), eta2g = isTRUE(options$es_etag) || is_rm,
               omega2 = isTRUE(options$es_omega), eta2 = isTRUE(options$es_eta))
   es_sel <- names(es_sel)[es_sel]
   es_tab <- anova_effect_sizes(strata, n, observed = covariates)
@@ -446,7 +452,7 @@ run_anova <- function(data, options, ctx) {
   }
   # Informe: el primer tamaño del efecto elegido.
   if (length(es_sel)) {
-    first <- es_sel[1]
+    first <- if (is_rm) "eta2g" else es_sel[1]
     report <- vapply(names(report), function(eff) {
       i <- match(eff, es_tab$effect)
       v <- es_tab[[first]][i]
