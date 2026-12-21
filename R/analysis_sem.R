@@ -318,11 +318,17 @@ run_sem <- function(data, options, ctx) {
                                                                      pos = ctx$raw_options[[".sem_pos"]] %||% list()) })
   dia <- dias[[1]]
   # Variables con papel que no intervienen en ningún efecto: no entran en el modelo.
-  used <- unique(unlist(lapply(spec_d$paths, function(p) c(p$from, p$to))))
-  if (length(spec_d$roles$exo) > 1 && isTRUE(options$exo_cov)) used <- unique(c(used, spec_d$roles$exo[spec_d$roles$exo %in% names(latents)]))
+  # Las latentes siempre entran (modelo de medida); las exógenas, también por
+  # sus covarianzas con otras exógenas (salvo que se hayan quitado todas).
+  used <- unique(c(unlist(lapply(Filter(function(p) p$type != "nocov", spec_d$paths), function(p) c(p$from, p$to))), names(latents)))
+  ex <- spec_d$roles$exo
+  if (length(ex) > 1 && isTRUE(options$exo_cov)) {
+    off <- vapply(spec_d$nocov %||% list(), function(k) paste(sort(k), collapse = "|"), "")
+    for (v in ex) if (any(vapply(setdiff(ex, v), function(w) !paste(sort(c(v, w)), collapse = "|") %in% off, TRUE))) used <- c(used, v)
+  }
   loose <- setdiff(spec_d$vars, used)
-  loose_note <- if (length(loose)) T(sprintf("Sin ning\u00fan efecto (no entran en el modelo): %s.", paste(loose, collapse = ", ")),
-                                     sprintf("Without any effect (they do not enter the model): %s.", paste(loose, collapse = ", ")))
+  loose_note <- if (length(loose)) T(sprintf("Sin ning\u00fan efecto ni covarianza (no entran en el modelo): %s.", paste(loose, collapse = ", ")),
+                                     sprintf("Without any effect or covariance (they do not enter the model): %s.", paste(loose, collapse = ", ")))
   dia_note <- c(
     if (!is.null(ident)) T(sprintf("%d momentos (varianzas y covarianzas) y %d par\u00e1metros libres: %d grados de libertad.", ident$pstar, ident$q, ident$df),
                            sprintf("%d moments (variances and covariances) and %d free parameters: %d degrees of freedom.", ident$pstar, ident$q, ident$df)),
@@ -491,7 +497,8 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
     }
   }
   boot <- isTRUE(options$boot) && length(sx$defined) > 0
-  args <- list(model = sx$syntax, data = X, estimator = estimator, auto.cov.y = FALSE,
+  # Covarianzas entre latentes: solo las que escribe sem_syntax() (las dibujadas).
+  args <- list(model = sx$syntax, data = X, estimator = estimator, auto.cov.y = FALSE, auto.cov.lv.x = FALSE,
                fixed.x = if (isTRUE(options$exo_cov) && !isTRUE(sx$free_x)) "default" else FALSE)
   if (identical(args$fixed.x, "default")) args$fixed.x <- NULL
   if (options$latent_scale == "var") args$std.lv <- FALSE
@@ -698,8 +705,9 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
       paste(vapply(sig, function(r) paste0(nm(pe$rhs[r]), " \u2192 ", nm(pe$lhs[r]), " (\u03b2 = ", fnum(pe$std.all[r], lead = FALSE),
                                           ", *p* ", p_text(pe$pvalue[r], s), ")"), ""), collapse = "; "), "."))
   }
-  if (isTRUE(options$r2)) {
-    dv <- c(spec$roles$med, spec$roles$endo)
+  dv <- c(spec$roles$med, spec$roles$endo)
+  # Sin variables endógenas (p. ej., solo covarianzas entre latentes) no hay R².
+  if (isTRUE(options$r2) && length(dv)) {
     r2g <- if (G > 1) est$r2 else list(est$r2)
     tab <- do.call(rbind, lapply(seq_along(r2g), function(g) {
       rr <- r2g[[g]]

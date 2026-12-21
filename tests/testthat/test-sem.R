@@ -382,7 +382,11 @@ test_that("interacci\u00f3n latente \u00d7 nominal: indicadores producto con los
   mB <- mean(D$B); mC <- mean(D$C)
   f <- lavaan::sem(paste0("F =~ x1 + x2 + x3\nIB =~ qb1 + qb2 + qb3\nIC =~ qc1 + qc2 + qc3\nqb1 ~~ qc1\nqb2 ~~ qc2\nqb3 ~~ qc3\n",
                           "y ~ b1*F + B + C + b3*IB + b4*IC\n",
-                          "sA := b1 - b3*", mB, " - b4*", mC, "\nsB := b1 + b3*(1 - ", mB, ") - b4*", mC, "\nsC := b1 - b3*", mB, " + b4*(1 - ", mC, ")"), D)
+                          # Se estima lo dibujado (0.1.10): la latente covar\u00eda con la nominal y
+                          # los productos con todas las ex\u00f3genas (no 0, como har\u00eda fixed.x).
+                          "F ~~ B + C\nB ~~ C\nIB ~~ F + B + C + IC\nIC ~~ F + B + C\n",
+                          "sA := b1 - b3*", mB, " - b4*", mC, "\nsB := b1 + b3*(1 - ", mB, ") - b4*", mC, "\nsC := b1 - b3*", mB, " + b4*(1 - ", mC, ")"),
+                   D, fixed.x = FALSE, auto.cov.y = FALSE)
   fit <- attr(tab_of(r, "^Ajuste"), "values")
   expect_equal(fit$chisq, as.numeric(lavaan::fitMeasures(f, "chisq")), tolerance = 1e-5)
   pe <- lavaan::parameterEstimates(f)
@@ -500,4 +504,34 @@ test_that("una variable movida a mano se queda donde estaba al cambiar de column
   o4 <- o; o4$.sem_pos <- NULL; o4$paths <- o2$paths
   n4 <- sem_layout(sem_spec(o4))$nodes
   expect_gt(n4$col[match("w", n4$name)], n4$col[match("x", n4$name)])
+})
+
+test_that("se estima lo que se dibuja: solo covarianzas, sin endógenas (Pablo, 21-12)", {
+  d <- lavaan::HolzingerSwineford1939
+  fs <- list(list(name = "vis", items = c("x1", "x2", "x3")), list(name = "tex", items = c("x4", "x5", "x6")),
+             list(name = "spe", items = c("x7", "x8", "x9")))
+  o <- list(items = paste0("x", 1:9), factors = fs, exogenous = c("vis", "tex", "spe"))
+  r <- sem_run(d, o)
+  expect_false(any(vapply(r$items, `[[`, "", "type") == "error"))
+  ref <- lavaan::cfa("vis =~ x1+x2+x3\ntex =~ x4+x5+x6\nspe =~ x7+x8+x9", d)
+  v <- attr(tab_of(r, "^Ajuste"), "values")
+  expect_equal(c(v$chisq, v$df), unname(lavaan::fitMeasures(ref, c("chisq", "df"))), tolerance = 1e-6)
+  # Una observada ex\u00f3gena sin efectos entra por sus covarianzas con las latentes.
+  o2 <- o; o2$observed <- "ageyr"; o2$exogenous <- c(o$exogenous, "ageyr")
+  r2 <- sem_run(d, o2)
+  ref2 <- lavaan::sem("vis =~ x1+x2+x3\ntex =~ x4+x5+x6\nspe =~ x7+x8+x9\nageyr ~~ vis + tex + spe", d)
+  v2 <- attr(tab_of(r2, "^Ajuste"), "values")
+  expect_equal(c(v2$chisq, v2$df), unname(lavaan::fitMeasures(ref2, c("chisq", "df"))), tolerance = 1e-6)
+  expect_false(any(grepl("no entran en el modelo", vapply(r2$items, function(i) i$text %||% "", ""))))
+  # Latente y observada ex\u00f3genas que predicen: su covarianza se estima (lavaan la dejar\u00eda en 0 con fixed.x).
+  o3 <- list(items = c("x1", "x2", "x3"), factors = fs[1], observed = c("ageyr", "x9"), exogenous = c("vis", "ageyr"), endogenous = "x9",
+             paths = list(list(from = "vis", to = "x9"), list(from = "ageyr", to = "x9")))
+  r3 <- sem_run(d, o3)
+  ref3 <- lavaan::sem("vis =~ x1+x2+x3\nx9 ~ vis + ageyr\nvis ~~ ageyr", d, fixed.x = FALSE)
+  pe <- lavaan::parameterEstimates(ref3)
+  expect_equal(tab_of(r3, "^Efectos directos")$b, pe$est[pe$op == "~"], tolerance = 1e-6)
+  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(ref3, "chisq")), tolerance = 1e-6)
+  # Dos observadas ex\u00f3genas solo correlacionadas.
+  r4 <- sem_run(d, list(observed = c("x1", "x2"), exogenous = c("x1", "x2")))
+  expect_false(any(vapply(r4$items, `[[`, "", "type") == "error"))
 })
