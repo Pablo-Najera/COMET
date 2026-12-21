@@ -264,7 +264,8 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   for (pr in cov_pairs) {
     a <- box(pr[1]); b <- box(pr[2])
     if (is.null(a) || is.null(b)) next
-    left <- all(pr %in% exo)
+    # Sin endógenas, la derecha está libre: los arcos no pisan los indicadores.
+    left <- all(pr %in% exo) && length(c(spec$roles$med, spec$roles$endo)) > 0
     if (a$y < b$y) { tmp <- a; a <- b; b <- tmp }
     sx <- if (left) -1 else 1
     p1 <- c(a$x + sx * a$w / 2, a$y); p2 <- c(b$x + sx * b$w / 2, b$y)
