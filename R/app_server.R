@@ -803,6 +803,22 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     }
     sem_commit(id, inst$options, opts)
   })
+  # SEM: arco de una covarianza o correlación entre errores arrastrado en el
+  # modo Mover (0.1.12): se guarda el factor de su curvatura.
+  shiny::observeEvent(input$sem_bend, {
+    m <- input$sem_bend
+    id <- m$id; inst <- st$inst[[id]]
+    key <- as.character(m$key %||% "")
+    r <- suppressWarnings(as.numeric(m$ratio))
+    if (is.null(inst) || length(key) != 1 || !grepl("^(cov|err):", key) || length(r) != 1 || !is.finite(r) || r <= 0) return()
+    opts <- inst$options
+    pos <- opts[[".sem_pos"]] %||% list()
+    old <- suppressWarnings(as.numeric(unlist(pos[[paste0("~", key)]]))[1])
+    if (length(old) != 1 || !is.finite(old)) old <- 1
+    pos[[paste0("~", key)]] <- round(min(4.5, max(.1, old * r)), 3)
+    opts[[".sem_pos"]] <- pos
+    sem_commit(id, inst$options, opts)
+  })
   # SEM: efectos dibujados en el diagrama (modo Conectar): de una o varias
   # variables a otra, o de una o varias moderadoras a un efecto. Dibujar un
   # efecto que ya existe lo quita; dibujarlo al revés lo invierte; soltar una

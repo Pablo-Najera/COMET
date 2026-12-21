@@ -2205,7 +2205,7 @@ document.addEventListener('click', function (ev) {
     bar.className = 'cm-sem-tools';
     bar.innerHTML = '<button type="button" data-mode="link" class="is-on" title="' + (es ? 'Arrastrar de una variable a otra crea un efecto; dibujarlo otra vez lo quita' : 'Dragging from one variable to another creates an effect; drawing it again removes it') + '"><i class="bi bi-arrow-right"></i> ' + (es ? 'Conectar' : 'Connect') + '</button>' +
       '<button type="button" data-mode="cov" title="' + (es ? 'Arrastrar entre dos variables (o dos indicadores) pone o quita su correlaci\u00f3n' : 'Dragging between two variables (or two indicators) adds or removes their correlation') + '"><i class="bi bi-arrow-left-right"></i> ' + (es ? 'Correlacionar' : 'Correlate') + '</button>' +
-      '<button type="button" data-mode="move"><i class="bi bi-arrows-move"></i> ' + (es ? 'Mover' : 'Move') + '</button>' +
+      '<button type="button" data-mode="move" title="' + (es ? 'Arrastrar una variable la coloca; arrastrar el punto de un arco (covarianza o correlaci\u00f3n) lo acerca o lo aleja' : 'Dragging a variable places it; dragging the dot of an arc (covariance or correlation) brings it closer or moves it away') + '"><i class="bi bi-arrows-move"></i> ' + (es ? 'Mover' : 'Move') + '</button>' +
       (info.moved ? '<button type="button" data-mode="reset"><i class="bi bi-arrow-counterclockwise"></i> ' + (es ? 'Recolocar' : 'Reset layout') + '</button>' : '') +
       '<span class="cm-sem-sep"></span>' +
       '<button type="button" data-mode="undo" title="' + (es ? 'Deshacer (Ctrl + Z)' : 'Undo (Ctrl + Z)') + '"><i class="bi bi-arrow-90deg-left"></i> ' + (es ? 'Deshacer' : 'Undo') + '</button>' +
@@ -2266,6 +2266,25 @@ document.addEventListener('click', function (ev) {
     }
     var pickLayer = document.createElementNS(svgNS, 'g');
     svg.appendChild(pickLayer);
+    // Modo Mover: un punto en el centro de cada arco (covarianza o correlación
+    // entre errores); arrastrarlo acerca o aleja el arco (0.1.12).
+    var bendLayer = document.createElementNS(svgNS, 'g');
+    bendLayer.setAttribute('class', 'cm-sem-bends');
+    svg.appendChild(bendLayer);
+    function paintBends() {
+      while (bendLayer.firstChild) bendLayer.removeChild(bendLayer.firstChild);
+      var L = layer.getBoundingClientRect();
+      arr(info.picks).forEach(function (e) {
+        if (!e.curve) return;
+        var c = document.createElementNS(svgNS, 'circle');
+        c.setAttribute('cx', e.x2 * L.width); c.setAttribute('cy', e.y2 * L.height); c.setAttribute('r', 9);
+        c.setAttribute('class', 'cm-sem-bend');
+        c.dataset.key = e.key;
+        bendLayer.appendChild(c);
+      });
+    }
+    paintBends();
+    if (window.ResizeObserver) new ResizeObserver(paintBends).observe(layer);
     function paintPicks() {
       while (pickLayer.firstChild) pickLayer.removeChild(pickLayer.firstChild);
       var L = layer.getBoundingClientRect();
@@ -2323,6 +2342,21 @@ document.addEventListener('click', function (ev) {
       var add = ev.ctrlKey || ev.metaKey || ev.shiftKey;
       ev.preventDefault();
       if (layer.focus) layer.focus({ preventScroll: true });
+      if (!node && mode === 'move') {
+        // Arco bajo el puntero: se arrastra su punto central.
+        var Lb = layer.getBoundingClientRect(), pb = pickAt(ev.clientX - Lb.left, ev.clientY - Lb.top);
+        if (pb && pb.curve) {
+          var bx1 = pb.x1 * Lb.width, by1 = pb.y1 * Lb.height, bx2 = pb.x2 * Lb.width, by2 = pb.y2 * Lb.height;
+          var blen = Math.sqrt(Math.pow(bx2 - bx1, 2) + Math.pow(by2 - by1, 2));
+          if (blen > .5) {
+            var dot = Array.prototype.slice.call(bendLayer.childNodes).filter(function (c) { return c.dataset.key === pb.key; })[0];
+            drag = { kind: 'bend', key: pb.key, x1: bx1, y1: by1, ux: (bx2 - bx1) / blen, uy: (by2 - by1) / blen, len: blen, ratio: 1, dot: dot };
+            if (dot) dot.classList.add('is-active');
+            layer.setPointerCapture(ev.pointerId);
+            return;
+          }
+        }
+      }
       if (!node && mode !== 'move') {
         // Clic en un efecto, covarianza o correlación: se selecciona (Supr lo quita).
         var Lp = layer.getBoundingClientRect(), pk = pickAt(ev.clientX - Lp.left, ev.clientY - Lp.top);
@@ -2382,6 +2416,14 @@ document.addEventListener('click', function (ev) {
         nodes().forEach(function (n) { n.classList.toggle('is-marked', overlaps(n, r) || !!drag.base[n.dataset.name]); });
         return;
       }
+      if (drag.kind === 'bend') {
+        var Lm = layer.getBoundingClientRect(), qx = ev.clientX - Lm.left - drag.x1, qy = ev.clientY - Lm.top - drag.y1;
+        // Distancia del puntero al centro de la cuerda, hacia fuera del arco (sin cambiar de lado).
+        var dd = Math.max(drag.len * .1, qx * drag.ux + qy * drag.uy);
+        drag.ratio = dd / drag.len;
+        if (drag.dot) { drag.dot.setAttribute('cx', drag.x1 + drag.ux * dd); drag.dot.setAttribute('cy', drag.y1 + drag.uy * dd); }
+        return;
+      }
       if (drag.kind === 'move') {
         var t = 'translate(' + (ev.clientX - drag.sx) + 'px,' + (ev.clientY - drag.sy) + 'px)';
         drag.group.forEach(function (n) { n.style.transform = t; });
@@ -2415,6 +2457,13 @@ document.addEventListener('click', function (ev) {
           nodes().forEach(function (n) { if (n.classList.contains('is-marked')) sel[n.dataset.name] = true; n.classList.remove('is-marked'); });
         } else if (!d.add) sel = {};
         paintSel();
+        return;
+      }
+      if (d.kind === 'bend') {
+        if (d.dot) d.dot.classList.remove('is-active');
+        if (Math.abs(d.ratio - 1) > .03 && rid && window.Shiny)
+          Shiny.setInputValue('sem_bend', { id: rid, key: d.key, ratio: d.ratio, nonce: Math.random() }, { priority: 'event' });
+        else paintBends();
         return;
       }
       if (d.kind === 'move') {

@@ -535,3 +535,23 @@ test_that("se estima lo que se dibuja: solo covarianzas, sin endógenas (Pablo, 
   r4 <- sem_run(d, list(observed = c("x1", "x2"), exogenous = c("x1", "x2")))
   expect_false(any(vapply(r4$items, `[[`, "", "type") == "error"))
 })
+
+test_that("el arco de una covarianza se acerca o se aleja con el factor guardado (Pablo, 21-12)", {
+  d <- lavaan::HolzingerSwineford1939
+  o <- list(items = paste0("x", 1:6), factors = list(list(name = "vis", items = c("x1", "x2", "x3")), list(name = "tex", items = c("x4", "x5", "x6"))),
+            exogenous = c("vis", "tex"), error_cors = "x1 \u2013 x2")
+  sp <- sem_spec(apply_visibility(get_analysis("sem"), resolve_options(get_analysis("sem"), o, comet_dataset(d))))
+  depth <- function(pos, key) {
+    g <- sem_diagram(sp, pos = pos)
+    pk <- Filter(function(p) p$key == key, g$picks)[[1]]
+    sqrt(((pk$x2 - pk$x1) * g$wcm)^2 + ((pk$y2 - pk$y1) * g$hcm)^2)
+  }
+  k <- "cov:tex|vis"
+  base <- depth(list(), k)
+  expect_equal(depth(setNames(list(2), paste0("~", k)), k), 2 * base, tolerance = .02)
+  expect_equal(depth(setNames(list(.5), paste0("~", k)), k), .5 * base, tolerance = .02)
+  ek <- grep("^err:", vapply(sem_diagram(sp)$picks, `[[`, "", "key"), value = TRUE)
+  if (length(ek)) expect_gt(depth(setNames(list(2), paste0("~", ek[1])), ek[1]), depth(list(), ek[1]))
+  # Un factor guardado no cambia la colocación de las variables.
+  expect_equal(sem_layout(sp, pos = setNames(list(2), paste0("~", k)))$nodes, sem_layout(sp)$nodes)
+})

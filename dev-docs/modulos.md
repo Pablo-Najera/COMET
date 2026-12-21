@@ -610,3 +610,7 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - Pruebas: `tests/testthat/test-v0111.R`.
 - **SEM, se estima lo que se dibuja:** `auto.cov.lv.x = FALSE` (en la estimación y en `sem_identification()`); `sem_syntax()` escribe las covarianzas entre latentes exógenas y, si hay una latente con una observada exógena (o una observada exógena que no predice nada), todas las de las exógenas con `fixed.x = FALSE`, porque con `fixed.x` lavaan deja en 0 la covarianza latente–observada. Los términos producto covarían con las exógenas y entre sí. Modelos sin endógenas (solo covarianzas) se estiman: la tabla de *R*² se omite sin endógenas. Las latentes nunca se cuentan como «sin efectos»; las exógenas observadas entran por sus covarianzas.
 - **Diagrama:** sin endógenas, los arcos de las covarianzas van por la derecha (no pisan los indicadores).
+
+## Versión 0.1.12
+
+- **SEM, arcos ajustables:** en el modo Mover, cada arco (covarianza o correlación entre errores) muestra un punto en su centro (`.cm-sem-bend`); arrastrarlo envía `sem_bend` con la proporción de la nueva profundidad, y el servidor guarda el factor en `.sem_pos[["~<clave>"]]` (0,1 a 4,5). `sem_diagram()` multiplica la curvatura de partida por ese factor (`bend()`; |curvatura| ≤ 1,6, sin cambiar de lado). Recolocar los borra con las posiciones; Deshacer y Rehacer los incluyen.

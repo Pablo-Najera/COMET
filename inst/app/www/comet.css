@@ -931,6 +931,10 @@ body.cm-win-dragging iframe { pointer-events: none; }
 /* La barra va encima del diagrama, en un hueco propio: así no tapa las
    variables de arriba en los diagramas pequeños (0.1.10). */
 .res-sem .res-plot-box { margin-top: 40px; }
+/* Modo Mover: puntos de los arcos, que se arrastran para curvarlos (0.1.12). */
+.cm-sem-bend { display: none; fill: none; stroke: var(--cm-accent, #4a6a8a); stroke-width: 1.5; stroke-opacity: .6; stroke-dasharray: 2 2; }
+.cm-sem-layer.is-move .cm-sem-bend { display: block; cursor: grab; pointer-events: none; }
+.cm-sem-bend.is-active { fill: var(--cm-accent, #4a6a8a); fill-opacity: .35; stroke-dasharray: none; stroke-opacity: 1; }
 .cm-sem-tools { position: absolute; bottom: calc(100% + 3px); left: 0; display: flex; gap: 2px; width: max-content; opacity: 0; transition: opacity .15s; }
 .res-sem:hover .cm-sem-tools, .cm-sem-tools:focus-within { opacity: 1; }
 .cm-sem-tools button { border: 1px solid var(--cm-line); background: var(--cm-white); border-radius: 5px; font-size: .75rem; padding: .05rem .45rem; color: var(--cm-muted); }
