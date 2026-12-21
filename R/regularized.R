@@ -429,8 +429,10 @@ reg_gamma_continuous <- function(X, divisor = c("N", "N-1")) {
 # lower.tri(diag = FALSE).
 reg_ordinal_stats <- function(X) {
   d <- as.data.frame(lapply(as.data.frame(X), ordered))
-  v <- names(d)
-  fit0 <- lavaan::cfa(paste("f =~", paste(v, collapse = " + ")), data = d, ordered = v, estimator = "WLSMV")
+  # Alias sintácticos: los nombres de los ítems pueden llevar espacios o
+  # tildes, que la sintaxis de lavaan no admite.
+  v <- names(d) <- paste0("v", seq_along(d))
+  fit0 <- lav_call("cfa", list(model = paste("f =~", paste(v, collapse = " + ")), data = d, ordered = v, estimator = "WLSMV"))
   R <- unclass(lavaan::lavInspect(fit0, "sampstat")$cov)
   G <- lavaan::lavInspect(fit0, "gamma")
   if (is.list(G)) G <- G[[1]]

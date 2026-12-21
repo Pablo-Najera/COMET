@@ -1,8 +1,8 @@
 Package: comet
 Type: Package
 Title: Menu-Driven Statistical and Psychometric Analysis Built on R
-Version: 0.1.10
-Date: 2026-12-19
+Version: 0.1.12
+Date: 2026-12-21
 Authors@R: c(
     person("Pablo", "Nájera", email = "pnajera@comillas.edu", role = c("aut", "cre")))
 Description: A menu-driven program for statistical and psychometric analysis,
@@ -45,6 +45,7 @@ Suggests:
     afex,
     car,
     boot,
+    brglm2,
     coin,
     EFAtools,
     effectsize,
@@ -59,6 +60,7 @@ Suggests:
     pkgload,
     polycor,
     sandwich,
+    xml2,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0

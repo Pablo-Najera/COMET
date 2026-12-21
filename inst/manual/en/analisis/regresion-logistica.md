@@ -18,6 +18,7 @@ Predictors, interactions and blocks work as in [linear regression](#cap-regresio
 ## Computation
 
 - **Binary:** maximum likelihood, like R's `glm()` (binomial family); *B*, *SE*, Wald *z* and *p*. The probability of the category that is not the reference one (by default, the second) is modeled.
+- **Firth's correction (binary, optional):** penalized maximum likelihood (Firth, 1993), which gives finite estimates with complete or quasi-complete separation and reduces bias with small samples or rare events (Heinze & Schemper, 2002). With it, the fit and the CIs (by profile penalized likelihood) use the penalized likelihood, as logistf does.
 - **Ordinal:** like `MASS::polr()`, with thresholds and slopes; a positive *B* indicates higher categories.
 - **Multinomial:** Newton-Raphson for the multinomial logit, with the standard errors from the observed information (like `nnet::multinom()`).
 - **Confidence intervals of *B* and OR:** by profile likelihood by default (Venzon & Moolgavkar, 1988), like R's `confint()`; they do not assume that *B* is normally distributed and behave better with small samples or large effects. Wald, as an option.
@@ -46,6 +47,10 @@ The OR of a quantitative predictor is the factor by which the odds of the event 
 Brant, R. (1990). Assessing proportionality in the proportional odds model for ordinal logistic regression. *Biometrics, 46*(4), 1171–1178.
 
 DeLong, E. R., DeLong, D. M., & Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics, 44*(3), 837–845.
+
+Firth, D. (1993). Bias reduction of maximum likelihood estimates. *Biometrika, 80*(1), 27–38.
+
+Heinze, G., & Schemper, M. (2002). A solution to the problem of separation in logistic regression. *Statistics in Medicine, 21*(16), 2409–2419.
 
 Hosmer, D. W., Hosmer, T., le Cessie, S., & Lemeshow, S. (1997). A comparison of goodness-of-fit tests for the logistic regression model. *Statistics in Medicine, 16*(9), 965–980.
 

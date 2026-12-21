@@ -38,7 +38,7 @@ Both tests appear in a single table. Their *p* indicates whether there is eviden
 - **Cohen's *d*:** difference of means divided by a standard deviation that depends on the design:
   - One sample: (*M* − test value) / *SD*.
   - Independent with Student's *t*: the pooled *SD*. With Welch's *t*: the square root of the mean of the two variances, which does not assume equal variances.
-  - Paired: the *SD* of the differences (*d*~z~, by default) or the mean of the two *SD*s (*d*~av~), comparable with the *d* of a between-groups design (Lakens, 2013).
+  - Paired: the mean of the two *SD*s (*d*~av~, by default), comparable with the *d* of a between-groups design and in meta-analyses, or the *SD* of the differences (*d*~z~), which grows with the correlation between the measures (Lakens, 2013).
 - **Hedges' *g*:** *d* with the exact bias correction, *J*(*df*) = Γ(*df*/2) / (√(*df*/2) · Γ((*df* − 1)/2)), instead of the usual approximation.
 - **Rank-biserial correlation** (*r*~rb~), with the nonparametric tests: the proportion of favourable pairs minus that of unfavourable ones (Kerby, 2014). Zero differences are discarded, as in Wilcoxon.
 

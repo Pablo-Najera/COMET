@@ -29,7 +29,12 @@ save_project <- function(path, dataset, analyses = list()) {
     dataset = dataset,
     analyses = lapply(analyses, function(a) a[intersect(keep, names(a))])
   )
-  saveRDS(proj, path, compress = "xz")
+  # xz con el nivel de compresión 1: con 50 000 casos y 300 variables tarda
+  # unos 6 s (60 s con el nivel por defecto) y el archivo ocupa un 15 % más.
+  # readRDS() lee los dos igual.
+  con <- xzfile(path, "wb", compression = 1)
+  on.exit(close(con))
+  saveRDS(proj, con)
   invisible(path)
 }
 
@@ -43,19 +48,59 @@ save_project <- function(path, dataset, analyses = list()) {
 #' @export
 read_project <- function(path) {
   proj <- tryCatch(readRDS(path), error = function(e) NULL)
-  if (!is.list(proj) || !identical(proj$format, project_format))
+  # Un proyecto solo contiene datos: listas, vectores y sus atributos. R
+  # también guarda funciones, entornos y expresiones, que al usarse ejecutan
+  # código; un archivo ajeno que los lleve no se abre.
+  if (!is.list(proj) || !project_plain_data(proj))
     rlang::abort("No es un proyecto de COMET.", class = "comet_bad_project")
-  if (!is.null(proj$dataset) && !inherits(proj$dataset, "comet_dataset"))
+  if (!identical(proj$format, project_format))
+    rlang::abort("No es un proyecto de COMET.", class = "comet_bad_project")
+  if (!is.null(proj$dataset) && !valid_project_dataset(proj$dataset))
     rlang::abort("El proyecto no tiene datos v\u00e1lidos.", class = "comet_bad_project")
+  if (!is.list(proj$analyses)) proj$analyses <- list()
+  proj$analyses <- Filter(is.list, proj$analyses)
   known <- vapply(proj$analyses, function(a) is.character(a$analysis) && length(a$analysis) == 1 &&
                     exists(a$analysis, envir = .registry, inherits = FALSE), TRUE)
   same <- identical(proj$comet_version, as.character(utils::packageVersion("comet")))
   analyses <- lapply(proj$analyses[known], function(a) {
-    if (!same || !inherits(a$result, "comet_results")) a$result <- NULL
+    if (!same || !inherits(a$result, "comet_results") || !valid_project_result(a$result)) a$result <- NULL
     a$options <- if (is.list(a$options)) a$options else list()
     a
   })
   list(dataset = proj$dataset, analyses = analyses,
        unknown = unique(vapply(proj$analyses[!known], function(a) as.character(a$analysis)[1], "")),
        same_version = same, comet_version = proj$comet_version, saved = proj$saved)
+}
+
+# ¿Solo datos? Vectores atómicos, listas y NULL, con atributos que también lo
+# sean. Se rechazan funciones, entornos (y sus enlaces activos), expresiones,
+# símbolos, promesas, punteros externos y objetos S4.
+project_plain_data <- function(x, depth = 0L) {
+  if (depth > 100L) return(FALSE)
+  ok_type <- typeof(x) %in% c("NULL", "logical", "integer", "double", "complex", "character", "raw", "list")
+  if (!ok_type || isS4(x)) return(FALSE)
+  at <- attributes(x)
+  for (a in at) if (!project_plain_data(a, depth + 1L)) return(FALSE)
+  if (is.list(x)) for (el in x) if (!project_plain_data(el, depth + 1L)) return(FALSE)
+  TRUE
+}
+
+# Datos de un proyecto: la estructura mínima que espera COMET (una tabla de
+# columnas numéricas o de texto y la descripción de cada variable).
+valid_project_dataset <- function(ds) {
+  inherits(ds, "comet_dataset") && is.data.frame(ds$data) && is.list(ds$vars) &&
+    all(vapply(ds$data, function(x) is.numeric(x) || is.character(x), TRUE)) &&
+    identical(names(ds$vars), names(ds$data)) &&
+    all(vapply(ds$vars, is.list, TRUE))
+}
+
+# Resultados guardados: los gráficos solo pueden ser imágenes incrustadas (no
+# direcciones externas, que el navegador cargaría al abrir el proyecto).
+valid_project_result <- function(res) {
+  if (!is.list(res$items)) return(FALSE)
+  all(vapply(res$items, function(it) {
+    if (!is.list(it) || !is.character(it$type) || length(it$type) != 1) return(FALSE)
+    if (identical(it$type, "plot")) return(is.character(it$src) && length(it$src) == 1 && startsWith(it$src, "data:image/png;base64,"))
+    TRUE
+  }, TRUE))
 }

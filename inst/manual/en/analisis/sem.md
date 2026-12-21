@@ -24,7 +24,7 @@ The **diagram** is drawn in the viewer while the model is being specified, witho
 - **Connect:** dragging from one variable to another creates an effect; if you drag from a selected variable, it is created from all the selected ones. Drawing an effect that already exists **removes it**, and drawing it the other way **reverses it**. Dropping on an **arrow** (it is highlighted when you pass over it) makes the dragged variables **moderate** that effect: the interaction and the direct effect of the moderator are added. Dropping it again on the same arrow removes only the moderation; drawing the direct effect again removes only that effect (with a warning: without the direct effect, the interaction is hard to interpret and depends on centering; the removed effect is not drawn).
 - **Correlate:** dragging between two exogenous variables removes (or puts back) their covariance; between two endogenous variables, it adds or removes the correlation of their residuals; between two **indicators**, the correlation of their errors.
 - **Remove:** a click on an arrow (effect, covariance or correlation) selects it; with Ctrl several are selected, and **Delete** removes them.
-- **Move:** dragging places the variable or the indicator where it is dropped; with several selected, they all move at once. The indicators go with their latent variable. The positions are saved with the project.
+- **Move:** dragging places the variable or the indicator where it is dropped; with several selected, they all move at once. The indicators go with their latent variable. Each arc (covariance or correlation between errors) has a dot at its center: dragging it moves the arc farther away or closer, for example so that the values do not overlap. The positions and arcs are saved with the project; **Reset layout** returns them to their automatic shape.
 
 With "Show the indicators in the diagram" turned off, only the latent variables are drawn (useful with many items). Like all plots, it can be resized by dragging its bottom right corner. The degrees of freedom are shown below. Variables with a role but without any effect do not enter the model (a note says so).
 
@@ -43,9 +43,10 @@ Unlike the other analyses, the model is **not estimated with every change**: it 
 
 - **Estimator:** automatic (ML; ULSMV if any variable is ordinal), ML, MLR, ULSMV or WLSMV.
 - **Scale of the latent variables:** first loading fixed to 1 (by default) or variance fixed to 1.
+- **Latent variables with a single indicator:** as in lavaan, the error variance of the indicator is fixed at 0 (it is assumed to be measured without error, which biases its effects towards 0), with a note. If its reliability is known (e.g., its α), *Reliability of single indicators* fixes it at (1 − reliability) × its variance (Hayduk & Littvay, 2012).
 - **Covariances among the exogenous variables:** free by default, as in lavaan; they can be fixed to 0.
 - The residual variances of the endogenous variables are not correlated unless a covariance is requested.
-- **Indirect effects:** COMET lists all the paths from one variable to another that go through mediators (also in series) and gives each indirect effect (the product of the effects along the path), the total indirect effect and the total effect. By default, their *SE*s are computed with the delta method, which is fast but assumes that the indirect effect is normally distributed (which it usually is not). For a report, it is advisable to turn on the bootstrap CIs (1000 replicates by default, percentile or BCa, with a seed), which take longer; with bootstrap, all the CIs of the output are bootstrap ones.
+- **Indirect effects:** COMET lists all the paths from one variable to another that go through mediators (also in series) and gives each indirect effect (the product of the effects along the path), the total indirect effect and the total effect. By default, their *SE*s and *p* values are computed with the delta method and their CIs by Monte Carlo (20,000 simulations, with a seed; Preacher & Selig, 2012): the parameters are simulated from their estimated normal distribution, so the CI is asymmetric like that of a product of effects, and the model is not re-estimated. Symmetric delta-method CIs or bootstrap CIs (1000 replicates by default, percentile or BCa), which take longer, can also be requested; with bootstrap, all the CIs of the output are bootstrap ones.
 
 ### Equalities
 
@@ -118,8 +119,12 @@ The conditional effects table gives the effect of prior anxiety in each group; t
 
 ## References
 
+Hayduk, L. A., & Littvay, L. (2012). Should researchers use single indicators, best indicators, or multiple indicators in structural equation models? *BMC Medical Research Methodology, 12*, 159.
+
 Hayes, A. F. (2015). An index and test of linear moderated mediation. *Multivariate Behavioral Research, 50*(1), 1–22.
 
 Hayes, A. F., & Preacher, K. J. (2014). Statistical mediation analysis with a multicategorical independent variable. *British Journal of Mathematical and Statistical Psychology, 67*(3), 451–470.
+
+Preacher, K. J., & Selig, J. P. (2012). Advantages of Monte Carlo confidence intervals for indirect effects. *Communication Methods and Measures, 6*(2), 77–98.
 
 Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. *Journal of Statistical Software, 48*(2), 1–36.

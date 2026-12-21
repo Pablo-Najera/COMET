@@ -86,7 +86,12 @@ analysis_anova <- function() {
       opt_section("effect",
         opt_checkbox("es_omegap", "\u03c9\u00b2~p~", TRUE),
         opt_checkbox("es_etap", "\u03b7\u00b2~p~", FALSE),
-        opt_checkbox("es_etag", L("\u03b7\u00b2~G~ (generalizada)", "\u03b7\u00b2~G~ (generalized)"), FALSE),
+        opt_checkbox("es_etag", L("\u03b7\u00b2~G~ (generalizada; siempre con factores intra)", "\u03b7\u00b2~G~ (generalized; always with within factors)"), FALSE,
+                     help = L(paste("Con factores intra-sujetos, \u03b7\u00b2~G~ se da siempre y es el del informe APA: \u03c9\u00b2~p~ y \u03b7\u00b2~p~",
+                                    "dependen del dise\u00f1o y no se comparan con los de dise\u00f1os entre-sujetos (Olejnik y Algina, 2003; Bakeman, 2005)."),
+                              paste("With within-subjects factors, \u03b7\u00b2~G~ is always given and is the one in the APA report: \u03c9\u00b2~p~ and",
+                                    "\u03b7\u00b2~p~ depend on the design and are not comparable with those of between-subjects designs",
+                                    "(Olejnik & Algina, 2003; Bakeman, 2005)."))),
         opt_checkbox("es_omega", "\u03c9\u00b2", FALSE),
         opt_checkbox("es_eta", "\u03b7\u00b2", FALSE),
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)
@@ -350,7 +355,8 @@ run_anova <- function(data, options, ctx) {
   }
 
   # Tamaños del efecto (en las propias tablas de efectos) ----------------------
-  es_sel <- c(omega2p = isTRUE(options$es_omegap), eta2p = isTRUE(options$es_etap), eta2g = isTRUE(options$es_etag),
+  # Con factores intra, η²G siempre (y es el del informe).
+  es_sel <- c(omega2p = isTRUE(options$es_omegap), eta2p = isTRUE(options$es_etap), eta2g = isTRUE(options$es_etag) || is_rm,
               omega2 = isTRUE(options$es_omega), eta2 = isTRUE(options$es_eta))
   es_sel <- names(es_sel)[es_sel]
   es_tab <- anova_effect_sizes(strata, n, observed = covariates)
@@ -446,7 +452,7 @@ run_anova <- function(data, options, ctx) {
   }
   # Informe: el primer tamaño del efecto elegido.
   if (length(es_sel)) {
-    first <- es_sel[1]
+    first <- if (is_rm) "eta2g" else es_sel[1]
     report <- vapply(names(report), function(eff) {
       i <- match(eff, es_tab$effect)
       v <- es_tab[[first]][i]
@@ -613,13 +619,23 @@ anova_alternatives <- function(options, d, frame, between, covariates, within, Y
   row <- function(test, stat, df, p, es = NA, es_name = "", p_asym = NA, p_ci = c(NA, NA))
     data.frame(test = test, stat = stat, df = df, p = p, p_asym = p_asym, p_low = p_ci[1], p_high = p_ci[2],
                es = es, es_name = es_name, stringsAsFactors = FALSE)
+  # Welch y Brown-Forsythe ponderan por la varianza de cada grupo: necesitan
+  # al menos dos casos y variación en cada grupo.
+  var_ok <- TRUE
+  if (one_between && (isTRUE(options$welch) || isTRUE(options$brown_forsythe))) {
+    gs <- split(y, droplevels(as.factor(frame[[between]])))
+    var_ok <- all(lengths(gs) >= 2) && all(vapply(gs, function(g) stats::var(g) > 0, TRUE))
+    if (!var_ok) notes <- c(notes, T(
+      "Las *F* de Welch y de Brown-Forsythe no se calculan: necesitan al menos dos casos y variaci\u00f3n en cada grupo.",
+      "Welch's and Brown-Forsythe's *F* are not computed: they need at least two cases and some variation in each group."))
+  }
   # La F de Welch está activada por defecto: fuera del diseño A-CA se omite sin nota.
-  if (isTRUE(options$welch) && one_between) {
+  if (isTRUE(options$welch) && one_between && var_ok) {
     w <- stats::oneway.test(y ~ frame[[between]], var.equal = FALSE)
     rows[[length(rows) + 1]] <- row(T("*F* de Welch", "Welch's *F*"), unname(w$statistic),
       paste0(format_number(w$parameter[1], 0, lang), "; ", format_number(w$parameter[2], 2, lang)), w$p.value)
   }
-  if (isTRUE(options$brown_forsythe) && needs(one_between, c(T("La *F* de Brown-Forsythe", "The Brown-Forsythe *F*"), T("A-CA", "A-CR")))) {
+  if (isTRUE(options$brown_forsythe) && needs(one_between, c(T("La *F* de Brown-Forsythe", "The Brown-Forsythe *F*"), T("A-CA", "A-CR"))) && var_ok) {
     b <- brown_forsythe_f(y, frame[[between]])
     rows[[length(rows) + 1]] <- row(T("*F* de Brown-Forsythe", "Brown-Forsythe *F*"), b$F,
       paste0(format_number(b$df1, 0, lang), "; ", format_number(b$df2, 2, lang)), b$p)

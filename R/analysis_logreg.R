@@ -97,6 +97,13 @@ analysis_logreg <- function() {
       opt_section("advanced",
         opt_checkbox("classification", L("Tabla de clasificaci\u00f3n", "Classification table"), TRUE),
         opt_number("cutoff", L("Punto de corte (binaria)", "Cut-off (binary)"), 0.5, min = 0.01, max = 0.99, step = 0.05),
+        opt_checkbox("firth", L("Correcci\u00f3n de Firth (binaria)", "Firth's correction (binary)"), FALSE,
+                     help = L(paste("M\u00e1xima verosimilitud penalizada (Firth, 1993): estimaciones finitas con separaci\u00f3n completa o casi",
+                                    "completa y menos sesgo con muestras peque\u00f1as o eventos raros (Heinze y Schemper, 2002). El ajuste y los",
+                                    "IC usan la verosimilitud penalizada, como logistf."),
+                              paste("Penalized maximum likelihood (Firth, 1993): finite estimates with complete or quasi-complete separation and",
+                                    "less bias with small samples or rare events (Heinze & Schemper, 2002). The fit and the CIs use the",
+                                    "penalized likelihood, as logistf does."))),
         opt_checkbox("lrt", L("Pruebas de raz\u00f3n de verosimilitudes de cada predictor", "Likelihood ratio tests of each predictor"), FALSE),
         opt_checkbox("ic", L("AIC y BIC", "AIC and BIC"), FALSE),
         opt_checkbox("all_models", L("Coeficientes de todos los bloques", "Coefficients of all blocks"), FALSE)
@@ -140,7 +147,9 @@ multinom_fit <- function(X, y, ref, fix = NULL, start = NULL) {
   if (!is.null(fix)) { beta[fix[1]] <- fix[2]; free <- free[-fix[1]] }
   probs <- function(beta) {
     eta <- X %*% beta
-    m <- pmax(0, apply(eta, 1, max))
+    # Máximo de cada fila (para evitar desbordamientos), sin apply(): con
+    # muchos casos, apply() por filas era casi todo el tiempo del análisis.
+    m <- pmax(0, eta[cbind(seq_len(nrow(eta)), max.col(eta, ties.method = "first"))])
     e <- exp(eta - m)
     e / (exp(-m) + rowSums(e))
   }
@@ -255,9 +264,59 @@ profile_ci <- function(llp, est, se, ll_max, level) {
   c(side(-1), side(1))
 }
 
+# Regresión logística de Firth (1993): máxima verosimilitud penalizada con
+# (1/2) log|X'WX|, que da estimaciones finitas con separación y reduce el
+# sesgo con muestras pequeñas (Heinze y Schemper, 2002). Newton con la
+# puntuación modificada X'(y - p + h (1/2 - p)), con h la diagonal de la
+# matriz sombrero, y reducción del paso a la mitad si la verosimilitud
+# penalizada no mejora (como logistf). `fix` = c(columna, valor) fija un
+# coeficiente (perfil), con la penalización de todo el modelo.
+firth_pll <- function(X, y01, b) {
+  p <- stats::plogis(drop(X %*% b)); p <- pmin(pmax(p, 1e-15), 1 - 1e-15)
+  ll <- sum(y01 * log(p) + (1 - y01) * log(1 - p))
+  ld <- tryCatch(determinant(crossprod(X * (p * (1 - p)), X), logarithm = TRUE)$modulus, error = function(e) -Inf)
+  list(pll = ll + 0.5 * as.numeric(ld), ll = ll, p = p)
+}
+firth_fit <- function(X, y01, fix = NULL, start = NULL, maxit = 100, tol = 1e-9) {
+  k <- ncol(X)
+  b <- if (is.null(start)) rep(0, k) else start
+  free <- seq_len(k)
+  if (!is.null(fix)) { b[fix[1]] <- fix[2]; free <- free[-fix[1]] }
+  cur <- firth_pll(X, y01, b)
+  for (it in seq_len(maxit)) {
+    w <- cur$p * (1 - cur$p)
+    info <- crossprod(X * w, X)
+    Vi <- tryCatch(solve(info), error = function(e) NULL)
+    if (is.null(Vi)) return(NULL)
+    h <- rowSums((X %*% Vi) * X) * w
+    U <- crossprod(X, y01 - cur$p + h * (0.5 - cur$p))
+    if (!length(free)) break
+    step <- drop(solve(info[free, free, drop = FALSE], U[free]))
+    lam <- 1
+    repeat {
+      bn <- b; bn[free] <- b[free] + lam * step
+      nw <- firth_pll(X, y01, bn)
+      if (is.finite(nw$pll) && nw$pll >= cur$pll - 1e-12) break
+      lam <- lam / 2
+      if (lam < 1e-8) break
+    }
+    b <- bn; old <- cur; cur <- nw
+    if (max(abs(lam * step)) < tol && abs(cur$pll - old$pll) < tol) break
+  }
+  w <- cur$p * (1 - cur$p)
+  V <- tryCatch(solve(crossprod(X * w, X)), error = function(e) NULL)
+  if (is.null(V) || any(!is.finite(b))) return(NULL)
+  list(B = stats::setNames(b, colnames(X)), V = V, ll = cur$pll, ll_unpen = cur$ll, k = k - 1, npar = k,
+       prob = cur$p, n = length(y01), separation = FALSE, firth = TRUE)
+}
+
 # Log-verosimilitud perfilada de un parámetro de cada tipo de modelo.
 profile_llp <- function(type, X, y, j, event = NULL, ref = NULL, link = "logit", fit = NULL) {
   switch(type,
+    firth = function(b) {
+      f <- firth_fit(X, as.numeric(y == event), fix = c(j, b), start = fit$B)
+      if (is.null(f)) NULL else f$ll
+    },
     binary = function(b) {
       y01 <- as.numeric(y == event)
       off <- X[, j] * b
@@ -375,14 +434,15 @@ run_logreg <- function(data, options, ctx) {
   type <- if (length(lev) == 2) "binary" else if (is_ordinal) "ordinal" else "multinomial"
   ref <- if (options$dv_reference == "last") lev[length(lev)] else lev[1]
   event <- setdiff(lev, ref)[1]
+  firth <- type == "binary" && isTRUE(options$firth)
   fit_model <- function(X) switch(type,
-    binary = logit_binary_fit(X, as.numeric(y == event)),
+    binary = if (firth) firth_fit(X, as.numeric(y == event)) else logit_binary_fit(X, as.numeric(y == event)),
     multinomial = multinom_fit(X, y, ref),
     ordinal = ordinal_fit(X, factor(y, ordered = TRUE), options$link))
   # Modelo nulo
   X0 <- matrix(1, nrow(d), 1, dimnames = list(NULL, "(Intercept)"))
   ll0 <- switch(type,
-    binary = { p1 <- mean(y == event); sum(ifelse(y == event, log(p1), log(1 - p1))) },
+    binary = if (firth) firth_fit(X0, as.numeric(y == event))$ll else { p1 <- mean(y == event); sum(ifelse(y == event, log(p1), log(1 - p1))) },
     { pk <- table(y) / length(y); sum(table(y) * log(pk)) })
   fits <- list(); designs <- list()
   for (b in seq_along(blocks)) {
@@ -391,8 +451,10 @@ run_logreg <- function(data, options, ctx) {
     fb <- fit_model(designs[[b]]$X)
     if (!is.null(fb)) fits[[b]] <- fb
     if (is.null(fb)) return(results(error_message(T(
-      "El modelo no converge: puede haber separaci\u00f3n completa, predictores redundantes o categor\u00edas con muy pocos casos.",
-      "The model does not converge: there may be complete separation, redundant predictors or categories with very few cases."))))
+      paste("El modelo no converge: puede haber separaci\u00f3n completa, predictores redundantes o categor\u00edas con muy pocos casos.",
+            if (type == "binary" && !firth) "Con separaci\u00f3n, la correcci\u00f3n de Firth (Opciones avanzadas) da estimaciones finitas." else ""),
+      paste("The model does not converge: there may be complete separation, redundant predictors or categories with very few cases.",
+            if (type == "binary" && !firth) "With separation, Firth's correction (Advanced options) gives finite estimates." else "")))))
   }
   nb <- length(fits)
   final <- fits[[nb]]
@@ -436,8 +498,12 @@ run_logreg <- function(data, options, ctx) {
   items[[length(items) + 1]] <- result_table(ms, cols, title = T("Ajuste del modelo", "Model fit"),
     notes = c(dv_note, notes_pre, T("\u03c7\u00b2: raz\u00f3n de verosimilitudes frente al modelo nulo.", "\u03c7\u00b2: likelihood ratio vs. the null model."),
               if (nb > 1) paste0(T("Bloques: ", "Blocks: "), paste(vapply(seq_len(nb), function(b) sprintf("%d = %s", b, paste(terms_by_block[[b]], collapse = ", ")), ""), collapse = "; "), "."),
-              if (isTRUE(final$separation)) T("Hay probabilidades pronosticadas pr\u00e1cticamente de 0 o 1: posible separaci\u00f3n; interpreta los coeficientes con cautela.",
-                                              "Some predicted probabilities are practically 0 or 1: possible separation; interpret coefficients with caution.")))
+              if (firth) T("Con la correcci\u00f3n de Firth, \u22122LL, \u03c7\u00b2, pseudo-*R*\u00b2, AIC y BIC usan la verosimilitud penalizada (como logistf).",
+                           "With Firth's correction, \u22122LL, \u03c7\u00b2, pseudo-*R*\u00b2, AIC and BIC use the penalized likelihood (as logistf does)."),
+              if (isTRUE(final$separation)) T(paste("Hay probabilidades pronosticadas pr\u00e1cticamente de 0 o 1: posible separaci\u00f3n; interpreta los coeficientes con cautela",
+                                                    "o usa la correcci\u00f3n de Firth (Opciones avanzadas)."),
+                                              paste("Some predicted probabilities are practically 0 or 1: possible separation; interpret coefficients with caution",
+                                                    "or use Firth's correction (Advanced options)."))))
 
   # Coeficientes
   profile <- !identical(options$ci_method, "wald")
@@ -449,7 +515,7 @@ run_logreg <- function(data, options, ctx) {
       if (!profile || wald_only) return(cbind(est - zq * sej, est + zq * sej))
       t(vapply(seq_along(est), function(i) {
         w <- c(est[i] - zq * sej[i], est[i] + zq * sej[i])
-        ci <- tryCatch(profile_ci(profile_llp(type, X, if (type == "ordinal") factor(y, ordered = TRUE) else y, idx[i], event, ref,
+        ci <- tryCatch(profile_ci(profile_llp(if (firth) "firth" else type, X, if (type == "ordinal") factor(y, ordered = TRUE) else y, idx[i], event, ref,
                                               options$link, f), est[i], sej[i], f$ll, level), error = function(e) c(NA, NA))
         if (anyNA(ci)) { prof_fallback <<- TRUE; ci[is.na(ci)] <- w[is.na(ci)] }
         ci
@@ -504,7 +570,10 @@ run_logreg <- function(data, options, ctx) {
             if (isTRUE(options$or) && !(type == "ordinal" && options$link == "probit"))
               list(res_col("or_txt", if (isTRUE(options$es_ci)) paste0("OR [", ci_title, "]") else "OR", "number")))
   items[[length(items) + 1]] <- result_table(shown, cols, title = T("Coeficientes", "Coefficients"),
-    notes = c(if (profile) T("*z* de Wald; IC por verosimilitud perfilada.", "Wald *z*; profile likelihood CIs.") else
+    notes = c(if (firth) T("Correcci\u00f3n de Firth: m\u00e1xima verosimilitud penalizada (Heinze y Schemper, 2002).",
+                           "Firth's correction: penalized maximum likelihood (Heinze & Schemper, 2002)."),
+              if (profile) T(paste0("*z* de Wald; IC por verosimilitud ", if (firth) "penalizada " else "", "perfilada."),
+                             paste0("Wald *z*; profile ", if (firth) "penalized " else "", "likelihood CIs.")) else
                 T("*z* de Wald; IC de Wald.", "Wald *z*; Wald CIs."),
               if (profile && prof_fallback) T("Alg\u00fan l\u00edmite por verosimilitud perfilada no se pudo calcular: en su lugar, el de Wald.",
                                               "Some profile likelihood limit could not be computed: the Wald one is used instead."),

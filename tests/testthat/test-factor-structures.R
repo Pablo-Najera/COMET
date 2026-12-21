@@ -166,7 +166,7 @@ test_that("AFC bifactor: cargas y ajuste como lavaan; \u03c9h con sus f\u00f3rmu
   expect_equal(unname(L), unname(Lr), tolerance = 1e-4)
   ft <- fa_tab2(r, "Ajuste del modelo")
   expect_equal(nrow(ft), 3)
-  expect_equal(ft$chisq[3], unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
+  expect_equal(ft$chisq[3], as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
   bi <- fa_tab2(r, "\u00cdndices bifactor")
   Th <- unclass(lavaan::lavInspect(ref, "std")$theta)
   S <- Lr %*% t(Lr) + Th
@@ -236,7 +236,7 @@ test_that("invarianza entre grupos: \u03c7\u00b2 de cada paso como lavaan con gr
   r2 <- run_analysis("factor", hs_ds(), list(items = paste0("x", 1:9), model = "cfa", factors = hs_f, inv_type = "groups",
                                              inv_group = "school", inv_free = "\u03bd/\u03c4 x3"))
   sp <- lavaan::cfa(m, d, group = "school", group.equal = c("loadings", "intercepts"), group.partial = "x3~1")
-  expect_equal(fa_tab2(r2, "Invarianza de medida entre grupos")$chisq[3], unname(lavaan::fitMeasures(sp, "chisq")), tolerance = 1e-4)
+  expect_equal(fa_tab2(r2, "Invarianza de medida entre grupos")$chisq[3], as.numeric(lavaan::fitMeasures(sp, "chisq")), tolerance = 1e-4)
 })
 
 test_that("invarianza longitudinal: configural como lavaan con los errores del mismo \u00edtem correlacionados", {
@@ -255,7 +255,7 @@ test_that("invarianza longitudinal: configural como lavaan con los errores del m
                                        inv_means = TRUE))
   it <- fa_tab2(r, "Invarianza de medida longitudinal")
   ref <- lavaan::cfa("F1 =~ a1+a2+a3+a4\nF2 =~ b1+b2+b3+b4\na1~~b1\na2~~b2\na3~~b3\na4~~b4", d, meanstructure = TRUE)
-  expect_equal(it$chisq[1], unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
+  expect_equal(it$chisq[1], as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
   expect_equal(it$df, c(15, 18, 21))
   mm <- fa_tab2(r, "Medias y varianzas latentes")
   expect_equal(nrow(mm), 1)

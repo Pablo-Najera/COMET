@@ -13,7 +13,7 @@ Todos están programados en COMET y se han comparado con los paquetes psych, EFA
 
 | Método | Qué hace | Por defecto |
 |---|---|---|
-| Análisis paralelo (Horn, 1965) | Retiene las dimensiones cuyos autovalores superan los de datos sin estructura (percentil 95 de datos permutados; 500 réplicas con correlaciones de Pearson y 100 con policóricas, número que aparece en la caja *Réplicas* y que se puede cambiar). Con componentes o con factores (matriz reducida con las correlaciones múltiples al cuadrado en la diagonal). | Sí |
+| Análisis paralelo (Horn, 1965) | Retiene las dimensiones cuyos autovalores superan los de datos sin estructura (por defecto, la media de los autovalores de datos permutados con correlaciones policóricas, que recupera mejor el número de factores con ítems ordinales [Garrido, Abad y Ponsoda, 2013], y el percentil 95 con Pearson; 500 réplicas con correlaciones de Pearson y 100 con policóricas, número que aparece en la caja *Réplicas* y que se puede cambiar). Con componentes o con factores (matriz reducida con las correlaciones múltiples al cuadrado en la diagonal). | Sí |
 | MAP de Velicer (1976) | Elige el número de componentes que minimiza la media de las correlaciones parciales al cuadrado (y a la cuarta potencia, Velicer, Eaton y Fava, 2000). | Sí |
 | Empirical Kaiser criterion (Braeken y van Assen, 2017) | Compara cada autovalor con un umbral que depende del tamaño de la muestra y de los autovalores anteriores. | Sí |
 | Hull (Lorenzo-Seva, Timmerman y Kiers, 2011) | Busca el mejor equilibrio entre ajuste (CAF con ULS o CFI con ML) y grados de libertad. | Sí |
@@ -45,6 +45,8 @@ Achim, A. (2017). Testing the number of required dimensions in exploratory facto
 Braeken, J. y van Assen, M. A. L. M. (2017). An empirical Kaiser criterion. *Psychological Methods, 22*(3), 450–466.
 
 Christensen, A. P. y Golino, H. (2021). Estimating the stability of psychological dimensions via bootstrap exploratory graph analysis. *Psych, 3*(3), 479–500.
+
+Garrido, L. E., Abad, F. J. y Ponsoda, V. (2013). A new look at Horn's parallel analysis with ordinal variables. *Psychological Methods, 18*(4), 454–474.
 
 Golino, H. F. y Epskamp, S. (2017). Exploratory graph analysis: A new approach for estimating the number of dimensions in psychological research. *PLOS ONE, 12*(6), e0174035.
 

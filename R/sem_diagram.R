@@ -190,6 +190,14 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   nodes <- lay$nodes; items <- lay$items
   ink <- "black"; red <- "#c0392b"; grey <- "#5f6670"
   segs <- list(); labs <- list(); curves <- list()
+  # Curvatura de un arco (covarianza o correlación entre errores): la de
+  # partida por el factor guardado al arrastrarlo en el modo Mover
+  # (`.sem_pos[["~<clave>"]]`, 0.1.12), sin cambiar de lado.
+  bend <- function(key, c0) {
+    m <- suppressWarnings(as.numeric(unlist(pos[[paste0("~", key)]]))[1])
+    if (length(m) != 1 || !is.finite(m)) m <- 1
+    sign(c0) * min(1.6, max(.04, abs(c0) * m))
+  }
   box <- function(name) {
     i <- match(name, nodes$name)
     if (!is.na(i)) return(list(x = nodes$x[i], y = nodes$y[i], w = nodes$w[i], h = nodes$h[i], e = nodes$latent[i]))
@@ -264,7 +272,8 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   for (pr in cov_pairs) {
     a <- box(pr[1]); b <- box(pr[2])
     if (is.null(a) || is.null(b)) next
-    left <- all(pr %in% exo)
+    # Sin endógenas, la derecha está libre: los arcos no pisan los indicadores.
+    left <- all(pr %in% exo) && length(c(spec$roles$med, spec$roles$endo)) > 0
     if (a$y < b$y) { tmp <- a; a <- b; b <- tmp }
     sx <- if (left) -1 else 1
     p1 <- c(a$x + sx * a$w / 2, a$y); p2 <- c(b$x + sx * b$w / 2, b$y)
@@ -272,11 +281,12 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     key <- paste0("cov:", paste(sort(pr), collapse = "|"))
     colr <- if (key %in% bad) red else ink
     dist <- sqrt(sum((p1 - p2)^2))
+    cv <- bend(key, if (left) .35 else -.35); dp <- dist * abs(cv) / 2
     curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = colr,
-                                               curv = if (left) .35 else -.35, depth = dist * .35 / 2, top = FALSE)
-    picks[[length(picks) + 1]] <- list(key = key, p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + c(sx * dist * .35 / 2, 0), curve = TRUE)
+                                               curv = cv, depth = dp, top = FALSE)
+    picks[[length(picks) + 1]] <- list(key = key, p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + c(sx * dp, 0), curve = TRUE)
     if (!is.null(coef[[key]])) {
-      mx <- (p1[1] + p2[1]) / 2 + sx * dist * .35 / 2 * .9; my <- (p1[2] + p2[2]) / 2
+      mx <- (p1[1] + p2[1]) / 2 + sx * dp * .9; my <- (p1[2] + p2[2]) / 2
       labs[[length(labs) + 1]] <- data.frame(x = mx, y = my, label = coef[[key]], colour = colr)
     }
   }
@@ -293,13 +303,13 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
       p1 <- c(items$x[ia] + sx * items$w[ia] / 2, items$y[ia]); p2 <- c(items$x[ib] + sx * items$w[ib] / 2, items$y[ib])
     }
     if (p1[2] < p2[2] || (side == "top" && p1[1] > p2[1])) { tmp <- p1; p1 <- p2; p2 <- tmp }
+    ekey <- paste0("err:", paste(sort(pr), collapse = "|"))
+    cv <- bend(ekey, if (side == "left") .4 else -.4)
+    dd <- sqrt(sum((p1 - p2)^2)) * abs(cv) / 2
     curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = ink,
-                                               curv = if (side == "left") .4 else -.4, depth = sqrt(sum((p1 - p2)^2)) * .2,
-                                               top = side == "top")
-    dd <- sqrt(sum((p1 - p2)^2)) * .2
+                                               curv = cv, depth = dd, top = side == "top")
     off_v <- if (side == "top") c(0, dd) else c(if (side == "left") -dd else dd, 0)
-    picks[[length(picks) + 1]] <- list(key = paste0("err:", paste(sort(pr), collapse = "|")), p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + off_v,
-                                       curve = TRUE)
+    picks[[length(picks) + 1]] <- list(key = ekey, p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + off_v, curve = TRUE)
   }
   segs <- if (length(segs)) do.call(rbind, segs) else NULL
   labs <- if (length(labs)) do.call(rbind, labs) else NULL

@@ -38,7 +38,7 @@ Ambas pruebas aparecen en una sola tabla. Su *p* indica si hay evidencia contra 
 - ***d* de Cohen:** diferencia de medias dividida por una desviación típica que depende del diseño:
   - Una muestra: (*M* − valor de prueba) / *DT*.
   - Independientes con *t* de Student: la *DT* combinada. Con *t* de Welch: la raíz de la media de las dos varianzas, que no supone varianzas iguales.
-  - Relacionadas: la *DT* de las diferencias (*d*~z~, por defecto) o la media de las dos *DT* (*d*~av~), comparable con la *d* de un diseño entre grupos (Lakens, 2013).
+  - Relacionadas: la media de las dos *DT* (*d*~av~, por defecto), comparable con la *d* de un diseño entre grupos y en metaanálisis, o la *DT* de las diferencias (*d*~z~), que crece con la correlación entre las medidas (Lakens, 2013).
 - ***g* de Hedges:** *d* con la corrección exacta del sesgo, *J*(*gl*) = Γ(*gl*/2) / (√(*gl*/2) · Γ((*gl* − 1)/2)), en lugar de la aproximación habitual.
 - **Correlación biserial de rangos** (*r*~rb~), con las pruebas no paramétricas: la proporción de pares favorables menos la de desfavorables (Kerby, 2014). Las diferencias nulas se descartan, como en Wilcoxon.
 

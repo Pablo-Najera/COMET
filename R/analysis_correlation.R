@@ -93,8 +93,8 @@ analysis_correlation <- function() {
         opt_checkbox("show_n", L("Mostrar *n*", "Show *n*"), FALSE),
         opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE),
         opt_choice("p_adjust", L("Correcci\u00f3n de los *p* por comparaciones m\u00faltiples", "Multiple comparison correction of *p*"),
-                   list(bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli", holm = "Holm", bonferroni = "Bonferroni",
-                        none = L("Sin correcci\u00f3n", "No correction")),
+                   list(none = L("Sin correcci\u00f3n", "No correction"), bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
+                        holm = "Holm", bonferroni = "Bonferroni"),
                    help = L(paste("Se aplica a todas las correlaciones de la matriz de cada coeficiente. Con muchas correlaciones",
                                   "exploratorias, Benjamini-Hochberg controla la proporci\u00f3n esperada de falsos positivos;",
                                   "Holm y Bonferroni, la probabilidad de cometer alguno. Los IC no se corrigen."),
@@ -147,7 +147,8 @@ cor_pair <- function(x, y, Z = NULL, method = "pearson", alternative = "two.side
   if (n - k < 4 || stats::sd(x) == 0 || stats::sd(y) == 0) return(out)
   p_asym <- NA_real_; mc <- NA_real_; pci <- c(NA_real_, NA_real_)
   if (k == 0) {
-    ct <- suppressWarnings(stats::cor.test(x, y, method = method, alternative = alternative, exact = if (method == "pearson") NULL else FALSE))
+    ct <- if (method == "kendall") kendall_test(x, y, alternative)
+          else suppressWarnings(stats::cor.test(x, y, method = method, alternative = alternative, exact = if (method == "pearson") NULL else FALSE))
     r <- unname(ct$estimate); p <- ct$p.value
     if (method != "pearson" && !is.null(pc)) {
       pp <- rank_cor_perm(x, y, method, alternative, pc, r)
@@ -178,7 +179,8 @@ rank_cor_perm <- function(x, y, method, alternative, pc, r) {
   feasible <- function(forced) lfactorial(n) <= log(if (forced) exact_limits$enum_forced else exact_limits$enum)
   exact <- use_exact(pc, feasible)
   rx <- rank(x); ry <- rank(y)
-  stat <- if (method == "spearman") function(yy) stats::cor(rx, yy) else function(yy) stats::cor(x, yy, method = "kendall")
+  xd <- as.double(x)
+  stat <- if (method == "spearman") function(yy) stats::cor(rx, yy) else function(yy) .Call(comet_kendall_tau, xd, as.double(yy))
   perm <- if (exact) {
     P <- perms_of(n)
     apply(P, 1, function(i) stat(if (method == "spearman") ry[i] else y[i]))
@@ -209,9 +211,14 @@ cor_homogeneity <- function(r, n) {
 mardia_test <- function(X) {
   X <- scale(stats::na.omit(as.matrix(X)), scale = FALSE)
   n <- nrow(X); p <- ncol(X)
-  D <- X %*% solve(stats::cov(X)) %*% t(X)
-  b1p <- sum(D^3) / n^2
-  b2p <- sum(diag(D^2)) / n
+  # Con los datos blanqueados (z_i = R'^-1 x_i, con S = R'R), z_i'z_j es el
+  # producto de Mahalanobis x_i' S^-1 x_j. La asimetría, (1/n²) Σ_ij
+  # (z_i'z_j)³, es igual a Σ_abc m_abc², con m_abc = (1/n) Σ_i z_ia z_ib z_ic:
+  # así no hace falta la matriz n x n (18 GB con 50 000 casos).
+  Z <- X %*% solve(chol(stats::cov(X)))
+  b1p <- 0
+  for (a in seq_len(p)) b1p <- b1p + sum((crossprod(Z * Z[, a], Z) / n)^2)
+  b2p <- sum(rowSums(Z^2)^2) / n
   skew <- n * b1p / 6
   df <- p * (p + 1) * (p + 2) / 6
   kurt <- (b2p - p * (p + 2)) * sqrt(n / (8 * p * (p + 2)))
@@ -286,6 +293,9 @@ run_correlation <- function(data, options, ctx) {
   pairs <- utils::combn(length(vars), 2)
   report <- character(0)
   control_txt <- if (length(partial)) paste0(T(" (controlando ", " (controlling for "), paste(partial, collapse = ", "), ")") else ""
+  # Con corrección, la columna lo dice: «*p* (BH)».
+  p_lab <- if (is.null(options$p_adjust) || options$p_adjust == "none") "*p*"
+           else paste0("*p* (", c(bh = "BH", by = "BY", holm = "Holm", bonferroni = "Bonferroni")[[options$p_adjust]], ")")
   res <- list()
   for (mt in methods) {
     res[[mt]] <- lapply(seq_len(ncol(pairs)), function(j) cor_pair(num[[vars[pairs[1, j]]]], num[[vars[pairs[2, j]]]], Z, mt, alt, level,
@@ -345,7 +355,7 @@ run_correlation <- function(data, options, ctx) {
     for (mt in methods) {
       stat_rows <- c("r", if (isTRUE(options$show_p)) "p", if (show_asym(mt)) "pa", if (isTRUE(options$es_ci)) "ci", if (isTRUE(options$r2)) "r2",
                      if (isTRUE(options$show_n)) "n")
-      stat_lab <- c(r = msym[[mt]], p = "*p*", pa = T("*p* asint\u00f3tico", "Asymptotic *p*"), ci = T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)),
+      stat_lab <- c(r = msym[[mt]], p = p_lab, pa = T("*p* asint\u00f3tico", "Asymptotic *p*"), ci = T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)),
                     r2 = paste0(msym[[mt]], "\u00b2"), n = "*n*")
       rows <- list()
       for (i in seq_len(k)) for (st in if (i == 1) "r" else stat_rows) {
@@ -387,7 +397,7 @@ run_correlation <- function(data, options, ctx) {
       tab[[paste0(mt, "_r2")]] <- vapply(res[[mt]], function(v) v[["r"]]^2, 0)
       cols <- c(cols, list(res_col(paste0(mt, "_r"), msym[[mt]], "number")),
                 if (isTRUE(options$r2)) list(res_col(paste0(mt, "_r2"), paste0(msym[[mt]], "\u00b2"), "number_nolead")),
-                if (isTRUE(options$show_p)) list(res_col(paste0(mt, "_p"), paste0("*p*", if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")),
+                if (isTRUE(options$show_p)) list(res_col(paste0(mt, "_p"), paste0(p_lab, if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")),
                 if (show_asym(mt)) list(res_col(paste0(mt, "_pa"), paste0(T("*p* asint\u00f3tico", "Asymptotic *p*"),
                                                                           if (length(methods) > 1) paste0(" (", mname[[mt]], ")") else ""), "p")))
     }
@@ -623,4 +633,38 @@ correlation_plots <- function(num, vars, Z, methods, res, pairs, options, T) {
                                               width = size + 1, height = size)
   }
   items
+}
+
+# cor.test() sin errores con pocos casos o sin variación: con menos de tres
+# parejas completas (o una variable constante) devuelve r y p perdidos, que
+# se muestran como «—», en lugar de detener el análisis.
+cor_test_safe <- function(x, y, ...) {
+  ok <- stats::complete.cases(x, y)
+  if (sum(ok) < 3 || stats::sd(x[ok]) == 0 || stats::sd(y[ok]) == 0)
+    return(list(estimate = c(cor = NA_real_), p.value = NA_real_, n = sum(ok)))
+  r <- suppressWarnings(stats::cor.test(x, y, ...))
+  r$n <- sum(ok)
+  r
+}
+
+# Tau-b de Kendall con su p asintótico, igual que cor.test(method = "kendall",
+# exact = FALSE) (z con la varianza corregida por empates, sin corrección por
+# continuidad), pero con la tau-b en O(n log n) (src/kendall.c): cor.test()
+# la calcula en O(n²), lo que con decenas de miles de casos tarda minutos.
+kendall_test <- function(x, y, alternative = "two.sided") {
+  n <- length(x)
+  r <- .Call(comet_kendall_tau, as.double(x), as.double(y))
+  xt <- as.numeric(table(x[duplicated(x)]) + 1)
+  yt <- as.numeric(table(y[duplicated(y)]) + 1)
+  T0 <- n * (n - 1) / 2; T1 <- sum(xt * (xt - 1)) / 2; T2 <- sum(yt * (yt - 1)) / 2
+  S <- r * sqrt((T0 - T1) * (T0 - T2))
+  v0 <- n * (n - 1) * (2 * n + 5)
+  vt <- sum(xt * (xt - 1) * (2 * xt + 5)); vu <- sum(yt * (yt - 1) * (2 * yt + 5))
+  v1 <- sum(xt * (xt - 1)) * sum(yt * (yt - 1))
+  v2 <- sum(xt * (xt - 1) * (xt - 2)) * sum(yt * (yt - 1) * (yt - 2))
+  var_S <- (v0 - vt - vu) / 18 + v1 / (2 * n * (n - 1)) + v2 / (9 * n * (n - 1) * (n - 2))
+  z <- S / sqrt(var_S)
+  p <- switch(alternative, less = stats::pnorm(z), greater = stats::pnorm(z, lower.tail = FALSE),
+              two.sided = 2 * min(stats::pnorm(z), stats::pnorm(z, lower.tail = FALSE)))
+  list(estimate = c(tau = r), p.value = p, statistic = c(z = z))
 }

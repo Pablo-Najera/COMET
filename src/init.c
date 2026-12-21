@@ -12,6 +12,7 @@ SEXP comet_perm_signs(SEXP a_, SEXP B_);
 SEXP comet_perm_ranksum(SEXP a_, SEXP m_, SEXP B_);
 SEXP comet_perm_groupsums(SEXP r_, SEXP g_, SEXP k_, SEXP B_);
 SEXP comet_perm_blocks(SEXP R_, SEXP B_);
+SEXP comet_kendall_tau(SEXP x_, SEXP y_);
 
 static const R_CallMethodDef CallEntries[] = {
   {"comet_glasso", (DL_FUNC) &comet_glasso, 6},
@@ -22,6 +23,7 @@ static const R_CallMethodDef CallEntries[] = {
   {"comet_perm_ranksum", (DL_FUNC) &comet_perm_ranksum, 3},
   {"comet_perm_groupsums", (DL_FUNC) &comet_perm_groupsums, 4},
   {"comet_perm_blocks", (DL_FUNC) &comet_perm_blocks, 2},
+  {"comet_kendall_tau", (DL_FUNC) &comet_kendall_tau, 2},
   {NULL, NULL, 0}
 };
 

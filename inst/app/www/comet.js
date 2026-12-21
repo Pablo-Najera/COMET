@@ -734,6 +734,9 @@
     zoom = Math.min(200, Math.max(50, zoom + parseInt(b.getAttribute('data-step'), 10)));
     put(KEY_ZOOM, String(zoom));
     apply();
+    // Al llegar al límite, el botón se desactiva y pierde el foco: se lleva
+    // al panel para que Escape lo siga cerrando.
+    if (b.disabled) { var d = b.closest('.offcanvas'); if (d) d.focus(); }
   });
   new MutationObserver(function () {
     var el = document.querySelector('.cm-zoom-value');
@@ -1462,20 +1465,38 @@
     goto: function (id) { goto.id = id; goto.until = Date.now() + 2500; keepUntil = 0; setTimeout(applyGoto, 0); }
   };
 
-  // 3. Desplegables de selección (selectize): al añadir o quitar una variable,
-  // la opción pulsada se queda bajo el ratón. Las elegidas siguen en la lista,
-  // marcadas; pulsarlas otra vez las quita.
+  // 3. Desplegables de selección (selectize): mientras la lista está abierta,
+  // no se mueve. Queda fija donde se abrió aunque la caja crezca al añadir
+  // variables, sin relleno ni desplazamientos; la opción pulsada sigue bajo el
+  // ratón. Las elegidas siguen en la lista, marcadas; pulsarlas otra vez las
+  // quita.
   function patchSelectize() {
     var S = window.Selectize;
     if (!S || S.prototype.cmPatched) return;
     S.prototype.cmPatched = true;
+    var origPos = S.prototype.positionDropdown;
+    S.prototype.positionDropdown = function () {
+      var self = this;
+      if (self.isOpen && self.cmTop !== undefined && self.$dropdown) {
+        var top = self.cmTop;
+        origPos.apply(this, arguments);
+        self.$dropdown.css({ top: top });
+        return;
+      }
+      origPos.apply(this, arguments);
+      if (self.isOpen && self.$dropdown) {
+        self.cmTop = self.$dropdown.css('top');
+        if (!self.cmPosReset) {
+          self.cmPosReset = true;
+          self.on('dropdown_close', function () { self.cmTop = undefined; });
+        }
+      }
+    };
     var orig = S.prototype.onOptionSelect;
     S.prototype.onOptionSelect = function (e) {
       var self = this, dc = self.$dropdown_content;
       var target = e && e.currentTarget ? $(e.currentTarget) : null;
       var value = target ? target.attr('data-value') : undefined;
-      var before = target && target.length ? target[0].getBoundingClientRect().top : null;
-      var ddBefore = self.$dropdown && self.$dropdown[0] ? self.$dropdown[0].getBoundingClientRect().top : null;
       var scroll = dc ? dc.scrollTop() : 0;
       // Selectize llama a esta función con mouseup y otra vez con click: el
       // segundo aviso de la misma pulsación no hace nada.
@@ -1497,36 +1518,11 @@
       if (!dc || !self.isOpen) return;
       dc.stop(true, true);
       dc.scrollTop(scroll);
-      // Se corrige al momento y durante un instante más (el control crece al
-      // añadir la variable, y el panel puede cambiar al responder el servidor).
-      var fix = function () {
-        if (!self.isOpen) return;
-        var now = value !== undefined ? self.getOption(value) : null;
-        var delta = 0;
-        if (now && now.length && before !== null) delta = now[0].getBoundingClientRect().top - before;
-        else if (ddBefore !== null) delta = self.$dropdown[0].getBoundingClientRect().top - ddBefore;
-        if (Math.abs(delta) >= 1) {
-          // Si la lista no tiene recorrido suficiente (opciones del final), se
-          // le da un margen inferior mientras esté abierta.
-          var want = dc.scrollTop() + delta, el = dc[0];
-          var room = el.scrollHeight - el.clientHeight;
-          if (want > room) {
-            var pad = (parseFloat(el.style.paddingBottom) || 0) + (want - room);
-            el.style.paddingBottom = pad + 'px';
-            if (!self.cmPadReset) { self.cmPadReset = true; self.on('dropdown_close', function () { el.style.paddingBottom = ''; }); }
-          }
-          dc.scrollTop(want);
-        }
-        if (now && now.length && !now.hasClass('active')) {
-          if (self.$activeOption) self.$activeOption.removeClass('active');
-          self.$activeOption = now.addClass('active');
-        }
-      };
-      fix();
-      var t0 = Date.now(), stop = false;
-      var off = function () { stop = true; };
-      dc.one('wheel', off);
-      (function loop() { if (stop || Date.now() - t0 > 600) return; fix(); requestAnimationFrame(loop); })();
+      var now = value !== undefined ? self.getOption(value) : null;
+      if (now && now.length && !now.hasClass('active')) {
+        if (self.$activeOption) self.$activeOption.removeClass('active');
+        self.$activeOption = now.addClass('active');
+      }
     };
   }
   // Selectize se carga con el primer control que lo usa: se parchea en cuanto
@@ -2209,7 +2205,7 @@ document.addEventListener('click', function (ev) {
     bar.className = 'cm-sem-tools';
     bar.innerHTML = '<button type="button" data-mode="link" class="is-on" title="' + (es ? 'Arrastrar de una variable a otra crea un efecto; dibujarlo otra vez lo quita' : 'Dragging from one variable to another creates an effect; drawing it again removes it') + '"><i class="bi bi-arrow-right"></i> ' + (es ? 'Conectar' : 'Connect') + '</button>' +
       '<button type="button" data-mode="cov" title="' + (es ? 'Arrastrar entre dos variables (o dos indicadores) pone o quita su correlaci\u00f3n' : 'Dragging between two variables (or two indicators) adds or removes their correlation') + '"><i class="bi bi-arrow-left-right"></i> ' + (es ? 'Correlacionar' : 'Correlate') + '</button>' +
-      '<button type="button" data-mode="move"><i class="bi bi-arrows-move"></i> ' + (es ? 'Mover' : 'Move') + '</button>' +
+      '<button type="button" data-mode="move" title="' + (es ? 'Arrastrar una variable la coloca; arrastrar el punto de un arco (covarianza o correlaci\u00f3n) lo acerca o lo aleja' : 'Dragging a variable places it; dragging the dot of an arc (covariance or correlation) brings it closer or moves it away') + '"><i class="bi bi-arrows-move"></i> ' + (es ? 'Mover' : 'Move') + '</button>' +
       (info.moved ? '<button type="button" data-mode="reset"><i class="bi bi-arrow-counterclockwise"></i> ' + (es ? 'Recolocar' : 'Reset layout') + '</button>' : '') +
       '<span class="cm-sem-sep"></span>' +
       '<button type="button" data-mode="undo" title="' + (es ? 'Deshacer (Ctrl + Z)' : 'Undo (Ctrl + Z)') + '"><i class="bi bi-arrow-90deg-left"></i> ' + (es ? 'Deshacer' : 'Undo') + '</button>' +
@@ -2270,6 +2266,25 @@ document.addEventListener('click', function (ev) {
     }
     var pickLayer = document.createElementNS(svgNS, 'g');
     svg.appendChild(pickLayer);
+    // Modo Mover: un punto en el centro de cada arco (covarianza o correlación
+    // entre errores); arrastrarlo acerca o aleja el arco (0.1.12).
+    var bendLayer = document.createElementNS(svgNS, 'g');
+    bendLayer.setAttribute('class', 'cm-sem-bends');
+    svg.appendChild(bendLayer);
+    function paintBends() {
+      while (bendLayer.firstChild) bendLayer.removeChild(bendLayer.firstChild);
+      var L = layer.getBoundingClientRect();
+      arr(info.picks).forEach(function (e) {
+        if (!e.curve) return;
+        var c = document.createElementNS(svgNS, 'circle');
+        c.setAttribute('cx', e.x2 * L.width); c.setAttribute('cy', e.y2 * L.height); c.setAttribute('r', 9);
+        c.setAttribute('class', 'cm-sem-bend');
+        c.dataset.key = e.key;
+        bendLayer.appendChild(c);
+      });
+    }
+    paintBends();
+    if (window.ResizeObserver) new ResizeObserver(paintBends).observe(layer);
     function paintPicks() {
       while (pickLayer.firstChild) pickLayer.removeChild(pickLayer.firstChild);
       var L = layer.getBoundingClientRect();
@@ -2327,6 +2342,21 @@ document.addEventListener('click', function (ev) {
       var add = ev.ctrlKey || ev.metaKey || ev.shiftKey;
       ev.preventDefault();
       if (layer.focus) layer.focus({ preventScroll: true });
+      if (!node && mode === 'move') {
+        // Arco bajo el puntero: se arrastra su punto central.
+        var Lb = layer.getBoundingClientRect(), pb = pickAt(ev.clientX - Lb.left, ev.clientY - Lb.top);
+        if (pb && pb.curve) {
+          var bx1 = pb.x1 * Lb.width, by1 = pb.y1 * Lb.height, bx2 = pb.x2 * Lb.width, by2 = pb.y2 * Lb.height;
+          var blen = Math.sqrt(Math.pow(bx2 - bx1, 2) + Math.pow(by2 - by1, 2));
+          if (blen > .5) {
+            var dot = Array.prototype.slice.call(bendLayer.childNodes).filter(function (c) { return c.dataset.key === pb.key; })[0];
+            drag = { kind: 'bend', key: pb.key, x1: bx1, y1: by1, ux: (bx2 - bx1) / blen, uy: (by2 - by1) / blen, len: blen, ratio: 1, dot: dot };
+            if (dot) dot.classList.add('is-active');
+            layer.setPointerCapture(ev.pointerId);
+            return;
+          }
+        }
+      }
       if (!node && mode !== 'move') {
         // Clic en un efecto, covarianza o correlación: se selecciona (Supr lo quita).
         var Lp = layer.getBoundingClientRect(), pk = pickAt(ev.clientX - Lp.left, ev.clientY - Lp.top);
@@ -2386,6 +2416,14 @@ document.addEventListener('click', function (ev) {
         nodes().forEach(function (n) { n.classList.toggle('is-marked', overlaps(n, r) || !!drag.base[n.dataset.name]); });
         return;
       }
+      if (drag.kind === 'bend') {
+        var Lm = layer.getBoundingClientRect(), qx = ev.clientX - Lm.left - drag.x1, qy = ev.clientY - Lm.top - drag.y1;
+        // Distancia del puntero al centro de la cuerda, hacia fuera del arco (sin cambiar de lado).
+        var dd = Math.max(drag.len * .1, qx * drag.ux + qy * drag.uy);
+        drag.ratio = dd / drag.len;
+        if (drag.dot) { drag.dot.setAttribute('cx', drag.x1 + drag.ux * dd); drag.dot.setAttribute('cy', drag.y1 + drag.uy * dd); }
+        return;
+      }
       if (drag.kind === 'move') {
         var t = 'translate(' + (ev.clientX - drag.sx) + 'px,' + (ev.clientY - drag.sy) + 'px)';
         drag.group.forEach(function (n) { n.style.transform = t; });
@@ -2419,6 +2457,13 @@ document.addEventListener('click', function (ev) {
           nodes().forEach(function (n) { if (n.classList.contains('is-marked')) sel[n.dataset.name] = true; n.classList.remove('is-marked'); });
         } else if (!d.add) sel = {};
         paintSel();
+        return;
+      }
+      if (d.kind === 'bend') {
+        if (d.dot) d.dot.classList.remove('is-active');
+        if (Math.abs(d.ratio - 1) > .03 && rid && window.Shiny)
+          Shiny.setInputValue('sem_bend', { id: rid, key: d.key, ratio: d.ratio, nonce: Math.random() }, { priority: 'event' });
+        else paintBends();
         return;
       }
       if (d.kind === 'move') {

@@ -72,9 +72,15 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
   display: flex; align-items: stretch; gap: 22px; height: 44px; flex: 0 0 auto;
   padding: 0 12px 0 16px; background: var(--cm-slate); border-bottom: 0;
 }
-.cm-brand { display: flex; align-items: center; padding-right: 18px; }
+.cm-brand { display: flex; align-items: center; padding-right: 18px; flex: 0 0 auto; }
 .cm-brand img { height: 22px; width: auto; }
-.cm-tabs { display: flex; align-items: stretch; gap: 2px; }
+/* Con mucho zoom o una ventana estrecha, las pestañas se desplazan y los
+   botones de la derecha (manual y Preferencias, donde está el zoom) siguen a
+   la vista: antes quedaban fuera de la pantalla y no se podía deshacer el
+   zoom. */
+.cm-tabs { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cm-tabs::-webkit-scrollbar { display: none; }
+.cm-tab { flex: 0 0 auto; }
 .cm-tab {
   display: flex; align-items: center; gap: 7px; border: 0; background: none;
   padding: 0 14px; color: rgba(255, 255, 255, .8); font-weight: 600; font-size: .86rem;
@@ -83,7 +89,7 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-tab .cm-ico { font-size: 1.1rem; }
 .cm-tab:hover { color: #fff; background: rgba(255, 255, 255, .07); }
 .cm-tab.is-active { color: #fff; border-bottom-color: var(--cm-hi); background: rgba(227, 169, 43, .13); }
-.cm-actions { margin-left: auto; display: flex; align-items: center; }
+.cm-actions { margin-left: auto; display: flex; align-items: center; flex: 0 0 auto; }
 .cm-iconbtn {
   width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--cm-radius);
   color: rgba(255, 255, 255, .8); background: none; font-size: 1.15rem;
@@ -95,8 +101,15 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-ribbon {
   display: flex; align-items: stretch; gap: 0; min-height: 64px; flex: 0 0 auto;
   padding: 4px 8px; background: var(--cm-slate-faint); border-bottom: 1px solid var(--cm-line);
+  /* Si no cabe (zoom alto, ventana estrecha), pasa a otra fila en lugar de
+     dejar botones fuera de la pantalla. */
+  flex-wrap: wrap;
 }
-.cm-rgroup { display: flex; align-items: stretch; gap: 2px; padding: 0 6px; border-right: 1px solid var(--cm-line-soft); }
+/* La cinta de Datos (sin menús desplegables) se desplaza en horizontal: si
+   pasara a otra fila, quitaría altura a la hoja de datos. */
+.cm-ribbon:not(.cm-ribbon-analysis):not(.cm-ribbon-visual) { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+.cm-ribbon:not(.cm-ribbon-analysis):not(.cm-ribbon-visual) .cm-rgroup { flex-wrap: nowrap; }
+.cm-rgroup { display: flex; align-items: stretch; gap: 2px; padding: 0 6px; border-right: 1px solid var(--cm-line-soft); flex-wrap: wrap; }
 .cm-rgroup:last-of-type { border-right: 0; }
 .cm-rbtn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -120,7 +133,7 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 }
 
 /* Buscador */
-.cm-search { position: relative; margin-left: auto; align-self: center; width: min(340px, 32vw); }
+.cm-search { position: relative; margin-left: auto; align-self: center; flex: 1 1 60px; min-width: 60px; max-width: min(340px, 32vw); }
 .cm-search > .bi { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--cm-muted); font-size: .85rem; }
 .cm-search-input {
   width: 100%; height: 32px; padding: 4px 10px 4px 30px; font-size: .84rem;
@@ -345,7 +358,7 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
  * Cada sección es una rejilla de dos columnas: las casillas y los números
  * ocupan una columna; los selectores de variables, las elecciones y los
  * subgrupos ocupan el ancho completo. */
-.cm-options { flex: 0 0 460px; }
+.cm-options { flex: 0 0 460px; max-width: 60%; } /* con mucho zoom, los resultados conservan al menos el 40 % */
 .cm-options-body { container-type: inline-size; container-name: cm-opts; }
 .cm-options-body { padding: 14px 16px 40px; }
 .cm-options-title { font-size: 1.05rem; font-weight: 650; margin: 0 0 14px; }
@@ -814,7 +827,7 @@ body.cm-resizing-v, body.cm-resizing-v * { cursor: ns-resize !important; user-se
 
 /* Desplegables: las variables ya elegidas siguen en la lista, marcadas
    (pulsarlas otra vez las quita). */
-.selectize-dropdown .option.selected { background: var(--cm-hi-soft, #fff4d6); }
+.selectize-dropdown .option.selected { background: var(--cm-hi-soft, #fff4d6); color: var(--cm-text, #1f2933); }
 .selectize-dropdown .option.selected::after { content: "\2713"; float: right; color: var(--cm-slate, #2f3d4c); font-weight: 600; margin-left: .5rem; }
 .selectize-dropdown .option.selected.active { background: var(--cm-hi, #f2c14e); }
 /* El visor no se mueve solo (comet.js se encarga de mantener lo que se ve). */
@@ -918,6 +931,10 @@ body.cm-win-dragging iframe { pointer-events: none; }
 /* La barra va encima del diagrama, en un hueco propio: así no tapa las
    variables de arriba en los diagramas pequeños (0.1.10). */
 .res-sem .res-plot-box { margin-top: 40px; }
+/* Modo Mover: puntos de los arcos, que se arrastran para curvarlos (0.1.12). */
+.cm-sem-bend { display: none; fill: none; stroke: var(--cm-accent, #4a6a8a); stroke-width: 1.5; stroke-opacity: .6; stroke-dasharray: 2 2; }
+.cm-sem-layer.is-move .cm-sem-bend { display: block; cursor: grab; pointer-events: none; }
+.cm-sem-bend.is-active { fill: var(--cm-accent, #4a6a8a); fill-opacity: .35; stroke-dasharray: none; stroke-opacity: 1; }
 .cm-sem-tools { position: absolute; bottom: calc(100% + 3px); left: 0; display: flex; gap: 2px; width: max-content; opacity: 0; transition: opacity .15s; }
 .res-sem:hover .cm-sem-tools, .cm-sem-tools:focus-within { opacity: 1; }
 .cm-sem-tools button { border: 1px solid var(--cm-line); background: var(--cm-white); border-radius: 5px; font-size: .75rem; padding: .05rem .45rem; color: var(--cm-muted); }
@@ -1060,3 +1077,16 @@ html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
   padding-left: 6px; letter-spacing: .04em; }
 .cm-subscale-row .cm-subscale-send { grid-row: 2; grid-column: 1; align-self: start; padding-top: .3rem; }
 .cm-subscale-row .selectize-input .item.cm-picked { background: var(--cm-accent, #4a6a8a) !important; color: #fff !important; border-color: var(--cm-accent, #4a6a8a) !important; }
+
+/* Cajas de selección múltiple: la misma altura y el mismo relleno con
+   variables elegidas o sin ellas, para que no se muevan al elegir. */
+.cm-opt .selectize-control.multi .selectize-input,
+.cm-opt .selectize-control.multi .selectize-input.has-items { padding: 5px 8px; min-height: 38px; }
+.cm-opt .selectize-control.multi .selectize-input > input,
+.cm-opt .selectize-control.multi .selectize-input.has-items > input { margin: 2px 0 !important; height: 22px; line-height: 22px; }
+.cm-opt .selectize-control.multi .selectize-input > .item { margin: 2px 3px 2px 0; height: 22px; line-height: 20px; box-sizing: border-box; }
+.cm-opt-variables .selectize-control.multi .selectize-input,
+.cm-opt-variables .selectize-control.multi .selectize-input.has-items { min-height: 58px; padding: 4px 6px; }
+.cm-opt-variables .selectize-control.multi .selectize-input > .item { margin: 1px 0; }
+.cm-opt-variables .selectize-control.multi .selectize-input > input,
+.cm-opt-variables .selectize-control.multi .selectize-input.has-items > input { margin-top: 2px !important; }

@@ -36,6 +36,16 @@ ref_db <- function() c(
   brown1974b = "Brown, M. B., & Forsythe, A. B. (1974). The small sample behavior of some statistics which test the equality of several means. *Technometrics, 16*(1), 129\u2013132.",
   kruskal1952 = "Kruskal, W. H., & Wallis, W. A. (1952). Use of ranks in one-criterion variance analysis. *Journal of the American Statistical Association, 47*(260), 583\u2013621.",
   friedman1937 = "Friedman, M. (1937). The use of ranks to avoid the assumption of normality implicit in the analysis of variance. *Journal of the American Statistical Association, 32*(200), 675\u2013701.",
+  zimmerman2004 = "Zimmerman, D. W. (2004). A note on preliminary tests of equality of variances. *British Journal of Mathematical and Statistical Psychology, 57*(1), 173\u2013181.",
+  rochon2012 = "Rochon, J., Gondan, M., & Kieser, M. (2012). To test or not to test: Preliminary assessment of normality when comparing two independent samples. *BMC Medical Research Methodology, 12*, Article 81.",
+  lakens2013 = "Lakens, D. (2013). Calculating and reporting effect sizes to facilitate cumulative science: A practical primer for t-tests and ANOVAs. *Frontiers in Psychology, 4*, Article 863.",
+  firth1993 = "Firth, D. (1993). Bias reduction of maximum likelihood estimates. *Biometrika, 80*(1), 27\u201338.",
+  heinze2002 = "Heinze, G., & Schemper, M. (2002). A solution to the problem of separation in logistic regression. *Statistics in Medicine, 21*(16), 2409\u20132419.",
+  bergsma2013 = "Bergsma, W. (2013). A bias-correction for Cram\u00e9r\u2019s *V* and Tschuprow\u2019s *T*. *Journal of the Korean Statistical Society, 42*(3), 323\u2013328.",
+  garrido2013 = "Garrido, L. E., Abad, F. J., & Ponsoda, V. (2013). A new look at Horn\u2019s parallel analysis with ordinal variables. *Psychological Methods, 18*(4), 454\u2013474.",
+  preacher2012 = "Preacher, K. J., & Selig, J. P. (2012). Advantages of Monte Carlo confidence intervals for indirect effects. *Communication Methods and Measures, 6*(2), 77\u201398.",
+  mackinnon2004 = "MacKinnon, D. P., Lockwood, C. M., & Williams, J. (2004). Confidence limits for the indirect effect: Distribution of the product and resampling methods. *Multivariate Behavioral Research, 39*(1), 99\u2013128.",
+  hayduk2012 = "Hayduk, L. A., & Littvay, L. (2012). Should researchers use single indicators, best indicators, or multiple indicators in structural equation models? *BMC Medical Research Methodology, 12*, Article 159.",
   olejnik2003 = "Olejnik, S., & Algina, J. (2003). Generalized eta and omega squared statistics: Measures of effect size for some common research designs. *Psychological Methods, 8*(4), 434\u2013447.",
   bakeman2005 = "Bakeman, R. (2005). Recommended effect size statistics for repeated measures designs. *Behavior Research Methods, 37*(3), 379\u2013384.",
   tukey1949 = "Tukey, J. W. (1949). Comparing individual means in the analysis of variance. *Biometrics, 5*(2), 99\u2013114.",
@@ -214,6 +224,8 @@ analysis_references <- function(id, o) {
   add <- function(cond, keys, pkgs = NULL) if (isTRUE(cond)) { k <<- c(k, keys); pk <<- c(pk, pkgs) }
   plots <- any(vapply(names(o), function(x) startsWith(x, "plot") && isTRUE(o[[x]]), TRUE))
   add(plots, NULL, c("ggplot2", if (requireNamespace("ragg", quietly = TRUE)) "ragg"))
+  # Contrastes de supuestos: la nota de su tabla cita a Zimmerman y a Rochon.
+  add(on("normality", "levene", "shapiro", "homoscedasticity", "sphericity", "box_m"), c("zimmerman2004", "rochon2012"))
   switch(id,
     descriptives = {
       add(on("skew", "kurt"), "joanes1998")
@@ -236,6 +248,7 @@ analysis_references <- function(id, o) {
       add(on("es_d"), "cohen1988")
       add(on("es_g"), "hedges1981")
       add(identical(o$es_standardizer, "dav") && on("es_d", "es_g"), "efron1987")
+      add(id == "ttest_paired" && on("es_d", "es_g"), "lakens2013")
       add(on("es_rb") && on("mann_whitney", "wilcoxon", "sign"), "kerby2014")
       add(on("es_ci") && on("es_d", "es_g"), "steiger2004")
     },
@@ -280,8 +293,9 @@ analysis_references <- function(id, o) {
       add(on("kruskal"), "kruskal1952")
       add(on("friedman"), "friedman1937")
       add(on("kruskal", "friedman") || (length(o$posthoc_terms) && on("ph_dunn", "ph_conover")), "phipson2010")
-      add(on("es_omegap", "es_omega", "es_etag"), "olejnik2003")
-      add(on("es_etag"), "bakeman2005")
+      rm_design <- length(o$dv) > 1
+      add(on("es_omegap", "es_omega", "es_etag") || rm_design, "olejnik2003")
+      add(on("es_etag") || rm_design, "bakeman2005")
       add(on("es_ci"), "steiger2004")
       ph <- length(o$posthoc_terms) > 0
       add(ph && on("ph_tukey"), c("tukey1949", "kramer1956"))
@@ -321,6 +335,7 @@ analysis_references <- function(id, o) {
       add(TRUE, "agresti2013")
       add(!identical(o$ci_method, "wald"), "venzon1988")
       add(on("hosmer"), "hosmer1980")
+      add(on("firth"), c("firth1993", "heinze2002"))
       add(on("brant"), c("brant1990", "mccullagh1980"))
       add(on("pseudo"), c("mcfadden1974", "cox1989", "nagelkerke1991", "tjur2009"))
       add(on("classification", "plot_roc"), "delong1988")
@@ -340,6 +355,7 @@ analysis_references <- function(id, o) {
       add(on("yates"), "yates1934")
       add(on("fisher"), c("fisher1922", "lancaster1961"))
       add(on("rd") && !identical(o$rd_ci, "wald"), "newcombe1998")
+      add(on("v_corr"), "bergsma2013")
       add(on("mh"), "mantel1959")
       add(on("v"), "cramer1946")
       add(on("gamma", "taub", "tauc"), "goodman1954")
@@ -364,6 +380,7 @@ analysis_references <- function(id, o) {
     dimensionality = {
       add(identical(o$cor_type, "polychoric") || identical(o$cor_type, "auto"), "olsson1979", "psych")
       add(on("pa"), "horn1965")
+      add(on("pa") && (identical(o$pa_crit, "mean") || (identical(o$pa_crit %||% "auto", "auto") && !identical(o$cor_type, "pearson"))), "garrido2013")
       add(on("map"), "velicer1976", "psych")
       add(on("ekc"), "braeken2017")
       add(on("hull"), "lorenzo2011", "psych")
@@ -380,7 +397,8 @@ analysis_references <- function(id, o) {
       add(est %in% c("ULSMV", "WLSMV"), "asparouhov2010")
       add(on("usrmr"), "maydeu2017")
       add(on("reliability"), "mcdonald1999")
-      add(on("indirect"), if (isTRUE(o$boot)) "preacher2008" else "sobel1982")
+      add(on("indirect"), if (isTRUE(o$boot)) "preacher2008" else if (identical(o$indirect_ci, "delta")) "sobel1982" else c("mackinnon2004", "preacher2012"))
+      add(isTRUE(!is.na(suppressWarnings(as.numeric(o$single_rel %||% NA)))), "hayduk2012")
       add(isTRUE(o$boot) && identical(o$boot_type, "bca"), "efron1987")
       if (sem_has_int(o)) add(TRUE, c("lin2010", "marsh2004", "hayes2015"), "semTools")
       if (length(o$group)) {

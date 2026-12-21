@@ -19,7 +19,7 @@ options:
   friedman: "Nonparametric alternative for one within factor, with Kendall's *W*."
   es_omegap: "Partial omega squared."
   es_etap: "Partial eta squared."
-  es_etag: "Generalized eta squared, comparable between designs with and without repeated measures."
+  es_etag: "Generalized eta squared, comparable between designs with and without repeated measures. With within factors it is always given and is the one in the APA report."
   es_omega: "Omega squared (relative to the total variability)."
   es_eta: "Eta squared (relative to the total variability)."
   es_ci: "Confidence intervals of the effect sizes, from the noncentral *F*."

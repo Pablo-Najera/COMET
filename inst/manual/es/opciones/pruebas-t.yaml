@@ -32,7 +32,7 @@ options:
   es_g: "*d* con la corrección exacta del sesgo en muestras pequeñas."
   es_rb: "Tamaño del efecto de las pruebas no paramétricas, entre −1 y 1."
   es_ci: "Intervalos de confianza de los tamaños del efecto."
-  es_standardizer: "Desviación típica por la que se divide la diferencia de medias. El IC de *d*~av~ se obtiene por bootstrap BCa."
+  es_standardizer: "Desviación típica por la que se divide la diferencia de medias: la media de las dos *DT* (*d*~av~, por defecto) o la de las diferencias (*d*~z~). El IC de *d*~av~ se obtiene por bootstrap BCa."
   pair_cor: "Correlación de Pearson entre las dos medidas de cada pareja, con *n* y *p*."
   p_method: "Cómo se obtiene el *p* de las pruebas no paramétricas. El exacto recorre la distribución de permutación completa; Monte Carlo lo estima con permutaciones aleatorias. En automático, si el exacto no es viable se usa Monte Carlo, con un aviso."
   perm_n: "Número de permutaciones aleatorias del *p* de Monte Carlo."

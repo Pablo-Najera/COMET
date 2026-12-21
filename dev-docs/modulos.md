@@ -586,3 +586,31 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **SEM, moderaciones:** el efecto principal quitado no se dibuja (se queda su zona invisible para volver a soltar).
 - **SEM, barra del diagrama:** encima del diagrama, en un hueco propio (no tapa las variables).
 - **AFEC:** réplicas desde 1 (sin mínimo de 100).
+
+## Revisión de la 0.1.10 (rama `revision-0110`)
+
+- **Sintaxis de lavaan segura** (`R/lavaan_safe.R`): `check_lavaan_syntax()` antes de cualquier llamada a lavaan o semTools con sintaxis (modificadores con números, textos, etiquetas y las funciones de los modificadores; `:=` y restricciones solo con funciones matemáticas). `lav_call(fn, args)` llama a lavaan por su nombre (lavaan < 0.6-18 falla con `do.call(lavaan::cfa, …)`).
+- **Proyectos:** `read_project()` rechaza archivos con funciones, entornos o expresiones (`project_plain_data()`), comprueba la estructura de los datos (`valid_project_dataset()`) y solo acepta gráficos incrustados (`valid_project_result()`). Se guardan con xz de nivel 1.
+- **Multigrupo:** `group.label` con el orden de las categorías (SEM e invarianza).
+- **Rendimiento:** `variable_for_analysis()` convierte los valores distintos; `mardia_test()` sin la matriz n × n; tau-b de Kendall en O(n log n) (`src/kendall.c`, `kendall_test()`); `shiny.maxRequestSize` de 2 GB en `comet_app()`.
+- Pruebas: `tests/testthat/test-revision-0110.R`.
+
+## Versión 0.1.11
+
+- **SEM:** IC de Monte Carlo de los parámetros definidos sin *bootstrap* (`sem_mc_ci()`, opciones `indirect_ci` y `n_mc`; la semilla se comparte con el *bootstrap*); `single_rel` fija la varianza de error de los indicadores únicos.
+- **Dimensionalidad:** `pa_crit = "auto"` (media con policóricas, percentil 95 con Pearson).
+- **Pruebas *t* relacionadas:** *d*~av~ por defecto.
+- **ANOVA:** con factores intra, η²~G~ siempre y en el informe APA.
+- **Correlación:** sin corrección por defecto; la columna dice la corrección («*p* (BH)»).
+- **Regresión logística:** `firth` (binaria): `firth_fit()` y perfil penalizado.
+- **χ² de independencia:** `risk_event` y `risk_group` (categoría y grupo del riesgo); `v_corr` (Bergsma, 2013).
+- **Supuestos:** la nota común de `assumption_table()` dice que son orientativos.
+- **Análisis factorial:** la tabla de varianza explicada da siempre el % acumulado; con factores correlacionados, la suma de cada factor es diag(ΦΛ′Λ), como psych y jamovi (prueba en `test-factor.R`).
+- **Desplegables de selección (`comet.js`, `patchSelectize`):** mientras la lista está abierta, `positionDropdown` conserva su posición inicial (no sigue a la caja cuando crece) y no se le añade relleno; la caja tiene el mismo relleno con elementos o sin ellos (prueba en `test-estetica.R`).
+- Pruebas: `tests/testthat/test-v0111.R`.
+- **SEM, se estima lo que se dibuja:** `auto.cov.lv.x = FALSE` (en la estimación y en `sem_identification()`); `sem_syntax()` escribe las covarianzas entre latentes exógenas y, si hay una latente con una observada exógena (o una observada exógena que no predice nada), todas las de las exógenas con `fixed.x = FALSE`, porque con `fixed.x` lavaan deja en 0 la covarianza latente–observada. Los términos producto covarían con las exógenas y entre sí. Modelos sin endógenas (solo covarianzas) se estiman: la tabla de *R*² se omite sin endógenas. Las latentes nunca se cuentan como «sin efectos»; las exógenas observadas entran por sus covarianzas.
+- **Diagrama:** sin endógenas, los arcos de las covarianzas van por la derecha (no pisan los indicadores).
+
+## Versión 0.1.12
+
+- **SEM, arcos ajustables:** en el modo Mover, cada arco (covarianza o correlación entre errores) muestra un punto en su centro (`.cm-sem-bend`); arrastrarlo envía `sem_bend` con la proporción de la nueva profundidad, y el servidor guarda el factor en `.sem_pos[["~<clave>"]]` (0,1 a 4,5). `sem_diagram()` multiplica la curvatura de partida por ese factor (`bend()`; |curvatura| ≤ 1,6, sin cambiar de lado). Recolocar los borra con las posiciones; Deshacer y Rehacer los incluyen.

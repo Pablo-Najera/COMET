@@ -90,8 +90,12 @@ ttest_options <- function(design) {
     opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE))
   if (design == "paired") effect <- c(effect, list(
     opt_choice("es_standardizer", L("Estandarizador de *d* y *g*", "Standardizer of *d* and *g*"),
-               list(dz = L("DT de las diferencias (*d*~z~)", "SD of the differences (*d*~z~)"),
-                    dav = L("Media de las DT (*d*~av~)", "Mean of the SDs (*d*~av~)"))),
+               list(dav = L("Media de las DT (*d*~av~)", "Mean of the SDs (*d*~av~)"),
+                    dz = L("DT de las diferencias (*d*~z~)", "SD of the differences (*d*~z~)")),
+               help = L(paste("*d*~av~ (por defecto) se expresa en la escala de las puntuaciones y se puede comparar con los dise\u00f1os",
+                              "entre-sujetos y en metaan\u00e1lisis; *d*~z~ crece con la correlaci\u00f3n entre las medidas (Lakens, 2013)."),
+                        paste("*d*~av~ (default) is on the scale of the scores and is comparable with between-subjects designs and in",
+                              "meta-analyses; *d*~z~ grows with the correlation between the measures (Lakens, 2013)."))),
     opt_checkbox("pair_cor", L("Correlaci\u00f3n entre las medidas", "Correlation between measures"), FALSE)))
   plots <- list(
     opt_checkbox("plot_means", L("Medias con IC", "Means with CI"), FALSE),
@@ -299,6 +303,10 @@ run_ttest <- function(data, options, ctx, design) {
       groups <- options$levels
       if (length(groups) < 2) {
         observed <- levels(droplevels(g))
+        if (length(observed) < 2)
+          return(results(error_message(T(
+            sprintf("La variable %s tiene menos de dos categor\u00edas con datos: no hay grupos que comparar.", options$group),
+            sprintf("Variable %s has fewer than two categories with data: there are no groups to compare.", options$group)))))
         if (length(observed) != 2)
           return(results(error_message(T(
             sprintf("La variable %s tiene %d categor\u00edas: elige las dos que quieres comparar.", options$group, length(observed)),
@@ -526,7 +534,7 @@ run_ttest <- function(data, options, ctx, design) {
   # Correlación entre las medidas
   if (design == "paired" && isTRUE(options$pair_cor)) {
     ct <- do.call(rbind, lapply(comps, function(cp) {
-      k <- stats::cor.test(cp$x, cp$y)
+      k <- cor_test_safe(cp$x, cp$y)
       data.frame(variable = cp$label, n = length(cp$x), r = unname(k$estimate), p = k$p.value)
     }))
     items[[length(items) + 1]] <- result_table(ct, list(res_col("variable", T("Pareja", "Pair"), "text"),

@@ -17,7 +17,7 @@ options:
   reg_table: "En el AFR, la tabla de la trayectoria de penalizaciones con el ajuste y el BIC de cada una."
   ecfa_table: "En el AFEC, la solución del AFE con las cargas que se retienen."
   load_extra: "Añade a las cargas su significación, la carga sin estandarizar, *ET*, *z* y *p*."
-  variance: "Varianza explicada por cada factor."
+  variance: "Varianza explicada por cada factor, con su porcentaje y el porcentaje acumulado."
   color: "Colorea las cargas según su magnitud."
   unstd: "Muestra también la solución sin estandarizar."
   factor_cor: "Matriz de correlaciones entre los factores."

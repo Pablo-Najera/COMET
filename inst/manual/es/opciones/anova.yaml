@@ -19,7 +19,7 @@ options:
   friedman: "Alternativa no paramétrica para un factor intra, con la *W* de Kendall."
   es_omegap: "Omega cuadrado parcial."
   es_etap: "Eta cuadrado parcial."
-  es_etag: "Eta cuadrado generalizada, comparable entre diseños con y sin medidas repetidas."
+  es_etag: "Eta cuadrado generalizada, comparable entre diseños con y sin medidas repetidas. Con factores intra se da siempre y es la del informe APA."
   es_omega: "Omega cuadrado (respecto a la variabilidad total)."
   es_eta: "Eta cuadrado (respecto a la variabilidad total)."
   es_ci: "Intervalos de confianza de los tamaños del efecto, por la *F* no centrada."

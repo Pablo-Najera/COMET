@@ -37,7 +37,7 @@ test_that("el modelo de PoliticalDemocracy coincide con lavaan", {
                            "dem60 ~ a*ind60", "dem65 ~ ind60 + b*dem60", "y1 ~~ y5", "y2 ~~ y4 + y6", "y3 ~~ y7", "y4 ~~ y8", "y6 ~~ y8",
                            "ind := a*b", sep = "\n"), d)
   fit <- attr(tab_of(r, "^Ajuste"), "values")
-  expect_equal(fit$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
+  expect_equal(fit$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
   expect_equal(fit$df, 35)
   pe <- lavaan::parameterEstimates(ref, standardized = TRUE)
   dir <- tab_of(r, "^Efectos directos")
@@ -172,7 +172,7 @@ test_that("la interacci\u00f3n entre latentes coincide con semTools::indProd y l
   pn <- setdiff(names(dp), names(d))
   ref <- lavaan::sem(paste("X =~ x1+x2+x3", "W =~ w1+w2+w3", "Y =~ y1+y2+y3", paste("XW =~", paste(pn, collapse = "+")), "Y ~ X + W + XW", sep = "\n"),
                      dp, auto.cov.y = FALSE)
-  expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
+  expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
   pe <- lavaan::parameterEstimates(ref)
   expect_equal(tab_of(r, "^Efectos directos")$b, pe$est[pe$op == "~"], tolerance = 1e-6)
   # Las latentes producto no salen en el modelo de medida.
@@ -189,16 +189,19 @@ test_that("el multigrupo coincide con lavaan y compara los efectos", {
             paths = list(list(from = "visual", to = "textual"), list(from = "textual", to = "speed"), list(from = "visual", to = "speed")),
             boot = FALSE)
   r <- sem_run(hs, o)
+  # Grupos en el orden de las categorías (Grant-White, Pasteur): sin
+  # group.label, lavaan los ordena por aparición en los datos (Pasteur primero).
   ref <- lavaan::sem("visual =~ x1+x2+x3\ntextual =~ x4+x5+x6\nspeed =~ x7+x8+x9\ntextual ~ visual\nspeed ~ textual + visual", hs,
-                     group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE)
-  expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
+                     group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE, group.label = levels(hs$school))
+  expect_equal(attr(tab_of(r, "^Ajuste"), "values")$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
   pe <- lavaan::parameterEstimates(ref)
   dir <- tab_of(r, "^Efectos directos")
   expect_equal(dir$b, pe$est[pe$op == "~"], tolerance = 1e-6)
   expect_equal(unique(dir$group), c("Grant-White", "Pasteur"))
   cmp <- tab_of(r, "Comparaci\u00f3n de los efectos")
   w <- lavaan::lavTestWald(lavaan::sem("visual =~ x1+x2+x3\ntextual =~ x4+x5+x6\nspeed =~ x7+x8+x9\ntextual ~ c(a1, a2)*visual\nspeed ~ textual + visual",
-                                       hs, group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE), "a1 == a2")
+                                       hs, group = "school", group.equal = c("loadings", "intercepts"), auto.cov.y = FALSE,
+                                       group.label = levels(hs$school)), "a1 == a2")
   expect_equal(cmp$stat[1], w$stat, tolerance = 1e-6)
   expect_true(any(vapply(r$items, function(i) i$type == "table" && grepl("Invarianza de medida", localize(i$title)), TRUE)))
   # Efecto igual en los grupos.
@@ -379,9 +382,13 @@ test_that("interacci\u00f3n latente \u00d7 nominal: indicadores producto con los
   mB <- mean(D$B); mC <- mean(D$C)
   f <- lavaan::sem(paste0("F =~ x1 + x2 + x3\nIB =~ qb1 + qb2 + qb3\nIC =~ qc1 + qc2 + qc3\nqb1 ~~ qc1\nqb2 ~~ qc2\nqb3 ~~ qc3\n",
                           "y ~ b1*F + B + C + b3*IB + b4*IC\n",
-                          "sA := b1 - b3*", mB, " - b4*", mC, "\nsB := b1 + b3*(1 - ", mB, ") - b4*", mC, "\nsC := b1 - b3*", mB, " + b4*(1 - ", mC, ")"), D)
+                          # Se estima lo dibujado (0.1.10): la latente covar\u00eda con la nominal y
+                          # los productos con todas las ex\u00f3genas (no 0, como har\u00eda fixed.x).
+                          "F ~~ B + C\nB ~~ C\nIB ~~ F + B + C + IC\nIC ~~ F + B + C\n",
+                          "sA := b1 - b3*", mB, " - b4*", mC, "\nsB := b1 + b3*(1 - ", mB, ") - b4*", mC, "\nsC := b1 - b3*", mB, " + b4*(1 - ", mC, ")"),
+                   D, fixed.x = FALSE, auto.cov.y = FALSE)
   fit <- attr(tab_of(r, "^Ajuste"), "values")
-  expect_equal(fit$chisq, unname(lavaan::fitMeasures(f, "chisq")), tolerance = 1e-5)
+  expect_equal(fit$chisq, as.numeric(lavaan::fitMeasures(f, "chisq")), tolerance = 1e-5)
   pe <- lavaan::parameterEstimates(f)
   expect_equal(tab_of(r, "^Efectos condicionados")$b, pe$est[pe$op == ":="], tolerance = 1e-5)
 })
@@ -481,7 +488,7 @@ test_that("los papeles salen de los efectos: ex\u00f3genas que reciben efectos y
   fit <- lavaan::sem("w ~ x\n m ~ w\n y ~ m + x", data = d)
   pe <- lavaan::parameterEstimates(fit)
   expect_equal(sort(tab_of(r3, "^Efectos directos")$b), sort(pe$est[pe$op == "~"]), tolerance = 1e-6)
-  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(fit, "chisq")), tolerance = 1e-6)
+  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, as.numeric(lavaan::fitMeasures(fit, "chisq")), tolerance = 1e-6)
 })
 
 test_that("una variable movida a mano se queda donde estaba al cambiar de columna (Pablo, 19-12)", {
@@ -497,4 +504,54 @@ test_that("una variable movida a mano se queda donde estaba al cambiar de column
   o4 <- o; o4$.sem_pos <- NULL; o4$paths <- o2$paths
   n4 <- sem_layout(sem_spec(o4))$nodes
   expect_gt(n4$col[match("w", n4$name)], n4$col[match("x", n4$name)])
+})
+
+test_that("se estima lo que se dibuja: solo covarianzas, sin endógenas (Pablo, 21-12)", {
+  d <- lavaan::HolzingerSwineford1939
+  fs <- list(list(name = "vis", items = c("x1", "x2", "x3")), list(name = "tex", items = c("x4", "x5", "x6")),
+             list(name = "spe", items = c("x7", "x8", "x9")))
+  o <- list(items = paste0("x", 1:9), factors = fs, exogenous = c("vis", "tex", "spe"))
+  r <- sem_run(d, o)
+  expect_false(any(vapply(r$items, `[[`, "", "type") == "error"))
+  ref <- lavaan::cfa("vis =~ x1+x2+x3\ntex =~ x4+x5+x6\nspe =~ x7+x8+x9", d)
+  v <- attr(tab_of(r, "^Ajuste"), "values")
+  expect_equal(c(v$chisq, v$df), unname(lavaan::fitMeasures(ref, c("chisq", "df"))), tolerance = 1e-6)
+  # Una observada ex\u00f3gena sin efectos entra por sus covarianzas con las latentes.
+  o2 <- o; o2$observed <- "ageyr"; o2$exogenous <- c(o$exogenous, "ageyr")
+  r2 <- sem_run(d, o2)
+  ref2 <- lavaan::sem("vis =~ x1+x2+x3\ntex =~ x4+x5+x6\nspe =~ x7+x8+x9\nageyr ~~ vis + tex + spe", d)
+  v2 <- attr(tab_of(r2, "^Ajuste"), "values")
+  expect_equal(c(v2$chisq, v2$df), unname(lavaan::fitMeasures(ref2, c("chisq", "df"))), tolerance = 1e-6)
+  expect_false(any(grepl("no entran en el modelo", vapply(r2$items, function(i) i$text %||% "", ""))))
+  # Latente y observada ex\u00f3genas que predicen: su covarianza se estima (lavaan la dejar\u00eda en 0 con fixed.x).
+  o3 <- list(items = c("x1", "x2", "x3"), factors = fs[1], observed = c("ageyr", "x9"), exogenous = c("vis", "ageyr"), endogenous = "x9",
+             paths = list(list(from = "vis", to = "x9"), list(from = "ageyr", to = "x9")))
+  r3 <- sem_run(d, o3)
+  ref3 <- lavaan::sem("vis =~ x1+x2+x3\nx9 ~ vis + ageyr\nvis ~~ ageyr", d, fixed.x = FALSE)
+  pe <- lavaan::parameterEstimates(ref3)
+  expect_equal(tab_of(r3, "^Efectos directos")$b, pe$est[pe$op == "~"], tolerance = 1e-6)
+  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(ref3, "chisq")), tolerance = 1e-6)
+  # Dos observadas ex\u00f3genas solo correlacionadas.
+  r4 <- sem_run(d, list(observed = c("x1", "x2"), exogenous = c("x1", "x2")))
+  expect_false(any(vapply(r4$items, `[[`, "", "type") == "error"))
+})
+
+test_that("el arco de una covarianza se acerca o se aleja con el factor guardado (Pablo, 21-12)", {
+  d <- lavaan::HolzingerSwineford1939
+  o <- list(items = paste0("x", 1:6), factors = list(list(name = "vis", items = c("x1", "x2", "x3")), list(name = "tex", items = c("x4", "x5", "x6"))),
+            exogenous = c("vis", "tex"), error_cors = "x1 \u2013 x2")
+  sp <- sem_spec(apply_visibility(get_analysis("sem"), resolve_options(get_analysis("sem"), o, comet_dataset(d))))
+  depth <- function(pos, key) {
+    g <- sem_diagram(sp, pos = pos)
+    pk <- Filter(function(p) p$key == key, g$picks)[[1]]
+    sqrt(((pk$x2 - pk$x1) * g$wcm)^2 + ((pk$y2 - pk$y1) * g$hcm)^2)
+  }
+  k <- "cov:tex|vis"
+  base <- depth(list(), k)
+  expect_equal(depth(setNames(list(2), paste0("~", k)), k), 2 * base, tolerance = .02)
+  expect_equal(depth(setNames(list(.5), paste0("~", k)), k), .5 * base, tolerance = .02)
+  ek <- grep("^err:", vapply(sem_diagram(sp)$picks, `[[`, "", "key"), value = TRUE)
+  if (length(ek)) expect_gt(depth(setNames(list(2), paste0("~", ek[1])), ek[1]), depth(list(), ek[1]))
+  # Un factor guardado no cambia la colocación de las variables.
+  expect_equal(sem_layout(sp, pos = setNames(list(2), paste0("~", k)))$nodes, sem_layout(sp)$nodes)
 })

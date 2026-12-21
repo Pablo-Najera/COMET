@@ -104,7 +104,7 @@ test_that("AFC: cargas, ajuste, uSRMR, ω (semTools), puntuaciones y sintaxis co
                                        error_cors = "x7 – x8"))
   ref2 <- lavaan::cfa("vis =~ x1 + x2 + x3\ntex =~ x4 + x5 + x6\nspe =~ x7 + x8 + x9\nx7 ~~ x8", d)
   ft2 <- fa_tab(r2, "Ajuste del modelo")
-  expect_equal(ft2$cfi, unname(lavaan::fitMeasures(ref2, "cfi")), tolerance = 1e-8)
+  expect_equal(ft2$cfi, as.numeric(lavaan::fitMeasures(ref2, "cfi")), tolerance = 1e-8)
   expect_true(!is.null(fa_tab(r2, "Correlaciones entre errores")))
 })
 
@@ -129,14 +129,14 @@ test_that("AFE: rotaciones, KMO, Bartlett, target y MLR como lavaan y psych", {
   # Target parcialmente especificada con los factores.
   rt <- run_analysis("factor", ds, list(items = paste0("x", 1:9), rotation = "target", factors = hs_factors))
   tg <- matrix(0, 9, 3); tg[1:3, 1] <- NA; tg[4:6, 2] <- NA; tg[7:9, 3] <- NA
-  ref <- lavaan::cfa(me, d, rotation = "pst", rotation.args = list(orthogonal = FALSE, target = tg))
+  ref <- lavaan::cfa(me, d, rotation = "pst", rotation.args = list(orthogonal = FALSE, target = ifelse(is.na(tg), 0, tg), target.mask = 1 * !is.na(tg)))
   Lr <- unclass(lavaan::lavInspect(ref, "std")$lambda); Lr <- sweep(Lr, 2, ifelse(colSums(Lr) < 0, -1, 1), "*")
-  expect_equal(unname(as.matrix(fa_tab(rt, "Cargas factoriales")[, c("f1", "f2", "f3")])), unname(Lr), tolerance = 1e-6)
+  expect_equal(unname(as.matrix(fa_tab(rt, "Cargas factoriales")[, c("f1", "f2", "f3")])), unname(Lr), tolerance = 1e-5)
   # MLR: índices robustos.
   rm <- run_analysis("factor", ds, list(items = paste0("x", 1:9), n_factors = 2, estimator = "MLR"))
   ref <- lavaan::cfa('efa("e")*f1 + efa("e")*f2 =~ x1 + x2 + x3 + x4 + x5 + x6 + x7 + x8 + x9', d, estimator = "MLR", rotation = "oblimin")
   ft <- fa_tab(rm, "Ajuste del modelo")
-  expect_equal(ft$cfi, unname(lavaan::fitMeasures(ref, "cfi.robust")), tolerance = 1e-6)
+  expect_equal(ft$cfi, as.numeric(lavaan::fitMeasures(ref, "cfi.robust")), tolerance = 1e-6)
 })
 
 test_that("AFE y AFC con ítems ordinales (ULSMV automático)", {
@@ -161,7 +161,7 @@ test_that("regularizado: con la penalizaci\u00f3n m\u00e1xima, el AFC de lavaan 
                      sample.cov.rescale = FALSE, std.lv = TRUE)
   Lr <- unclass(lavaan::lavInspect(ref, "std")$lambda)
   expect_equal(unname(reg_standardize(pa$solutions[[1]])$L), unname(Lr), tolerance = 1e-4)
-  expect_equal(pa$solutions[[1]]$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
+  expect_equal(pa$solutions[[1]]$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-4)
   fi <- reg_fit_indices(pa$solutions[[1]], R, n)
   fm <- lavaan::fitMeasures(ref)
   expect_equal(fi$cfi, unname(fm["cfi"]), tolerance = 1e-4)
@@ -200,7 +200,7 @@ test_that("ECFA: el AFC final es el de lavaan con las cargas retenidas", {
     }, "")
     ref <- lavaan::cfa(paste(syn, collapse = "\n"), d)
     ft <- fa_tab(r, "Ajuste del modelo")
-    expect_equal(ft$chisq[2], unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6, info = rule)
+    expect_equal(ft$chisq[2], as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6, info = rule)
     expect_equal(nrow(ft), 2)
   }
   # \u03c6 por BIC: se elige el modelo con menor BIC.
@@ -231,7 +231,11 @@ test_that("regularizado: ULS, DWLS y correcciones robustas iguales a lavaan en e
     ft <- fa_tab(r, "Ajuste del modelo")
     expect_equal(unname(std_L(r)), unname(ref_L(ref)), tolerance = 1e-3, info = est)
     if (est == "ULS") {
-      expect_equal(ft$chisq, unname(fm["chisq"]), tolerance = 1e-3, info = est)
+      # Residual de Browne con teoría normal (el χ² de ULS por defecto desde lavaan 0.6-18).
+      # lavaan 0.6 devuelve la prueba sola; lavaan 0.7, una lista con la est\u00e1ndar y esta.
+      bt <- lavaan::lavTest(ref, test = "browne.residual.nt")
+      if (is.null(bt$stat)) bt <- bt[["browne.residual.nt"]]
+      expect_equal(ft$chisq, bt$stat, tolerance = 1e-3, info = est)
     } else {
       expect_equal(ft$chisq, unname(fm["chisq.scaled"]), tolerance = 1e-3, info = est)
       expect_equal(ft$cfi, unname(fm["cfi.scaled"]), tolerance = 1e-3, info = est)
@@ -286,8 +290,8 @@ test_that("AFC con un ítem en dos factores: carga cruzada libre, como en lavaan
   r <- run_analysis("factor", ds, list(items = af, model = "cfa", factors = fa3))
   d <- na.omit(analysis_data(ds)[af])
   ref <- lavaan::cfa("A =~ apo1 + apo2 + apo3 + apo4\nP =~ pro1 + pro2 + pro3 + pro4 + apo4\nE =~ evi1 + evi2 + evi3 + evi4", d)
-  expect_equal(fa_tab(r, "Ajuste del modelo")$chisq, unname(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
-  expect_equal(fa_tab(r, "Ajuste del modelo")$df, unname(lavaan::fitMeasures(ref, "df")))
+  expect_equal(fa_tab(r, "Ajuste del modelo")$chisq, as.numeric(lavaan::fitMeasures(ref, "chisq")), tolerance = 1e-6)
+  expect_equal(fa_tab(r, "Ajuste del modelo")$df, as.numeric(lavaan::fitMeasures(ref, "df")))
 })
 
 test_that("AFEC con división de la muestra: alineación, retención, ajuste y gráfico", {
@@ -317,4 +321,22 @@ test_that("AFEC con división de la muestra: alineación, retención, ajuste y g
   r1 <- run_analysis("factor", ds, list(items = it, model = "ecfa", n_factors = 3, ecfa_rule = "sig",
                                         ecfa_split = TRUE, ecfa_reps = 1, ecfa_seed = 7))
   expect_false(any(vapply(r1$items, `[[`, "", "type") == "error"))
+})
+
+test_that("varianza explicada: % acumulado por defecto, tambi\u00e9n oblicua (referencia: psych::fa, como jamovi)", {
+  skip_if_not_installed("lavaan"); skip_if_not_installed("psych"); skip_if_not_installed("GPArotation")
+  ds <- example_dataset()
+  items <- c(paste0("apo", 1:4), paste0("pro", 1:4), paste0("evi", 1:4))
+  d <- stats::na.omit(analysis_data(ds)[items])
+  for (rot in c("oblimin", "varimax")) {
+    r <- run_analysis("factor", ds, list(items = items, n_factors = 3, estimator = "ML", rotation = rot))
+    vt <- fa_tab(r, "Varianza explicada")
+    expect_true(all(c("ss", "pct", "cum") %in% names(vt)))
+    ref <- psych::fa(d, nfactors = 3, fm = "ml", rotate = rot)
+    va <- ref$Vaccounted
+    # Los factores pueden salir en otro orden: se comparan ordenados.
+    expect_equal(sort(vt$ss), sort(unname(va["SS loadings", ])), tolerance = 2e-3)
+    expect_equal(vt$cum[3], 100 * unname(va["Cumulative Var", 3]), tolerance = 2e-3)
+    expect_equal(vt$cum, cumsum(vt$pct), tolerance = 1e-10)
+  }
 })

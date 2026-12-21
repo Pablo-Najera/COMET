@@ -197,6 +197,11 @@ viz_def_box <- function(kind) {
                                                                          position = ggplot2::position_jitterdodge(jitter.width = .15, dodge.width = .8), show.legend = FALSE)
                                            else ggplot2::geom_point(alpha = .45, size = 1, position = ggplot2::position_jitter(width = .12, height = 0)))
         } else if (kind == "violin") {
+          # La densidad necesita al menos dos casos en algún grupo (si no,
+          # ggplot2 deja el gráfico vacío con un aviso).
+          cnt <- table(if (sub) interaction(df$x, df$f, drop = TRUE) else df$x)
+          if (!length(cnt) || all(cnt < 2)) viz_stop(T("No hay datos suficientes (al menos dos casos por grupo).",
+                                                        "There are not enough data (at least two cases per group)."))
           args <- list(mapping = fill_aes, trim = isTRUE(options$trim), adjust = options$adjust, colour = "black", linewidth = .4,
                        scale = "width", width = .8)
           # Cuartiles: draw_quantiles hasta ggplot2 3.5; quantile.linetype desde la 4.0.
@@ -441,10 +446,12 @@ viz_def_scatter <- function() list(
     p <- p + num_scale("x", T("es", "en")) + num_scale("y", T("es", "en")) + ggplot2::guides(fill = "none")
     note <- NULL
     if (isTRUE(options$show_r)) {
-      ct <- stats::cor.test(df$x, df$y)
+      ct <- cor_test_safe(df$x, df$y)
       lang <- T("es", "en")
-      note <- paste0("*r* = ", format_number(ct$estimate, 2, lang, leading_zero = FALSE), ", *p* ", p_text(ct$p.value, ctx$settings),
-                     ", *n* = ", nrow(df), T(" (Pearson, todos los casos).", " (Pearson, all cases)."))
+      note <- if (is.na(ct$p.value)) T("*r* no se puede calcular (menos de tres casos o una variable constante).",
+                                       "*r* cannot be computed (fewer than three cases or a constant variable).")
+        else paste0("*r* = ", format_number(ct$estimate, 2, lang, leading_zero = FALSE), ", *p* ", p_text(ct$p.value, ctx$settings),
+                    ", *n* = ", nrow(df), T(" (Pearson, todos los casos).", " (Pearson, all cases)."))
     }
     note <- c(note, if (options$fit == "loess") T("Curva loess (regresi\u00f3n local).", "Loess curve (local regression)."),
               if (options$jitter > 0) T("Puntos ligeramente desplazados al azar para que no se solapen.", "Points slightly jittered at random to avoid overlap."))
@@ -556,7 +563,7 @@ viz_def_corrheat <- function() list(
     df$label <- ifelse(df$diag, "", format_number(df$r, 2, lang, leading_zero = FALSE))
     if (isTRUE(options$stars)) {
       pv <- vapply(seq_len(nrow(df)), function(k) if (df$diag[k]) NA_real_ else
-        suppressWarnings(stats::cor.test(X[[vo[df$i[k]]]], X[[vo[df$j[k]]]], method = options$method, exact = FALSE)$p.value), 0)
+        cor_test_safe(X[[vo[df$i[k]]]], X[[vo[df$j[k]]]], method = options$method, exact = FALSE)$p.value, 0)
       df$label <- paste0(df$label, ifelse(is.na(pv), "", ifelse(pv < .001, "***", ifelse(pv < .01, "**", ifelse(pv < .05, "*", "")))))
     }
     df$r[df$diag] <- NA

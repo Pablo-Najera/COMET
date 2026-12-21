@@ -105,7 +105,7 @@ run_norms <- function(data, options, ctx) {
               sten = T("Decatipo", "Sten"))
   fmts <- c(pct = "integer", z = "number", t = "integer", iq = "integer", stanine = "integer", sten = "integer")
 
-  out <- list(); desc <- list(); report <- character(0)
+  out <- list(); desc <- list(); report <- character(0); skipped <- character(0)
   save <- NULL
   saved <- list()
   method_note <- if (method == "linear") T("Puntuaciones t\u00edpicas lineales: *z* = (*X* \u2212 *M*) / *DT*.",
@@ -129,7 +129,10 @@ run_norms <- function(data, options, ctx) {
       sel <- !is.na(sco$x) & (if (is.na(gl)) TRUE else (!is.na(g) & as.character(g) == gl))
       x <- sco$x[sel]
       gname <- if (is.na(gl)) "" else gl
-      if (length(x) < 2) next
+      if (length(x) < 2) {
+        skipped <- c(skipped, paste0(sco$name, if (nzchar(gname)) paste0(" (", options$group, " = ", gname, ")")))
+        next
+      }
       sh <- desc_shape(x)
       desc[[length(desc) + 1]] <- data.frame(score = sco$name, group = gname, n = length(x), mean = mean(x), sd = stats::sd(x),
                                              min = min(x), max = max(x), skew = sh$skew, kurt = sh$kurt, stringsAsFactors = FALSE)
@@ -183,6 +186,13 @@ run_norms <- function(data, options, ctx) {
                                                                       "Item scores: sum, with cases answering every item of the scale.")))),
              out)
   }
+  # Las puntuaciones (o los grupos) con menos de dos casos no se bareman.
+  if (!length(desc)) return(results(error_message(T(
+    "No hay casos suficientes: cada baremo necesita al menos dos casos con puntuaci\u00f3n.",
+    "Not enough cases: each norm table needs at least two cases with a score."))))
+  if (length(skipped)) out[[length(out) + 1]] <- note(T(
+    paste0("Sin baremo por tener menos de dos casos: ", paste(skipped, collapse = "; "), "."),
+    paste0("No norms for fewer than two cases: ", paste(skipped, collapse = "; "), ".")))
   out[[length(out) + 1]] <- apa_report(report)
   if (!length(shown)) out <- c(out, list(note(T("Elige alguna puntuaci\u00f3n derivada.", "Choose some derived score."))))
   do.call(results, c(out, list(save = save)))

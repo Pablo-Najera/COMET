@@ -179,21 +179,28 @@ variables_by_measure <- function(ds, measures = measure_types()) {
 
 # Valores de una variable listos para analizar.
 variable_for_analysis <- function(x, v) {
-  if (length(v$missing)) x[as.character(x) %in% v$missing] <- NA
+  # Las conversiones a texto se hacen sobre los valores distintos (pocos), no
+  # sobre cada caso: con 50 000 casos, as.character() de cada variable
+  # categórica tardaba ~40 ms y el análisis entero varios segundos.
+  if (length(v$missing)) {
+    ux <- unique(x)
+    x[x %in% ux[as.character(ux) %in% v$missing]] <- NA
+  }
   if (is.character(x)) x[!is.na(x) & !nzchar(trimws(x))] <- NA
   switch(v$measure,
     continuous = as.numeric(x),
     id = as.character(x),
     {
-      codes <- as.character(x)
-      present <- unique(codes[!is.na(codes)])
+      ux <- unique(x)
+      ucodes <- as.character(ux)
+      present <- ucodes[!is.na(ucodes)]
       extra <- setdiff(present, v$values$value)
       extra <- if (v$type == "numeric") extra[order(as.numeric(extra))] else sort(extra)
       labelled <- v$values[!v$values$value %in% v$missing, , drop = FALSE]
       levels_code <- c(labelled$value, extra)
       levels_label <- c(labelled$label, extra)
       # Si varias etiquetas coinciden, se conservan como una sola categoría.
-      f <- factor(levels_label[match(codes, levels_code)], levels = unique(levels_label))
+      f <- factor(levels_label[match(ucodes, levels_code)][match(x, ux)], levels = unique(levels_label))
       if (v$measure == "ordinal") factor(f, levels = levels(f), ordered = TRUE) else f
     }
   )

@@ -430,6 +430,9 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
   # versiones anteriores) y se pueden igualar. Si se toca alguna entre
   # observadas, se estiman todas (fixed.x = FALSE; `free_x`).
   free_x <- !exo_cov
+  # Latentes producto con alguna observada exógena: todo libre (abajo).
+  lprod <- Filter(function(x) x$latent, al$prod)
+  if (length(lprod) && length(setdiff(exo, names(al$lv)))) free_x <- TRUE
   if (length(exo) > 1) {
     cb <- utils::combn(exo, 2)
     # Las ficticias de una misma categórica siempre covarían (son excluyentes).
@@ -445,11 +448,33 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
     }, "")
     obs_pair <- !(cb[1, ] %in% names(al$lv)) | !(cb[2, ] %in% names(al$lv))
     if (any(kind != "free" & obs_pair)) free_x <- TRUE
+    # Se estima lo que se dibuja (0.1.10): con fixed.x, lavaan no estima la
+    # covarianza entre una latente y una observada exógenas (queda en 0), ni
+    # incluye una observada exógena que no predice nada. En esos casos, todas
+    # libres (fixed.x = FALSE: mismos efectos y ajuste).
+    lat_pair <- cb[1, ] %in% names(al$lv) & cb[2, ] %in% names(al$lv)
+    preds <- unique(unlist(lapply(Filter(function(p) p$type == "reg", spec$paths), function(p) p$from)))
+    obs_exo <- setdiff(exo, names(al$lv))
+    if (any(kind == "free" & obs_pair & !lat_pair & (cb[1, ] %in% names(al$lv) | cb[2, ] %in% names(al$lv))) ||
+        any(!obs_exo %in% preds & !obs_exo %in% names(spec$dummy_of %||% list()))) free_x <- TRUE
     for (j in seq_len(ncol(cb))) {
       key <- paste0("cov:", paste(sort(c(orig(cb[1, j]), orig(cb[2, j]))), collapse = "|"))
       if (kind[j] == "zero") lines <- c(lines, paste0(a[[cb[1, j]]], " ~~ 0*", a[[cb[2, j]]]))
       else if (kind[j] == "label") lines <- c(lines, paste0(a[[cb[1, j]]], " ~~ ", plab(key), a[[cb[2, j]]]))
-      else if (free_x && obs_pair[j]) lines <- c(lines, paste0(a[[cb[1, j]]], " ~~ ", a[[cb[2, j]]]))
+      # Entre latentes, siempre explícita (se estima con auto.cov.lv.x = FALSE).
+      else if (lat_pair[j] || (free_x && obs_pair[j])) lines <- c(lines, paste0(a[[cb[1, j]]], " ~~ ", a[[cb[2, j]]]))
+    }
+  }
+  # Términos producto (interacciones): covarían libremente con las exógenas y
+  # entre sí, como hacía lavaan por defecto con las latentes (auto.cov.lv.x) y
+  # con las observadas (fixed.x). Explícitos si hay alguna latente producto o
+  # si se estiman todas (free_x).
+  if (length(al$prod) && (length(lprod) || free_x)) {
+    pa <- vapply(al$prod, function(x) x$alias, ""); pl <- vapply(al$prod, function(x) isTRUE(x$latent), TRUE)
+    ex_a <- unname(unlist(a[exo])); ex_l <- exo %in% names(al$lv)
+    for (i in seq_along(pa)) {
+      for (k in seq_along(ex_a)) if ((pl[i] && ex_l[k]) || free_x) lines <- c(lines, paste0(pa[i], " ~~ ", ex_a[k]))
+      for (k in seq_along(pa)) if (k > i && ((pl[i] && pl[k]) || free_x)) lines <- c(lines, paste0(pa[i], " ~~ ", pa[k]))
     }
   }
   # Varianzas, interceptos y umbrales igualados.
@@ -652,8 +677,8 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
 # puntos aleatorios de los parámetros. Los parámetros no identificados son los
 # que intervienen en el espacio nulo de esa matriz.
 sem_identification <- function(syntax, latent_scale = "first", seed = 1) {
-  pt <- tryCatch(lavaan::lavaanify(syntax, model.type = "sem", auto = TRUE, fixed.x = FALSE, meanstructure = FALSE,
-                                   int.ov.free = FALSE, int.lv.free = FALSE, std.lv = FALSE, auto.cov.y = FALSE,
+  pt <- tryCatch(safe_lavaanify(syntax, model.type = "sem", auto = TRUE, fixed.x = FALSE, meanstructure = FALSE,
+                                   int.ov.free = FALSE, int.lv.free = FALSE, std.lv = FALSE, auto.cov.y = FALSE, auto.cov.lv.x = FALSE,
                                    auto.fix.first = latent_scale != "var", auto.th = FALSE, auto.delta = FALSE),
                  error = function(e) NULL)
   if (is.null(pt)) return(NULL)
