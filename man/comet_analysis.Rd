@@ -47,7 +47,8 @@ Visualización).}
 \item{module}{Nombre del módulo al que pertenece.}
 
 \item{status}{"available" o "planned" (aparece en el menú y en el buscador
-como "Próximamente").}
+como "Próximamente"). "window" es para lo que se abre en su propia ventana
+(el análisis cualitativo): no tiene opciones ni función de cálculo.}
 
 \item{conditions}{Condiciones para mostrar opciones, como alternativa a
 escribir `show_if` en cada una: lista con nombres (identificadores de

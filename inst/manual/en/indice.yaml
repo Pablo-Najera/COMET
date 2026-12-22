@@ -20,6 +20,7 @@ chapters:
   - {id: sem, title: "Structural equation models (SEM)", part: "Analyses", file: "analisis/sem.md", analyses: [sem]}
   - {id: baremos, title: "Norms", part: "Analyses", file: "analisis/baremos.md", analyses: [norms]}
   - {id: acuerdo, title: "Inter-rater agreement and test-retest reliability", part: "Analyses", file: "analisis/acuerdo.md", analyses: [agreement]}
+  - {id: cualitativo, title: "Qualitative analysis", part: "Analyses", file: "analisis/cualitativo.md"}
   - {id: visualizacion, title: "Visualization", part: "Visualization", file: "visualizacion/visualizacion.md"}
   - {id: distribucion, title: "Distribution", part: "Visualization", file: "visualizacion/distribucion.md", analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq]}
   - {id: relacion, title: "Relationship", part: "Visualization", file: "visualizacion/relacion.md", analyses: [viz_scatter, viz_pairs, viz_corrheat, viz_density2d]}

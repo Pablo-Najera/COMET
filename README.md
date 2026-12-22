@@ -26,6 +26,9 @@ Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
   jueces) y modelos de ecuaciones estructurales (SEM: análisis de rutas,
   mediación y moderación (también por variables categóricas), interacciones latentes y multigrupo, con un
   diagrama interactivo).
+- **Análisis cualitativo** (en desarrollo, rama `cuali.01`), en su propia
+  ventana: documentos, codificación, libro de códigos, relaciones y análisis,
+  con paso de la información a la hoja de datos.
 - **Visualización:** 20 gráficos por propósito, con un estilo común
   configurable.
 - **Resultados:** tablas, figuras, notas y referencias en formato APA (por

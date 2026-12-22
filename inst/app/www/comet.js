@@ -122,6 +122,27 @@
     if (window.CometGrid) window.CometGrid.redraw();
   });
 
+  // Análisis cualitativo (R/app_quali.R): otra ventana de COMET que comparte el
+  // proyecto con esta. Si ya está abierta, pasa al frente sin recargarse.
+  var qualiToken = null, qualiWin = null;
+  function openQuali() {
+    if (!qualiToken) return;
+    if (qualiWin && !qualiWin.closed) { qualiWin.focus(); return; }
+    var w = Math.max(900, Math.round(screen.availWidth * .92)), h = Math.max(600, Math.round(screen.availHeight * .92));
+    qualiWin = window.open(location.pathname + '?cuali=' + qualiToken, 'comet_cuali_' + qualiToken.slice(0, 8),
+      'popup=yes,width=' + w + ',height=' + h + ',left=' + Math.round((screen.availWidth - w) / 2) + ',top=' + Math.round((screen.availHeight - h) / 2));
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cq-token', function (msg) { qualiToken = msg.token; });
+    // «Guardar» en la ventana cualitativa: guarda el proyecto entero, si ya
+    // tiene archivo; la primera vez hay que elegirlo desde esta ventana.
+    Shiny.addCustomMessageHandler('cq-save', function (msg) {
+      if (window.CometProject && CometProject.canSave()) CometProject.save(false);
+      else if (qualiWin && !qualiWin.closed && qualiWin.CometQuali) qualiWin.CometQuali.notify(msg.text);
+    });
+  });
+
   // Clics ---------------------------------------------------------------------------
   document.addEventListener('click', function (ev) {
     var t = ev.target, el;
@@ -169,7 +190,9 @@
       return;
     }
     if ((el = t.closest('.cm-new-analysis'))) {
-      send('new_analysis', { id: el.getAttribute('data-analysis'), nonce: nonce() });
+      // El análisis cualitativo se abre en su propia ventana.
+      if (el.getAttribute('data-analysis') === 'qualitative') openQuali();
+      else send('new_analysis', { id: el.getAttribute('data-analysis'), nonce: nonce() });
       var search = el.closest('.cm-search');
       if (search) { search.querySelector('input').value = ''; search.querySelector('.cm-search-results').hidden = true; }
       return;
@@ -1756,6 +1779,7 @@ document.addEventListener('click', function (ev) {
   document.addEventListener('keydown', function (ev) {
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === 's' || ev.key === 'S')) {
       ev.preventDefault();
+      if (window.CometQuali) { CometQuali.save(); return; }
       save(ev.shiftKey);
     }
   }, true);
@@ -1771,7 +1795,9 @@ document.addEventListener('click', function (ev) {
       title();
     });
   });
-  window.CometProject = { save: save, open: open };
+  // ¿Se puede guardar sin preguntar dónde?
+  function canSave() { return !!(handle || serverPath || (!picker && name)); }
+  window.CometProject = { save: save, open: open, canSave: canSave };
 })();
 
 /* Exportar resultados: con Edge o Chrome, se pregunta dónde guardar el

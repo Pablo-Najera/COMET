@@ -87,6 +87,15 @@ catalog <- function() {
             kw(c("caso unico", "n = 1", "n=1", "n de 1", "ab", "abab", "linea base multiple", "tau-u", "nap", "pnd", "analisis visual", "series temporales"),
                c("single case", "single-case", "n-of-1", "n = 1", "ab", "abab", "multiple baseline", "tau-u", "nap", "pnd", "visual analysis"))),
 
+    # Análisis cualitativo: se abre en su propia ventana (R/app_quali.R)
+    comet_analysis("qualitative", ttl("An\u00e1lisis cualitativo", "Qualitative analysis"), "qualitative", order = 1, status = "window",
+                   keywords = kw(c("cualitativo", "entrevistas", "codificar", "codigos", "categorias", "libro de codigos", "analisis tematico",
+                                   "analisis de contenido", "teoria fundamentada", "grupos focales", "transcripciones", "memos", "nube de palabras",
+                                   "coocurrencias", "atlas.ti", "nvivo", "maxqda"),
+                                 c("qualitative", "interviews", "coding", "codes", "categories", "codebook", "thematic analysis", "content analysis",
+                                   "grounded theory", "focus groups", "transcripts", "memos", "word cloud", "co-occurrence", "atlas.ti", "nvivo",
+                                   "maxqda"))),
+
     # Visualización: distribución
     viz_entry("viz_hist", ttl("Histograma", "Histogram"), "distribution", area = "visual", order = 1,
             kw(c("distribucion", "frecuencias"), c("distribution", "frequencies"))),
@@ -148,7 +157,7 @@ search_index <- function(lang = "es", area = "analysis") {
       else localize(a$menu_title %||% a$menu, lang)
     words <- unlist(c(a$keywords[[lang]], if (lang != "es") a$keywords$es))
     list(id = a$id, title = localize(a$title, lang), group = group,
-         available = a$status == "available",
+         available = a$status %in% c("available", "window"),
          single = sum(vapply(list_analyses(area), function(b) b$menu == a$menu, logical(1))) == 1,
          terms = paste(c(localize(a$title, lang), words), collapse = " | "))
   }))

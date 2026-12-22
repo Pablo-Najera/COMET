@@ -36,7 +36,8 @@
 #' @param order Orden dentro del grupo.
 #' @param module Nombre del módulo al que pertenece.
 #' @param status "available" o "planned" (aparece en el menú y en el buscador
-#'   como "Próximamente").
+#'   como "Próximamente"). "window" es para lo que se abre en su propia ventana
+#'   (el análisis cualitativo): no tiene opciones ni función de cálculo.
 #' @param conditions Condiciones para mostrar opciones, como alternativa a
 #'   escribir `show_if` en cada una: lista con nombres (identificadores de
 #'   las opciones) de funciones `function(v)` (ver [option_visibility()]).
@@ -46,7 +47,7 @@ comet_analysis <- function(id, title, menu, options = list(), run = NULL,
                            menu_title = NULL, order = 100, module = "base",
                            status = "available", conditions = NULL) {
   stopifnot(grepl("^[A-Za-z][A-Za-z0-9_]*$", id), area %in% c("analysis", "visual"),
-            status %in% c("available", "planned"))
+            status %in% c("available", "planned", "window"))
   if (status == "available") stopifnot(is.function(run))
   ids <- vapply(flatten_options(options), `[[`, "", "id")
   if (anyDuplicated(ids)) stop("Opciones repetidas en el an\u00e1lisis ", id, call. = FALSE)
@@ -116,7 +117,7 @@ list_analyses <- function(area = NULL, available_only = FALSE) {
 menu_groups <- function() {
   c(descriptives = "analysis", ttests = "analysis", anova = "analysis",
     regression = "analysis", frequencies = "analysis", psychometrics = "analysis", sem = "analysis", irt = "analysis", cdm = "analysis",
-    clustering = "analysis", classification = "analysis", single_case = "analysis",
+    clustering = "analysis", classification = "analysis", single_case = "analysis", qualitative = "analysis",
     distribution = "visual", relation = "visual", comparison = "visual",
     composition = "visual", evolution = "visual")
 }
@@ -126,6 +127,7 @@ menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "scales", anova = "boxplots",
              regression = "regression", frequencies = "grid-four", psychometrics = "ruler", sem = "sem", irt = "irt-curve", cdm = "cdm-bars",
              clustering = "circles-three", classification = "tree-structure", single_case = "user-focus",
+             qualitative = "chat-text",
              distribution = "chart-bar", relation = "chart-scatter", comparison = "chart-bar-horizontal",
              composition = "chart-pie-slice", evolution = "chart-line")
   if (group %in% names(icons)) icons[[group]] else "puzzle-piece"

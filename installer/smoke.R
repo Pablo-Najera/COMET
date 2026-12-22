@@ -47,6 +47,12 @@ stopifnot(file.exists(f), file.size(f) > 2000)
 stopifnot(grepl("Tabla 1", export_results_html(list(list(title = "Descriptivos", result = r))), fixed = TRUE))
 # Los paquetes encuentran lo que necesitan tras quitar la documentación.
 stopifnot(nzchar(comet:::comet_citation()), nrow(comet:::third_party_components()$r) > 10)
+# Análisis cualitativo: ejemplo, resultados y lectura de PDF.
+q <- quali_example()
+stopifnot(!"error" %in% vapply(quali_run(q, list(cooc = TRUE, relations = TRUE, line = TRUE, cloud = TRUE))$items, `[[`, "", "type"))
+fp <- tempfile(fileext = ".pdf")
+grDevices::pdf(fp); graphics::plot.new(); graphics::text(.5, .5, "Texto de prueba para el PDF."); grDevices::dev.off()
+stopifnot(grepl("Texto de prueba", quali_read_document(fp)))
 app <- comet_app()
 stopifnot(inherits(app, "shiny.appobj"))
 cat("COMET", as.character(packageVersion("comet")), "OK en", R.version.string, "\n")

@@ -1,7 +1,7 @@
 test_that("el cat\u00e1logo sigue la estructura de men\u00fas acordada", {
   a <- list_analyses("analysis")
   menus <- vapply(a, `[[`, "", "menu")
-  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics", "sem", "irt", "cdm", "clustering", "classification", "single_case"))
+  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics", "sem", "irt", "cdm", "clustering", "classification", "single_case", "qualitative"))
   expect_equal(sum(menus == "ttests"), 3)
   expect_equal(sum(menus == "anova"), 2)
   expect_equal(sum(menus == "regression"), 3)  # Path analysis pasa a SEM

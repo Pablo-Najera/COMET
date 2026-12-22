@@ -12,7 +12,8 @@ read_project(path)
 \value{
 Lista con `dataset`, `analyses` (los de análisis que existen en
   esta instalación), `unknown` (identificadores de análisis que no existen),
-  `same_version` (si se guardó con esta versión de COMET) y los datos del
+  `same_version` (si se guardó con esta versión de COMET), `quali` (el
+  proyecto cualitativo o `NULL`) y los datos del
   archivo (`comet_version`, `saved`).
 }
 \description{

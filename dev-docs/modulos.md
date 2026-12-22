@@ -614,3 +614,26 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 ## Versión 0.1.12
 
 - **SEM, arcos ajustables:** en el modo Mover, cada arco (covarianza o correlación entre errores) muestra un punto en su centro (`.cm-sem-bend`); arrastrarlo envía `sem_bend` con la proporción de la nueva profundidad, y el servidor guarda el factor en `.sem_pos[["~<clave>"]]` (0,1 a 4,5). `sem_diagram()` multiplica la curvatura de partida por ese factor (`bend()`; |curvatura| ≤ 1,6, sin cambiar de lado). Recolocar los borra con las posiciones; Deshacer y Rehacer los incluyen.
+
+## Análisis cualitativo (ventana propia)
+
+- **Ventanas:** el botón de la cinta abre `?cuali=<clave>`, otra sesión de
+  Shiny. Las dos comparten `quali_hub()` (`R/app_quali.R`): proyecto,
+  historial y avisos. En el catálogo tiene `status = "window"`: no es un
+  análisis con opciones ni función de cálculo.
+- **Modelo** (`R/quali_model.R`): estructura del proyecto al principio del
+  archivo. Todo cambio pasa por `quali_apply(q, op)`, función pura; añadir una
+  operación es añadir un caso y su prueba. Las posiciones de los segmentos
+  son en caracteres, desde 0; `quali.js` las convierte si hay emojis.
+- **Importar** (`R/quali_import.R`), **resultados** (`R/quali_analysis.R`,
+  objetos `results()` con dos elementos propios, `quali_segments` y
+  `quali_kwic`; `quali_plain_items()` los pasa a tablas para exportar) y
+  **base de datos** (`R/quali_export.R`).
+- **Navegador:** `www/quali.js` y `www/quali.css`. Los textos están en
+  `quali.js` dentro de `inst/i18n/*.yaml`.
+- **Archivo `.comet`:** elemento `quali`; `quali_validate()` lo comprueba al
+  abrir. Las versiones sin el módulo lo ignoran (y lo pierden si guardan).
+- **Copia de seguridad:** `quali_recovery_*()`, solo con la opción
+  `comet.recovery` (`run_app()` y `run_desktop()`), nunca en un servidor.
+- **Previsto:** varios codificadores y acuerdo, REFI-QDA (`.qdpx`), curva de
+  saturación, mapa de categorías editable, atributos desde la hoja de datos.

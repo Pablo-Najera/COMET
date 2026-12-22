@@ -30,6 +30,8 @@ Imports:
     readxl,
     yaml,
     zip,
+    pdftools,
+    xml2,
     commonmark,
     htmltools,
     jsonlite,
@@ -60,7 +62,6 @@ Suggests:
     pkgload,
     polycor,
     sandwich,
-    xml2,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0

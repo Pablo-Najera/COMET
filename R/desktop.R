@@ -111,7 +111,7 @@ desktop_inbox_read <- function() {
 #'   cerrar R (si se cerró la pantalla de carga).
 #' @export
 run_desktop <- function(lang = "es", port = NULL, open_window = TRUE, project = NULL, timeout = 120) {
-  old <- options(comet.desktop = TRUE)
+  old <- options(comet.desktop = TRUE, comet.recovery = TRUE)
   on.exit(options(old), add = TRUE)
   desktop_state$project <- if (!is.null(project) && nzchar(project) && file.exists(project)) project
   # El archivo de avisos lo vacía COMET.vbs al abrir una instancia nueva (así

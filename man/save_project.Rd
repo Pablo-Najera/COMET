@@ -4,7 +4,7 @@
 \alias{save_project}
 \title{Guarda un proyecto de COMET}
 \usage{
-save_project(path, dataset, analyses = list())
+save_project(path, dataset, analyses = list(), quali = NULL)
 }
 \arguments{
 \item{path}{Archivo de destino (extensión .comet).}
@@ -14,6 +14,8 @@ save_project(path, dataset, analyses = list())
 \item{analyses}{Lista de análisis, cada uno con `analysis` (identificador),
 `options`, `title` (opcional), `collapsed` (opcional) y `result`
 (opcional; el objeto de [results()] ya calculado).}
+
+\item{quali}{Proyecto cualitativo ([quali_project()]) o `NULL`.}
 }
 \value{
 `path`, invisible.

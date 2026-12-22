@@ -31,35 +31,13 @@ app_ui <- function(lang = "es") {
     )
   }
 
-  bslib::page_fillable(
+  app_page(
     title = "COMET",
-    padding = 0,
-    gap = 0,
-    theme = bslib::bs_theme(
-      version = 5,
-      primary = "#2f3d4c",
-      "body-color" = "#1f2328",
-      "border-color" = "#d8dbe0",
-      "font-size-base" = "0.875rem",
-      base_font = bslib::font_collection("IBM Plex Sans", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"),
-      code_font = bslib::font_collection("ui-monospace", "SFMono-Regular", "Consolas", "monospace")
-    ),
-    htmltools::tags$head(
-      # Icono de la pestaña y de la barra de tareas de la ventana: vectorial
-      # (Edge y Chrome lo dibujan al tamaño exacto, sin pixelarse); los PNG,
-      # para otros navegadores.
-      htmltools::tags$link(rel = "icon", type = "image/svg+xml", sizes = "any", href = "comet-www/favicon.svg"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "32x32", href = "comet-www/favicon-32.png"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = "comet-www/favicon-192.png"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = "comet-www/favicon.png"),
-      htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
+    head = htmltools::tagList(
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/tabulator/tabulator.min.css"),
-      htmltools::tags$link(rel = "stylesheet", href = "comet-www/comet.css"),
       htmltools::tags$script(src = "comet-www/vendor/tabulator/tabulator.min.js"),
-      htmltools::tags$script(src = "comet-www/comet.js"),
       htmltools::tags$script(src = "comet-www/varlist.js"),
-      htmltools::tags$script(src = "comet-www/comet-grid.js")
-    ),
+      htmltools::tags$script(src = "comet-www/comet-grid.js")),
     htmltools::tags$div(
       class = "cm-app",
       htmltools::tags$header(
@@ -100,6 +78,39 @@ app_ui <- function(lang = "es") {
                           shiny::uiOutput("drawer_panel", class = "cm-drawer-inner")),
       manual_window_ui()
     )
+  )
+}
+
+# Página con el tema, los iconos y las letras de COMET. La usan la ventana
+# principal y la del análisis cualitativo (R/app_quali.R).
+app_page <- function(..., title, head = NULL) {
+  bslib::page_fillable(
+    title = title,
+    padding = 0,
+    gap = 0,
+    theme = bslib::bs_theme(
+      version = 5,
+      primary = "#2f3d4c",
+      "body-color" = "#1f2328",
+      "border-color" = "#d8dbe0",
+      "font-size-base" = "0.875rem",
+      base_font = bslib::font_collection("IBM Plex Sans", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"),
+      code_font = bslib::font_collection("ui-monospace", "SFMono-Regular", "Consolas", "monospace")
+    ),
+    htmltools::tags$head(
+      # Icono de la pestaña y de la barra de tareas de la ventana: vectorial
+      # (Edge y Chrome lo dibujan al tamaño exacto, sin pixelarse); los PNG,
+      # para otros navegadores.
+      htmltools::tags$link(rel = "icon", type = "image/svg+xml", sizes = "any", href = "comet-www/favicon.svg"),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "32x32", href = "comet-www/favicon-32.png"),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = "comet-www/favicon-192.png"),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = "comet-www/favicon.png"),
+      htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
+      htmltools::tags$link(rel = "stylesheet", href = "comet-www/comet.css"),
+      htmltools::tags$script(src = "comet-www/comet.js"),
+      head
+    ),
+    ...
   )
 }
 

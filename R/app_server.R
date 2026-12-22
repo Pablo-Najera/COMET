@@ -53,6 +53,43 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     session$sendCustomMessage("cm-work-mode", list(mode = mode))
   }
 
+  # Análisis cualitativo: lo que comparten esta ventana y la suya (R/app_quali.R).
+  hub <- quali_hub()
+  session$onSessionEnded(function() {
+    # Sin cambios pendientes no hace falta la copia de seguridad.
+    if (!isTRUE(saved$dirty)) quali_recovery_clear(hub$token)
+    quali_hub_close(hub)
+  })
+  session$sendCustomMessage("cq-token", list(token = hub$token))
+  shiny::observe(hub$settings(settings()))
+  shiny::observe({ meta_rev(); hub$dataset(shiny::isolate(dataset())) })
+  shiny::observeEvent(dataset(), ignoreNULL = FALSE, hub$dataset(dataset()))
+  quali_changed <- shiny::debounce(shiny::reactive(hub$rev()), 1500)
+  shiny::observeEvent(quali_changed(), ignoreInit = TRUE, if (isTRUE(saved$dirty) || !identical(quali_saved_rev(), hub$rev()))
+    quali_recovery_write(hub$token, shiny::isolate(hub$q())))
+  quali_saved_rev <- shiny::reactiveVal(0L)
+  shiny::observeEvent(hub$incoming(), {
+    x <- hub$incoming()
+    if (isTRUE(x$merge)) commit(x$ds, structural = TRUE) else request_dataset(x$ds)
+    shiny::updateTabsetPanel(session, "view", "data")
+  })
+  shiny::observeEvent(hub$save(), session$sendCustomMessage("cq-save", list(text = L("quali.save_first"))))
+  # Copia de seguridad de una sesión que se cerró sin guardar.
+  recover <- quali_recovery_find()
+  if (!is.null(recover)) session$onFlushed(function() shiny::isolate(shiny::showModal(shiny::modalDialog(
+    title = L("quali.recover_title"), easyClose = FALSE,
+    htmltools::tags$p(L("quali.recover_text", date = recover$saved, n = length(recover$q$docs), s = nrow(recover$q$segments))),
+    footer = htmltools::tagList(shiny::modalButton(L("quali.later")), shiny::actionButton("quali_discard", L("quali.discard")),
+                                shiny::actionButton("quali_recover", L("quali.recover"), class = "btn-primary"))))), once = TRUE)
+  shiny::observeEvent(input$quali_recover, {
+    shiny::removeModal()
+    quali_hub_set(hub, recover$q)
+    quali_recovery_write(hub$token, recover$q)
+    unlink(recover$path)
+    shiny::showNotification(L("quali.recovered"), type = "message", duration = 8)
+  })
+  shiny::observeEvent(input$quali_discard, { shiny::removeModal(); unlink(recover$path) })
+
   # Hoja de datos ---------------------------------------------------------------
   grid_payload <- function(ds, lang) {
     vars <- ds$vars
@@ -352,7 +389,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       assistant_analysis = show_assistant("analysis"),
       about = shiny::showModal(about_modal(L, ui_lang())),
       export = show_export(),
-      new_project = if (is.null(ds) && !length(st$inst)) new_project() else shiny::showModal(shiny::modalDialog(
+      new_project = if (is.null(ds) && !length(st$inst) && quali_is_empty(shiny::isolate(hub$q()))) new_project() else shiny::showModal(shiny::modalDialog(
         title = L("project.new_title"), L("project.new_text"), easyClose = TRUE,
         footer = htmltools::tagList(shiny::modalButton(L("common.cancel")),
                                     shiny::actionButton("confirm_new_project", L("common.continue"), class = "btn-primary"))))
@@ -519,6 +556,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     a <- tryCatch(get_analysis(id), error = function(e) NULL)
     shiny::req(a)
     shiny::removeModal()
+    if (a$status == "window") return()  # la abre el navegador (comet.js)
     if (a$status != "available") {
       shiny::showNotification(L("results.planned"), type = "message", duration = 3)
       return()
@@ -1518,8 +1556,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
   project_key <- function() rlang::hash(list(
     shiny::isolate(ds_key()),
-    lapply(ordered_instances(), function(inst) inst[c("analysis", "options", "title")])))
-  mark_saved <- function() saved$key <- project_key()
+    lapply(ordered_instances(), function(inst) inst[c("analysis", "options", "title")]),
+    shiny::isolate(hub$rev()), shiny::isolate(hub$q())$analysis))
+  mark_saved <- function() {
+    saved$key <- project_key()
+    quali_saved_rev(shiny::isolate(hub$rev()))
+    quali_recovery_clear(hub$token)
+  }
   shiny::observe({
     shiny::invalidateLater(1500)
     k <- project_key()
@@ -1547,7 +1590,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   shiny::observeEvent(input$save_in_place, {
     path <- proj$path
     if (is.null(path)) return()
-    ok <- tryCatch({ save_project(path, shiny::isolate(dataset()), project_list()); TRUE },
+    ok <- tryCatch({ save_project(path, shiny::isolate(dataset()), project_list(), shiny::isolate(hub$q())); TRUE },
                    error = function(e) { shiny::showNotification(paste(L("project.save_failed"), conditionMessage(e)), type = "error"); FALSE })
     if (ok) {
       mark_saved()
@@ -1561,7 +1604,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   output$save_project <- shiny::downloadHandler(
     filename = function() paste0(project_name(), ".comet"),
     content = function(file) {
-      save_project(file, shiny::isolate(dataset()), project_list())
+      save_project(file, shiny::isolate(dataset()), project_list(), shiny::isolate(hub$q()))
       # Sin la ventana de guardar del navegador, el proyecto se descarga: se da por guardado.
       mark_saved()
     }
@@ -1632,6 +1675,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     selected_var(NULL)
     st$skip_rerun <- length(p$analyses) > 0 && all(vapply(p$analyses, function(a) !is.null(a$result), TRUE))
     dataset(p$dataset)
+    quali_hub_set(hub, p$quali)
+    quali_saved_rev(shiny::isolate(hub$rev()))
+    quali_recovery_clear(hub$token)
     meta_rev(shiny::isolate(meta_rev()) + 1)
     push_grid(p$dataset)
     for (a in p$analyses) {
@@ -1658,7 +1704,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   pending_project <- shiny::reactiveVal(NULL)
   ask_open_project <- function(path) {
     if (!file.exists(path)) { shiny::showNotification(L("project.bad"), type = "error"); return() }
-    busy <- !is.null(shiny::isolate(dataset())) || length(st$inst) > 0
+    busy <- !is.null(shiny::isolate(dataset())) || length(st$inst) > 0 || !quali_is_empty(shiny::isolate(hub$q()))
     if (!busy) return(load_project_file(path))
     pending_project(path)
     shiny::showModal(shiny::modalDialog(
@@ -1686,6 +1732,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     for (id in names(st$inst)) remove_analysis(id)
     selected_var(NULL)
     dataset(NULL)
+    quali_hub_set(hub, NULL)
+    quali_recovery_clear(hub$token)
     meta_rev(shiny::isolate(meta_rev()) + 1)
     push_grid(NULL)
     shiny::updateTabsetPanel(session, "view", "data")
@@ -1743,7 +1791,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         else localize(members[[1]]$menu_title %||% g, lang)
       icon <- cm_icon(menu_icon(g))
       # Módulo previsto entero: un solo botón en gris, sin desplegable.
-      if (all(vapply(members, function(a) a$status != "available", TRUE))) {
+      if (all(vapply(members, function(a) a$status == "planned", TRUE))) {
         return(htmltools::tags$button(
           type = "button", class = "cm-rbtn is-planned", `aria-disabled` = "true",
           title = paste0(paste(vapply(members, function(a) localize(a$title, lang), ""), collapse = "; "),
@@ -1753,8 +1801,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       if (length(members) == 1) {
         a <- members[[1]]
         return(htmltools::tags$button(
-          type = "button", class = paste("cm-rbtn", if (a$status == "available") "cm-new-analysis" else "is-planned"),
-          `data-analysis` = a$id, title = if (a$status == "available") localize(a$title, lang)
+          type = "button", class = paste("cm-rbtn", if (a$status != "planned") "cm-new-analysis" else "is-planned"),
+          `data-analysis` = a$id, title = if (a$status != "planned") localize(a$title, lang)
                                           else paste0(localize(a$title, lang), " (", tr("menu.soon", lang), ")"),
           icon, htmltools::tags$span(title)
         ))
