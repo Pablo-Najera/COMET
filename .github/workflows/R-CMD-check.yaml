@@ -1,24 +1,23 @@
-# Comprobación automática de COMET en GitHub (Windows, macOS y Linux).
-# Solo se ejecuta a mano (pestaña Actions > R-CMD-check > Run workflow):
-# las pruebas habituales se hacen fuera de GitHub para no gastar minutos.
+# Rama temporal de pruebas: Windows y macOS, con las pruebas automáticas y un
+# recorrido por la ventana cualitativa en Chrome.
 name: R-CMD-check
 
 on:
   workflow_dispatch:
+    inputs:
+      solo_recorrido: {type: boolean, default: false}
+      sistemas: {type: string, default: '["windows-latest", "macos-latest"]'}
 
 permissions: read-all
 
 jobs:
-  R-CMD-check:
-    runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+  pruebas:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - {os: ubuntu-latest, r: release}
-          - {os: windows-latest, r: release}
-          - {os: macos-latest, r: release}
+        os: ${{ fromJSON(inputs.sistemas) }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -26,49 +25,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: ${{ matrix.config.r }}
-          use-public-rspm: true
+        with: {r-version: release, use-public-rspm: true}
       - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::rcmdcheck
-          needs: check
+        with: {extra-packages: any::rcmdcheck, needs: check}
       - uses: r-lib/actions/check-r-package@v2
+        if: ${{ !inputs.solo_recorrido }}
         with:
           args: 'c("--no-manual", "--as-cran")'
           error-on: '"warning"'
-
-  # Valores de referencia de paquetes que no están en el entorno de Claude
-  # (EFAtools, EGAnet). El resultado queda en el registro del paso "Referencias".
-  referencias:
-    runs-on: ubuntu-latest
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      LANG: C.UTF-8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          use-public-rspm: true
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::EFAtools, any::EGAnet, local::.
-      - name: Referencias
-        run: Rscript dev-docs/validacion/referencia_dimensionalidad.R
-
-  # Exploración de lavaan durante el desarrollo del Análisis factorial.
-  exploracion:
-    runs-on: ubuntu-latest
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      LANG: C.UTF-8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          use-public-rspm: true
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::lavaan, any::GPArotation, any::regsem, local::.
-      - name: Exploracion
-        run: Rscript dev-docs/ci/explorar.R
+      - name: Instalar COMET
+        if: ${{ !cancelled() }}
+        run: R CMD INSTALL .
+        shell: bash
+      - uses: actions/setup-python@v5
+        if: ${{ !cancelled() }}
+        with: {python-version: '3.12'}
+      - name: Recorrido en Chrome
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          pip install -q playwright
+          python .github/pruebas/recorrido.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: {name: 'capturas-${{ matrix.os }}', path: capturas, retention-days: 7}
