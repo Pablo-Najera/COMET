@@ -31,7 +31,8 @@ def until(f, t=15):
             v = f()
             if v: return v
         except Exception: pass
-        (pg if q.is_closed() else q).wait_for_timeout(150)
+        try: (pg if q.is_closed() else q).wait_for_timeout(150)
+        except Exception: time.sleep(.15)
     return v
 def status(): return q.inner_text("#cq-status")
 def has(x): return until(lambda: x in status())
@@ -145,7 +146,7 @@ def recuperar():
     time.sleep(2); p = start(); pg2 = cx.new_page(); pg2.goto(URL); pg2.wait_for_selector("#quali_recover", timeout=30000); pg2.click("#quali_recover"); pg2.wait_for_timeout(1000); pg2.click(".cm-tab[data-view=analyses]")
     with cx.expect_page() as pi: pg2.click(".cm-new-analysis[data-analysis=qualitative]")
     q = pi.value; q.wait_for_selector(".cq-doc"); ok("recupera el trabajo tras un cierre brusco", until(lambda: status().startswith("7 doc")), status())
-    pg2.close(run_before_unload=False); ok("al cerrar COMET se cierra la ventana cualitativa", until(lambda: q.is_closed()) or q.is_closed())
+    pg2.close(run_before_unload=False); ok("al cerrar COMET se cierra la ventana cualitativa", until(lambda: q.is_closed()))
     end = time.time() + 25
     while time.time() < end and p.poll() is None: time.sleep(1)
     ok("y R termina", p.poll() is not None)
