@@ -629,6 +629,15 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   objetos `results()` con dos elementos propios, `quali_segments` y
   `quali_kwic`; `quali_plain_items()` los pasa a tablas para exportar) y
   **base de datos** (`R/quali_export.R`).
+- **Mapa** (`R/quali_map.R`): posiciones en `map` y relaciones en `code_links`.
+  Las medidas de las cajas y las curvas están repetidas en `quali.js`
+  (`mapBox`, `mapCurve`, `mapBows`, `mapSupport`): cambiar las dos.
+- **Documentos incluidos:** `quali_select_docs()`, con la misma regla en
+  `quali.js` (`docMatches`, `docIncluded`).
+- **Seudonimizar** (`R/quali_pseudo.R`): la tabla de equivalencias solo está
+  en la sesión de la ventana, nunca en el proyecto ni en la copia.
+- **Entregas:** ramas `cuali.01`, `cuali.02`…; el nombre, en
+  `quali_version()`, se ve en la barra de estado.
 - **Navegador:** `www/quali.js` y `www/quali.css`. Los textos están en
   `quali.js` dentro de `inst/i18n/*.yaml`.
 - **Archivo `.comet`:** elemento `quali`; `quali_validate()` lo comprueba al
@@ -636,4 +645,4 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **Copia de seguridad:** `quali_recovery_*()`, solo con la opción
   `comet.recovery` (`run_app()` y `run_desktop()`), nunca en un servidor.
 - **Previsto:** varios codificadores y acuerdo, REFI-QDA (`.qdpx`), curva de
-  saturación, mapa de categorías editable, atributos desde la hoja de datos.
+  saturación, atributos desde la hoja de datos.

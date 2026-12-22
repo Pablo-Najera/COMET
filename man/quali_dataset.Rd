@@ -11,7 +11,7 @@ quali_dataset(
   codes = NULL,
   types = NULL,
   subcodes = TRUE,
-  coded_only = TRUE,
+  docs = NULL,
   lang = "es"
 )
 }
@@ -22,15 +22,15 @@ quali_dataset(
 
 \item{measures}{Medidas de cada código: `"presence"` (1 = aparece),
 `"n"` (número de segmentos), `"rate"` (segmentos por 1000 palabras) y
-`"pct"` (porcentaje del texto). Los códigos con escala dan además su
-nivel medio.}
+`"pct"` (porcentaje del texto). En los códigos con escala, también de
+cada nivel.}
 
 \item{codes, types}{Identificadores de los códigos y tipos de relación;
 `NULL`, todos.}
 
 \item{subcodes}{Si cada código incluye los segmentos de los que contiene.}
 
-\item{coded_only}{Solo cuentan los documentos «Codificados».}
+\item{docs}{Identificadores de los documentos; `NULL`, los «Codificados».}
 
 \item{lang}{Idioma de las descripciones de las variables.}
 }
@@ -38,7 +38,7 @@ nivel medio.}
 Conjunto de datos ([comet_dataset()]).
 }
 \description{
-Una fila por documento o participante. Un documento que no está
-«Codificado» tiene valores perdidos en los códigos (no ceros), salvo con
-`coded_only = FALSE`, que admite también los que están en codificación.
+Una fila por documento o participante, con los documentos elegidos (por
+defecto, los «Codificados»). Al unirla con otra base, quien no está tiene
+valores perdidos, no ceros.
 }

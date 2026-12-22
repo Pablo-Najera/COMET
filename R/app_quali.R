@@ -81,6 +81,8 @@ quali_state <- function(q, hub = NULL) {
     k <- q$codes[[tree$id[i]]]; k$depth <- tree$depth[i]; k$levels <- I(as.character(k$levels)); k
   })
   list(docs = un(docs), codes = codes, attributes = lapply(seq_len(nrow(q$attributes)), function(i) as.list(q$attributes[i, ])),
+       code_links = lapply(as.list(q$code_links), I), version = quali_version(),
+       map = lapply(names(q$map), function(k) list(id = k, x = q$map[[k]][1], y = q$map[[k]][2])),
        segments = lapply(as.list(q$segments[c("id", "doc", "start", "end", "memo")]), I), codings = lapply(as.list(q$codings), I),
        types = un(q$link_types), links = lapply(as.list(q$links), I), memo = q$memo,
        undo = length(hub$undo) > 0, redo = length(hub$redo) > 0)
@@ -124,7 +126,8 @@ quali_ui <- function(lang = "es") {
       # Subida de documentos y descargas, que maneja quali.js.
       htmltools::tags$div(class = "d-none",
         shiny::fileInput("cq_files", NULL, multiple = TRUE, accept = paste0(".", quali_extensions())),
-        shiny::downloadLink("cq_csv", "csv"), shiny::downloadLink("cq_docx", "docx")),
+        shiny::downloadLink("cq_csv", "csv"), shiny::downloadLink("cq_docx", "docx"),
+        shiny::downloadLink("cq_png", "png"), shiny::downloadLink("cq_key", "key")),
       htmltools::tags$div(id = "cq-pop", class = "cq-pop", hidden = NA),
       htmltools::tags$div(id = "cq-dialog", class = "cq-dialog-layer", hidden = NA)))
   page
@@ -224,7 +227,8 @@ quali_server <- function(input, output, session, hub) {
   dataset_now <- function() {
     o <- options_now() %||% quali_analysis_defaults()
     m <- c("presence", "n", "rate", "pct")[c(o$m_presence, o$m_n, o$m_rate, o$m_pct)]
-    quali_dataset(current(), o$unit, m, o$codes, o$links, o$subcodes, o$coded_only, results_settings(shiny::isolate(hub$settings()))$lang)
+    quali_dataset(current(), o$unit, m, o$codes, o$links, o$subcodes, quali_select_docs(current(), o),
+                  results_settings(shiny::isolate(hub$settings()))$lang)
   }
   shiny::observeEvent(input$cq_export, {
     tryCatch({
@@ -246,11 +250,7 @@ quali_server <- function(input, output, session, hub) {
     filename = function() paste0(L("v_name_doc"), ".csv"),
     content = function(file) {
       d <- tryCatch(dataset_now()$data, comet_quali = function(e) data.frame())
-      # Con la marca de UTF-8, para que Excel muestre bien las tildes.
-      con <- file(file, "wb"); on.exit(close(con))
-      writeBin(as.raw(c(0xef, 0xbb, 0xbf)), con)
-      txt <- utils::capture.output(utils::write.table(d, sep = ";", dec = decimal_of(hub), na = "", row.names = FALSE, qmethod = "double"))
-      writeBin(charToRaw(enc2utf8(paste0(paste(txt, collapse = "\r\n"), "\r\n"))), con)
+      quali_write_csv(d, file, decimal_of(hub))
     })
   output$cq_docx <- shiny::downloadHandler(
     filename = function() paste0(L("title"), ".docx"),
@@ -259,7 +259,52 @@ quali_server <- function(input, output, session, hub) {
       export_results_docx(list(list(id = "q", title = tr("quali.title", s$lang), result = quali_plain_items(shiny::isolate(res()), s$lang))),
                           file, s, tr("quali.title", s$lang))
     })
-  for (o in c("cq_csv", "cq_docx")) shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
+  # Mapa como imagen, tal como está dibujado.
+  output$cq_png <- shiny::downloadHandler(
+    filename = function() paste0(L("r_map_title"), ".png"),
+    content = function(file) {
+      s <- results_settings(shiny::isolate(hub$settings()))
+      style <- clean_plot_style(s$plot_style)
+      old <- options(comet.plot_style = style); on.exit(options(old))
+      restore <- set_text_defaults(style); on.exit(restore(), add = TRUE)
+      m <- quali_map_plot(current(), !isFALSE(shiny::isolate(input$cq_map_parents)))
+      open_png(file, m$width, m$height, 300)
+      tryCatch(print(m$plot), finally = grDevices::dev.off())
+    })
+  # Seudonimizar: propuestas y, al aplicar, la tabla de equivalencias. La tabla
+  # solo existe en esta sesión: no se guarda en el proyecto.
+  key_table <- NULL
+  shiny::observeEvent(input$cq_find, {
+    q <- current()
+    d <- quali_find_identifiers(q)
+    session$sendCustomMessage("cq-found", list(rows = lapply(seq_len(nrow(d)), function(i) as.list(d[i, ])),
+      labels = I(quali_aliases(q, d, "labels", lang())), fictional = I(quali_aliases(q, d, "fictional", lang()))))
+  })
+  shiny::observeEvent(input$cq_pseudo, {
+    pairs <- input$cq_pseudo$pairs
+    q <- current()
+    r <- tryCatch(quali_apply(q, list(type = "pseudonymize", pairs = pairs)), comet_quali = function(e) { fail(e); NULL })
+    if (!is.null(r)) {
+      quali_hub_commit(hub, r$q)
+      d <- data.frame(vapply(pairs, function(p) quali_line(p$from), ""), vapply(pairs, function(p) quali_line(p$to), ""))
+      names(d) <- c(L("p_original"), L("p_new"))
+      key_table <<- unique(rbind(key_table, d[nzchar(d[[2]]), , drop = FALSE]))
+    }
+    session$onFlushed(function() session$sendCustomMessage("cq-pseudo-done", list(ok = !is.null(r))), once = TRUE)
+  })
+  output$cq_key <- shiny::downloadHandler(
+    filename = function() paste0(L("p_file"), ".csv"),
+    content = function(file) quali_write_csv(if (is.null(key_table)) data.frame() else key_table, file, decimal_of(hub)))
+  for (o in c("cq_csv", "cq_docx", "cq_png", "cq_key")) shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
+}
+
+# CSV con la marca de UTF-8, para que Excel muestre bien las tildes.
+quali_write_csv <- function(d, file, dec = ".") {
+  con <- file(file, "wb"); on.exit(close(con))
+  writeBin(as.raw(c(0xef, 0xbb, 0xbf)), con)
+  if (!ncol(d)) return(invisible())
+  txt <- utils::capture.output(utils::write.table(d, sep = ";", dec = dec, na = "", row.names = FALSE, qmethod = "double"))
+  writeBin(charToRaw(enc2utf8(paste0(paste(txt, collapse = "\r\n"), "\r\n"))), con)
 }
 
 decimal_of <- function(hub) if (identical(shiny::isolate(hub$settings())$decimal, ",")) "," else "."

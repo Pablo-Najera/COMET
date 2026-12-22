@@ -111,7 +111,7 @@ quali_reflow <- function(pages) {
   txt <- all[!is.na(all) & nzchar(all)]
   if (!length(txt)) return("")
   width <- as.numeric(stats::quantile(nchar(txt), .9))
-  speaker <- function(x) grepl("^[\\p{L}\\p{N}_. ()-]{1,30}:( |$)", x, perl = TRUE)
+  speaker <- function(x) grepl("^\\[?[\\p{L}\\p{N}_. ()-]{1,30}\\]?:( |$)", x, perl = TRUE)
   out <- character(0); cur <- ""
   flush <- function() { if (nzchar(cur)) out <<- c(out, cur); cur <<- "" }
   prev <- ""

@@ -17,7 +17,13 @@
 #   codings     data.frame(segment, code, value): códigos de cada segmento;
 #               `value` es el nivel (1, 2...) en los códigos con escala
 #   link_types  tipos de relación: id, name, directed
-#   links       data.frame(id, from, to, type, memo): relaciones entre segmentos
+#   links       data.frame(id, from, to, type, memo, from_code, to_code):
+#               relaciones entre segmentos (la evidencia en el texto).
+#               `from_code` y `to_code`, a qué código de cada segmento se
+#               refiere ("": sin especificar)
+#   code_links  data.frame(id, from, to, type, memo): relaciones entre códigos,
+#               dibujadas en el mapa (la interpretación)
+#   map         posición (x, y) en el mapa de los códigos que están en él
 #   memo        memo del proyecto
 #   analysis    opciones de la pestaña Análisis
 #   next_id     contador de identificadores
@@ -36,7 +42,11 @@ quali_empty_segments <- function() data.frame(id = character(0), doc = character
                                               memo = character(0), created = character(0), stringsAsFactors = FALSE)
 quali_empty_codings <- function() data.frame(segment = character(0), code = character(0), value = integer(0), stringsAsFactors = FALSE)
 quali_empty_links <- function() data.frame(id = character(0), from = character(0), to = character(0), type = character(0),
-                                           memo = character(0), stringsAsFactors = FALSE)
+                                           memo = character(0), from_code = character(0), to_code = character(0), stringsAsFactors = FALSE)
+quali_empty_code_links <- function() quali_empty_links()[c("id", "from", "to", "type", "memo")]
+
+# Nombre de la entrega, visible en la barra de estado de la ventana.
+quali_version <- function() "cuali.02"
 
 #' Proyecto cualitativo vacío
 #'
@@ -48,7 +58,7 @@ quali_project <- function(lang = "es") {
        codes = list(), segments = quali_empty_segments(), codings = quali_empty_codings(),
        link_types = list(r1 = list(id = "r1", name = tr("quali.link_directed", lang), directed = TRUE),
                          r2 = list(id = "r2", name = tr("quali.link_mutual", lang), directed = FALSE)),
-       links = quali_empty_links(), memo = "", analysis = list(), next_id = 1L)
+       links = quali_empty_links(), code_links = quali_empty_code_links(), map = list(), memo = "", analysis = list(), next_id = 1L)
 }
 
 quali_stop <- function(key) stop(errorCondition(key, class = "comet_quali", key = key))
@@ -168,6 +178,39 @@ quali_drop_segments <- function(q, ids) {
   q$codings <- q$codings[!q$codings$segment %in% ids, , drop = FALSE]
   q$links <- q$links[!(q$links$from %in% ids | q$links$to %in% ids), , drop = FALSE]
   q
+}
+
+# Coherencia tras quitar códigos, segmentos o codificaciones: fuera del mapa los
+# códigos que ya no existen, y sin especificar los códigos de una relación que
+# su segmento ya no tiene.
+quali_tidy <- function(q) {
+  ids <- names(q$codes)
+  q$map <- q$map[names(q$map) %in% ids]
+  l <- q$code_links
+  q$code_links <- l[l$from %in% ids & l$to %in% ids & l$type %in% names(q$link_types), , drop = FALSE]
+  has <- paste(q$codings$segment, q$codings$code)
+  l <- q$links
+  l$from_code[!paste(l$from, l$from_code) %in% has] <- ""
+  l$to_code[!paste(l$to, l$to_code) %in% has] <- ""
+  q$links <- l
+  for (nm in c("segments", "codings", "links", "code_links")) rownames(q[[nm]]) <- NULL
+  q
+}
+
+# ¿Ya existe esa relación? En las bidireccionales, también al revés.
+quali_same_link <- function(q, l, from, to, type) {
+  l$type == type & ((l$from == from & l$to == to) | (!q$link_types[[type]]$directed & l$from == to & l$to == from))
+}
+
+# Tipo de una relación nueva: uno existente o, con `new_type`, uno que se crea.
+quali_link_type <- function(q, op) {
+  type <- quali_line(op$link_type)
+  if (!nzchar(type)) {
+    r <- quali_apply(q, list(type = "link_type_add", name = op$new_type, directed = op$directed))
+    q <- r$q; type <- r$id
+  }
+  if (!type %in% names(q$link_types)) quali_stop("quali.err_link")
+  list(q = q, type = type)
 }
 
 # Nivel válido de un código con escala (NA: sin indicar).
@@ -325,10 +368,38 @@ quali_apply <- function(q, op) {
         while (quali_sibling_name(q, nm, to, ch)) { nm <- paste0(q$codes[[ch]]$name, " (", i, ")"); i <- i + 1L }
         q$codes[[ch]]$name <- nm; q$codes[[ch]]$parent <- to
       }
+      # Relaciones de los segmentos y del mapa, al código de destino.
+      q$links$from_code[q$links$from_code == id] <- to
+      q$links$to_code[q$links$to_code == id] <- to
+      l <- q$code_links
+      l$from[l$from == id] <- to; l$to[l$to == id] <- to
+      l <- l[l$from != l$to, , drop = FALSE]
+      q$code_links <- l[!duplicated(l[c("from", "to", "type")]), , drop = FALSE]
+      if (is.null(q$map[[to]]) && !is.null(q$map[[id]])) q$map[[to]] <- q$map[[id]]
       memo <- c(q$codes[[to]]$memo, q$codes[[id]]$memo)
       q$codes[[to]]$memo <- paste(memo[nzchar(memo)], collapse = "\n")
       q$codes[[id]] <- NULL
       out <- to
+    },
+    # Dividir: códigos nuevos dentro del original, que queda como categoría.
+    # `parts`: lista de list(name, segments). Los segmentos sin repartir siguen
+    # en el original.
+    code_split = {
+      need(names(q$codes), "quali.err_code")
+      parts <- Filter(function(p) nzchar(quali_line(p$name)), op$parts)
+      if (!length(parts)) quali_stop("quali.err_split")
+      own <- q$codings$segment[q$codings$code == id]
+      moved <- unlist(lapply(parts, function(p) as.character(unlist(p$segments))))
+      if (anyDuplicated(moved) || !all(moved %in% own)) quali_stop("quali.err_segment")
+      for (p in parts) {
+        r <- quali_add_code(q, p$name, id, levels = q$codes[[id]]$levels)
+        q <- r$q
+        sg <- as.character(unlist(p$segments))
+        q$codings$code[q$codings$code == id & q$codings$segment %in% sg] <- r$id
+        q$links$from_code[q$links$from_code == id & q$links$from %in% sg] <- r$id
+        q$links$to_code[q$links$to_code == id & q$links$to %in% sg] <- r$id
+      }
+      out <- id
     },
     code_delete = {
       need(names(q$codes), "quali.err_code")
@@ -381,31 +452,70 @@ quali_apply <- function(q, op) {
     segment_delete = { need(q$segments$id, "quali.err_segment"); q <- quali_drop_segments(q, id) },
     # Relaciones
     link_add = {
-      from <- quali_line(op$from); to <- quali_line(op$to); type <- quali_line(op$link_type)
+      from <- quali_line(op$from); to <- quali_line(op$to)
       if (!all(c(from, to) %in% q$segments$id) || from == to) quali_stop("quali.err_link")
-      if (!nzchar(type)) {
-        r <- quali_apply(q, list(type = "link_type_add", name = op$new_type, directed = op$directed))
-        q <- r$q; type <- r$id
-      }
-      if (!type %in% names(q$link_types)) quali_stop("quali.err_link")
+      r <- quali_link_type(q, op); q <- r$q; type <- r$type
       l <- q$links
-      same <- l$type == type & ((l$from == from & l$to == to) | (!q$link_types[[type]]$directed & l$from == to & l$to == from))
+      same <- quali_same_link(q, l, from, to, type)
       if (any(same)) quali_stop("quali.err_link_exists")
       nid <- quali_new_id(q, "l"); q$next_id <- nid$next_id; out <- nid$id
-      q$links[nrow(l) + 1L, ] <- list(out, from, to, type, "")
+      q$links[nrow(l) + 1L, ] <- list(out, from, to, type, "", quali_line(op$from_code), quali_line(op$to_code))
     },
     link_update = {
       need(q$links$id, "quali.err_link")
       i <- match(id, q$links$id)
-      if (!is.null(op$link_type) && isTRUE(op$link_type %in% names(q$link_types))) q$links$type[i] <- op$link_type
+      if (!is.null(op$link_type) || !is.null(op$new_type)) { r <- quali_link_type(q, op); q <- r$q; q$links$type[i] <- r$type }
       if (!is.null(op$memo)) q$links$memo[i] <- quali_text(op$memo)
-      if (isTRUE(op$reverse)) q$links[i, c("from", "to")] <- q$links[i, c("to", "from")]
+      for (f in c("from_code", "to_code")) if (!is.null(op[[f]])) q$links[[f]][i] <- quali_line(op[[f]])
+      if (isTRUE(op$reverse)) q$links[i, c("from", "to", "from_code", "to_code")] <- q$links[i, c("to", "from", "to_code", "from_code")]
+      if (any(quali_same_link(q, q$links[-i, , drop = FALSE], q$links$from[i], q$links$to[i], q$links$type[i]))) quali_stop("quali.err_link_exists")
     },
     link_delete = {
       need(q$links$id, "quali.err_link")
       q$links <- q$links[q$links$id != id, , drop = FALSE]
       q <- quali_prune(q)
     },
+    # Mapa de códigos: posiciones y relaciones entre códigos
+    map_place = {
+      for (p in op$places) {
+        k <- quali_line(p$id); xy <- suppressWarnings(as.numeric(c(p$x, p$y)))
+        if (k %in% names(q$codes) && length(xy) == 2 && all(is.finite(xy))) q$map[[k]] <- round(pmin(6000, pmax(0, xy)), 1)
+      }
+    },
+    map_add = {
+      ids <- intersect(as.character(unlist(op$ids)), names(q$codes))
+      q$map <- quali_map_add(q, setdiff(ids, names(q$map)))
+    },
+    map_remove = {
+      ids <- as.character(unlist(op$ids))
+      q$map <- q$map[!names(q$map) %in% ids]
+      q$code_links <- q$code_links[!(q$code_links$from %in% ids | q$code_links$to %in% ids), , drop = FALSE]
+    },
+    map_layout = q$map <- quali_map_layout(q, names(q$map)),
+    code_link_add = {
+      from <- quali_line(op$from); to <- quali_line(op$to)
+      if (!all(c(from, to) %in% names(q$codes)) || from == to) quali_stop("quali.err_link")
+      r <- quali_link_type(q, op); q <- r$q
+      if (any(quali_same_link(q, q$code_links, from, to, r$type))) quali_stop("quali.err_code_link_exists")
+      nid <- quali_new_id(q, "m"); q$next_id <- nid$next_id; out <- nid$id
+      q$code_links[nrow(q$code_links) + 1L, ] <- list(out, from, to, r$type, quali_text(op$memo))
+      q$map <- quali_map_add(q, setdiff(c(from, to), names(q$map)))
+    },
+    code_link_update = {
+      need(q$code_links$id, "quali.err_link")
+      i <- match(id, q$code_links$id)
+      if (!is.null(op$link_type) || !is.null(op$new_type)) { r <- quali_link_type(q, op); q <- r$q; q$code_links$type[i] <- r$type }
+      if (!is.null(op$memo)) q$code_links$memo[i] <- quali_text(op$memo)
+      if (isTRUE(op$reverse)) q$code_links[i, c("from", "to")] <- q$code_links[i, c("to", "from")]
+      l <- q$code_links
+      if (any(quali_same_link(q, l[-i, , drop = FALSE], l$from[i], l$to[i], l$type[i]))) quali_stop("quali.err_code_link_exists")
+    },
+    code_link_delete = {
+      need(q$code_links$id, "quali.err_link")
+      q$code_links <- q$code_links[q$code_links$id != id, , drop = FALSE]
+    },
+    # Seudonimizar: `pairs`, lista de list(from, to) (R/quali_pseudo.R)
+    pseudonymize = q <- quali_pseudonymize(q, op$pairs),
     link_type_add = {
       nm <- quali_line(op$name)
       if (!nzchar(nm)) quali_stop("quali.err_name")
@@ -434,8 +544,7 @@ quali_apply <- function(q, op) {
     },
     memo = q$memo <- quali_text(op$memo, 100000L),
     quali_stop("quali.err_unknown"))
-  rownames(q$segments) <- NULL; rownames(q$codings) <- NULL; rownames(q$links) <- NULL
-  list(q = q, id = out)
+  list(q = quali_tidy(q), id = out)
 }
 
 # Proyecto leído de un archivo: se comprueba la estructura y se descarta lo que
@@ -445,7 +554,10 @@ quali_validate <- function(q) {
   chr <- function(x) is.character(x) && length(x) == 1 && !is.na(x)
   base <- quali_project()
   frame <- function(x, like) {
-    if (!is.data.frame(x) || !all(names(like) %in% names(x))) return(like)
+    if (!is.data.frame(x)) return(like)
+    # Los proyectos de cuali.01 no tienen los códigos de las relaciones.
+    if (all(c("from", "to") %in% names(x))) for (nm in intersect(c("from_code", "to_code"), setdiff(names(like), names(x)))) x[[nm]] <- rep("", nrow(x))
+    if (!all(names(like) %in% names(x))) return(like)
     x <- x[names(like)]
     for (nm in names(like)) {
       if (is.integer(like[[nm]])) x[[nm]] <- suppressWarnings(as.integer(x[[nm]])) else x[[nm]] <- as.character(x[[nm]])
@@ -495,9 +607,16 @@ quali_validate <- function(q) {
   l <- frame(q$links, base$links)
   out$links <- l[l$from %in% out$segments$id & l$to %in% out$segments$id & l$type %in% names(out$link_types) & l$from != l$to &
                    !duplicated(l$id), , drop = FALSE]
+  m <- frame(q$code_links, base$code_links)
+  out$code_links <- m[m$from != m$to & !duplicated(m$id), , drop = FALSE]
+  if (is.list(q$map)) {
+    pos <- lapply(q$map, function(p) suppressWarnings(as.numeric(unlist(p))))
+    out$map <- Filter(function(p) length(p) == 2 && all(is.finite(p)), pos)
+  }
   if (chr(q$memo)) out$memo <- q$memo
   if (is.list(q$analysis)) out$analysis <- q$analysis
-  ids <- c(names(out$docs), names(out$codes), names(out$link_types), out$segments$id, out$links$id)
+  out <- quali_tidy(out)
+  ids <- c(names(out$docs), names(out$codes), names(out$link_types), out$segments$id, out$links$id, out$code_links$id)
   num <- suppressWarnings(as.integer(sub("^[a-z]+", "", ids)))
   out$next_id <- max(1L, num[!is.na(num)] + 1L)
   for (nm in c("segments", "codings", "links", "attributes")) rownames(out[[nm]]) <- NULL

@@ -62,8 +62,14 @@ quali_example <- function() {
   s15 <- seg(d3, "La beca exige aprobar casi todo y no puedo permitirme otro a\u00f1o. Es lo que m\u00e1s me quita el sue\u00f1o", c(mon, int), 3)
   cause <- do(type = "link_type_add", name = "Provoca", directed = TRUE)
   ease <- do(type = "link_type_add", name = "Alivia", directed = TRUE)
-  link <- function(a, b, t) do(type = "link_add", from = a, to = b, link_type = t)
-  link(s3, s2, cause); link(s5, s1, ease); link(s12, s13, cause); link(s11, s12, "r2"); link(s14, s13, ease)
+  link <- function(a, b, t, ca = "", cb = "") do(type = "link_add", from = a, to = b, link_type = t, from_code = ca, to_code = cb)
+  link(s3, s2, cause); link(s5, s1, ease, soc, cog); link(s12, s13, cause, phy, avo); link(s11, s12, "r2", cog, phy); link(s14, s13, ease, soc, avo)
+  # Mapa: la interpretación. Las relaciones entre segmentos son su respaldo.
+  places <- list(c(fam, 130, 60), c(mon, 130, 170), c(cog, 420, 60), c(phy, 420, 190), c(soc, 720, 60), c(avo, 720, 190))
+  do(type = "map_place", places = lapply(places, function(p) list(id = p[1], x = p[2], y = p[3])))
+  arrow <- function(a, b, t, memo = "") do(type = "code_link_add", from = a, to = b, link_type = t, memo = memo)
+  arrow(fam, cog, cause); arrow(mon, cog, cause, "Lo dicen Marcos y Aitana, pero falta un segmento que una las dos cosas.")
+  arrow(cog, phy, "r2"); arrow(phy, avo, cause); arrow(soc, cog, ease); arrow(soc, avo, ease)
   for (d in c(d1, d2, d3)) do(type = "doc_update", id = d, status = "coded")
   do(type = "doc_update", id = d4, status = "checked")
   q

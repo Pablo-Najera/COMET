@@ -12,37 +12,39 @@ quali_var_name <- function(x) {
 
 #' Base de datos de un proyecto cualitativo
 #'
-#' Una fila por documento o participante. Un documento que no está
-#' «Codificado» tiene valores perdidos en los códigos (no ceros), salvo con
-#' `coded_only = FALSE`, que admite también los que están en codificación.
+#' Una fila por documento o participante, con los documentos elegidos (por
+#' defecto, los «Codificados»). Al unirla con otra base, quien no está tiene
+#' valores perdidos, no ceros.
 #'
 #' @param q Proyecto cualitativo.
 #' @param unit `"document"` o `"participant"`.
 #' @param measures Medidas de cada código: `"presence"` (1 = aparece),
 #'   `"n"` (número de segmentos), `"rate"` (segmentos por 1000 palabras) y
-#'   `"pct"` (porcentaje del texto). Los códigos con escala dan además su
-#'   nivel medio.
+#'   `"pct"` (porcentaje del texto). En los códigos con escala, también de
+#'   cada nivel.
 #' @param codes,types Identificadores de los códigos y tipos de relación;
 #'   `NULL`, todos.
 #' @param subcodes Si cada código incluye los segmentos de los que contiene.
-#' @param coded_only Solo cuentan los documentos «Codificados».
+#' @param docs Identificadores de los documentos; `NULL`, los «Codificados».
 #' @param lang Idioma de las descripciones de las variables.
 #' @return Conjunto de datos ([comet_dataset()]).
 #' @export
 quali_dataset <- function(q, unit = "document", measures = c("presence", "n"), codes = NULL, types = NULL, subcodes = TRUE,
-                          coded_only = TRUE, lang = "es") {
+                          docs = NULL, lang = "es") {
   if (!length(q$docs)) quali_stop("quali.err_no_docs")
   L <- function(key, ...) tr(paste0("quali.v_", key), lang, ...)
+  if (is.null(docs)) docs <- names(q$docs)[vapply(q$docs, `[[`, "", "status") == "coded"]
+  docs <- intersect(names(q$docs), docs)
+  if (!length(docs)) quali_stop("quali.err_no_selected")
+  q$docs <- q$docs[docs]
+  q$segments <- q$segments[q$segments$doc %in% docs, , drop = FALSE]
+  q$codings <- q$codings[q$codings$segment %in% q$segments$id, , drop = FALSE]
+  q$links <- q$links[q$links$from %in% q$segments$id, , drop = FALSE]
   who <- unname(quali_unit_names(q, unit))
   rows <- unique(who)
-  docs <- names(q$docs)
   tree <- quali_tree(q)$id
   codes <- if (is.null(codes)) tree else intersect(tree, codes)
   types <- if (is.null(types)) names(q$link_types) else intersect(names(q$link_types), types)
-  status <- vapply(q$docs, `[[`, "", "status")
-  valid_doc <- status %in% (if (coded_only) "coded" else c("coding", "coded"))
-  # Un participante cuenta cuando lo están todos sus documentos.
-  valid <- vapply(rows, function(r) all(valid_doc[who == r]), TRUE)
   by_row <- function(x) vapply(rows, function(r) sum(x[who == r]), 0)
   words <- by_row(quali_words(vapply(q$docs, `[[`, "", "text")))
   chars <- by_row(vapply(q$docs, function(d) nchar(d$text), 0L))
@@ -67,7 +69,6 @@ quali_dataset <- function(q, unit = "document", measures = c("presence", "n"), c
   segs <- quali_code_segments(q, codes, subcodes)
   sg <- q$segments
   sg_row <- match(who[match(sg$doc, docs)], rows)
-  blank <- function(x) { x[!valid] <- NA; unname(x) }
   yes_no <- data.frame(value = c("0", "1"), label = c(L("no"), L("yes")))
   for (k in codes) {
     kd <- q$codes[[k]]; base <- quali_var_name(kd$name)
@@ -75,30 +76,30 @@ quali_dataset <- function(q, unit = "document", measures = c("presence", "n"), c
     same <- vapply(q$codes[codes], function(z) quali_var_name(z$name) == base, TRUE)
     if (sum(same) > 1 && nzchar(kd$parent)) base <- paste0(quali_var_name(q$codes[[kd$parent]]$name), "_", base)
     path <- if (nzchar(kd$parent)) paste0(q$codes[[kd$parent]]$name, " \u203a ", kd$name) else kd$name
-    hit <- sg$id %in% segs[[k]]
-    n <- tabulate(sg_row[hit], length(rows))
-    if ("presence" %in% measures) put(paste0(base, "_p"), blank(as.numeric(n > 0)), L("presence", code = path), "nominal", yes_no)
-    if ("n" %in% measures) put(paste0(base, "_n"), blank(as.numeric(n)), L("n", code = path))
-    if ("rate" %in% measures) put(paste0(base, "_1000"), blank(1000 * n / words), L("rate", code = path))
-    if ("pct" %in% measures) {
-      cov <- vapply(seq_along(rows), function(r) {
-        z <- sg[hit & sg_row == r, , drop = FALSE]
-        sum(vapply(split(z, z$doc), function(y) quali_covered(y$start, y$end), 0))
-      }, 0)
-      put(paste0(base, "_pct"), blank(100 * cov / chars), L("pct", code = path))
-    }
-    if (length(kd$levels)) {
-      cd <- q$codings[q$codings$code == k & !is.na(q$codings$value), , drop = FALSE]
-      r <- factor(sg_row[match(cd$segment, sg$id)], seq_along(rows))
-      m <- as.numeric(tapply(cd$value, r, mean))
-      put(paste0(base, "_nivel"), blank(m), L("level", code = path, levels = paste0(seq_along(kd$levels), " = ", kd$levels, collapse = "; ")))
+    cd <- q$codings[q$codings$code == k & !is.na(q$codings$value), , drop = FALSE]
+    # El código y, si tiene escala, cada uno de sus niveles.
+    parts <- c(list(list(name = base, path = path, ids = segs[[k]])), lapply(seq_along(kd$levels), function(j)
+      list(name = paste0(base, "_", quali_var_name(kd$levels[j])), path = paste0(path, ": ", kd$levels[j]), ids = cd$segment[cd$value == j])))
+    for (p in parts) {
+      hit <- sg$id %in% p$ids
+      n <- tabulate(sg_row[hit], length(rows))
+      if ("presence" %in% measures) put(paste0(p$name, "_p"), as.numeric(n > 0), L("presence", code = p$path), "nominal", yes_no)
+      if ("n" %in% measures) put(paste0(p$name, "_n"), as.numeric(n), L("n", code = p$path))
+      if ("rate" %in% measures) put(paste0(p$name, "_1000"), unname(1000 * n / words), L("rate", code = p$path))
+      if ("pct" %in% measures) {
+        cov <- vapply(seq_along(rows), function(r) {
+          z <- sg[hit & sg_row == r, , drop = FALSE]
+          sum(vapply(split(z, z$doc), function(y) quali_covered(y$start, y$end), 0))
+        }, 0)
+        put(paste0(p$name, "_pct"), unname(100 * cov / chars), L("pct", code = p$path))
+      }
     }
   }
   for (t in types) {
     l <- q$links[q$links$type == t, , drop = FALSE]
     if (!nrow(l)) next
     n <- tabulate(sg_row[match(l$from, sg$id)], length(rows))
-    put(paste0("rel_", quali_var_name(q$link_types[[t]]$name)), blank(as.numeric(n)), L("links", type = q$link_types[[t]]$name))
+    put(paste0("rel_", quali_var_name(q$link_types[[t]]$name)), as.numeric(n), L("links", type = q$link_types[[t]]$name))
   }
   df <- as.data.frame(data, stringsAsFactors = FALSE, optional = TRUE)
   names(df) <- names(data)

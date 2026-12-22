@@ -6,11 +6,12 @@
 # poder ir al texto desde el visor (elementos "quali_segments" y "quali_kwic").
 
 quali_analysis_defaults <- function() {
-  list(codes = NULL, links = NULL, scope = "started", unit = "document", subcodes = TRUE, group = "",
-       freq = TRUE, matrix = TRUE, compare = FALSE, cooc = FALSE, cooc_by = "overlap", relations = FALSE, line = FALSE,
+  list(codes = NULL, links = NULL, doc_status = "coded", doc_filters = list(), doc_add = character(0), doc_remove = character(0),
+       unit = "document", subcodes = TRUE,
+       freq = TRUE, matrix = TRUE, cross = FALSE, cross_rows = "codes", cross_cols = "", cross_by = "document", cross_pct = "row", map = FALSE, cooc = FALSE, cooc_by = "overlap", relations = FALSE, line = FALSE,
        codebook = FALSE, segments = TRUE, match = "any", contains = "", words = FALSE, cloud = FALSE, kwic = FALSE, term = "",
        words_base = "all", stopwords = TRUE, min_chars = 3L, max_words = 30L, exclude_speakers = "",
-       m_presence = TRUE, m_n = TRUE, m_rate = FALSE, m_pct = FALSE, coded_only = TRUE)
+       m_presence = TRUE, m_n = TRUE, m_rate = FALSE, m_pct = FALSE)
 }
 
 # Opciones que llegan del navegador o de un archivo, con sus valores posibles.
@@ -18,11 +19,14 @@ quali_analysis_defaults <- function() {
 quali_analysis_options <- function(x) {
   d <- quali_analysis_defaults()
   if (!is.list(x)) return(d)
-  choices <- list(scope = c("started", "coded"), unit = c("document", "participant"), cooc_by = c("overlap", "document"),
+  choices <- list(cross_by = c("segment", "document", "participant"), cross_pct = c("none", "row", "col"), unit = c("document", "participant"), cooc_by = c("overlap", "document"),
                   match = c("any", "all"), words_base = c("all", "coded"))
   for (k in intersect(names(d), names(x))) {
     v <- x[[k]]
-    if (k %in% c("codes", "links")) d[k] <- list(if (is.null(v)) NULL else as.character(unlist(v)))
+    if (k == "doc_status") d[[k]] <- intersect(quali_statuses(), as.character(unlist(v)))
+    else if (k %in% c("doc_add", "doc_remove")) d[[k]] <- unique(as.character(unlist(v)))
+    else if (k == "doc_filters") d[[k]] <- quali_clean_filters(v)
+    else if (k %in% c("codes", "links")) d[k] <- list(if (is.null(v)) NULL else as.character(unlist(v)))
     else if (k %in% names(choices)) { if (isTRUE(as.character(v)[1] %in% choices[[k]])) d[[k]] <- as.character(v)[1] }
     else if (is.logical(d[[k]])) d[[k]] <- isTRUE(as.logical(v)[1])
     else if (is.integer(d[[k]])) { n <- suppressWarnings(as.integer(v)[1]); if (length(n) && !is.na(n)) d[[k]] <- min(200L, max(1L, n)) }
@@ -38,7 +42,8 @@ quali_unit_names <- function(q, unit) {
   nm <- vapply(q$docs, `[[`, "", "name")
   if (unit == "document") return(nm)
   p <- vapply(q$docs, `[[`, "", "participant")
-  ifelse(nzchar(p), p, nm)
+  # Con nombres (los documentos): nzchar() los quita.
+  stats::setNames(ifelse(nzchar(p), p, nm), names(nm))
 }
 
 # Segmentos de cada código (con los de los códigos que contiene, si se pide):
@@ -68,10 +73,40 @@ quali_code_label <- function(q, ids) {
 
 quali_kinds <- function(q, codes) vapply(codes, function(k) length(q$codes[[k]]$levels) > 0, TRUE)
 
+# Filtros por atributo: lista de list(attr, values) o, en los numéricos,
+# list(attr, min, max), con NA donde no hay límite.
+quali_clean_filters <- function(x) {
+  if (!is.list(x)) return(list())
+  num <- function(v) { v <- suppressWarnings(as.numeric(unlist(v))); if (length(v) == 1 && is.finite(v)) v else NA_real_ }
+  Filter(Negate(is.null), unname(lapply(x, function(f) {
+    if (!is.list(f) || !nzchar(quali_line(f$attr))) return(NULL)
+    if (!is.null(f$values)) list(attr = quali_line(f$attr), values = as.character(unlist(f$values)))
+    else list(attr = quali_line(f$attr), min = num(f$min), max = num(f$max))
+  })))
+}
+
+# Documentos que entran: los de los estados elegidos (por defecto, solo los
+# «Codificados») que cumplen todos los filtros, más los añadidos a mano y menos
+# los quitados a mano. La misma regla, para verla en la lista, está en
+# quali.js (docIncluded).
+quali_select_docs <- function(q, o) {
+  ids <- names(q$docs)
+  ok <- vapply(q$docs, function(d) {
+    d$status %in% o$doc_status && all(vapply(o$doc_filters, function(f) {
+      if (!f$attr %in% q$attributes$name) return(TRUE)
+      v <- d$attrs[[f$attr]] %||% ""
+      if (!is.null(f$values)) return(!length(f$values) || v %in% f$values)
+      if (is.na(f$min) && is.na(f$max)) return(TRUE)
+      n <- suppressWarnings(as.numeric(v))
+      !is.na(n) && (is.na(f$min) || n >= f$min) && (is.na(f$max) || n <= f$max)
+    }, TRUE))
+  }, TRUE)
+  ids[(ok | ids %in% o$doc_add) & !ids %in% o$doc_remove]
+}
+
 # Preparación común: documentos, códigos y tipos de relación que entran.
 quali_scope <- function(q, o) {
-  status <- vapply(q$docs, `[[`, "", "status")
-  docs <- names(q$docs)[status %in% (if (o$scope == "coded") "coded" else c("coding", "coded"))]
+  docs <- quali_select_docs(q, o)
   tree <- quali_tree(q)$id
   codes <- if (is.null(o$codes)) tree else intersect(tree, o$codes)
   links <- if (is.null(o$links)) names(q$link_types) else intersect(names(q$link_types), o$links)
@@ -105,12 +140,15 @@ quali_run <- function(q, options = list(), lang = "es", settings = default_setti
   segs <- quali_code_segments(s$q, s$codes, o$subcodes)
   items <- list()
   add <- function(...) items <<- c(items, Filter(Negate(is.null), list(...)))
-  any_code <- o$freq || o$matrix || o$compare || o$cooc || o$line || o$segments
+  open <- sum(vapply(q$docs[s$docs], `[[`, "", "status") != "coded")
+  if (open) add(note(L("warn_open", n = open)))
+  any_code <- o$freq || o$matrix || o$cooc || o$line || o$segments
   if (!has_codes && any_code) add(note(L(if (length(q$codes)) "choose_codes" else "no_codes")))
-  if (has_codes && o$freq) add(quali_freq_table(s, segs, o, L), quali_levels_table(s, L))
+  if (has_codes && o$freq) add(quali_freq_table(s, segs, o, L), quali_levels_table(s, o, L))
   if (has_codes && o$matrix) add(quali_matrix_table(s, segs, o, L))
-  if (has_codes && o$compare) add(quali_compare_table(s, segs, o, L))
+  if (o$cross) add(quali_cross_table(s, o, L))
   if (has_codes && o$cooc) do.call(add, quali_cooc(s, segs, o, L))
+  if (o$map) do.call(add, quali_map_items(s, L))
   if (o$relations) do.call(add, quali_relations(s, o, L))
   if (has_codes && o$line) add(quali_line_plot(s, segs, L))
   if (o$words || o$cloud) do.call(add, quali_words_items(s, segs, o, L, lang))
@@ -148,26 +186,34 @@ quali_freq_table <- function(s, segs, o, L) {
                          if (sub) L("note_subcodes")))
 }
 
-# Códigos con escala: cuántos segmentos hay en cada nivel.
-quali_levels_table <- function(s, L) {
-  q <- s$q
+# Códigos con escala: en cuántos documentos y segmentos está cada nivel.
+quali_levels_table <- function(s, o, L) {
+  q <- s$q; sg <- q$segments
+  unit <- quali_unit_names(q, o$unit)[s$docs]
+  n_units <- length(unique(unit))
   sc <- s$codes[quali_kinds(q, s$codes)]
   rows <- do.call(rbind, lapply(sc, function(k) {
-    v <- q$codings$value[q$codings$code == k]
-    if (!length(v)) return(NULL)
+    cd <- q$codings[q$codings$code == k, , drop = FALSE]
+    if (!nrow(cd)) return(NULL)
     lv <- q$codes[[k]]$levels
-    n <- tabulate(v[!is.na(v)], length(lv))
-    out <- data.frame(code = c(q$codes[[k]]$name, rep("", length(lv) - 1)), level = paste0(seq_along(lv), ". ", lv), n = n,
-                      pct = if (sum(n)) 100 * n / sum(n) else NA_real_, m = NA_real_, stringsAsFactors = FALSE)
-    out$m[1] <- mean(v, na.rm = TRUE)
-    if (anyNA(v)) out <- rbind(out, data.frame(code = "", level = L("level_missing"), n = sum(is.na(v)), pct = NA, m = NA))
+    v <- cd$value; v[is.na(v)] <- length(lv) + 1L
+    lab <- c(paste0(seq_along(lv), ". ", lv), L("level_missing"))
+    keep <- seq_along(lab) <= length(lv) | lab == L("level_missing") & any(v > length(lv))
+    n <- tabulate(v, length(lab))
+    out <- data.frame(code = "", level = lab, n = n, stringsAsFactors = FALSE)
+    out$units <- lapply(seq_along(lab), function(j) {
+      m <- length(unique(unit[sg$doc[sg$id %in% cd$segment[v == j]]]))
+      c(m, 100 * m / n_units)
+    })
+    out$pct <- 100 * n / sum(n)
+    out <- out[keep, , drop = FALSE]
+    out$code[1] <- q$codes[[k]]$name
     out
   }))
   if (is.null(rows)) return(NULL)
-  rows$m <- lapply(rows$m, function(x) if (is.na(x)) "" else x)
-  rows$pct <- lapply(seq_len(nrow(rows)), function(i) if (is.na(rows$pct[i])) "" else rows$pct[i])
-  result_table(rows, list(res_col("code", L("code"), "text"), res_col("level", L("level"), "text"), res_col("n", L("segments"), "integer"),
-                          res_col("pct", "%", "percent"), res_col("m", L("mean_level"), "number")),
+  result_table(rows, list(res_col("code", L("code"), "text"), res_col("level", L("level"), "text"),
+                          res_col("units", L(if (o$unit == "document") "docs_n" else "participants_n"), "n_pct"),
+                          res_col("n", L("segments"), "integer"), res_col("pct", L("pct_segments"), "percent")),
                title = L("levels_title"), notes = L("note_levels"))
 }
 
@@ -189,29 +235,103 @@ quali_matrix_table <- function(s, segs, o, L) {
                title = L(if (o$unit == "document") "matrix_title" else "matrix_title_p"), notes = L("note_matrix"))
 }
 
-quali_compare_table <- function(s, segs, o, L) {
-  q <- s$q; sg <- q$segments
-  if (!nzchar(o$group) || !o$group %in% q$attributes$name) return(note(L("choose_group")))
-  unit <- quali_unit_names(q, o$unit)[s$docs]
-  val <- vapply(s$docs, function(d) as.character(q$docs[[d]]$attrs[[o$group]] %||% ""), "")
-  # Un participante con valores distintos en sus documentos no se puede asignar a un grupo.
-  per <- tapply(val, unit, function(v) { v <- unique(v[nzchar(v)]); if (length(v) == 1) v else NA_character_ })
-  groups <- sort(unique(per[!is.na(per)]))
-  if (length(groups) < 2) return(note(L("group_one", attr = quali_esc(o$group))))
-  if (length(groups) > 8) return(note(L("group_many", attr = quali_esc(o$group), n = length(groups))))
-  tab <- data.frame(code = quali_code_label(q, s$codes), stringsAsFactors = FALSE)
-  size <- vapply(groups, function(g) sum(per == g, na.rm = TRUE), 0L)
-  for (j in seq_along(groups)) {
-    members <- names(per)[!is.na(per) & per == groups[j]]
-    tab[[paste0("g", j)]] <- lapply(segs, function(x) {
-      n <- length(intersect(unique(unit[sg$doc[sg$id %in% x]]), members))
-      c(n, 100 * n / size[j])
-    })
+# Tablas cruzadas. Filas y columnas son, cada una, un conjunto de elementos:
+#   "codes"      los códigos marcados
+#   "cat:<id>"   los códigos de una categoría
+#   "lev:<id>"   los niveles de un código con escala
+#   "attr:<n>"   los valores de un atributo
+# Cada elemento es un conjunto de segmentos (códigos y niveles) o de
+# documentos (atributos). NULL si no hay nada que cruzar.
+quali_cross_items <- function(s, what, subcodes) {
+  q <- s$q
+  kind <- sub(":.*$", "", what); id <- sub("^[a-z]+:", "", what)
+  if (kind == "attr") {
+    if (!id %in% q$attributes$name) return(NULL)
+    v <- vapply(s$docs, function(d) as.character(q$docs[[d]]$attrs[[id]] %||% ""), "")
+    val <- unique(v[nzchar(v)])
+    num <- suppressWarnings(as.numeric(val))
+    val <- val[if (anyNA(num)) order(val) else order(num)]
+    return(list(kind = "attr", name = id, labels = val, docs = lapply(val, function(x) s$docs[v == x]), missing = sum(!nzchar(v))))
   }
-  cols <- lapply(seq_along(groups), function(j) res_col(paste0("g", j), paste0(quali_esc(groups[j]), " (*n* = ", size[j], ")"), "n_pct"))
-  result_table(tab, c(list(res_col("code", L("code"), "text")), cols), title = L("compare_title", attr = quali_esc(o$group)),
-               notes = c(L(if (o$unit == "document") "note_compare_d" else "note_compare_p"),
-                         if (anyNA(per)) L("note_no_group", n = sum(is.na(per))), L("note_compare_test")))
+  if (kind == "lev") {
+    k <- q$codes[[id]]
+    if (is.null(k) || !length(k$levels)) return(NULL)
+    cd <- q$codings[q$codings$code == id, , drop = FALSE]
+    return(list(kind = "lev", name = k$name, labels = k$levels, codes = rep(id, length(k$levels)),
+                segs = lapply(seq_along(k$levels), function(j) cd$segment[!is.na(cd$value) & cd$value == j]), missing = sum(is.na(cd$value))))
+  }
+  ids <- if (kind == "codes") s$codes else if (kind == "cat" && id %in% names(q$codes)) quali_tree(q)$id[quali_tree(q)$id %in% names(Filter(function(z) z$parent == id, q$codes))]
+  if (!length(ids)) return(NULL)
+  list(kind = "code", name = if (kind == "cat") q$codes[[id]]$name else "", labels = quali_code_label(q, ids), codes = ids,
+       segs = unname(quali_code_segments(q, ids, subcodes)), missing = 0L)
+}
+
+# Recuentos: matriz `n` y totales de fila (`row`) y de columna (`col`).
+# Por segmentos, cada celda cuenta los de la fila que coinciden o se solapan
+# con alguno de la columna; por documentos o participantes, aquellos en los que
+# están los dos. NA donde un código se cruza consigo mismo o con uno que lo
+# contiene.
+quali_cross_counts <- function(s, r, k, by) {
+  q <- s$q; sg <- q$segments
+  nr <- length(r$labels); nc <- length(k$labels)
+  n <- matrix(0, nr, nc)
+  if (by == "segment") {
+    set <- function(x) if (x$kind == "attr") lapply(x$docs, function(d) which(sg$doc %in% d)) else lapply(x$segs, function(z) which(sg$id %in% z))
+    a <- set(r); b <- set(k)
+    touch <- function(x, y) sum(vapply(x, function(i) any(sg$doc[y] == sg$doc[i] & sg$start[y] < sg$end[i] & sg$end[y] > sg$start[i]), TRUE))
+    for (i in seq_len(nr)) for (j in seq_len(nc))
+      n[i, j] <- if (r$kind == "attr" || k$kind == "attr") length(intersect(a[[i]], b[[j]])) else touch(a[[i]], b[[j]])
+  } else {
+    unit <- quali_unit_names(q, by)[s$docs]
+    set <- function(x) {
+      if (x$kind != "attr") return(lapply(x$segs, function(z) unique(unname(unit[sg$doc[sg$id %in% z]]))))
+      u <- lapply(x$docs, function(d) unique(unname(unit[d])))
+      # Un participante con valores distintos en sus documentos no tiene grupo.
+      twice <- unlist(u); twice <- unique(twice[duplicated(twice)])
+      lapply(u, setdiff, twice)
+    }
+    a <- set(r); b <- set(k)
+    for (i in seq_len(nr)) for (j in seq_len(nc)) n[i, j] <- length(intersect(a[[i]], b[[j]]))
+  }
+  if (r$kind != "attr" && k$kind != "attr") for (i in seq_len(nr)) for (j in seq_len(nc)) {
+    x <- r$codes[i]; y <- k$codes[j]
+    if (x %in% quali_descendants(q, y) || y %in% quali_descendants(q, x)) n[i, j] <- NA
+  }
+  list(n = n, row = lengths(a), col = lengths(b))
+}
+
+quali_cross_table <- function(s, o, L) {
+  if (!nzchar(o$cross_cols)) return(note(L("cross_choose")))
+  r <- quali_cross_items(s, o$cross_rows, o$subcodes); k <- quali_cross_items(s, o$cross_cols, o$subcodes)
+  if (is.null(r) || is.null(k) || !length(r$labels) || !length(k$labels)) return(note(L("cross_empty")))
+  for (x in list(r, k)) if (x$kind == "attr" && length(x$labels) > 15) return(note(L("cross_many", attr = quali_esc(x$name), n = length(x$labels))))
+  if (length(k$labels) > 15) return(note(L("cross_wide", n = length(k$labels))))
+  z <- quali_cross_counts(s, r, k, o$cross_by)
+  # Por segmentos, el % de columna solo tiene sentido si la columna es un
+  # atributo (cada segmento está en una sola): si no, se da el de fila.
+  pct <- o$cross_pct
+  if (pct == "col" && o$cross_by == "segment" && k$kind != "attr") pct <- "row"
+  tab <- data.frame(row = r$labels, stringsAsFactors = FALSE)
+  for (j in seq_along(k$labels)) tab[[paste0("c", j)]] <- lapply(seq_along(r$labels), function(i) {
+    n <- z$n[i, j]
+    if (is.na(n)) return("\u2014")
+    if (pct == "none") return(n)
+    base <- if (pct == "row") z$row[i] else z$col[j]
+    c(n, if (base) 100 * n / base else 0)
+  })
+  tab$total <- z$row
+  one <- c(segment = "segments", document = "docs", participant = "participants")[[o$cross_by]]
+  fmt <- if (pct == "none") "integer" else "n_pct"
+  head_r <- if (r$kind == "attr") quali_esc(r$name) else if (nzchar(r$name)) quali_esc(r$name) else L("code")
+  cols <- lapply(seq_along(k$labels), function(j) res_col(paste0("c", j), paste0(quali_esc(trimws(k$labels[j])), if (pct == "col") paste0(" (*n* = ", z$col[j], ")")), fmt))
+  what <- function(x) if (nzchar(x$name)) quali_esc(x$name) else L("codes")
+  attr_miss <- sum(vapply(list(r, k), function(x) if (x$kind == "attr") x$missing else 0L, 0L))
+  result_table(tab, c(list(res_col("row", head_r, "text")), cols, list(res_col("total", L("total_of", what = L(one)), "integer"))),
+               title = L("cross_title", rows = what(r), cols = what(k)),
+               notes = c(L(paste0("note_cross_", o$cross_by)), if (pct != "none") L(paste0("note_cross_", pct)),
+                         if (r$kind != "attr" && k$kind != "attr") L("note_cross_sum"),
+                         if (anyNA(z$n)) L("note_cooc_na"), if (attr_miss) L("note_no_value", n = attr_miss),
+                         if ("attr" %in% c(r$kind, k$kind)) L("note_compare_test")))
 }
 
 # Coocurrencias: pares de segmentos que coinciden o se solapan (un segmento con
@@ -270,13 +390,13 @@ quali_cooc <- function(s, segs, o, L) {
 
 quali_short <- function(x, n = 28) ifelse(nchar(x) > n, paste0(substr(x, 1, n - 1), "\u2026"), x)
 
-# Relaciones entre códigos: cada relación entre dos segmentos une los códigos
-# de uno con los del otro.
+# Relaciones entre segmentos: cada una une los códigos de un segmento con los
+# del otro, o solo los que se indicaron al dibujarla (quali_link_codes()).
 quali_relation_pairs <- function(s) {
   q <- s$q; l <- q$links
   out <- do.call(rbind, lapply(seq_len(nrow(l)), function(i) {
-    a <- intersect(s$codes, q$codings$code[q$codings$segment == l$from[i]])
-    b <- intersect(s$codes, q$codings$code[q$codings$segment == l$to[i]])
+    a <- intersect(s$codes, quali_link_codes(q, l$from[i], l$from_code[i]))
+    b <- intersect(s$codes, quali_link_codes(q, l$to[i], l$to_code[i]))
     if (!length(a) || !length(b)) return(NULL)
     g <- expand.grid(from = a, to = b, stringsAsFactors = FALSE)
     if (!q$link_types[[l$type[i]]]$directed) {
@@ -298,52 +418,41 @@ quali_relation_pairs <- function(s) {
   agg
 }
 
+quali_arrow <- function(q, type) paste0(vapply(type, function(t) q$link_types[[t]]$name, ""),
+                                        ifelse(vapply(type, function(t) q$link_types[[t]]$directed, TRUE), " \u2192", " \u2194"))
+
 quali_relations <- function(s, o, L) {
   q <- s$q
   if (!nrow(q$links)) return(list(note(L("no_links"))))
   p <- quali_relation_pairs(s)
   if (is.null(p)) return(list(note(L("no_links_codes"))))
   nm <- function(i) unname(vapply(i, function(x) q$codes[[x]]$name, ""))
-  dir <- vapply(p$type, function(t) q$link_types[[t]]$directed, TRUE)
-  tab <- data.frame(from = nm(p$from), rel = paste0(vapply(p$type, function(t) q$link_types[[t]]$name, ""), ifelse(dir, " \u2192", " \u2194")),
-                    to = nm(p$to), n = p$n, docs = p$docs, stringsAsFactors = FALSE)
-  t1 <- result_table(tab, list(res_col("from", L("from"), "text"), res_col("rel", L("relation"), "text"), res_col("to", L("to"), "text"),
-                               res_col("n", L("links"), "integer"), res_col("docs", L("docs"), "integer")),
-                     title = L("relations_title"), notes = L("note_relations"))
-  # Mapa: códigos en círculo; grosor según el número de relaciones.
-  ids <- s$codes[s$codes %in% c(p$from, p$to)]
-  k <- length(ids)
-  ang <- pi / 2 - 2 * pi * (seq_len(k) - 1) / max(k, 1)
-  xy <- data.frame(id = ids, x = cos(ang), y = sin(ang), lab = quali_wrap(nm(ids), 18),
-                   col = vapply(ids, function(i) q$codes[[i]]$color, ""), stringsAsFactors = FALSE)
-  e <- p[p$from != p$to, , drop = FALSE]
-  g <- ggplot2::ggplot()
-  if (nrow(e)) {
-    a <- match(e$from, ids); b <- match(e$to, ids)
-    dx <- xy$x[b] - xy$x[a]; dy <- xy$y[b] - xy$y[a]; len <- sqrt(dx^2 + dy^2)
-    gap <- .13
-    ed <- data.frame(x = xy$x[a] + dx / len * gap, y = xy$y[a] + dy / len * gap, xend = xy$x[b] - dx / len * gap, yend = xy$y[b] - dy / len * gap,
-                     n = e$n, type = factor(vapply(e$type, function(t) q$link_types[[t]]$name, ""),
-                                            levels = unique(vapply(q$link_types, `[[`, "", "name"))),
-                     dir = vapply(e$type, function(t) q$link_types[[t]]$directed, TRUE))
-    for (d in c(TRUE, FALSE)) if (any(ed$dir == d)) for (w in unique(ed$n[ed$dir == d])) {
-      z <- ed[ed$dir == d & ed$n == w, , drop = FALSE]
-      g <- g + ggplot2::geom_curve(data = z, ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend, linetype = .data$type),
-                                   curvature = .16, colour = "#4b5f73", alpha = .8, linewidth = .6 + 1.4 * (w - 1) / max(1, max(ed$n) - 1), show.legend = FALSE,
-                                   arrow = ggplot2::arrow(length = ggplot2::unit(7, "pt"), ends = if (d) "last" else "both", type = "closed"))
-    }
-    # Segmentos de longitud cero: solo dan la leyenda, sin puntas de flecha.
-    g <- g + ggplot2::geom_segment(data = ed, ggplot2::aes(.data$x, .data$y, xend = .data$x, yend = .data$y, linetype = .data$type), colour = "#4b5f73")
-  }
-  g <- g + ggplot2::geom_point(data = xy, ggplot2::aes(.data$x, .data$y), colour = xy$col, size = 9) +
-    ggplot2::geom_text(data = xy, ggplot2::aes(.data$x * 1.2, .data$y * 1.16, label = .data$lab,
-                                               hjust = ifelse(abs(.data$x) < .2, .5, ifelse(.data$x > 0, 0, 1))), size = 3.4, lineheight = .9) +
-    ggplot2::coord_equal(xlim = c(-2, 2), ylim = c(-1.35, 1.35), clip = "off") + ggplot2::labs(linetype = NULL) + theme_apa() +
-    ggplot2::theme(axis.line = ggplot2::element_blank(), axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
-                   axis.title = ggplot2::element_blank())
-  self <- any(p$from == p$to)
-  list(t1, result_plot(g, title = L("relations_fig"), note = paste(c(L("note_relations_fig"), if (self) L("note_relations_self")), collapse = " "),
-                       width = 7.5, height = 5.4))
+  tab <- data.frame(from = nm(p$from), rel = quali_arrow(q, p$type), to = nm(p$to), n = p$n, docs = p$docs, stringsAsFactors = FALSE)
+  list(result_table(tab, list(res_col("from", L("from"), "text"), res_col("rel", L("relation"), "text"), res_col("to", L("to"), "text"),
+                              res_col("n", L("links"), "integer"), res_col("docs", L("docs"), "integer")),
+                    title = L("relations_title"), notes = L("note_relations")))
+}
+
+# Mapa de códigos (R/quali_map.R): la figura y, en una tabla, cada relación con
+# su respaldo en los documentos incluidos.
+quali_map_items <- function(s, L) {
+  q <- s$q
+  if (!length(q$map)) return(list(note(L("no_map"))))
+  m <- quali_map_plot(q)
+  out <- list(result_plot(m$plot, title = L("map_title"), note = paste(c(L("note_map"), if (any(vapply(names(q$map), function(i) q$codes[[i]]$parent %in% names(q$map), TRUE))) L("note_map_parents")), collapse = " "), width = m$width, height = m$height))
+  l <- q$code_links
+  if (!nrow(l)) return(out)
+  sup <- lapply(seq_len(nrow(l)), function(i) quali_map_support(q, i))
+  docs <- function(x) length(unique(q$segments$doc[q$segments$id %in% q$links$from[q$links$id %in% x]]))
+  nm <- function(i) unname(vapply(i, function(x) q$codes[[x]]$name, ""))
+  tab <- data.frame(from = nm(l$from), rel = quali_arrow(q, l$type), to = nm(l$to), n = vapply(sup, function(x) sum(x$same), 0L),
+                    docs = vapply(sup, function(x) docs(x$link[x$same]), 0L), memo = quali_esc(l$memo), stringsAsFactors = FALSE)
+  t <- result_table(tab, c(list(res_col("from", L("from"), "text"), res_col("rel", L("relation"), "text"), res_col("to", L("to"), "text"),
+                                res_col("n", L("support"), "integer"), res_col("docs", L("docs"), "integer")),
+                           if (any(nzchar(l$memo))) list(res_col("memo", L("memo"), "text"))),
+                    title = L("map_table"), notes = L("note_support"))
+  t$wide_text <- any(nzchar(l$memo))
+  c(out, list(t))
 }
 
 quali_wrap <- function(x, width) vapply(x, function(z) paste(strwrap(z, width), collapse = "\n"), "", USE.NAMES = FALSE)
@@ -448,7 +557,7 @@ quali_texts <- function(s, segs, o) {
 
 quali_word_counts <- function(texts, lang = "es", stopwords = TRUE, min_chars = 3L) {
   # La marca de interlocutor al principio del párrafo («Marta:») no es texto.
-  texts <- sub("^[ ]*[\\p{L}\\p{N}_.]{1,20}( [\\p{L}\\p{N}_.]{1,20})?:( |$)", "", texts, perl = TRUE)
+  texts <- sub("^[ ]*\\[?[\\p{L}\\p{N}_.]{1,20}( [\\p{L}\\p{N}_.]{1,20})?\\]?:( |$)", "", texts, perl = TRUE)
   w <- tolower(unlist(regmatches(texts, gregexpr("\\p{L}+(?:['\u2019-]\\p{L}+)*", texts, perl = TRUE))))
   w <- w[nchar(w) >= min_chars]
   if (stopwords) w <- w[!quali_fold(w) %in% quali_stopwords(lang)]

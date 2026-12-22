@@ -13,6 +13,8 @@
     pending: null,                      // selección sin codificar {doc, start, end}
     seg: null,                          // segmento elegido
     linkFrom: null,                     // primer segmento de una relación
+    filter: { status: [], attrs: [] }, showFilters: false, sort: 'added', group: '',     // lista de documentos
+    mapMode: 'move', mapParents: true, mapEdge: null,
     editing: false, details: false, collapsed: {}, type: null
   };
   var AN = null, dsVars = [], calls = {}, callId = 0, goAfter = null;
@@ -100,7 +102,10 @@
     });
     var ord = {}; S.codes.forEach(function (c, i) { ord[c.id] = i; });
     S.segList.forEach(function (s) { s.codes.sort(function (a, b) { return ord[a.id] - ord[b.id]; }); });
-    S.linkList = S.links.id.map(function (id, i) { return { id: id, from: S.links.from[i], to: S.links.to[i], type: S.links.type[i], memo: S.links.memo[i] }; });
+    S.linkList = S.links.id.map(function (id, i) { return { id: id, from: S.links.from[i], to: S.links.to[i], type: S.links.type[i], memo: S.links.memo[i],
+      from_code: S.links.from_code[i], to_code: S.links.to_code[i] }; });
+    S.mapLinks = S.code_links.id.map(function (id, i) { return { id: id, from: S.code_links.from[i], to: S.code_links.to[i], type: S.code_links.type[i], memo: S.code_links.memo[i] }; });
+    S.mapPos = {}; S.map.forEach(function (p) { S.mapPos[p.id] = [p.x, p.y]; });
     S.typeMap = {}; S.types.forEach(function (x) { S.typeMap[x.id] = x; });
   }
   function docSegs(id) { return S.segList.filter(function (s) { return s.doc === id; }); }
@@ -153,10 +158,10 @@
         b('arrow-clockwise', t('redo') + ' (Ctrl + Y)', function () { history('redo'); }, !(S && S.redo)),
         b('floppy', t('save') + ' (Ctrl + S)', save)];
     });
-    if (S) $('cq-status').textContent = t('status_bar', { d: S.docs.length, c: S.codes.length, s: S.segList.length, l: S.linkList.length });
+    if (S) redraw($('cq-status'), function () { return [h('span', null, t('status_bar', { d: S.docs.length, c: S.codes.length, s: S.segList.length, l: S.linkList.length })), h('span', { class: 'cq-version' }, S.version)]; });
   }
   function setTab(tab) {
-    ui.tab = tab; closePop();
+    ui.tab = tab; ui.mapEdge = null; closePop();
     ['docs', 'codes', 'analysis'].forEach(function (x) { $('cq-view-' + x).classList.toggle('is-active', x === tab); });
     drawTop(); drawAll();
     // Shiny no calcula lo que no se ve: se le avisa de que la pestaña ha cambiado.
@@ -167,24 +172,97 @@
   // Documentos: panel izquierdo --------------------------------------------------------------
   function pickFiles() { var f = document.querySelector('#cq_files'); if (f) { f.value = ''; f.click(); } }
   function statusDot(s) { return h('span', { class: 'cq-status cq-st-' + s, title: t('st_' + s) }); }
+  // Filtros de documentos -----------------------------------------------------------------
+  // f: { status: [...], attrs: [{attr, values} o {attr, min, max}] }. La misma regla
+  // que quali_select_docs() en R; en la lista, sin estados elegidos valen todos.
+  function attrOk(d, f) {
+    var v = d.attrs[f.attr] || '';
+    if (!S.attributes.some(function (a) { return a.name === f.attr; })) return true;
+    if (f.values) return !f.values.length || f.values.indexOf(v) >= 0;
+    if (num(f.min) === null && num(f.max) === null) return true;
+    var n = num(v);
+    return n !== null && (num(f.min) === null || n >= num(f.min)) && (num(f.max) === null || n <= num(f.max));
+  }
+  function num(v) { if (v === null || v === undefined || v === '') return null; var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+  function docMatches(d, f, anyStatus) {
+    return ((anyStatus && !f.status.length) || f.status.indexOf(d.status) >= 0) && f.attrs.every(function (a) { return attrOk(d, a); });
+  }
+  // Controles del filtro; `change` recibe el filtro nuevo.
+  function filterControls(f, key, change) {
+    function copy() { return { status: f.status.slice(), attrs: f.attrs.map(function (a) { var o = {}; Object.keys(a).forEach(function (k) { o[k] = a[k]; }); return o; }) }; }
+    function setAttr(i, k, v) { var n = copy(); n.attrs[i][k] = v; change(n); }
+    var free = S.attributes.filter(function (a) { return !f.attrs.some(function (x) { return x.attr === a.name; }); });
+    return h('div', { class: 'cq-filter' },
+      h('div', { class: 'cq-filter-status' }, statuses.map(function (s) {
+        return h('label', null, h('input', { type: 'checkbox', 'data-status': s, checked: f.status.indexOf(s) >= 0, onchange: function (e) {
+          var n = copy(); n.status = statuses.filter(function (z) { return z === s ? e.target.checked : f.status.indexOf(z) >= 0; }); change(n); } }), statusDot(s), t('st_' + s));
+      })),
+      f.attrs.map(function (a, i) {
+        var vals = uniq(S.docs.map(function (d) { return d.attrs[a.attr]; })), none = S.docs.some(function (d) { return !d.attrs[a.attr]; });
+        return h('fieldset', { class: 'cq-filter-attr' }, h('legend', null, a.attr, mini('x-lg', t('delete'), function () { var n = copy(); n.attrs.splice(i, 1); change(n); })),
+          a.values ? vals.concat(none ? [''] : []).map(function (v) {
+            return h('label', null, h('input', { type: 'checkbox', checked: a.values.indexOf(v) >= 0, onchange: function (e) {
+              setAttr(i, 'values', e.target.checked ? a.values.concat([v]) : a.values.filter(function (z) { return z !== v; })); } }), ' ', v || t('filter_none'));
+          }) : h('div', { class: 'cq-range' }, ['min', 'max'].map(function (k) {
+            return h('input', { type: 'text', inputmode: 'decimal', class: 'form-control form-control-sm', id: key + '-' + k + '-' + i, placeholder: t(k === 'min' ? 'filter_from' : 'filter_to'),
+              'aria-label': a.attr + ': ' + t(k === 'min' ? 'filter_from' : 'filter_to'), value: num(a[k]) === null ? '' : a[k], onchange: function (e) { setAttr(i, k, num(e.target.value)); } });
+          })));
+      }),
+      free.length ? h('select', { class: 'form-select form-select-sm', 'aria-label': t('filter_add'), 'data-filter-add': key, onchange: function (e) {
+        var n = copy(), a = S.attributes.filter(function (z) { return z.name === e.target.value; })[0];
+        if (!a) return;
+        n.attrs.push(a.type === 'number' ? { attr: a.name, min: null, max: null } : { attr: a.name, values: [] }); change(n);
+      } }, h('option', { value: '' }, t('filter_add')), free.map(function (a) { return h('option', { value: a.name }, a.name); })) : null);
+  }
+  function sortedDocs(list) {
+    var by = ui.sort, out = list.slice(), n = {};
+    if (by === 'segments') out.forEach(function (d) { n[d.id] = docSegs(d.id).length; });
+    var cmp = { name: function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); },
+      status: function (a, b) { return statuses.indexOf(a.status) - statuses.indexOf(b.status); }, segments: function (a, b) { return n[b.id] - n[a.id]; } }[by];
+    return cmp ? out.sort(cmp) : out;
+  }
+  function docItem(d) {
+    var n = docSegs(d.id).length;
+    return h('li', null, h('button', { type: 'button', class: 'cq-doc' + (d.id === ui.doc ? ' is-active' : ''), 'data-doc': d.id, onclick: function () { openDoc(d.id); } },
+      statusDot(d.status),
+      h('span', { class: 'cq-doc-main' }, h('strong', null, d.name),
+        h('small', null, [d.participant, d.words + ' ' + t('words'), n ? n + ' ' + t(n === 1 ? 'segment' : 'segments') : null].filter(Boolean).join(' · '))),
+      d.memo ? h('span', { class: 'cq-has-memo', title: t('memo_doc') }, icon('sticky')) : null));
+  }
+  function docGroups(list) {
+    if (!ui.group || !S.attributes.some(function (a) { return a.name === ui.group; })) return h('ul', { class: 'cq-doclist' }, list.map(docItem));
+    var vals = uniq(list.map(function (d) { return d.attrs[ui.group]; }));
+    vals.sort(function (a, b) { return num(a) !== null && num(b) !== null ? num(a) - num(b) : a.localeCompare(b); });
+    if (list.some(function (d) { return !d.attrs[ui.group]; })) vals.push('');
+    return vals.map(function (v) {
+      var here = list.filter(function (d) { return (d.attrs[ui.group] || '') === v; });
+      return [h('h4', { class: 'cq-group' }, v || t('filter_none'), h('span', { class: 'cq-count' }, here.length)), h('ul', { class: 'cq-doclist' }, here.map(docItem))];
+    });
+  }
   function drawDocs() {
     redraw($('cq-docs-side'), function () {
-      var q = fold(ui.search);
-      var list = S.docs.filter(function (d) { return !q || fold(d.name + ' ' + d.participant).indexOf(q) >= 0; });
+      var q = fold(ui.search), f = ui.filter, active = f.status.length + f.attrs.length;
+      var list = sortedDocs(S.docs.filter(function (d) {
+        var all = d.name + ' ' + d.participant + ' ' + S.attributes.map(function (a) { return d.attrs[a.name] || ''; }).join(' ');
+        return (!q || fold(all).indexOf(q) >= 0) && docMatches(d, f, true);
+      }));
       return [
         h('div', { class: 'cq-side-head' },
           btn(t('import'), 'upload', pickFiles, 'btn-primary'), btn(t('paste'), 'clipboard-plus', pasteDialog),
           mini('journal-text', t('memo_project'), projectMemo)),
-        S.docs.length > 5 ? h('input', { type: 'search', class: 'form-control form-control-sm cq-search', placeholder: t('search_docs'), 'aria-label': t('search_docs'),
-          id: 'cq-doc-search', value: ui.search, oninput: function (e) { ui.search = e.target.value; drawDocs(); } }) : null,
-        h('ul', { class: 'cq-doclist' }, list.map(function (d) {
-          var n = docSegs(d.id).length;
-          return h('li', null, h('button', { type: 'button', class: 'cq-doc' + (d.id === ui.doc ? ' is-active' : ''), 'data-doc': d.id, onclick: function () { openDoc(d.id); } },
-            statusDot(d.status),
-            h('span', { class: 'cq-doc-main' }, h('strong', null, d.name),
-              h('small', null, [d.participant, d.words + ' ' + t('words'), n ? n + ' ' + t(n === 1 ? 'segment' : 'segments') : null].filter(Boolean).join(' · '))),
-            d.memo ? h('span', { class: 'cq-has-memo', title: t('memo_doc') }, icon('sticky')) : null));
-        })),
+        S.docs.length > 1 ? [h('div', { class: 'cq-find' }, h('input', { type: 'search', class: 'form-control form-control-sm', placeholder: t('search_docs'), 'aria-label': t('search_docs'),
+          id: 'cq-doc-search', value: ui.search, oninput: function (e) { ui.search = e.target.value; drawDocs(); } }),
+          h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary cq-toggle' + (ui.showFilters || active ? ' is-on' : ''), 'aria-expanded': ui.showFilters ? 'true' : 'false', id: 'cq-filters',
+            title: t('filters'), 'aria-label': t('filters'), onclick: function () { ui.showFilters = !ui.showFilters; drawDocs(); } }, icon('funnel'), active ? ' ' + active : null)),
+        ui.showFilters ? h('div', { class: 'cq-filter-box' }, filterControls(f, 'cq-f', function (n) { ui.filter = n; drawDocs(); }),
+          h('div', { class: 'cq-range' },
+            h('select', { class: 'form-select form-select-sm', 'aria-label': t('sort'), title: t('sort'), id: 'cq-sort', onchange: function (e) { ui.sort = e.target.value; drawDocs(); } },
+              ['added', 'name', 'status', 'segments'].map(function (k) { return h('option', { value: k, selected: ui.sort === k }, t('sort_' + k)); })),
+            h('select', { class: 'form-select form-select-sm', 'aria-label': t('group'), title: t('group'), id: 'cq-group', onchange: function (e) { ui.group = e.target.value; drawDocs(); } },
+              h('option', { value: '' }, t('group_none')), S.attributes.map(function (a) { return h('option', { value: a.name, selected: ui.group === a.name }, t('group_by', { a: a.name })); })))) : null,
+        active || q ? h('div', { class: 'cq-filter-count' }, t('filter_count', { n: list.length, t: S.docs.length }), btn(t('filters_clear'), null, function () { ui.filter = { status: [], attrs: [] }; ui.search = ''; if (document.activeElement) document.activeElement.blur(); drawDocs(); }, 'btn-link')) : null] : null,
+        list.length ? docGroups(list) : S.docs.length ? h('p', { class: 'cq-hint' }, t('filter_empty')) : null,
+        S.docs.length ? h('div', { class: 'cq-side-foot' }, btn(t('pseudo'), 'incognito', pseudoDialog, 'btn-link')) : null,
         S.docs.length ? h('div', { class: 'cq-legend' }, statuses.map(function (s) { return h('span', null, statusDot(s), t('st_' + s)); })) : null
       ];
     });
@@ -607,19 +685,30 @@
       if (tx.getBBox && mid[0] + 5 + tx.getBBox().width > right) { tx.setAttribute('text-anchor', 'end'); tx.setAttribute('x', right - 4); }
     });
   }
-  window.addEventListener('resize', function () { if (ui.tab === 'docs') drawLinks(); });
+  window.addEventListener('resize', function () { if (ui.tab === 'docs') drawLinks(); if (S && ui.tab === 'codes' && ui.view === 'map') drawMap(); });
 
   function linkDialog(from, to, l) {
     var name, dir, a = seg(from), b = seg(to), cur = l ? l.type : (S.types[0] || {}).id;
     function quote(s) { return h('blockquote', { class: 'cq-quote' }, snippet(s, 140), h('footer', null, doc(s.doc).name)); }
+    // Con varios códigos en un segmento, se puede decir a cuál se refiere.
+    function codePick(s, value, field) {
+      if (s.codes.length < 2) return null;
+      return h('select', { class: 'form-select form-select-sm', 'aria-label': t('link_codes'), 'data-end': field, onchange: function (e) {
+        ends[field] = e.target.value;
+        if (l) { var o = { type: 'link_update', id: l.id }; o[field] = e.target.value; op(o); }
+      } }, h('option', { value: '' }, t('link_any')), s.codes.map(function (c) { return h('option', { value: c.id, selected: c.id === value }, code(c.id).name); }));
+    }
+    function lone(s) { return s.codes.length === 1 ? s.codes[0].id : ''; }
+    var ends = { from_code: l ? l.from_code : lone(a), to_code: l ? l.to_code : lone(b) }, pa = codePick(a, ends.from_code, 'from_code'), pb = codePick(b, ends.to_code, 'to_code');
     dialog(l ? t('links') : t('link_title'), function (close) {
       function go(o) {
-        if (l) { if (o.new_type) op([{ type: 'link_delete', id: l.id }, { type: 'link_add', from: from, to: to, new_type: o.new_type, directed: o.directed }]);
-                 else op({ type: 'link_update', id: l.id, link_type: o.link_type }); }
-        else { o.type = 'link_add'; o.from = from; o.to = to; op(o); }
+        if (l) { o.type = 'link_update'; o.id = l.id; }
+        else { o.type = 'link_add'; o.from = from; o.to = to; o.from_code = ends.from_code; o.to_code = ends.to_code; }
+        op(o);
         close();
       }
-      return [h('div', { class: 'cq-link-ends' }, h('small', null, t('link_from')), quote(a), h('small', null, t('link_to')), quote(b)),
+      return [h('div', { class: 'cq-link-ends' }, h('small', null, t('link_from')), quote(a), pa ? h('label', { class: 'cq-end' }, h('small', null, t('link_codes')), pa) : null,
+        h('small', null, t('link_to')), quote(b), pb ? h('label', { class: 'cq-end' }, h('small', null, t('link_codes')), pb) : null),
         h('div', { class: 'cq-type-list' }, S.types.map(function (x) {
           return h('button', { type: 'button', class: 'btn btn-sm ' + (l && x.id === cur ? 'btn-primary' : 'btn-outline-secondary'), onclick: function () { go({ link_type: x.id }); } }, (x.directed ? '→ ' : '↔ ') + x.name);
         })),
@@ -696,10 +785,10 @@
   // Pestaña Códigos: árbol ------------------------------------------------------------------------------------
   function drawTree() {
     redraw($('cq-tree-side'), function () {
-      return [h('div', { class: 'cq-side-head' }, h('div', { class: 'cq-seg-btns' }, ['codes', 'types'].map(function (v) {
-        return h('button', { type: 'button', class: ui.view === v ? 'is-on' : '', onclick: function () { ui.view = v; drawTree(); drawCode(); } }, t('view_' + v));
-      })), btn(t(ui.view === 'codes' ? 'new_code' : 'type_new'), 'plus-lg', ui.view === 'codes' ? function () { newCode(''); } : newType)),
-      ui.view === 'types' ? h('ul', { class: 'cq-tree' }, S.types.map(function (x) {
+      return [h('div', { class: 'cq-side-head' }, h('div', { class: 'cq-seg-btns' }, ['codes', 'map', 'types'].map(function (v) {
+        return h('button', { type: 'button', class: ui.view === v ? 'is-on' : '', 'data-code-view': v, onclick: function () { ui.view = v; ui.mapEdge = null; closePop(); drawTree(); drawCode(); } }, t('view_' + v));
+      })), btn(t(ui.view === 'types' ? 'type_new' : 'new_code'), 'plus-lg', ui.view === 'types' ? newType : function () { newCode(''); })),
+      ui.view === 'map' ? mapSide() : ui.view === 'types' ? h('ul', { class: 'cq-tree' }, S.types.map(function (x) {
         var n = S.linkList.filter(function (l) { return l.type === x.id; }).length;
         return h('li', null, h('button', { type: 'button', class: 'cq-node' + (ui.type === x.id ? ' is-active' : ''), onclick: function () { ui.type = x.id; drawTree(); drawCode(); } },
           h('b', { class: 'cq-arrow-ico' }, x.directed ? '→' : '↔'), h('span', { class: 'cq-code-name' }, x.name), h('span', { class: 'cq-count' }, n)));
@@ -764,7 +853,7 @@
   function newCode(parent) {
     var name;
     dialog(t(parent ? 'code_new_inside' : 'new_code'), function (close) {
-      function go() { if (!name.value.trim()) return; op({ type: 'code_add', name: name.value, parent: parent }, function (ok, id) { if (ok) { close(); ui.code = id; if (parent) ui.collapsed[parent] = false; drawTree(); drawCode(); } }); }
+      function go() { if (!name.value.trim()) return; op({ type: 'code_add', name: name.value, parent: parent }, function (ok, id) { if (ok) { close(); if (ui.view === 'map') { op({ type: 'map_add', ids: [id] }); return; } ui.code = id; if (parent) ui.collapsed[parent] = false; drawTree(); drawCode(); } }); }
       return [field(t('name'), name = h('input', { type: 'text', class: 'form-control', id: 'cq-new-name', onkeydown: function (e) { if (e.key === 'Enter') go(); } })),
         h('div', { class: 'cq-dialog-foot' }, btn(t('cancel'), null, close), btn(t('accept'), null, go, 'btn-primary'))];
     });
@@ -781,6 +870,7 @@
 
   // Pestaña Códigos: ficha del código ----------------------------------------------------------------------------
   function drawCode() {
+    if (ui.view === 'map') return drawMap();
     redraw($('cq-codes-main'), function () {
       if (ui.view === 'types') return typeCard();
       var c = code(ui.code);
@@ -800,6 +890,7 @@
               var to = code(e.target.value); e.target.value = '';
               if (to) confirm(t('merge'), t('merge_ask', { a: c.name, b: to.name }), t('accept'), function () { op({ type: 'code_merge', id: c.id, to: to.id }, function (ok) { if (ok) { ui.code = to.id; drawTree(); drawCode(); } }); });
             } }, options(t('merge'))) : null,
+            btn(t('split'), 'signpost-split', function () { splitDialog(c); }),
             btn(t('code_delete'), 'trash', function () {
               confirm(t('code_delete'), t('code_delete_ask', { name: c.name, k: inner.length - 1, n: segs.length }), t('delete'), function () { ui.code = null; op({ type: 'code_delete', id: c.id }); });
             }, 'btn-link cq-danger'))),
@@ -891,19 +982,17 @@
             } }), i.color ? h('span', { class: 'cq-dot', style: 'background:' + i.color }) : null, ' ', i.name));
           }))];
       }
-      var attrs = S.attributes.map(function (a) { return a.name; });
       return [
         section('an_codes', true, [S.codes.length ? picker('codes', S.codes) : h('p', { class: 'cq-hint' }, t('code_tree_empty')),
           h('label', { class: 'cq-line' }, h('input', { type: 'checkbox', checked: AN.subcodes, onchange: function (e) { setAn('subcodes', e.target.checked); } }), ' ', t('an_subcodes'))]),
         section('an_types', false, picker('links', S.types)),
-        section('an_scope', false, [radio('scope', ['started', 'coded'], 'an_scope_'), h('strong', { class: 'cq-sub' }, t('an_unit')), radio('unit', ['document', 'participant'], 'an_unit_')]),
+        section('an_docs', true, docPicker().concat([h('strong', { class: 'cq-sub' }, t('an_unit')), radio('unit', ['document', 'participant'], 'an_unit_')])),
         section('an_list', true, [
           check('segments', true, [radio('match', ['any', 'all'], 'an_match_'), text('contains', t('an_contains') + '…')]),
           check('freq', true), check('matrix', true),
-          check('compare', true, h('select', { class: 'form-select form-select-sm', 'aria-label': t('an_group'), onchange: function (e) { setAn('group', e.target.value); } },
-            h('option', { value: '' }, t('an_group') + '…'), attrs.map(function (a) { return h('option', { value: a, selected: AN.group === a }, a); }))),
+          check('cross', true, crossControls()),
           check('cooc', true, radio('cooc_by', ['overlap', 'document'], 'an_cooc_')),
-          check('relations', true), check('line', true), check('codebook', true)]),
+          check('map', true), check('relations', true), check('line', true), check('codebook', true)]),
         section('an_text', false, [
           check('words'), check('cloud'),
           AN.words || AN.cloud ? h('div', { class: 'cq-an-extra' }, radio('words_base', ['all', 'coded'], 'an_base_'),
@@ -912,7 +1001,7 @@
             h('label', null, t('an_speakers'), text('exclude_speakers', t('an_speakers_ph')))) : null,
           check('kwic', true, text('term', t('an_term')))]),
         section('an_export', false, [h('p', { class: 'cq-hint' }, t('an_export_help')),
-          ['m_presence', 'm_n', 'm_rate', 'm_pct', 'coded_only'].map(function (k) {
+          ['m_presence', 'm_n', 'm_rate', 'm_pct'].map(function (k) {
             return h('label', { class: 'cq-line' }, h('input', { type: 'checkbox', checked: AN[k], onchange: function (e) { setAn(k, e.target.checked); } }), ' ', t('an_' + k)); }),
           btn(t('an_to_new'), 'table', function () { flushAn(); send('cq_export', { to: 'new', nonce: Math.random() }); }, 'btn-primary'),
           dsVars.length ? h('div', { class: 'cq-merge-box' }, h('select', { class: 'form-select form-select-sm', id: 'cq-key', 'aria-label': t('an_key'), onchange: function (e) { ui.key = e.target.value; } },
@@ -923,15 +1012,328 @@
       ];
     });
   }
+  // Documentos que entran: filtros y, para añadir o quitar sueltos, la lista.
+  function docIncluded(d) {
+    var f = docMatches(d, { status: AN.doc_status, attrs: AN.doc_filters }, false);
+    return { on: (f || AN.doc_add.indexOf(d.id) >= 0) && AN.doc_remove.indexOf(d.id) < 0, rule: f };
+  }
+  function docPicker() {
+    var inc = {}, n = 0, q = fold(ui.anSearch || '');
+    S.docs.forEach(function (d) { inc[d.id] = docIncluded(d); if (inc[d.id].on) n++; });
+    var manual = S.docs.some(function (d) { return inc[d.id].on !== inc[d.id].rule; });
+    return [h('p', { class: 'cq-doc-total' }, h('strong', { id: 'cq-an-total' }, t('filter_count', { n: n, t: S.docs.length })), tip(t('an_docs_tip'))),
+      filterControls({ status: AN.doc_status, attrs: AN.doc_filters }, 'cq-g', function (f) { AN.doc_status = f.status; setAn('doc_filters', f.attrs); }),
+      S.docs.length > 6 ? h('input', { type: 'search', class: 'form-control form-control-sm', id: 'cq-an-search', placeholder: t('search_docs'), 'aria-label': t('search_docs'), value: ui.anSearch || '',
+        oninput: function (e) { ui.anSearch = e.target.value; drawAnalysis(); } }) : null,
+      h('ul', { class: 'cq-checks cq-doc-checks' }, S.docs.filter(function (d) { return !q || fold(d.name + ' ' + d.participant).indexOf(q) >= 0; }).map(function (d) {
+        var i = inc[d.id];
+        return h('li', null, h('label', null, h('input', { type: 'checkbox', checked: i.on, 'data-doc-in': d.id, onchange: function (e) {
+          var on = e.target.checked, a = AN.doc_add.filter(function (z) { return z !== d.id; }), r = AN.doc_remove.filter(function (z) { return z !== d.id; });
+          if (on && !i.rule) a.push(d.id);
+          if (!on && i.rule) r.push(d.id);
+          AN.doc_add = a; setAn('doc_remove', r);
+        } }), statusDot(d.status), d.name, i.on !== i.rule ? h('small', { class: 'cm-muted' }, ' (' + t(i.on ? 'added' : 'removed') + ')') : null));
+      })),
+      h('small', { class: 'cm-muted' }, t('an_docs_manual')),
+      manual ? btn(t('an_docs_reset'), 'arrow-counterclockwise', function () { AN.doc_add = []; setAn('doc_remove', []); }, 'btn-link') : null];
+  }
+  function crossControls() {
+    var opts = [['codes', t('cross_codes')]];
+    S.codes.forEach(function (c) { if (c.kids) opts.push(['cat:' + c.id, t('cross_cat', { n: c.name })]); });
+    S.codes.forEach(function (c) { if (c.levels.length) opts.push(['lev:' + c.id, t('cross_lev', { n: c.name })]); });
+    S.attributes.forEach(function (a) { opts.push(['attr:' + a.name, t('cross_attr', { n: a.name })]); });
+    function pick(k, first) {
+      return h('label', { class: 'cq-cross' }, h('span', null, t(k)), h('select', { class: 'form-select form-select-sm', id: 'cq-' + k, onchange: function (e) {
+        // Con un atributo en las columnas, lo habitual es comparar los grupos.
+        if (k === 'cross_cols') AN.cross_pct = e.target.value.indexOf('attr:') === 0 ? 'col' : 'row';
+        setAn(k, e.target.value);
+      } }, first ? h('option', { value: '' }, first) : null, opts.map(function (o) { return h('option', { value: o[0], selected: AN[k] === o[0] }, o[1]); })));
+    }
+    function sel(k, vals) { return h('select', { class: 'form-select form-select-sm', id: 'cq-' + k, 'aria-label': t('cross_by'), onchange: function (e) { setAn(k, e.target.value); } },
+      vals.map(function (v) { return h('option', { value: v, selected: AN[k] === v }, t(k + '_' + v)); })); }
+    // Por segmentos, el % de columna solo se ofrece con un atributo en las columnas.
+    var col = AN.cross_by !== 'segment' || AN.cross_cols.indexOf('attr:') === 0;
+    if (!col && AN.cross_pct === 'col') AN.cross_pct = 'row';
+    return [pick('cross_rows'), pick('cross_cols', t('cross_choose')), h('label', { class: 'cq-cross' }, h('span', null, t('cross_by')), sel('cross_by', ['segment', 'document', 'participant'])),
+      sel('cross_pct', ['none', 'row'].concat(col ? ['col'] : []))];
+  }
   function flushAn() { clearTimeout(anTimer); send('cq_analysis', AN); }
 
+  // Mapa de códigos ------------------------------------------------------------------------------------------------------------
+  // Mismas medidas y curvas que quali_map_plot() en R.
+  function wrap(s, w) {
+    var out = [], line = '';
+    s.split(/\s+/).forEach(function (x) { if (line && (line + ' ' + x).length >= w) { out.push(line); line = x; } else line = line ? line + ' ' + x : x; });
+    return out.concat(line ? [line] : []);
+  }
+  function mapBox(c) { var l = wrap(c.name, 22); return { lines: l, w: Math.max(84, 7.4 * Math.max.apply(null, l.map(function (x) { return x.length; })) + 26), h: 16 * l.length + 16 }; }
+  function mapCurve(p, q, bp, bq, bow) {
+    var dx = q[0] - p[0], dy = q[1] - p[1], len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+    var c = [(p[0] + q[0]) / 2 - dy / len * bow, (p[1] + q[1]) / 2 + dx / len * bow];
+    function edge(f, b) {
+      var v = [c[0] - f[0], c[1] - f[1]], s = Math.min(1, v[0] ? (b.w / 2 + 4) / Math.abs(v[0]) : 1e9, v[1] ? (b.h / 2 + 4) / Math.abs(v[1]) : 1e9);
+      return [f[0] + v[0] * s, f[1] + v[1] * s];
+    }
+    var a = edge(p, bp), z = edge(q, bq);
+    return { a: a, c: c, z: z, mid: [(a[0] + 2 * c[0] + z[0]) / 4, (a[1] + 2 * c[1] + z[1]) / 4] };
+  }
+  function mapBows() {
+    var n = {}, k = {};
+    function key(l) { return [l.from, l.to].sort().join(' '); }
+    S.mapLinks.forEach(function (l) { n[key(l)] = (n[key(l)] || 0) + 1; });
+    return S.mapLinks.map(function (l) {
+      var y = key(l); k[y] = (k[y] || 0) + 1;
+      var b = n[y] === 1 ? 26 : (k[y] - (n[y] + 1) / 2) * 56;
+      return l.from <= l.to ? b : -b;
+    });
+  }
+  // Relaciones entre segmentos que van de un código a otro (quali_map_support()).
+  function endCodes(s, given) {
+    if (given) return [given];
+    var plain = s.codes.filter(function (c) { return !code(c.id).levels.length; });
+    return (plain.length ? plain : s.codes).map(function (c) { return c.id; });
+  }
+  function mapSupport(m) {
+    var a = descendants(m.from), b = descendants(m.to);
+    function any(x, set) { return x.some(function (z) { return set.indexOf(z) >= 0; }); }
+    return S.linkList.filter(function (l) {
+      var f = endCodes(seg(l.from), l.from_code), z = endCodes(seg(l.to), l.to_code);
+      return (any(f, a) && any(z, b)) || (!S.typeMap[l.type].directed && any(f, b) && any(z, a));
+    });
+  }
+  function mapSide() {
+    return [!S.codes.length ? h('p', { class: 'cq-hint' }, t('code_tree_empty')) : h('div', { class: 'cq-all cq-map-all' }, btn(t('map_add_all'), null, function () { op({ type: 'map_add', ids: S.codes.map(function (c) { return c.id; }) }); }, 'btn-link')),
+      h('ul', { class: 'cq-checks cq-map-codes' }, S.codes.map(function (c) {
+        return h('li', { style: 'padding-left:' + (c.depth * 16) + 'px' }, h('label', null, h('input', { type: 'checkbox', checked: !!S.mapPos[c.id], 'data-map-code': c.id, onchange: function (e) {
+          op({ type: e.target.checked ? 'map_add' : 'map_remove', ids: [c.id] }); } }), h('span', { class: 'cq-dot', style: 'background:' + c.color }), ' ', c.name));
+      }))];
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, text) { var e = document.createElementNS(NS, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text !== undefined) e.textContent = text; return e; }
+  function drawMap() {
+    var main = $('cq-codes-main'), old = main.querySelector('.cq-map-scroll'), top = old ? old.scrollTop : 0, left = old ? old.scrollLeft : 0;
+    main.textContent = '';
+    var ids = Object.keys(S.mapPos);
+    function tog(m) { return h('button', { type: 'button', class: ui.mapMode === m ? 'is-on' : '', 'data-map-mode': m, title: t('map_' + m + '_tip'), 'aria-pressed': ui.mapMode === m ? 'true' : 'false',
+      onclick: function () { ui.mapMode = m; closePop(); drawMap(); } }, icon(m === 'move' ? 'arrows-move' : 'bezier2'), ' ', t('map_' + m)); }
+    append(main, h('div', { class: 'cq-toolbar cq-map-bar' }, h('div', { class: 'cq-tools' }, h('div', { class: 'cq-seg-btns', role: 'group' }, tog('move'), tog('link')),
+      btn(t('map_layout'), 'grid', function () { op({ type: 'map_layout' }); }, null, t('map_layout_tip')),
+      h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary cq-toggle' + (ui.mapParents ? ' is-on' : ''), title: t('map_parents_tip'), 'aria-pressed': ui.mapParents ? 'true' : 'false',
+        onclick: function () { ui.mapParents = !ui.mapParents; send('cq_map_parents', ui.mapParents); drawMap(); } }, icon('diagram-2'), ' ', t('map_parents'))),
+      ids.length ? btn(t('map_png'), 'image', function () { $('cq_png').click(); }) : null));
+    if (!ids.length) { append(main, h('div', { class: 'cq-empty' }, icon('diagram-3'), h('p', null, t('map_empty')))); return; }
+    var scroll = h('div', { class: 'cq-map-scroll' }), svg = sv('svg', { id: 'cq-map', class: 'mode-' + ui.mapMode });
+    scroll.appendChild(svg); main.appendChild(scroll);
+    svg.innerHTML = '<defs><marker id="cq-map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>';
+    var box = {}, W = scroll.clientWidth - 4, H = scroll.clientHeight - 4;
+    ids.forEach(function (i) { box[i] = mapBox(code(i)); W = Math.max(W, S.mapPos[i][0] + box[i].w / 2 + 60); H = Math.max(H, S.mapPos[i][1] + box[i].h / 2 + 60); });
+    svg.setAttribute('width', W); svg.setAttribute('height', H);
+    if (ui.mapParents) ids.forEach(function (i) {
+      var p = code(i).parent;
+      if (p && S.mapPos[p]) svg.appendChild(sv('line', { x1: S.mapPos[p][0], y1: S.mapPos[p][1], x2: S.mapPos[i][0], y2: S.mapPos[i][1], class: 'cq-map-parent' }));
+    });
+    var bows = mapBows();
+    S.mapLinks.forEach(function (l, i) {
+      var c = mapCurve(S.mapPos[l.from], S.mapPos[l.to], box[l.from], box[l.to], bows[i]), ty = S.typeMap[l.type], n = mapSupport(l).filter(function (x) { return x.type === l.type; }).length;
+      var d = 'M' + c.a + ' Q' + c.c + ' ' + c.z, on = ui.mapEdge === l.id ? ' is-on' : '';
+      var line = sv('path', { d: d, class: 'cq-map-link' + on, 'marker-end': 'url(#cq-map-arrow)' });
+      if (!ty.directed) line.setAttribute('marker-start', 'url(#cq-map-arrow)');
+      svg.appendChild(line);
+      svg.appendChild(sv('text', { x: c.mid[0], y: c.mid[1] + 4, class: 'cq-map-label', 'text-anchor': 'middle' }, ty.name + (n ? ' (' + n + ')' : '')));
+      var hit = sv('path', { d: d, class: 'cq-link-hit', 'data-edge': l.id, tabindex: '0', role: 'button', 'aria-label': code(l.from).name + ' – ' + ty.name + ' – ' + code(l.to).name });
+      svg.appendChild(hit);
+    });
+    ids.forEach(function (i) {
+      var c = code(i), b = box[i], g = sv('g', { class: 'cq-map-node', 'data-code': i, transform: 'translate(' + S.mapPos[i] + ')', tabindex: '0', role: 'button', 'aria-label': c.name });
+      g.appendChild(sv('rect', { x: -b.w / 2, y: -b.h / 2, width: b.w, height: b.h, rx: 6, style: 'stroke:' + c.color }));
+      b.lines.forEach(function (x, k) { g.appendChild(sv('text', { x: 0, y: (k - (b.lines.length - 1) / 2) * 16 + 4.5, 'text-anchor': 'middle' }, x)); });
+      svg.appendChild(g);
+    });
+    scroll.scrollTop = top; scroll.scrollLeft = left;
+  }
+  var mdrag = null;
+  function mapPoint(ev) { var r = $('cq-map').getBoundingClientRect(), z = zoom(); return [(ev.clientX - r.left) / z, (ev.clientY - r.top) / z]; }
+  function nodeAt(ev) { var e = document.elementFromPoint(ev.clientX, ev.clientY), n = e && e.closest && e.closest('.cq-map-node'); return n ? n.getAttribute('data-code') : null; }
+  document.addEventListener('pointerdown', function (ev) {
+    var n = ev.target.closest && ev.target.closest('.cq-map-node');
+    if (!n || ev.button !== 0) return;
+    ev.preventDefault();
+    var id = n.getAttribute('data-code');
+    mdrag = { id: id, el: n, at: mapPoint(ev), from: S.mapPos[id].slice(), moved: false };
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!mdrag || !$('cq-map')) return;
+    var p = mapPoint(ev), dx = p[0] - mdrag.at[0], dy = p[1] - mdrag.at[1];
+    if (Math.abs(dx) + Math.abs(dy) > 4) mdrag.moved = true;
+    if (!mdrag.moved) return;
+    if (ui.mapMode === 'move') {
+      var b = mapBox(code(mdrag.id));
+      mdrag.to = [Math.max(b.w / 2 + 4, mdrag.from[0] + dx), Math.max(b.h / 2 + 4, mdrag.from[1] + dy)];
+      mdrag.el.setAttribute('transform', 'translate(' + mdrag.to + ')');
+      return;
+    }
+    var svg = $('cq-map'), line = svg.querySelector('.cq-draft');
+    if (!line) { line = sv('path', { class: 'cq-draft' }); svg.insertBefore(line, svg.querySelector('.cq-map-node')); }
+    line.setAttribute('d', 'M' + mdrag.from + ' L' + p);
+    svg.querySelectorAll('.is-target').forEach(function (e) { e.classList.remove('is-target'); });
+    var to = nodeAt(ev);
+    if (to && to !== mdrag.id) svg.querySelector('.cq-map-node[data-code="' + to + '"]').classList.add('is-target');
+  });
+  document.addEventListener('pointerup', function (ev) {
+    if (!mdrag) return;
+    var d = mdrag; mdrag = null;
+    if (!d.moved) return nodePop(d.id);
+    if (ui.mapMode === 'move') { S.mapPos[d.id] = d.to; drawMap(); op({ type: 'map_place', places: [{ id: d.id, x: d.to[0], y: d.to[1] }] }); return; }
+    var to = nodeAt(ev);
+    drawMap();
+    if (to && to !== d.id) mapLinkDialog(d.id, to);
+  });
+  document.addEventListener('click', function (ev) {
+    if (ui.tab !== 'codes' || ui.view !== 'map' || !ev.target.closest) return;
+    var e = ev.target.closest('[data-edge]');
+    if (e) return edgePop(e.getAttribute('data-edge'));
+    if (ev.target.closest('#cq-map') && !ev.target.closest('.cq-map-node') && (ui.mapEdge || !$('cq-pop').hidden)) { ui.mapEdge = null; closePop(); drawMap(); }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.key !== 'Enter' && ev.key !== ' ') || !ev.target.closest || !ev.target.closest('#cq-map')) return;
+    ev.preventDefault();
+    if (ev.target.hasAttribute('data-edge')) edgePop(ev.target.getAttribute('data-edge')); else if (ev.target.hasAttribute('data-code')) nodePop(ev.target.getAttribute('data-code'));
+  });
+  function popAt(el) { var r = el.getBoundingClientRect(); placePop({ first: r, last: r }); }
+  function nodePop(id) {
+    var c = code(id), pop = $('cq-pop');
+    pop.textContent = ''; pop._for = null;
+    append(pop, [h('strong', null, path(c)), c.definition ? h('p', { class: 'cq-pop-def' }, c.definition) : null,
+      h('div', { class: 'cq-pop-foot' }, btn(t('map_card'), 'tag', function () { closePop(); ui.view = 'codes'; ui.code = id; drawTree(); drawCode(); }, 'btn-link'),
+        btn(t('map_remove'), 'x-lg', function () { closePop(); op({ type: 'map_remove', ids: [id] }); }, 'btn-link cq-danger'))]);
+    popAt(document.querySelector('.cq-map-node[data-code="' + id + '"]'));
+  }
+  function supportList(list) {
+    return h('ul', { class: 'cq-links' }, list.map(function (l) {
+      var a = seg(l.from), b = seg(l.to), ty = S.typeMap[l.type];
+      return h('li', null, h('button', { type: 'button', title: t('go_text'), onclick: function () { ui.mapEdge = null; closePop(); goTo(a.doc, a.start, a.end, a.id); } },
+        '«' + snippet(a, 60) + '» ', h('b', null, (ty.directed ? '→ ' : '↔ ') + ty.name), ' «' + snippet(b, 60) + '»', h('small', null, ' ' + doc(a.doc).name)));
+    }));
+  }
+  function edgePop(id) {
+    var l = byId(S.mapLinks, id), pop = $('cq-pop');
+    if (!l) return;
+    ui.mapEdge = id; drawMap();
+    var ty = S.typeMap[l.type], all = mapSupport(l), same = all.filter(function (x) { return x.type === l.type; }), other = all.filter(function (x) { return x.type !== l.type; });
+    pop.textContent = ''; pop._for = null; pop._edge = id;
+    append(pop, [h('strong', null, code(l.from).name, ty.directed ? ' → ' : ' ↔ ', code(l.to).name),
+      h('select', { class: 'form-select form-select-sm', id: 'cq-e-type', 'aria-label': t('link_title'), onchange: function (e) { op({ type: 'code_link_update', id: id, link_type: e.target.value }); } },
+        S.types.map(function (x) { return h('option', { value: x.id, selected: x.id === l.type }, (x.directed ? '→ ' : '↔ ') + x.name); })),
+      memoInput('cq-e-memo', l.memo, function (v) { op({ type: 'code_link_update', id: id, memo: v }); }, 2, t('map_memo') + '…'),
+      h('h5', null, t('map_support'), h('span', { class: 'cq-count' }, same.length)), same.length ? supportList(same) : h('p', { class: 'cq-hint' }, t('map_no_support')),
+      other.length ? [h('h5', null, t('map_other'), h('span', { class: 'cq-count' }, other.length)), supportList(other)] : null,
+      h('div', { class: 'cq-pop-foot' }, ty.directed ? btn(t('link_reverse'), 'arrow-left-right', function () { op({ type: 'code_link_update', id: id, reverse: true }); }, 'btn-link') : h('span'),
+        btn(t('delete'), 'trash', function () { ui.mapEdge = null; closePop(); op({ type: 'code_link_delete', id: id }); }, 'btn-link cq-danger'))]);
+    var r = document.querySelector('[data-edge="' + id + '"]').getBoundingClientRect(), m = { left: (r.left + r.right) / 2, right: (r.left + r.right) / 2, top: (r.top + r.bottom) / 2, bottom: (r.top + r.bottom) / 2 + 12 };
+    placePop({ first: m, last: m });
+  }
+  function mapLinkDialog(from, to) {
+    var name, dir;
+    dialog(t('link_title'), function (close) {
+      function go(o) { o.type = 'code_link_add'; o.from = from; o.to = to; op(o); close(); }
+      function fresh() { if (name.value.trim()) go({ new_type: name.value, directed: dir.value === '1' }); }
+      return [h('p', { class: 'cq-map-pair' }, code(from).name, ' → ', code(to).name),
+        h('div', { class: 'cq-type-list' }, S.types.map(function (x) { return btn((x.directed ? '→ ' : '↔ ') + x.name, null, function () { go({ link_type: x.id }); }); })),
+        h('div', { class: 'cq-type-new' }, name = h('input', { type: 'text', class: 'form-control form-control-sm', placeholder: t('link_new'), 'aria-label': t('type_name'), onkeydown: function (e) { if (e.key === 'Enter') fresh(); } }),
+          dir = h('select', { class: 'form-select form-select-sm', 'aria-label': t('link_title') }, h('option', { value: '1' }, '→ ' + t('link_directed')), h('option', { value: '0' }, '↔ ' + t('link_mutual'))), btn(t('accept'), null, fresh, 'btn-primary')),
+        h('small', { class: 'cm-muted' }, t('type_help'))];
+    });
+  }
+
+  // Dividir un código --------------------------------------------------------------------------------------------------------------
+  function splitDialog(c) {
+    var own = S.segList.filter(function (s) { return s.codes.some(function (k) { return k.id === c.id; }); });
+    if (!own.length) return notify(t('split_need'));
+    var parts = [], where = {}, marked = {}, bar = h('div', { class: 'cq-split-bar' }), list = h('div', { class: 'cq-split-list' }), name, foot;
+    var cols = palette.length ? palette : ['#888888'];
+    function add() { var v = name.value.trim(); if (!v || parts.some(function (p) { return fold(p) === fold(v); })) return; parts.push(v); name.value = ''; draw(); name.focus(); }
+    function count(p) { return own.filter(function (s) { return where[s.id] === p; }).length; }
+    function assign(p) { own.forEach(function (s) { if (marked[s.id]) { if (p === null) delete where[s.id]; else where[s.id] = p; } }); marked = {}; draw(); }
+    function draw() {
+      var any = own.some(function (s) { return marked[s.id]; });
+      redraw(bar, function () { return parts.map(function (p, i) {
+        return h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', disabled: !any, 'data-part': p, onclick: function () { assign(p); } }, h('span', { class: 'cq-dot', style: 'background:' + cols[i % cols.length] }), ' ', p, h('span', { class: 'cq-count' }, count(p)));
+      }).concat(parts.length ? [h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', disabled: !any, onclick: function () { assign(null); } }, t('split_rest'), h('span', { class: 'cq-count' }, own.length - Object.keys(where).length))] : []); });
+      redraw(list, function () { return own.map(function (s) {
+        var p = where[s.id], x = snippet(s, 400);
+        return h('label', { class: 'cq-split-item', style: p ? 'border-color:' + cols[parts.indexOf(p) % cols.length] : null }, h('input', { type: 'checkbox', checked: marked[s.id], 'data-split': s.id, onchange: function (e) { marked[s.id] = e.target.checked; draw(); } }),
+          h('span', null, x, h('small', null, doc(s.doc).name, p ? h('b', null, ' · ' + p) : null)));
+      }); });
+      if (foot) foot.disabled = !parts.length;
+    }
+    dialog(t('split_title', { name: c.name }), function (close) {
+      var out = [h('p', null, t('split_help', { name: c.name })),
+        h('div', { class: 'cq-type-new' }, name = h('input', { type: 'text', class: 'form-control form-control-sm', id: 'cq-split-name', placeholder: t('split_new'), 'aria-label': t('split_new'), onkeydown: function (e) { if (e.key === 'Enter') add(); } }), btn(t('split_add'), 'plus-lg', add)),
+        bar, h('div', { class: 'cq-all' }, btn(t('all'), null, function () { own.forEach(function (s) { marked[s.id] = true; }); draw(); }, 'btn-link'), btn(t('none'), null, function () { marked = {}; draw(); }, 'btn-link')), list,
+        h('div', { class: 'cq-dialog-foot' }, btn(t('cancel'), null, close), foot = btn(t('accept'), null, function () {
+          op({ type: 'code_split', id: c.id, parts: parts.map(function (p) { return { name: p, segments: own.filter(function (s) { return where[s.id] === p; }).map(function (s) { return s.id; }) }; }) }, function (ok) {
+            if (ok) { close(); ui.collapsed[c.id] = false; drawTree(); drawCode(); } });
+        }, 'btn-primary'))];
+      draw();
+      return out;
+    }, true);
+    // Los textos que aún no han llegado se piden al dibujar la lista.
+    ui.onText = function () { if (document.contains(list)) draw(); else ui.onText = null; };
+  }
+
+  // Seudonimizar -------------------------------------------------------------------------------------------------------------------------
+  function pseudoDialog() {
+    var body = h('div', { class: 'cq-pseudo' }, h('p', null, t('pseudo_searching'))), rows = [], labels = [], fict = [], style = 'labels', apply;
+    closePop();
+    dialog(t('pseudo'), function (close) {
+      ui.found = function (m) {
+        ui.found = null; labels = [].concat(m.labels); fict = [].concat(m.fictional);
+        rows = m.rows.map(function (r, i) { r.on = true; r.to = labels[i]; r.i = i; return r; }); draw();
+      };
+      ui.pseudoDone = function () {
+        ui.pseudoDone = null;
+        body.textContent = '';
+        append(body, [h('p', null, h('strong', null, t('pseudo_done'))), h('p', null, t('pseudo_done_help')), h('div', { class: 'cq-dialog-foot' }, btn(t('close'), null, close), btn(t('pseudo_key'), 'download', function () { $('cq_key').click(); }, 'btn-primary'))]);
+      };
+      return body;
+    }, true);
+    function n() { return rows.filter(function (r) { return r.on && r.to.trim() && r.text.trim(); }).length; }
+    function refresh() { apply.textContent = t('pseudo_apply', { n: n() }); apply.disabled = !n(); }
+    function draw() {
+      var term;
+      redraw(body, function () {
+        return [h('p', null, t('pseudo_help')), h('p', { class: 'cq-warn' }, icon('exclamation-triangle'), ' ', t('pseudo_warn')),
+          h('div', { class: 'cq-radios cq-inline' }, ['labels', 'fictional'].map(function (k) {
+            return h('label', null, h('input', { type: 'radio', name: 'cq-pseudo-style', value: k, checked: style === k, onchange: function () { style = k; rows.forEach(function (r) { if (r.i !== undefined) r.to = (k === 'labels' ? labels : fict)[r.i]; }); draw(); } }), ' ', t('pseudo_' + k)); })),
+          !rows.length ? h('p', { class: 'cq-hint' }, t('pseudo_none')) : h('table', { class: 'cq-pseudo-table' }, h('thead', null, h('tr', null, h('th'), h('th', null, t('pseudo_find')), h('th', null, t('pseudo_to')))), h('tbody', null, rows.map(function (r, i) {
+            return h('tr', { class: r.on ? '' : 'is-off' }, h('td', null, h('input', { type: 'checkbox', checked: r.on, 'aria-label': r.text, onchange: function (e) { r.on = e.target.checked; e.target.closest('tr').classList.toggle('is-off', !r.on); refresh(); } })),
+              h('td', null, h('strong', null, r.text), r.n ? h('span', { class: 'cq-count' }, r.n) : null, r.example ? h('small', null, r.example) : null),
+              h('td', null, h('input', { type: 'text', class: 'form-control form-control-sm', id: 'cq-ps-' + i, value: r.to, 'aria-label': t('pseudo_to') + ': ' + r.text, oninput: function (e) { r.to = e.target.value; refresh(); } })));
+          }))),
+          h('div', { class: 'cq-type-new' }, term = h('input', { type: 'text', class: 'form-control form-control-sm', id: 'cq-ps-add', placeholder: t('pseudo_add'), 'aria-label': t('pseudo_add'), onkeydown: function (e) { if (e.key === 'Enter') more(); } }), btn(t('split_add'), 'plus-lg', more)),
+          h('div', { class: 'cq-dialog-foot' }, btn(t('cancel'), null, function () { $('cq-dialog')._close(); }), apply = btn('', null, function () {
+            apply.disabled = true;
+            send('cq_pseudo', { pairs: rows.filter(function (r) { return r.on && r.to.trim(); }).map(function (r) { return { from: r.text, to: r.to }; }), nonce: Math.random() });
+          }, 'btn-primary'))];
+      });
+      refresh();
+      function more() {
+        var v = term.value.trim();
+        if (!v || rows.some(function (r) { return r.text === v; })) return;
+        var k = rows.filter(function (r) { return r.i === undefined; }).length + 1;
+        term.value = ''; rows.push({ text: v, to: '[' + String.fromCharCode(64 + Math.min(k, 26)) + ']', on: true }); draw();
+      }
+    }
+    send('cq_find', { nonce: Math.random() });
+  }
+
   // Ventanas de diálogo --------------------------------------------------------------------------------------------------
-  function dialog(title, build) {
+  function dialog(title, build, wide) {
     var layer = $('cq-dialog'), back = document.activeElement;
     function close() { layer.hidden = true; layer.textContent = ''; if (back && back.focus && document.contains(back)) back.focus({ preventScroll: true }); }
     layer._close = close;
     layer.textContent = '';
-    var box = h('div', { class: 'cq-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', null, h('h2', null, title), mini('x-lg', t('close'), close)), h('div', { class: 'cq-dialog-body' }, build(close)));
+    var box = h('div', { class: 'cq-dialog' + (wide ? ' is-wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', null, h('h2', null, title), mini('x-lg', t('close'), close)), h('div', { class: 'cq-dialog-body' }, build(close)));
     layer.appendChild(box); layer.hidden = false;
     var f = box.querySelector('.cq-dialog-body input, .cq-dialog-body textarea, .cq-dialog-body .btn-primary, .cq-dialog-body button');
     if (f) f.focus();
@@ -971,6 +1373,7 @@
     var layer = $('cq-dialog');
     if (ev.key === 'Escape') {
       if (layer && !layer.hidden) { layer._close(); return; }
+      if (ui.tab === 'codes' && (ui.mapEdge || !$('cq-pop').hidden)) { ui.mapEdge = null; closePop(); drawCode(); return; }
       if (ui.linkFrom) { ui.linkFrom = null; drawMain(); return; }
       if (ui.pending || ui.seg || !$('cq-pop').hidden) {
         // El memo a medio escribir se guarda antes de cerrar.
@@ -1021,19 +1424,23 @@
       if (ui.editing && ui.tab === 'docs') { drawTop(); drawDocs(); drawPanel(); } else drawAll();
       var p = $('cq-pop');
       if (!p.hidden && p._for && p._for !== 'pending') openSegment(p._for, true);
+      if (ui.mapEdge) { if (byId(S.mapLinks, ui.mapEdge) && !p.hidden) { if (!p.contains(document.activeElement) || document.activeElement.id !== 'cq-e-memo') edgePop(ui.mapEdge); } else ui.mapEdge = null; }
     });
     on('cq-text', function (m) {
       texts[m.id] = prepare(m.text); texts[m.id].hash = m.hash;
       if (goAfter && goAfter[0] === m.id) { var g = goAfter; goAfter = null; goTo.apply(null, g); return; }
       if (ui.tab === 'docs' && ui.doc === m.id && !ui.editing) drawMain();
-      if (ui.tab === 'codes') drawCode();
+      if (ui.tab === 'codes') { drawCode(); if (ui.mapEdge && !$('cq-pop').hidden) edgePop(ui.mapEdge); }
+      if (ui.onText) ui.onText();
       var p = $('cq-pop');
       if (!p.hidden && p._for && p._for !== 'pending') openSegment(p._for, true);
     });
     on('cq-done', function (m) { var f = calls[m.call]; delete calls[m.call]; if (f) setTimeout(function () { f(m.ok, m.id); }, 0); });
     on('cq-imported', function (m) { if (m.id) { if (doc(m.id)) openDoc(m.id); else ui.doc = m.id; } });
-    on('cq-analysis', function (m) { AN = m.options; ['codes', 'links'].forEach(function (k) { if (AN[k] !== null && AN[k] !== undefined) AN[k] = [].concat(AN[k]); }); if (ui.tab === 'analysis') drawAnalysis(); send('cq_analysis', AN); });
+    on('cq-analysis', function (m) { AN = m.options; ['codes', 'links', 'doc_status', 'doc_add', 'doc_remove', 'doc_filters'].forEach(function (k) { if (AN[k] !== null && AN[k] !== undefined) AN[k] = [].concat(AN[k]); }); AN.doc_filters.forEach(function (f) { if (f.values !== undefined) f.values = [].concat(f.values); }); if (ui.tab === 'analysis') drawAnalysis(); send('cq_analysis', AN); });
     on('cq-dataset', function (m) { dsVars = m.vars || []; if (ui.tab === 'analysis') drawAnalysis(); });
+    on('cq-found', function (m) { if (ui.found) ui.found(m); });
+    on('cq-pseudo-done', function (m) { if (m.ok && ui.pseudoDone) ui.pseudoDone(); });
     on('cq-closed', function (m) {
       if (m.close) window.close();
       document.body.appendChild(h('div', { class: 'cq-closed' }, h('p', null, m.text)));
