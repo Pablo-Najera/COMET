@@ -615,6 +615,12 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 
 - **SEM, arcos ajustables:** en el modo Mover, cada arco (covarianza o correlación entre errores) muestra un punto en su centro (`.cm-sem-bend`); arrastrarlo envía `sem_bend` con la proporción de la nueva profundidad, y el servidor guarda el factor en `.sem_pos[["~<clave>"]]` (0,1 a 4,5). `sem_diagram()` multiplica la curvatura de partida por ese factor (`bend()`; |curvatura| ≤ 1,6, sin cambiar de lado). Recolocar los borra con las posiciones; Deshacer y Rehacer los incluyen.
 
+## Versión 0.1.13
+
+- Sin cambios en el programa. Una prueba de SEM («se estima lo que se dibuja»)
+  comparaba también la clase que lavaan 0.7 deja en `fitMeasures()`; ahora
+  compara solo los valores.
+
 ## Análisis cualitativo (ventana propia)
 
 - **Ventanas:** el botón de la cinta abre `?cuali=<clave>`, otra sesión de

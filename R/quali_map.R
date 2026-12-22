@@ -131,8 +131,13 @@ quali_map_plot <- function(q, show_parents = TRUE) {
     ggplot2::geom_rect(ggplot2::aes(xmin = .data$x - .data$w / 2, xmax = .data$x + .data$w / 2, ymin = -.data$y - .data$h / 2, ymax = -.data$y + .data$h / 2),
                        data = nodes, fill = "white", colour = nodes$col, linewidth = .9) +
     ggplot2::geom_text(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = nodes, size = 3.5 * k, lineheight = .95)
-  if (!is.null(lab)) g <- g + ggplot2::geom_label(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = lab, size = 2.9 * k, label.size = 0,
-                                                  label.padding = ggplot2::unit(1.5, "pt"), fill = "white", colour = "#34414e")
+  if (!is.null(lab)) {
+    args <- list(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = lab, size = 2.9 * k, label.padding = ggplot2::unit(1.5, "pt"),
+                 fill = "white", colour = "#34414e")
+    # Sin borde: el argumento cambia de nombre en ggplot2 3.5.
+    args[[if (utils::packageVersion("ggplot2") >= "3.5.0") "linewidth" else "label.size"]] <- 0
+    g <- g + do.call(ggplot2::geom_label, args)
+  }
   g <- g + ggplot2::coord_fixed(xlim = xr, ylim = -rev(yr), expand = FALSE) + theme_apa() +
     ggplot2::theme(axis.line = ggplot2::element_blank(), axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
                    axis.title = ggplot2::element_blank())
