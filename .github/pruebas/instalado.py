@@ -18,7 +18,7 @@ while time.time() < end and not url:
 print("abre con su lanzador:", url); assert url
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel="chrome"); pg = b.new_page(viewport={"width": 1440, "height": 900}); pg.goto(url); pg.wait_for_selector(".cm-status-version"); v = pg.inner_text(".cm-status-version"); print("versión:", v); assert "0.1.14" in v
-    pg.click(".cm-ribbon-action[data-action=example] >> nth=0"); pg.wait_for_timeout(2000); assert "120 casos" in pg.inner_text("#status_data")
+    pg.click(".cm-ribbon-action[data-action=example] >> nth=0"); t0 = time.time(); pg.wait_for_function("document.querySelector('#status_data').innerText.includes('120 casos')", timeout=30000); print("ejemplo cargado en", round(time.time() - t0, 1), "s")
     pg.click(".cm-tab[data-view=analyses]"); pg.wait_for_timeout(800); n = pg.locator("[data-analysis=qualitative]").count(); print("botón Cualitativo:", n); assert (n > 0) == quali
     pg.click("text=SEM >> nth=0"); pg.wait_for_selector(".cm-result"); pg.click(".cm-new-analysis[data-analysis=descriptives]"); pg.wait_for_timeout(3000); print("análisis abiertos:", pg.locator(".cm-result").count()); assert pg.locator(".cm-result").count() == 2
     b.close()
