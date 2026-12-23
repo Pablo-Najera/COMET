@@ -31,35 +31,13 @@ app_ui <- function(lang = "es") {
     )
   }
 
-  bslib::page_fillable(
+  app_page(
     title = "COMET",
-    padding = 0,
-    gap = 0,
-    theme = bslib::bs_theme(
-      version = 5,
-      primary = "#2f3d4c",
-      "body-color" = "#1f2328",
-      "border-color" = "#d8dbe0",
-      "font-size-base" = "0.875rem",
-      base_font = bslib::font_collection("IBM Plex Sans", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"),
-      code_font = bslib::font_collection("ui-monospace", "SFMono-Regular", "Consolas", "monospace")
-    ),
-    htmltools::tags$head(
-      # Icono de la pestaña y de la barra de tareas de la ventana: vectorial
-      # (Edge y Chrome lo dibujan al tamaño exacto, sin pixelarse); los PNG,
-      # para otros navegadores.
-      htmltools::tags$link(rel = "icon", type = "image/svg+xml", sizes = "any", href = "comet-www/favicon.svg"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "32x32", href = "comet-www/favicon-32.png"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = "comet-www/favicon-192.png"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = "comet-www/favicon.png"),
-      htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
+    head = htmltools::tagList(
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/tabulator/tabulator.min.css"),
-      htmltools::tags$link(rel = "stylesheet", href = app_asset("comet.css")),
       htmltools::tags$script(src = "comet-www/vendor/tabulator/tabulator.min.js"),
-      htmltools::tags$script(src = app_asset("comet.js")),
       htmltools::tags$script(src = app_asset("varlist.js")),
-      htmltools::tags$script(src = "comet-www/comet-grid.js")
-    ),
+      htmltools::tags$script(src = "comet-www/comet-grid.js")),
     htmltools::tags$div(
       class = "cm-app",
       htmltools::tags$header(
@@ -94,13 +72,36 @@ app_ui <- function(lang = "es") {
       ),
       # Barra de estado, común a las tres pestañas.
       shiny::uiOutput("status_data", class = "cm-statusbar"),
-      # Panel lateral (a la derecha) con las opciones del programa y el manual.
-      htmltools::tags$div(class = "offcanvas offcanvas-end cm-drawer", tabindex = "-1", id = "cm-drawer",
-                          `aria-labelledby` = "cm-drawer-title",
-                          shiny::uiOutput("drawer_panel", class = "cm-drawer-inner")),
+      settings_drawer_ui(),
       manual_window_ui()
     )
   )
+}
+
+# Panel lateral (a la derecha) con las preferencias (R/app_settings.R).
+settings_drawer_ui <- function() {
+  htmltools::tags$div(class = "offcanvas offcanvas-end cm-drawer", tabindex = "-1", id = "cm-drawer",
+                      `aria-labelledby` = "cm-drawer-title",
+                      shiny::uiOutput("drawer_panel", class = "cm-drawer-inner"))
+}
+
+# Botones de la derecha de la barra superior, los mismos y en el mismo orden en
+# las dos ventanas: ir a la otra, Deshacer, Rehacer, Guardar, manual y
+# preferencias. El de ir a QUALI solo se ve con su ventana abierta. Los atajos
+# se escriben con Ctrl; en un Mac, el navegador pone los suyos (comet.js).
+header_actions_ui <- function(lang, quali = FALSE) {
+  btn <- function(title, icon, ..., class = NULL) htmltools::tags$button(
+    type = "button", class = paste(c("btn cm-iconbtn", class), collapse = " "), title = title, `aria-label` = title, ..., icon)
+  L <- function(key) tr(key, lang)
+  htmltools::tagList(
+    btn(L(if (quali) "toolbar.to_comet" else "toolbar.to_quali"),
+        if (quali) htmltools::tags$img(src = "comet-www/comet-o-white.svg", alt = "") else cm_icon("chat-text"),
+        id = if (quali) "cq-to-comet" else "cm-to-quali", `data-cm-do` = "window", class = "cm-to-window"),
+    btn(paste(L("toolbar.undo"), "(Ctrl + Z)"), cm_icon("arrow-counter-clockwise"), `data-cm-do` = "undo", disabled = NA),
+    btn(paste(L("toolbar.redo"), "(Ctrl + Y)"), cm_icon("arrow-clockwise"), `data-cm-do` = "redo", disabled = NA),
+    btn(L("toolbar.save_button"), cm_icon("floppy-disk"), `data-cm-do` = "save"),
+    btn(L(if (quali) "quali.manual" else "settings.manual_title"), cm_icon("book-open"), `data-cm-manual` = ""),
+    btn(L("toolbar.settings"), cm_icon("gear-six"), `data-cm-drawer-tab` = "options"))
 }
 
 # Dirección de un archivo de la interfaz, con una marca de su contenido. Sin
@@ -109,6 +110,40 @@ app_ui <- function(lang = "es") {
 app_asset <- function(file) {
   path <- system.file("app", "www", file, package = "comet")
   paste0("comet-www/", file, if (nzchar(path)) paste0("?v=", substr(unname(tools::md5sum(path)), 1, 10)))
+}
+
+# Página con el tema, los iconos y las letras de COMET. La usan la ventana
+# principal y la del análisis cualitativo (R/app_quali.R).
+# `icon` es el nombre de los archivos del icono en www (sin tamaño ni extensión).
+app_page <- function(..., title, head = NULL, icon = "favicon") {
+  bslib::page_fillable(
+    title = title,
+    padding = 0,
+    gap = 0,
+    theme = bslib::bs_theme(
+      version = 5,
+      primary = "#2f3d4c",
+      "body-color" = "#1f2328",
+      "border-color" = "#d8dbe0",
+      "font-size-base" = "0.875rem",
+      base_font = bslib::font_collection("IBM Plex Sans", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"),
+      code_font = bslib::font_collection("ui-monospace", "SFMono-Regular", "Consolas", "monospace")
+    ),
+    htmltools::tags$head(
+      # Icono de la pestaña y de la barra de tareas de la ventana: vectorial
+      # (Edge y Chrome lo dibujan al tamaño exacto, sin pixelarse); los PNG,
+      # para otros navegadores.
+      htmltools::tags$link(rel = "icon", type = "image/svg+xml", sizes = "any", href = paste0("comet-www/", icon, ".svg")),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "32x32", href = paste0("comet-www/", icon, "-32.png")),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = paste0("comet-www/", icon, "-192.png")),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = paste0("comet-www/", icon, ".png")),
+      htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
+      htmltools::tags$link(rel = "stylesheet", href = app_asset("comet.css")),
+      htmltools::tags$script(src = app_asset("comet.js")),
+      head
+    ),
+    ...
+  )
 }
 
 # Constructores de controles de opciones --------------------------------------

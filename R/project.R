@@ -18,9 +18,10 @@ project_format_version <- 1L
 #' @param analyses Lista de análisis, cada uno con `analysis` (identificador),
 #'   `options`, `title` (opcional), `collapsed` (opcional) y `result`
 #'   (opcional; el objeto de [results()] ya calculado).
+#' @param quali Proyecto cualitativo ([quali_project()]) o `NULL`.
 #' @return `path`, invisible.
 #' @export
-save_project <- function(path, dataset, analyses = list()) {
+save_project <- function(path, dataset, analyses = list(), quali = NULL) {
   keep <- c("analysis", "options", "title", "collapsed", "result")
   proj <- list(
     format = project_format, format_version = project_format_version,
@@ -29,6 +30,7 @@ save_project <- function(path, dataset, analyses = list()) {
     dataset = dataset,
     analyses = lapply(analyses, function(a) a[intersect(keep, names(a))])
   )
+  if (!quali_is_empty(quali)) proj$quali <- quali
   # xz con el nivel de compresión 1: con 50 000 casos y 300 variables tarda
   # unos 6 s (60 s con el nivel por defecto) y el archivo ocupa un 15 % más.
   # readRDS() lee los dos igual.
@@ -43,7 +45,8 @@ save_project <- function(path, dataset, analyses = list()) {
 #' @param path Archivo .comet.
 #' @return Lista con `dataset`, `analyses` (los de análisis que existen en
 #'   esta instalación), `unknown` (identificadores de análisis que no existen),
-#'   `same_version` (si se guardó con esta versión de COMET) y los datos del
+#'   `same_version` (si se guardó con esta versión de COMET), `quali` (el
+#'   proyecto cualitativo o `NULL`) y los datos del
 #'   archivo (`comet_version`, `saved`).
 #' @export
 read_project <- function(path) {
@@ -69,7 +72,7 @@ read_project <- function(path) {
   })
   list(dataset = proj$dataset, analyses = analyses,
        unknown = unique(vapply(proj$analyses[!known], function(a) as.character(a$analysis)[1], "")),
-       same_version = same, comet_version = proj$comet_version, saved = proj$saved)
+       same_version = same, quali = quali_validate(proj$quali), comet_version = proj$comet_version, saved = proj$saved)
 }
 
 # ¿Solo datos? Vectores atómicos, listas y NULL, con atributos que también lo

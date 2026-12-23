@@ -1,6 +1,12 @@
 # Cómo se añade un análisis
 
-Todos los análisis de COMET (los básicos y los de módulos externos) se definen
+> **Términos.** *Análisis*: un procedimiento de un menú (`comet_analysis()`).
+> *Módulo*: una parte de COMET con su propia ventana y su propio manual, como
+> QUALI (`comet_module()`, `list_modules()`); no es un análisis. *Extensión*: un
+> paquete de R que añade análisis (`load_extensions()`). Usar cada palabra solo
+> para lo suyo, también en el programa y en el manual.
+
+Todos los análisis de COMET (los propios y los de extensiones) se definen
 de la misma manera: una **declaración de opciones** y una **función de
 cálculo**. La interfaz se construye sola a partir de la declaración.
 
@@ -116,7 +122,7 @@ Elementos de resultados: `heading()`, `note()`, `error_message()` y
 estilo APA). Los números se guardan sin formatear; el formato (decimales,
 coma decimal) se aplica al mostrarlos.
 
-## 2. Análisis del módulo base
+## 2. Análisis de COMET
 
 La estructura completa de los menús está en `R/catalog.R`. Los análisis aún
 no programados se declaran con `planned()` y aparecen como "Próximamente".
@@ -129,11 +135,11 @@ Para programar uno:
 3. Añadir pruebas en `tests/testthat/` que comparen los resultados con valores
    de referencia (R, Jamovi, SPSS).
 
-## 3. Módulos externos
+## 3. Extensiones
 
-Un módulo es un paquete de R independiente que contiene:
+Una extensión es un paquete de R independiente que añade análisis. Contiene:
 
-- `inst/comet/module.yaml`:
+- `inst/comet/extension.yaml`:
 
   ```yaml
   name: irt
@@ -296,7 +302,7 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
   (estilo duotone, MIT); `boxplots`, `regression`, `irt-curve` y `cdm-bars`
   están dibujados para COMET con el mismo trazo (rejilla de 256, trazo 16,
   relleno al 20 %). El icono de cada grupo del menú está en `menu_icon()`;
-  un grupo sin icono (módulo externo) recibe `puzzle-piece`. Para añadir uno:
+  un grupo sin icono (extensión) recibe `puzzle-piece`. Para añadir uno:
   copiar el SVG (duotone) a `inst/app/icons/`.
 - **Logo:** `comet-logo-white.png` en la barra oscura y `comet-logo.png`
   (letras oscuras) sobre fondo claro.
@@ -630,3 +636,96 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   desplegable en gris, con su separador, en el orden de `menu_groups()`. Se
   añaden Modelos mixtos, Modelos de estado-espacio y Meta-análisis.
 - El diagrama de SEM deja de usar `label.size`, obsoleto en ggplot2 3.5.
+
+## Versión 0.2.1
+
+- **QUALI integrado, como módulo.** Sale del catálogo de análisis:
+  `list_modules()`, con su botón (`data-module`) al final de la cinta y su
+  entrada en el buscador.
+- **Cinta de Análisis:** análisis y «Próximamente», asistente y, tras dos rayas,
+  los módulos. Los botones con desplegable se estiran como los demás: todos los
+  iconos y nombres quedan alineados.
+- **Botón QUALI:** borde permanente; en amarillo si `quali_is_empty()` es falso.
+- **Abrir un proyecto con QUALI** abre las dos ventanas (mensaje `cq-open`). En
+  el programa instalado lo permite `--disable-popup-blocking`, en los dos
+  lanzadores y en `desktop_open()`: esa ventana es solo de COMET. En un
+  navegador puede bloquearse, y entonces se abre solo COMET.
+- La ventana de QUALI se titula «QUALI», sin «COMET»: los lanzadores buscan la
+  de COMET por su título.
+- **Manual:** capítulo básico en `modulos/quali.md`; el completo, en `quali/`.
+- **Barra superior, igual en las dos ventanas** (`header_actions_ui()`): ir a la
+  otra ventana, Deshacer, Rehacer, Guardar, manual y preferencias. El botón de
+  ir a QUALI solo se ve si está abierta (`hub$windows`). En un Mac, `comet.js`
+  cambia los atajos de los textos por los suyos (⌘Z, ⇧⌘Z, ⌘S).
+- **Deshacer y Rehacer en COMET:** un solo historial con el estado de los datos y
+  de los análisis (`hist_note()`, `hist_restore()` en `app_server.R`). Una acción
+  nueva que cambie el estado se anota sola en medio segundo; si no debe juntarse
+  con la anterior, llama antes a `hist_note()`. Lo que cambia por sí mismo
+  (guardar variables con los resultados) usa `hist_absorb()`. Los botones del
+  diagrama de SEM usan este mismo historial.
+- **Preferencias** en las dos ventanas: `settings_server()`
+  (`R/app_settings.R`). QUALI las envía a COMET (`hub$settings_in`).
+
+## Versión 0.2.2
+
+- **Inicio de QUALI** con las clases y los iconos del de COMET (`welcome()` en
+  `quali.js`) y el logotipo conjunto.
+- **Icono de QUALI:** lo crea `dev-docs/icono-quali.py` (SVG, PNG y
+  `installer/quali.ico`). En Windows, `comet-ventana.exe` se lo pone a su
+  ventana, con su propio identificador en la barra de tareas.
+- **Matriz:** el número de segmentos de cada celda los muestra u oculta en ella.
+- **Acerca de COMET:** creador y mantenedor, coautores y contribuidores salen de
+  los papeles de `Authors@R` en DESCRIPTION (`cre`; `aut` sin `cre`; `ctb`). Sin
+  nadie, una raya. La cita sigue sin autores (`comet_show_authors`).
+
+## Módulo QUALI (análisis cualitativo, ventana propia)
+
+- **Ventanas:** el botón de la cinta abre `?cuali=<clave>`, otra sesión de
+  Shiny. Las dos comparten `quali_hub()` (`R/app_quali.R`): proyecto,
+  historial y avisos.
+- **Modelo** (`R/quali_model.R`): estructura del proyecto al principio del
+  archivo. Todo cambio pasa por `quali_apply(q, op)`, función pura; añadir una
+  operación es añadir un caso y su prueba. Las posiciones de los segmentos
+  son en caracteres, desde 0; `quali.js` las convierte si hay emojis.
+- **Textos** (`R/quali_text.R`): corregir un documento codificado recoloca los
+  segmentos (`quali_retext()`, diferencias por palabras con el algoritmo de
+  Myers); buscar en todos los documentos; importar un libro de códigos; traer
+  atributos de la base abierta.
+- **Casos:** `quali_case_of()` (participante o, si no hay, documento). Los usan
+  la matriz de resúmenes (`summaries`) y la tabla de participantes; en
+  `quali.js`, `caseOf()`.
+- **Documentos codificados** (`R/quali_docs.R`): Word (con `docx_package()`,
+  comentarios al margen incluidos), PDF y página web.
+- **Archivos:** todas las descargas pasan por `saveFile()` en `quali.js`: pide
+  dónde guardar, avisa al servidor de lo que se quiere (`cq_prepare`) y recoge
+  el contenido de `cq_file`. El proyecto lo guarda siempre la ventana principal
+  (`CometProject.saveFrom()` en `comet.js`); la primera vez, el acceso al
+  archivo elegido en QUALI se le envía con `postMessage`.
+- **Manual propio:** `inst/manual/<idioma>/quali/`, con su índice
+  (`manual_index(lang, "quali")`). Misma ventana flotante que el de COMET.
+- **Nombre:** el módulo se llama QUALI en los dos idiomas. El logotipo
+  (`quali-logo-white.svg`) es Major Mono Display (OFL) pasada a trazos.
+- **Importar** (`R/quali_import.R`), **resultados** (`R/quali_analysis.R`,
+  objetos `results()` con dos elementos propios, `quali_segments` y
+  `quali_kwic`; `quali_plain_items()` los pasa a tablas para exportar) y
+  **base de datos** (`R/quali_export.R`).
+- **Mapa** (`R/quali_map.R`): posiciones en `map` y relaciones en `code_links`.
+  Las medidas de las cajas y las curvas están repetidas en `quali.js`
+  (`mapBox`, `mapCurve`, `mapBows`, `mapSupport`): cambiar las dos.
+- **Documentos incluidos:** `quali_select_docs()`, con la misma regla en
+  `quali.js` (`docMatches`, `docIncluded`).
+- **Seudonimizar** (`R/quali_pseudo.R`): la tabla de equivalencias solo está
+  en la sesión de la ventana, nunca en el proyecto ni en la copia.
+- **Opciones de Análisis:** el servidor las envía solo al abrir un proyecto
+  (`hub$opened`), no tras cada cambio: pisaría lo que se acaba de marcar.
+- **Archivos de la interfaz:** los `.js` y `.css` propios se enlazan con
+  `app_asset()`, que añade una marca de su contenido; si no, tras actualizar, el
+  navegador puede usar los de la versión anterior (QUALI salía en blanco).
+- **Navegador:** `www/quali.js` y `www/quali.css`. Los textos están en
+  `quali.js` dentro de `inst/i18n/*.yaml`.
+- **Archivo `.comet`:** elemento `quali`; `quali_validate()` lo comprueba al
+  abrir. Las versiones sin el módulo lo ignoran (y lo pierden si guardan).
+- **Copia de seguridad:** `quali_recovery_*()`, solo con la opción
+  `comet.recovery` (`run_app()` y `run_desktop()`), nunca en un servidor.
+- **Previsto:** varios codificadores y acuerdo, REFI-QDA (`.qdpx`), curva de
+  saturación, varios participantes por documento (grupos focales).

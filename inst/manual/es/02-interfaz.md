@@ -13,19 +13,21 @@ Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el program
 | 3 | **Pestañas** | *Datos*, *Análisis* y *Visualización*. Cada pestaña tiene su cinta. |
 | 4 | **Cinta** | La franja de botones bajo la barra superior. Cambia con la pestaña. |
 | 5 | **Menú** | Botón de la cinta que despliega una lista de análisis de la misma familia (por ejemplo, el menú *Pruebas t*). En la pestaña Visualización, los menús despliegan gráficos. |
-| 6 | **Análisis previsto** | Menú o análisis en gris: estará disponible en próximas versiones. Los módulos previstos están juntos en el desplegable **Próximamente**. |
+| 6 | **Próximamente** | Menú en gris con los análisis previstos, que estarán disponibles en próximas versiones. |
 | 7 | **Asistente** | *¿Qué análisis hago?* (en Análisis) o *¿Qué gráfico uso?* (en Visualización): propone análisis o gráficos según el objetivo y las variables. |
-| 8 | **Buscador** | Encuentra un análisis o un gráfico por su nombre o por términos relacionados. |
-| 9 | **Manual** | Abre la ventana de este manual. La ventana no bloquea el programa: se puede leer mientras se eligen las opciones, moverla por su barra superior, cambiar su tamaño por los bordes y maximizarla con doble clic en la barra. |
-| 10 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, tema, estilo de los gráficos… |
-| 11 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
-| 12 | **Cabecera del análisis** | Título del análisis en el panel de opciones, con los botones del manual, duplicar y eliminar. El **análisis activo** es el que está desplegado, marcado con una barra amarilla. |
-| 13 | **Lista de variables** | A la izquierda de las cajas: las variables de los datos (sus nombres; la descripción, al pasar el ratón), para llevarlas a las cajas. Las que ya están en alguna caja salen en gris. |
-| 14 | **Caja de variables** | A la derecha de la lista: donde se ponen las variables de un papel concreto (por ejemplo, *Variables dependientes*). Las variables se apilan una debajo de otra y la caja crece. |
-| 15 | **Sección** | Cada bloque plegable de opciones del análisis (*Especificaciones iniciales*, *Hipótesis*…). |
-| 16 | **Panel de resultados** | A la derecha: los resultados de todos los análisis abiertos, como un único documento. |
-| 17 | **Resultado** | Lo que produce un análisis: sus tablas, notas, gráficos e informe APA. |
-| 18 | **Tabla** | Cada tabla del resultado, con su título, sus notas y el botón *Copiar*. |
+| 8 | **Módulo** | Una parte de COMET con su propia ventana y su propio manual, separada de los análisis por dos rayas: **QUALI**, para el análisis cualitativo. El botón está en amarillo si el proyecto abierto lo usa. |
+| 9 | **Buscador** | Encuentra un análisis o un gráfico por su nombre o por términos relacionados. |
+| 10 | **Deshacer, Rehacer y Guardar** | Deshacen o repiten lo último hecho en COMET (Ctrl + Z y Ctrl + Y) y guardan el proyecto (Ctrl + S). A su izquierda, con la ventana de QUALI abierta, está el botón para ir a ella. |
+| 11 | **Manual** | Abre la ventana de este manual. La ventana no bloquea el programa: se puede leer mientras se eligen las opciones, moverla por su barra superior, cambiar su tamaño por los bordes y maximizarla con doble clic en la barra. |
+| 12 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, tema, estilo de los gráficos… |
+| 13 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
+| 14 | **Cabecera del análisis** | Título del análisis en el panel de opciones, con los botones del manual, duplicar y eliminar. El **análisis activo** es el que está desplegado, marcado con una barra amarilla. |
+| 15 | **Lista de variables** | A la izquierda de las cajas: las variables de los datos (sus nombres; la descripción, al pasar el ratón), para llevarlas a las cajas. Las que ya están en alguna caja salen en gris. |
+| 16 | **Caja de variables** | A la derecha de la lista: donde se ponen las variables de un papel concreto (por ejemplo, *Variables dependientes*). Las variables se apilan una debajo de otra y la caja crece. |
+| 17 | **Sección** | Cada bloque plegable de opciones del análisis (*Especificaciones iniciales*, *Hipótesis*…). |
+| 18 | **Panel de resultados** | A la derecha: los resultados de todos los análisis abiertos, como un único documento. |
+| 19 | **Resultado** | Lo que produce un análisis: sus tablas, notas, gráficos e informe APA. |
+| 20 | **Tabla** | Cada tabla del resultado, con su título, sus notas y el botón *Copiar*. |
 
 Dos distinciones que conviene tener presentes:
 
@@ -47,9 +49,23 @@ Dos distinciones que conviene tener presentes:
 
 Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana Calcular, la ventana Filtrar…), que se cierran con *Aceptar* o *Cancelar*.
 
+## Deshacer y rehacer {#deshacer}
+
+**Deshacer** quita el último cambio hecho en COMET y **Rehacer** lo repite: celdas y variables, casos, filtros, análisis añadidos o eliminados, su orden, sus opciones y lo hecho en el diagrama de SEM. Guarda hasta 100 pasos. El historial empieza de nuevo al abrir otros datos u otro proyecto, y se pierde al cerrar COMET. QUALI tiene su propio historial, en su ventana.
+
+Con el cursor en un cuadro de texto escrito, Ctrl + Z deshace solo lo escrito en ese cuadro.
+
+| Acción | Windows y Linux | Mac |
+|---|---|---|
+| Deshacer | Ctrl + Z | ⌘Z |
+| Rehacer | Ctrl + Y | ⇧⌘Z |
+| Guardar proyecto | Ctrl + S | ⌘S |
+
 ## La cinta y los menús
 
-En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los módulos previstos (Agrupación, Clasificación, TRI, MDC —modelos de diagnóstico cognitivo— y Caso único) aparecen en gris en la barra; al pasar el ratón se ven los análisis que incluirán.
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los análisis previstos están en el menú **Próximamente**, en gris: Modelos mixtos, Agrupación, Clasificación, TRI, MDC (modelos de diagnóstico cognitivo), Caso único, Modelos de estado-espacio y Meta-análisis.
+
+Al final de la cinta, tras dos rayas, está **QUALI**. No es un análisis más, sino un **módulo**: se abre en su propia ventana y tiene su propio manual (véase el capítulo [QUALI](#cap-quali)).
 
 El buscador encuentra los análisis por su nombre y por términos relacionados: por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA, y «omega» al análisis de ítems y escalas y al análisis factorial.
 

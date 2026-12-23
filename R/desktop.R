@@ -54,14 +54,15 @@ desktop_browser <- function() {
 }
 
 # Abre la dirección en una ventana de aplicación maximizada (o, si no se
-# puede, en el navegador predeterminado). Mismo perfil que COMET.vbs.
+# puede, en el navegador predeterminado). Mismo perfil que COMET.vbs. Es una
+# ventana solo de COMET: puede abrir la de QUALI sin un clic.
 desktop_open <- function(url) {
   browser <- desktop_browser()
   if (is.null(browser)) return(utils::browseURL(url))
   profile <- file.path(desktop_dir(), "ventana")
   dir.create(profile, recursive = TRUE, showWarnings = FALSE)
   system2(browser, c(paste0("--app=", url), paste0("--user-data-dir=", shQuote(profile)), "--no-first-run",
-                     "--no-default-browser-check", "--start-maximized"), wait = FALSE)
+                     "--no-default-browser-check", "--start-maximized", "--disable-popup-blocking"), wait = FALSE)
 }
 
 desktop_session_started <- function() {
@@ -111,7 +112,7 @@ desktop_inbox_read <- function() {
 #'   cerrar R (si se cerró la pantalla de carga).
 #' @export
 run_desktop <- function(lang = "es", port = NULL, open_window = TRUE, project = NULL, timeout = 120) {
-  old <- options(comet.desktop = TRUE)
+  old <- options(comet.desktop = TRUE, comet.recovery = TRUE)
   on.exit(options(old), add = TRUE)
   desktop_state$project <- if (!is.null(project) && nzchar(project) && file.exists(project)) project
   # El archivo de avisos lo vacía COMET.vbs al abrir una instancia nueva (así

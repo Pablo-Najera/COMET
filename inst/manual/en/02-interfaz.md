@@ -13,19 +13,21 @@ Each part of the COMET window has a name, which is the same in the program and t
 | 3 | **Tabs** | *Data*, *Analyses* and *Visualization*. Each tab has its own ribbon. |
 | 4 | **Ribbon** | The strip of buttons below the top bar. It changes with the tab. |
 | 5 | **Menu** | Ribbon button that opens a list of analyses of the same family (for example, the *T-tests* menu). In the Visualization tab, the menus open plots. |
-| 6 | **Planned analysis** | Menu or analysis in gray: it will be available in future versions. Planned modules are together in the **Coming soon** menu. |
+| 6 | **Coming soon** | Menu in gray with the planned analyses, which will be available in future versions. |
 | 7 | **Assistant** | *Which analysis?* (in Analyses) or *Which chart should I use?* (in Visualization): suggests analyses or plots according to the goal and the variables. |
-| 8 | **Search box** | Finds an analysis or a plot by its name or by related terms. |
-| 9 | **Manual** | Opens the window of this manual. The window does not block the program: you can read it while choosing the options, move it by its top bar, resize it by its edges and maximize it by double-clicking the bar. |
-| 10 | **Preferences** | General options of the program: language, decimals, fonts, theme, plot style… |
-| 11 | **Options panel** | On the left: the open analyses, one below the other, with their options. |
-| 12 | **Analysis header** | Title of the analysis in the options panel, with the manual, duplicate and delete buttons. The **active analysis** is the expanded one, marked with a yellow bar. |
-| 13 | **Variable list** | To the left of the boxes: the variables in the data (their names; the description, on hover), to move them to the boxes. Those already in a box are shown in gray. |
-| 14 | **Variable box** | To the right of the list: where the variables with a given role go (for example, *Dependent variables*). The variables are stacked one below the other and the box grows. |
-| 15 | **Section** | Each collapsible block of options of the analysis (*Initial specifications*, *Hypothesis*…). |
-| 16 | **Results panel** | On the right: the results of all the open analyses, as a single document. |
-| 17 | **Result** | What an analysis produces: its tables, notes, plots and APA report. |
-| 18 | **Table** | Each table of the result, with its title, its notes and the *Copy* button. |
+| 8 | **Module** | A part of COMET with its own window and its own manual, separated from the analyses by two lines: **QUALI**, for qualitative analysis. The button is yellow if the open project uses it. |
+| 9 | **Search box** | Finds an analysis or a plot by its name or by related terms. |
+| 10 | **Undo, Redo and Save** | They undo or repeat the last thing done in COMET (Ctrl + Z and Ctrl + Y) and save the project (Ctrl + S). To their left, when the QUALI window is open, is the button that takes you to it. |
+| 11 | **Manual** | Opens the window of this manual. The window does not block the program: you can read it while choosing the options, move it by its top bar, resize it by its edges and maximize it by double-clicking the bar. |
+| 12 | **Preferences** | General options of the program: language, decimals, fonts, theme, plot style… |
+| 13 | **Options panel** | On the left: the open analyses, one below the other, with their options. |
+| 14 | **Analysis header** | Title of the analysis in the options panel, with the manual, duplicate and delete buttons. The **active analysis** is the expanded one, marked with a yellow bar. |
+| 15 | **Variable list** | To the left of the boxes: the variables in the data (their names; the description, on hover), to move them to the boxes. Those already in a box are shown in gray. |
+| 16 | **Variable box** | To the right of the list: where the variables with a given role go (for example, *Dependent variables*). The variables are stacked one below the other and the box grows. |
+| 17 | **Section** | Each collapsible block of options of the analysis (*Initial specifications*, *Hypothesis*…). |
+| 18 | **Results panel** | On the right: the results of all the open analyses, as a single document. |
+| 19 | **Result** | What an analysis produces: its tables, notes, plots and APA report. |
+| 20 | **Table** | Each table of the result, with its title, its notes and the *Copy* button. |
 
 Two distinctions worth keeping in mind:
 
@@ -47,9 +49,23 @@ Two distinctions worth keeping in mind:
 
 The *Compute*, *Transform* and *Filter* buttons open **windows** (the Compute window, the Filter window…), which are closed with *OK* or *Cancel*.
 
+## Undo and redo {#deshacer}
+
+**Undo** reverts the last change made in COMET and **Redo** repeats it: cells and variables, cases, filters, analyses added or removed, their order, their options and what is done in the SEM diagram. It keeps up to 100 steps. The history starts again when you open other data or another project, and is lost when COMET is closed. QUALI has its own history, in its window.
+
+With the cursor in a text box with text in it, Ctrl + Z only undoes what was typed in that box.
+
+| Action | Windows and Linux | Mac |
+|---|---|---|
+| Undo | Ctrl + Z | ⌘Z |
+| Redo | Ctrl + Y | ⇧⌘Z |
+| Save project | Ctrl + S | ⌘S |
+
 ## The ribbon and the menus
 
-In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. The planned modules (Clustering, Classification, IRT, CDM —cognitive diagnosis models— and Single case) appear in gray in the bar; hovering over them shows the analyses they will include.
+In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. Planned analyses are in the **Coming soon** menu, in gray: Mixed models, Clustering, Classification, IRT, CDM (cognitive diagnosis models), Single case, State-space models and Meta-analysis.
+
+At the end of the ribbon, after two lines, is **QUALI**. It is not one more analysis but a **module**: it opens in its own window and has its own manual (see the chapter [QUALI](#cap-quali)).
 
 The search box finds analyses by their name and by related terms: for example, "Brown-Forsythe" leads to the independent samples t-test and to ANOVA, and "omega" to item and scale analysis and to factor analysis.
 

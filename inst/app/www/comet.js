@@ -50,11 +50,17 @@
         var path = it.single ? '' : '<span class="cm-search-path">' + escapeHtml(it.group) + ' <i class="bi bi-chevron-right"></i> </span>';
         var match = h.match && normalize(h.match) !== normalize(it.title) ? '<span class="cm-search-match">' + escapeHtml(h.match) + '</span>' : '';
         var soon = it.available ? '' : '<span class="cm-badge">' + searchTexts.soon + '</span>';
-        return '<button type="button" class="cm-search-hit' + (it.available ? ' cm-new-analysis' : ' is-disabled') +
-          '" data-analysis="' + it.id + '">' + path + '<strong>' + escapeHtml(it.title) + '</strong>' + soon + match + '</button>';
+        return '<button type="button" class="cm-search-hit' + (it.module ? '' : it.available ? ' cm-new-analysis' : ' is-disabled') +
+          '" data-' + (it.module ? 'module' : 'analysis') + '="' + it.id + '">' + path + '<strong>' + escapeHtml(it.title) + '</strong>' + soon + match + '</button>';
       }).join('');
     }
     box.hidden = false;
+  }
+
+  // Tras elegir un resultado del buscador, se vacía.
+  function closeSearch(el) {
+    var box = el.closest('.cm-search');
+    if (box) { box.querySelector('input').value = ''; box.querySelector('.cm-search-results').hidden = true; }
   }
 
   function escapeHtml(s) {
@@ -70,7 +76,7 @@
     if (ev.target.classList.contains('cm-search-input')) {
       if (ev.key === 'Escape') { ev.target.value = ''; runSearch(ev.target); }
       if (ev.key === 'Enter') {
-        var first = ev.target.parentNode.querySelector('.cm-search-hit.cm-new-analysis');
+        var first = ev.target.parentNode.querySelector('.cm-search-hit:not(.is-disabled)');
         if (first) first.click();
       }
     }
@@ -122,6 +128,35 @@
     if (window.CometGrid) window.CometGrid.redraw();
   });
 
+  // Análisis cualitativo (R/app_quali.R): otra ventana de COMET que comparte el
+  // proyecto con esta. Si ya está abierta, pasa al frente sin recargarse.
+  var qualiToken = null, qualiWin = null;
+  // `auto`: al abrir un proyecto que ya tiene análisis cualitativo. Un navegador
+  // puede impedirlo por no venir de un clic; entonces se abre solo COMET, con el
+  // botón de QUALI resaltado.
+  function openQuali(auto) {
+    if (!qualiToken || (auto && qualiWin && !qualiWin.closed)) return;
+    // Con nombre, QUALI puede volver a esta ventana (quali.js, toComet()).
+    if (!window.name) window.name = 'comet_' + qualiToken.slice(0, 8);
+    if (qualiWin && !qualiWin.closed) {
+      // Según el navegador, hace falta una u otra forma.
+      try { qualiWin.focus(); window.open('', qualiWin.name); } catch (e) { /* sin permiso para cambiar de ventana */ }
+      return;
+    }
+    var w = Math.max(900, Math.round(screen.availWidth * .92)), h = Math.max(600, Math.round(screen.availHeight * .92));
+    qualiWin = window.open(location.pathname + '?cuali=' + qualiToken, 'comet_cuali_' + qualiToken.slice(0, 8),
+      'popup=yes,width=' + w + ',height=' + h + ',left=' + Math.round((screen.availWidth - w) / 2) + ',top=' + Math.round((screen.availHeight - h) / 2));
+  }
+  window.CometToQuali = function () { openQuali(); };
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cq-token', function (msg) { qualiToken = msg.token; });
+    // Con análisis cualitativo en el proyecto, su botón queda resaltado.
+    Shiny.addCustomMessageHandler('cq-open', function (msg) { openQuali(true); });
+    Shiny.addCustomMessageHandler('cq-window', function (msg) { document.body.classList.toggle('quali-open', !!msg.open); });
+    Shiny.addCustomMessageHandler('cq-active', function (msg) { document.body.classList.toggle('has-quali', !!msg.on); });
+  });
+
   // Clics ---------------------------------------------------------------------------
   document.addEventListener('click', function (ev) {
     var t = ev.target, el;
@@ -170,8 +205,13 @@
     }
     if ((el = t.closest('.cm-new-analysis'))) {
       send('new_analysis', { id: el.getAttribute('data-analysis'), nonce: nonce() });
-      var search = el.closest('.cm-search');
-      if (search) { search.querySelector('input').value = ''; search.querySelector('.cm-search-results').hidden = true; }
+      closeSearch(el);
+      return;
+    }
+    // Un módulo se abre en su propia ventana.
+    if ((el = t.closest('[data-module]'))) {
+      if (el.getAttribute('data-module') === 'quali') openQuali();
+      closeSearch(el);
       return;
     }
     if ((el = t.closest('.cm-tab'))) {
@@ -742,6 +782,11 @@
     var el = document.querySelector('.cm-zoom-value');
     if (el && el.textContent !== zoom + '\u00a0%') show();
   }).observe(document.documentElement, { childList: true, subtree: true });
+  // Zoom cambiado en la otra ventana (COMET o QUALI).
+  window.addEventListener('storage', function (ev) {
+    var z = ev.key === KEY_ZOOM ? parseInt(ev.newValue, 10) : 0;
+    if (z >= 50 && z <= 200 && z !== zoom) { zoom = z; apply(); }
+  });
   document.addEventListener('DOMContentLoaded', function () {
     apply();
     Shiny.addCustomMessageHandler('store-settings', function (msg) { put(KEY_SETTINGS, JSON.stringify(msg)); });
@@ -1734,6 +1779,40 @@ document.addEventListener('click', function (ev) {
       send('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() });
     });
   }
+  // Guardar desde la ventana de QUALI (`win`). La primera vez, el lugar se elige
+  // allí y el acceso al archivo se envía aquí, donde queda ligado al proyecto.
+  // `before()` espera a que llegue al servidor lo último que se ha escrito.
+  var adopt = null;
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin || !adopt || ev.source !== adopt.win || !ev.data || !ev.data.cometHandle) return;
+    var f = adopt.done; adopt = null; f(ev.data.cometHandle);
+  });
+  function saveFrom(win, before) {
+    function tell(e) {
+      if (e && e.name === 'AbortError') return;
+      if (win && !win.closed && win.CometQuali) win.CometQuali.failed(String(e && e.message || e));
+      send('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() });
+    }
+    if (canSave() || !picker) {
+      before().then(function () {
+        save(false);
+        // Sin acceso a archivos (Firefox), el proyecto se descarga: se dice dónde.
+        if (!picker && win.CometQuali) win.CometQuali.downloaded((name || document.body.getAttribute('data-project-name') || 'COMET') + '.comet');
+      }).catch(tell);
+      return;
+    }
+    var suggested = (name || document.body.getAttribute('data-project-name') || 'COMET') + '.comet';
+    win.showSaveFilePicker({ suggestedName: suggested, types: TYPES }).then(function (h) {
+      return before().then(function () {
+        return new Promise(function (ok) { adopt = { win: win, done: ok }; win.CometQuali.handOver(window, h); });
+      });
+    }).then(function (h) {
+      return fetchBlob(href('save_project')).then(function (b) { return writeTo(h, b); }).then(function () {
+        handle = h; serverPath = false;
+        send('project_saved', { name: h.name, nonce: Date.now() });
+      });
+    }).catch(tell);
+  }
   function open() {
     var input = document.getElementById('project_file');
     if (typeof window.showOpenFilePicker !== 'function' || !input || !window.DataTransfer) {
@@ -1756,6 +1835,7 @@ document.addEventListener('click', function (ev) {
   document.addEventListener('keydown', function (ev) {
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === 's' || ev.key === 'S')) {
       ev.preventDefault();
+      if (window.CometQuali) { CometQuali.save(); return; }
       save(ev.shiftKey);
     }
   }, true);
@@ -1771,7 +1851,9 @@ document.addEventListener('click', function (ev) {
       title();
     });
   });
-  window.CometProject = { save: save, open: open };
+  // ¿Se puede guardar sin preguntar dónde?
+  function canSave() { return !!(handle || serverPath || (!picker && name)); }
+  window.CometProject = { save: save, saveFrom: saveFrom, open: open, canSave: canSave };
 })();
 
 /* Exportar resultados: con Edge o Chrome, se pregunta dónde guardar el
@@ -2241,16 +2323,13 @@ document.addEventListener('click', function (ev) {
         if (res && window.Shiny) Shiny.setInputValue('sem_move', { id: res.getAttribute('data-id'), reset: true, nonce: Math.random() }, { priority: 'event' });
         return;
       }
-      if (m === 'undo' || m === 'redo') { history(m); return; }
+      if (m === 'undo' || m === 'redo') { if (window.CometActions) CometActions.history(m); return; }
       setMode(m);
     });
     var drag = null;
     var sel = {};               // nombres seleccionados (variables e indicadores)
     var psel = {};              // efectos, covarianzas y correlaciones seleccionados (por clave)
     var rid = res ? res.getAttribute('data-id') : null;
-    function history(dir) {
-      if (rid && window.Shiny) Shiny.setInputValue('sem_history', { id: rid, dir: dir, nonce: Math.random() }, { priority: 'event' });
-    }
     // Lo seleccionable (picks): un tramo por efecto, covarianza o correlación.
     function pickAt(px, py) {
       var L = layer.getBoundingClientRect(), best = null, bd = 8;
@@ -2494,11 +2573,10 @@ document.addEventListener('click', function (ev) {
     }
     layer.addEventListener('pointerup', end);
     layer.addEventListener('pointercancel', end);
-    // Esc: quita la selección. Supr: quita lo seleccionado. Ctrl + Z / Ctrl + Y
-    // (o Ctrl + Mayús + Z): deshacer y rehacer.
+    // Esc: quita la selección. Supr: quita lo seleccionado.
     layer.tabIndex = -1;
     layer.addEventListener('keydown', function (ev) {
-      var k = ev.key, ctrl = ev.ctrlKey || ev.metaKey;
+      var k = ev.key;
       if (k === 'Escape') { clearSel(); clearPicks(); return; }
       if ((k === 'Delete' || k === 'Backspace') && Object.keys(psel).length && rid && window.Shiny) {
         ev.preventDefault();
@@ -2506,26 +2584,9 @@ document.addEventListener('click', function (ev) {
         clearPicks();
         return;
       }
-      if (ctrl && (k === 'z' || k === 'Z')) { ev.preventDefault(); ev.stopPropagation(); history(ev.shiftKey ? 'redo' : 'undo'); return; }
-      if (ctrl && (k === 'y' || k === 'Y')) { ev.preventDefault(); ev.stopPropagation(); history('redo'); }
     });
-    layer.addEventListener('pointerdown', function () { lastDiagram = rid; }, true);
   }
 
-  // Ctrl + Z / Ctrl + Y fuera del diagrama (que se redibuja tras cada cambio
-  // y pierde el foco): deshacen en el último diagrama usado, salvo que el foco
-  // esté en un cuadro de texto (allí, el deshacer del propio cuadro).
-  var lastDiagram = null;
-  document.addEventListener('keydown', function (ev) {
-    if (!lastDiagram || !(ev.ctrlKey || ev.metaKey)) return;
-    var k = ev.key.toLowerCase();
-    if (k !== 'z' && k !== 'y') return;
-    var a = document.activeElement;
-    if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
-    if (!document.querySelector('.cm-result[data-id="' + lastDiagram + '"] figure.res-sem')) return;
-    ev.preventDefault();
-    if (window.Shiny) Shiny.setInputValue('sem_history', { id: lastDiagram, dir: k === 'y' || ev.shiftKey ? 'redo' : 'undo', nonce: Math.random() }, { priority: 'event' });
-  });
   function estimate(id) {
     if (window.Shiny && id) Shiny.setInputValue('sem_estimate', { id: id, nonce: Math.random() }, { priority: 'event' });
   }
@@ -2580,5 +2641,80 @@ document.addEventListener('click', function (ev) {
       refreshPick(box);
       renderList(box);
     });
+  });
+})();
+
+/* Barra superior: ir a la otra ventana, Deshacer, Rehacer y Guardar -----------
+ * Los mismos botones en COMET y en QUALI (header_actions_ui()). El servidor de
+ * COMET avisa de si hay algo que deshacer (cm-history); en QUALI lo hace
+ * quali.js. Con el foco en un cuadro de texto escrito, Ctrl + Z es el del cuadro. */
+(function () {
+  'use strict';
+  var can = { undo: false, redo: false };
+  function paint() {
+    ['undo', 'redo'].forEach(function (k) {
+      document.querySelectorAll('[data-cm-do="' + k + '"]').forEach(function (b) { if (b.disabled === can[k]) b.disabled = !can[k]; });
+    });
+  }
+  function history(dir) {
+    if (window.CometQuali) { CometQuali.history(dir); return; }
+    if (window.Shiny) Shiny.setInputValue('cm_history', { dir: dir, nonce: Math.random() }, { priority: 'event' });
+  }
+  window.CometActions = { set: function (undo, redo) { can.undo = !!undo; can.redo = !!redo; paint(); }, history: history };
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-cm-do]');
+    if (!b) return;
+    var a = b.getAttribute('data-cm-do'), q = window.CometQuali;
+    if (a === 'undo' || a === 'redo') history(a);
+    else if (a === 'save') { if (q) q.save(); else CometProject.save(false); }
+    else if (a === 'window') { if (q) q.toComet(); else window.CometToQuali(); }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (window.CometQuali || !(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    var k = String(ev.key).toLowerCase();
+    if (k !== 'z' && k !== 'y') return;
+    var a = document.activeElement;
+    if (a && (a.isContentEditable || a.closest('#cm-grid input, #cm-grid textarea') ||
+              (/^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|radio|button|range)$/.test(a.type) && a.value))) return;
+    if (document.querySelector('.modal.show')) return;
+    ev.preventDefault();
+    history(k === 'y' || ev.shiftKey ? 'redo' : 'undo');
+  });
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cm-history', function (msg) { CometActions.set(msg.undo, msg.redo); });
+    // Los botones se dibujan de nuevo al cambiar de idioma.
+    $(document).on('shiny:value', function (e) { if (e.name === 'header_actions') setTimeout(paint, 0); });
+  });
+})();
+
+/* Atajos de teclado en un Mac: en los textos de ayuda y los botones, los suyos
+ * (⌘Z, ⇧⌘Z, ⌘S) en lugar de los de Windows. */
+(function () {
+  'use strict';
+  if (!/^(Mac|iPhone|iPad)/.test(navigator.platform || '')) return;
+  var ATTRS = ['title', 'aria-label', 'data-tip'], TEXTS = '.dropdown-item, .cm-estimate-hint, .cm-subscales, .cm-varlist, .cq-help, .cq-hint';
+  function mac(s) {
+    return s.replace(/Ctrl \+ Y/g, '⇧⌘Z').replace(/Ctrl \+ ([A-Z])(?![a-z])/g, '⌘$1').replace(/Ctrl(?= \+)/g, '⌘').replace(/Ctrl(?! \(Cmd)/g, 'Cmd');
+  }
+  function attrs(el) {
+    ATTRS.forEach(function (a) { var v = el.getAttribute(a); if (v && v.indexOf('Ctrl') >= 0) { var m = mac(v); if (m !== v) el.setAttribute(a, m); } });
+  }
+  function texts(el) {
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) if (n.nodeValue.indexOf('Ctrl') >= 0) { var m = mac(n.nodeValue); if (m !== n.nodeValue) n.nodeValue = m; }
+  }
+  function fix(root) {
+    if (root.nodeType !== 1) return;
+    attrs(root);
+    root.querySelectorAll('[title*="Ctrl"], [aria-label*="Ctrl"], [data-tip*="Ctrl"]').forEach(attrs);
+    if (root.closest(TEXTS)) texts(root);
+    root.querySelectorAll(TEXTS).forEach(texts);
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    fix(document.body);
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) { if (m.type === 'attributes') attrs(m.target); else m.addedNodes.forEach(fix); });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ATTRS });
   });
 })();

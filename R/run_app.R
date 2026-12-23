@@ -13,6 +13,9 @@
 #' @export
 run_app <- function(data = NULL, lang = "es", launch.browser = TRUE, ...) {
   app <- comet_app(data = data, lang = lang)
+  # En el ordenador del usuario: copia de seguridad del análisis cualitativo.
+  old <- options(comet.recovery = TRUE)
+  on.exit(options(old), add = TRUE)
   shiny::runApp(app, launch.browser = launch.browser, ...)
 }
 
@@ -23,7 +26,7 @@ run_app <- function(data = NULL, lang = "es", launch.browser = TRUE, ...) {
 #' @export
 comet_app <- function(data = NULL, lang = "es") {
   stopifnot(lang %in% comet_languages())
-  load_external_modules()
+  load_extensions()
   initial <- NULL
   if (!is.null(data)) {
     initial <- if (inherits(data, "comet_dataset")) data
@@ -38,7 +41,12 @@ comet_app <- function(data = NULL, lang = "es") {
   shiny::addResourcePath("comet-www", system.file("app", "www", package = "comet"))
   shiny::addResourcePath("comet-manual", system.file("manual", package = "comet"))
   shiny::shinyApp(
-    ui = app_ui(lang),
-    server = function(input, output, session) app_server(input, output, session, initial, lang)
+    # Con ?cuali=<clave>, la ventana del análisis cualitativo (R/app_quali.R).
+    ui = function(req) if (is.null(quali_token(req$QUERY_STRING))) app_ui(lang) else quali_ui(lang),
+    server = function(input, output, session) {
+      token <- quali_token(shiny::isolate(session$clientData$url_search))
+      if (is.null(token)) app_server(input, output, session, initial, lang)
+      else quali_server(input, output, session, .quali_hubs[[token]])
+    }
   )
 }

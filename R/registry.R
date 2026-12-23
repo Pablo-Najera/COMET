@@ -1,10 +1,14 @@
-# Registro de análisis y módulos ---------------------------------------------
+# Registro de análisis, módulos y extensiones --------------------------------
 #
 # Todos los análisis, incluidos los básicos, se dan de alta con
-# register_analysis(). Los análisis básicos forman el módulo "base".
+# register_analysis(). Los de COMET llevan la extensión "base".
 #
-# Un módulo externo es un paquete de R que contiene el archivo
-# inst/comet/module.yaml, por ejemplo:
+# Un módulo (comet_module()) es otra cosa: una parte de COMET con su propia
+# ventana y su propio manual, como QUALI. No es un análisis: no tiene opciones
+# ni función de cálculo.
+#
+# Una extensión es un paquete de R que añade análisis. Contiene el archivo
+# inst/comet/extension.yaml, por ejemplo:
 #
 #   name: irt
 #   title: {es: "Teoría de respuesta al ítem", en: "Item response theory"}
@@ -21,8 +25,8 @@
 #'
 #' @param id Identificador único (letras, números y guion bajo).
 #' @param title Título (por idioma o clave de traducción).
-#' @param menu Grupo del menú en el que aparece (ver [menu_groups()]). Un
-#'   módulo puede crear grupos nuevos.
+#' @param menu Grupo del menú en el que aparece (ver [menu_groups()]). Una
+#'   extensión puede crear grupos nuevos.
 #' @param options Lista de opciones creadas con `opt_*()`.
 #' @param run Función `function(data, options, ctx)` que devuelve un objeto
 #'   creado con [results()]. `data` es el data.frame preparado con
@@ -34,7 +38,7 @@
 #'   Visualización).
 #' @param menu_title Título del grupo del menú si es un grupo nuevo.
 #' @param order Orden dentro del grupo.
-#' @param module Nombre del módulo al que pertenece.
+#' @param extension Extensión a la que pertenece (`"base"`: los de COMET).
 #' @param status "available" o "planned" (aparece en el menú y en el buscador
 #'   como "Próximamente").
 #' @param conditions Condiciones para mostrar opciones, como alternativa a
@@ -43,7 +47,7 @@
 #' @export
 comet_analysis <- function(id, title, menu, options = list(), run = NULL,
                            keywords = NULL, area = "analysis",
-                           menu_title = NULL, order = 100, module = "base",
+                           menu_title = NULL, order = 100, extension = "base",
                            status = "available", conditions = NULL) {
   stopifnot(grepl("^[A-Za-z][A-Za-z0-9_]*$", id), area %in% c("analysis", "visual"),
             status %in% c("available", "planned"))
@@ -63,7 +67,7 @@ comet_analysis <- function(id, title, menu, options = list(), run = NULL,
   structure(
     list(id = id, title = title, menu = menu, menu_title = menu_title,
          options = annotate_option_keys(options), run = run, keywords = keywords, area = area,
-         order = order, module = module, status = status),
+         order = order, extension = extension, status = status),
     class = "comet_analysis"
   )
 }
@@ -134,23 +138,56 @@ menu_icon <- function(group) {
   if (group %in% names(icons)) icons[[group]] else "puzzle-piece"
 }
 
-#' Carga los módulos externos instalados
+# Módulos ---------------------------------------------------------------------
+
+#' Define un módulo de COMET
 #'
+#' Un módulo es una parte del programa con su propia ventana y su propio
+#' manual, como QUALI. Su botón va al final de la cinta de Análisis, separado
+#' de los análisis, y también sale en el buscador.
+#' @param id Identificador.
+#' @param title Nombre, el mismo en todos los idiomas.
+#' @param description Qué es, por idioma.
+#' @param icon Icono (R/icons.R).
+#' @param keywords Palabras clave del buscador, por idioma.
+#' @export
+comet_module <- function(id, title, description, icon, keywords = NULL) {
+  structure(list(id = id, title = title, description = description, icon = icon, keywords = keywords), class = "comet_module")
+}
+
+#' Módulos de COMET
+#' @return Lista de objetos [comet_module()].
+#' @export
+list_modules <- function() {
+  kw <- function(es, en) list(es = es, en = en)
+  list(comet_module(
+    "quali", "QUALI", list(es = "an\u00e1lisis cualitativo", en = "qualitative analysis"), "chat-text",
+    kw(c("quali", "cualitativo", "entrevistas", "codificar", "codigos", "categorias", "libro de codigos", "analisis tematico",
+       "analisis de contenido", "teoria fundamentada", "grupos focales", "transcripciones", "memos", "nube de palabras",
+       "coocurrencias", "atlas.ti", "nvivo", "maxqda"),
+       c("quali", "qualitative", "interviews", "coding", "codes", "categories", "codebook", "thematic analysis", "content analysis",
+       "grounded theory", "focus groups", "transcripts", "memos", "word cloud", "co-occurrence", "atlas.ti", "nvivo",
+       "maxqda"))))
+}
+
+#' Carga las extensiones instaladas
+#'
+#' Una extensión es un paquete de R que añade análisis a COMET.
 #' @param lib.loc Bibliotecas donde buscar; por defecto, todas.
-#' @return Invisiblemente, un data.frame con los módulos cargados y si hubo
+#' @return Invisiblemente, un data.frame con las extensiones cargadas y si hubo
 #'   errores.
 #' @export
-load_external_modules <- function(lib.loc = NULL) {
+load_extensions <- function(lib.loc = NULL) {
   pkgs <- rownames(utils::installed.packages(lib.loc = lib.loc, noCache = TRUE))
   found <- list()
   for (p in setdiff(pkgs, "comet")) {
-    manifest <- system.file("comet", "module.yaml", package = p, lib.loc = lib.loc)
+    manifest <- system.file("comet", "extension.yaml", package = p, lib.loc = lib.loc)
     if (!nzchar(manifest)) next
     status <- tryCatch({
       info <- yaml::read_yaml(manifest)
       fun <- getExportedValue(p, info$register)
       for (a in fun()) {
-        a$module <- if (is.null(info$name)) p else info$name
+        a$extension <- if (is.null(info$name)) p else info$name
         register_analysis(a)
       }
       "ok"

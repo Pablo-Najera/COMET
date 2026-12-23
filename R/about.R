@@ -27,6 +27,25 @@ comet_date_text <- function(date, lang = "es") {
   else paste0(d, " de ", months$es[m], " de ", y)
 }
 
+# Personas de la ventana «Acerca de COMET», según su papel en DESCRIPTION
+# (Authors@R): creador y mantenedor (cre), coautores (los demás aut) y
+# contribuidores (ctb). Para añadir a alguien basta con ponerlo allí.
+comet_people <- function(people = NULL) {
+  if (is.null(people)) {
+    desc <- tryCatch(utils::packageDescription("comet"), error = function(e) NULL)
+    people <- if (is.null(desc) || is.null(desc[["Authors@R"]])) NULL
+      else tryCatch(eval(parse(text = desc[["Authors@R"]])), error = function(e) NULL)
+  }
+  if (is.null(people)) return(list(creator = "Pablo N\u00e1jera", coauthors = character(0), contributors = character(0)))
+  name <- vapply(people, function(p) paste(c(p$given, p$family), collapse = " "), "")
+  has <- function(r) vapply(people, function(p) r %in% p$role, TRUE)
+  list(creator = name[has("cre")], coauthors = name[has("aut") & !has("cre")], contributors = name[has("ctb") & !has("aut") & !has("cre")])
+}
+# Textos: etiqueta y nombres (una raya si todavía no hay nadie).
+comet_credits <- function(L, people = comet_people())
+  lapply(stats::setNames(nm = names(people)), function(k) list(
+    label = L(paste0("about.", k)), names = if (length(people[[k]])) paste(people[[k]], collapse = ", ") else "\u2014"))
+
 # Autores (papel «aut») del paquete, como en APA: «Nájera, P.».
 comet_authors <- function() {
   desc <- tryCatch(utils::packageDescription("comet"), error = function(e) NULL)
@@ -44,8 +63,7 @@ comet_authors <- function() {
 
 # Cita de COMET en formato APA (7.ª ed.), con *cursiva* para el título.
 # De momento sin autores (Pablo, 14-12): APA sin autor, con el título delante.
-# Para mostrarlos de nuevo, `comet_show_authors <- TRUE` (activa también la
-# línea de autores de «Acerca de COMET» y del manual).
+# Para mostrarlos en la cita, `comet_show_authors <- TRUE`.
 comet_show_authors <- FALSE
 comet_citation <- function(info = comet_info()) {
   year <- if (is.na(info$date)) format(Sys.Date(), "%Y") else format(info$date, "%Y")
@@ -77,9 +95,9 @@ about_issue_url <- function(lang = "es", info = comet_info()) {
 third_party_components <- function() {
   bundled <- data.frame(
     name = c("Bootstrap", "jQuery", "selectize.js", "Tabulator", "Bootstrap Icons", "Phosphor Icons",
-             "IBM Plex Sans", "Source Serif 4", "Source Sans 3", "Atkinson Hyperlegible"),
-    what = c("ui", "ui", "ui", "ui", "icons", "icons", "font", "font", "font", "font"),
-    license = c("MIT", "MIT", "Apache-2.0", "MIT", "MIT", "MIT", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1"),
+             "IBM Plex Sans", "Source Serif 4", "Source Sans 3", "Atkinson Hyperlegible", "Major Mono Display"),
+    what = c("ui", "ui", "ui", "ui", "icons", "icons", "font", "font", "font", "font", "font"),
+    license = c("MIT", "MIT", "Apache-2.0", "MIT", "MIT", "MIT", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1"),
     stringsAsFactors = FALSE)
   imports <- tryCatch(utils::packageDescription("comet")$Imports, error = function(e) NULL)
   pkgs <- if (is.null(imports)) character(0)
@@ -114,7 +132,8 @@ about_modal <- function(L, lang = "es") {
                               L("about.version", version = info$version, date = comet_date_text(info$date, lang))),
           htmltools::tags$div(class = "cm-about-tagline", L("about.tagline")))),
       htmltools::tags$p(L("about.group")),
-      if (comet_show_authors) htmltools::tags$p(htmltools::tags$strong(L("about.authors")), " ", paste0(paste(comet_authors()$full, collapse = ", "), ".")),
+htmltools::tags$dl(class = "cm-about-people", lapply(comet_credits(L), function(x)
+        htmltools::tagList(htmltools::tags$dt(x$label), htmltools::tags$dd(x$names)))),
       htmltools::tags$p(class = "cm-about-ai", cm_icon("info"), " ", L("about.ai")),
       htmltools::tags$div(class = "cm-about-actions",
         link(about_issue_url(lang, info), class = "btn btn-primary btn-sm", cm_icon("bug"), " ", L("about.report")),

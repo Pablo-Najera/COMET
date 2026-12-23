@@ -141,8 +141,9 @@ result_plot <- function(plot, title = NULL, note = NULL, width = 6, height = 4, 
   if (is.environment(pc)) {
     pc$n <- pc$n + 1L
     idx <- pc$n
-    sz <- pc$sizes[[as.character(idx)]]
     ttl <- plain_text(localize(if (is.null(title)) "" else title))
+    # En QUALI, por título: al marcar otros análisis cambia el número.
+    sz <- if (isTRUE(pc$by_title)) pc$sizes[[ttl]] else pc$sizes[[as.character(idx)]]
     if (!is.null(sz) && identical(as.character(sz$title %||% ""), ttl)) {
       w0 <- width
       width <- min(30, max(2, as.numeric(sz$w)))

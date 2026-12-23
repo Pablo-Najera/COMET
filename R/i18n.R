@@ -59,7 +59,7 @@ tr <- function(key, lang = "es", ...) {
 
 #' Devuelve un texto en el idioma pedido
 #'
-#' Los módulos pueden dar sus textos de dos formas: como lista o vector con
+#' Las extensiones pueden dar sus textos de dos formas: como lista o vector con
 #' nombres por idioma (`list(es = "Media", en = "Mean")`) o como una clave de
 #' traducción del programa. Esta función acepta ambas.
 #' @param x Texto: lista por idioma, clave de traducción o texto libre.

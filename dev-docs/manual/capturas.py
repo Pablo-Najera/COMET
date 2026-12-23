@@ -88,12 +88,14 @@ async def main():
         await pg.evaluate(ANNOTATE, [
             [".cm-appbar", 1, "cm", True], [".cm-filebtn", 2, "tr", False], [".cm-tabs", 3, "tr", False],
             [".cm-ribbon-analysis", 4, "bl", True], [".cm-ribbon-analysis .dropdown:nth-of-type(1) .cm-rbtn", 5, "tr", False],
-            [".cm-ribbon-analysis .cm-rbtn.is-planned", 6, "tr", False], ["[data-action=assistant_analysis]", 7, "tr", False],
-            [".cm-ribbon-analysis .cm-search", 8, "tr", False], [".cm-iconbtn[data-cm-manual]", 9, "bl", False],
-            [".cm-iconbtn[data-cm-drawer-tab]", 10, "bl", False], ["#pane-options-analysis", 11, "bl", True],
-            [".cm-stack-item.is-open .cm-stack-head", 12, "tr", False], [".cm-stack-item.is-open .cm-varlist", 13, "tr", False],
-            [".cm-opt-variables", 14, "tr", False], [".cm-opt-section:not(.cm-opt-section-variables)", 15, "tr", False],
-            [".cm-results", 16, "bl", True], [".cm-result", 17, "tr", False], [".cm-result figure", 18, "tl", False]])
+            [".cm-ribbon-analysis .cm-soon", 6, "tr", False], ["[data-action=assistant_analysis]", 7, "tr", False],
+            [".cm-ribbon-analysis .cm-module", 8, "tr", False],
+            [".cm-ribbon-analysis .cm-search", 9, "tr", False], ["[data-cm-do=redo]", 10, "bl", False],
+            [".cm-iconbtn[data-cm-manual]", 11, "bl", False],
+            [".cm-iconbtn[data-cm-drawer-tab]", 12, "bl", False], ["#pane-options-analysis", 13, "bl", True],
+            [".cm-stack-item.is-open .cm-stack-head", 14, "tr", False], [".cm-stack-item.is-open .cm-varlist", 15, "tr", False],
+            [".cm-opt-variables", 16, "tr", False], [".cm-opt-section:not(.cm-opt-section-variables)", 17, "tr", False],
+            [".cm-results", 18, "bl", True], [".cm-result", 19, "tr", False], [".cm-result figure", 20, "tl", False]])
         await pg.wait_for_timeout(400)
         await pg.screenshot(path=os.path.join(OUT, "partes-analisis.png"))
         await pg.evaluate("document.querySelectorAll('.m-ann').forEach(e => e.remove())")

@@ -94,6 +94,14 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
   width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--cm-radius);
   color: rgba(255, 255, 255, .8); background: none; font-size: 1.15rem;
 }
+.cm-actions .cm-iconbtn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.cm-actions .cm-iconbtn .cm-ico { display: inline-flex; }
+.cm-actions .cm-iconbtn:disabled { opacity: .35; border-color: transparent; color: #fff; }
+/* Ir a la otra ventana: con recuadro. En COMET, solo con QUALI abierto. */
+.cm-actions .cm-to-window { border-color: rgba(255, 255, 255, .55); border-radius: 6px; margin-right: 8px; }
+.cm-actions .cm-to-window:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .55); }
+.cm-to-window img { width: 19px; height: 19px; }
+body:not(.quali-open) #cm-to-quali { display: none; }
 .cm-iconbtn:hover { color: #fff; background: rgba(255, 255, 255, .08); border-color: transparent; }
 
 /* Cinta de herramientas ---------------------------------------------------------- */
@@ -111,6 +119,9 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-ribbon:not(.cm-ribbon-analysis):not(.cm-ribbon-visual) .cm-rgroup { flex-wrap: nowrap; }
 .cm-rgroup { display: flex; align-items: stretch; gap: 2px; padding: 0 6px; border-right: 1px solid var(--cm-line-soft); flex-wrap: wrap; }
 .cm-rgroup:last-of-type { border-right: 0; }
+/* Los botones con desplegable, tan altos como los demás: si no, su icono y su
+   nombre quedan más arriba. */
+.cm-rgroup > .dropdown { display: flex; align-items: stretch; }
 .cm-rbtn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   min-width: 64px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--cm-radius);
@@ -120,10 +131,17 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-rbtn > .cm-ico { font-size: 1.5rem; color: var(--cm-icon); }
 .cm-rbtn:hover:not(:disabled) { background: var(--cm-white); border-color: var(--cm-line); }
 .cm-rbtn:disabled, .cm-rbtn.is-planned { opacity: .4; cursor: default; }
-.cm-rbtn .cm-caret { font-size: .6rem; margin-left: 3px; vertical-align: 1px; color: var(--cm-muted); }
+.cm-rbtn .cm-caret { font-size: .6rem; margin-left: 3px; line-height: 0; vertical-align: 1px; color: var(--cm-muted); }
 /* «Próximamente»: en gris, pero se despliega. */
 .cm-rbtn.cm-soon { cursor: pointer; }
 .cm-rbtn.cm-soon[aria-expanded="true"] { opacity: .7; }
+/* Módulos (QUALI): aparte de los análisis, tras dos rayas y con un borde
+   permanente. En amarillo, si el proyecto abierto lo usa. */
+.cm-rgroup-modules { border-right: 0; margin-left: 3px; padding-left: 10px; border-left: 1px solid var(--cm-line); }
+.cm-rgroup:has(+ .cm-rgroup-modules) { border-right-color: var(--cm-line); }
+.cm-rbtn.cm-module, .cm-rbtn.cm-module:hover { border: 1.5px solid var(--cm-slate); }
+html[data-bs-theme="dark"] .cm-rbtn.cm-module { border-color: var(--cm-slate-mid); }
+.has-quali .cm-rbtn.cm-module[data-module="quali"], .has-quali .cm-rbtn.cm-module[data-module="quali"]:hover { background: var(--cm-hi-soft); }
 .cm-rbtn[aria-expanded="true"], .cm-toggle-labels.is-on { background: var(--cm-hi-soft); border-color: var(--cm-hi-line); }
 .cm-file-input { display: none; }
 .cm-ribbon .dropdown-menu { font-size: .84rem; padding: 4px; min-width: 260px; border-color: var(--cm-line); box-shadow: 0 6px 18px rgba(31, 35, 40, .12); }
@@ -869,6 +887,8 @@ body.cm-win-dragging iframe { pointer-events: none; }
 
 /* Acerca de COMET. */
 .cm-about-head { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1rem; }
+.cm-about-people { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 1rem; }
+.cm-about-people dt { font-weight: 600; } .cm-about-people dd { margin: 0; }
 .cm-about-logo { height: 44px; }
 .cm-about-version { font-weight: 600; color: var(--cm-icon); }
 .cm-about-tagline { color: var(--cm-muted); }
@@ -1093,3 +1113,8 @@ html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
 .cm-opt-variables .selectize-control.multi .selectize-input > .item { margin: 1px 0; }
 .cm-opt-variables .selectize-control.multi .selectize-input > input,
 .cm-opt-variables .selectize-control.multi .selectize-input.has-items > input { margin-top: 2px !important; }
+/* Logotipo oscuro: en el tema oscuro, el claro. */
+html[data-bs-theme="dark"] .cm-welcome-logo, html[data-bs-theme="dark"] .cm-about-logo { content: url(comet-logo-white.svg); }
+/* Botones secundarios legibles en el tema oscuro. */
+html[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-color: var(--cm-text); --bs-btn-border-color: var(--cm-muted);
+  --bs-btn-hover-color: var(--cm-ink); --bs-btn-hover-bg: var(--cm-chrome-2); --bs-btn-hover-border-color: var(--cm-muted); }
