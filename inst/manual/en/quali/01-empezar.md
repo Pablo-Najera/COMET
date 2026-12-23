@@ -12,7 +12,7 @@ QUALI is COMET's qualitative analysis module. Use it to code interviews, diaries
 6. **Interpret** with memos, the map and the summary matrix.
 7. Look at the **analyses**, export the results or send the data to COMET.
 
-The order is not strict: moving back and forth is normal. In an empty project, **Open the example** loads four fictional interviews (in Spanish) so you can try everything.
+The order is not strict: moving back and forth is normal. In an empty project, **Example** loads four fictional interviews (in Spanish) so you can try everything.
 
 ## Two windows, one project
 

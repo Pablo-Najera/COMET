@@ -7,6 +7,7 @@
   'use strict';
 
   var T = {}, S = null, palette = [], statuses = [];
+  var icons = {};                       // iconos de la pantalla de inicio (SVG)
   var texts = {};                       // textos de los documentos ya recibidos
   var ui = {
     tab: 'docs', doc: null, code: null, view: 'codes', mode: 'code', labels: true, links: true, search: '', codeSearch: '',
@@ -18,6 +19,7 @@
     mapMode: 'move', mapParents: true, mapEdge: null,
     emph: null, emphAt: 0,              // código resaltado en el texto
     mx: null,                           // celda de la matriz {case, code}
+    mxOpen: {},                         // celdas con sus segmentos a la vista
     memoKinds: null, memoSearch: '',
     editing: false, details: false, collapsed: {}, type: null
   };
@@ -336,6 +338,16 @@
   }
 
   function drawMain() { keep($('cq-docs-main'), drawMainNow); }
+  // Inicio, con el mismo aspecto que el de COMET (output$welcome).
+  function welcome() {
+    function svg(n) { var x = h('span'); x.innerHTML = icons[n] || ''; return x.firstChild || x; }
+    function b(label, ic, fn, cls) { return h('button', { type: 'button', class: 'btn ' + (cls || 'btn-outline-secondary'), onclick: fn }, svg(ic), ' ', label); }
+    return h('div', { class: 'cm-welcome cq-welcome' },
+      h('div', { class: 'cq-welcome-logo' }, h('img', { src: 'comet-www/comet-logo.svg', alt: 'COMET' }), svg('logo'), h('img', { class: 'cq-logo', src: 'comet-www/quali-logo.svg', alt: 'QUALI' })),
+      h('h2', null, t('empty_title')), h('p', null, t('empty_text')),
+      h('div', { class: 'cm-welcome-actions' }, b(t('import'), 'import', pickFiles, 'btn-primary'), b(t('paste'), 'paste', function () { pasteDialog(); }),
+        S.codes.length ? null : b(t('example'), 'example', function () { goAfter = 'first'; send('cq_example', { nonce: Math.random() }); })));
+  }
   function drawMainNow() {
     var main = $('cq-docs-main'), scroller = main.querySelector('.cq-text-scroll');
     var top = main._top !== undefined ? main._top : (scroller ? scroller.scrollTop : 0);
@@ -343,10 +355,7 @@
     main.textContent = '';
     var d = doc(ui.doc);
     if (!d) {
-      append(main, h('div', { class: 'cq-empty' }, icon(S.docs.length ? 'file-earmark-text' : 'chat-square-text'),
-        S.docs.length ? h('p', null, t('choose_doc')) : [h('h2', null, t('empty_title')), h('p', null, t('empty_text')),
-          h('div', { class: 'cq-empty-actions' }, btn(t('import'), 'upload', pickFiles, 'btn-primary'), btn(t('paste'), 'clipboard-plus', pasteDialog),
-            S.codes.length ? null : btn(t('example'), 'book', function () { goAfter = 'first'; send('cq_example', { nonce: Math.random() }); }))]));
+      append(main, S.docs.length ? h('div', { class: 'cq-empty' }, icon('file-earmark-text'), h('p', null, t('choose_doc'))) : welcome());
       return;
     }
     append(main, h('div', { class: 'cq-toolbar' },
@@ -1295,6 +1304,15 @@
           list.length ? list.map(function (s) { return quoteCard(s, descendants(k.id), k.color); }) : h('p', { class: 'cq-hint' }, t('mx_no_segments'))] : h('p', { class: 'cq-hint' }, t('mx_pick')))];
     });
   }
+  // Número de segmentos de una celda: al pulsarlo, se leen debajo del resumen.
+  function mxSegments(c, k, n) {
+    var id = c.id + '|' + k.id, on = !!ui.mxOpen[id] && n > 0, label = n + ' ' + t(n === 1 ? 'segment' : 'segments');
+    if (!n) return h('span', { class: 'cq-count' }, label);
+    // Fuera del recorrido con Tab, que va de un resumen al siguiente.
+    return [h('button', { type: 'button', tabindex: '-1', class: 'cq-count cq-mx-n' + (on ? ' is-on' : ''), 'aria-expanded': on ? 'true' : 'false', title: t(on ? 'mx_hide' : 'mx_show'),
+      onclick: function () { if (on) delete ui.mxOpen[id]; else ui.mxOpen[id] = true; drawMatrixMain(); } }, icon(on ? 'chevron-up' : 'chevron-down'), ' ', label),
+      on ? h('div', { class: 'cq-mx-list' }, cellSegs(c, k.id).map(function (s) { return quoteCard(s, descendants(k.id), k.color); })) : null];
+  }
   function drawMatrixMain() {
     redraw($('cq-mx-main'), function () {
       var cs = cases(), cols = matrixCodes();
@@ -1311,7 +1329,7 @@
                 document.querySelectorAll('.cq-matrix td.is-active').forEach(function (z) { z.classList.remove('is-active'); });
                 e.target.closest('td').classList.add('is-active'); drawMatrixSide();
               },
-              onchange: function (e) { op({ type: 'summary_set', case: c.id, code: k.id, text: e.target.value }); } }), h('span', { class: 'cq-count' }, n + ' ' + t(n === 1 ? 'segment' : 'segments')));
+              onchange: function (e) { op({ type: 'summary_set', case: c.id, code: k.id, text: e.target.value }); } }), mxSegments(c, k, n));
           })); })))];
     });
   }
@@ -1853,7 +1871,7 @@
     if (!window.Shiny) return;
     var on = Shiny.addCustomMessageHandler;
     on('cq-texts', function (m) {
-      T = m.texts; T._title = m.title; palette = m.palette; statuses = m.statuses; hasPdf = m.pdf;
+      T = m.texts; T._title = m.title; icons = m.icons || {}; palette = m.palette; statuses = m.statuses; hasPdf = m.pdf;
       document.documentElement.lang = m.lang; document.title = m.title;
       drawTop(); drawAll();
     });

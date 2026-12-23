@@ -12,7 +12,7 @@ en inglés.
 Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 (MECC), Departamento de Psicología, Universidad Pontificia Comillas.
 
-> **Estado:** versión 0.2.1, para pruebas con usuarios.
+> **Estado:** versión 0.2.2, para pruebas con usuarios.
 
 ## Qué incluye
 
@@ -73,7 +73,7 @@ confidenciales.
 ## Cómo citar COMET
 
 Nájera, P. (2026). *COMET: Menu-driven statistical and psychometric analysis
-built on R* (Version 0.2.1) [Computer software].
+built on R* (Version 0.2.2) [Computer software].
 https://github.com/Pablo-Najera/COMET
 
 Cita también los procedimientos y los paquetes de R que uses: con «Mostrar el

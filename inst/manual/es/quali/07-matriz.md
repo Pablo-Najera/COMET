@@ -8,7 +8,7 @@ Es la base del *análisis por matrices* (*framework analysis*; Ritchie y Spencer
 
 1. Elige las **columnas** a la izquierda. Por defecto, las categorías principales.
 2. Pulsa una celda. A la izquierda aparecen los segmentos de ese caso en esa categoría y en los códigos que contiene.
-3. Escribe el resumen. El número de la celda indica cuántos segmentos tiene.
+3. Escribe el resumen. El número de la celda indica cuántos segmentos tiene: púlsalo para leerlos ahí mismo, debajo del resumen, y otra vez para ocultarlos.
 
 Un caso es un participante, con todos sus documentos, o un documento si no tiene participante. Si dos documentos pasan a ser de la misma persona, sus resúmenes se unen.
 

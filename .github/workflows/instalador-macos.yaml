@@ -20,7 +20,7 @@ name: instalador-macos
 
 on:
   push:
-    branches: [mac, v019, v0110, v0111, v0112, v0113, v0114, v021]
+    branches: [mac, v019, v0110, v0111, v0112, v0113, v0114, v021, v022]
     tags: ['v*']
   workflow_dispatch:
 

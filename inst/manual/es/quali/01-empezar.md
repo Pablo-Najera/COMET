@@ -12,7 +12,7 @@ QUALI es el módulo de análisis cualitativo de COMET. Sirve para codificar entr
 6. **Interpreta** con los memos, el mapa y la matriz de resúmenes.
 7. Consulta los **análisis**, exporta los resultados o lleva los datos a COMET.
 
-El orden no es rígido: lo habitual es ir y volver entre los pasos. Con **Abrir el ejemplo**, en un proyecto vacío, se cargan cuatro entrevistas ficticias para probarlo todo.
+El orden no es rígido: lo habitual es ir y volver entre los pasos. Con **Ejemplo**, en un proyecto vacío, se cargan cuatro entrevistas ficticias para probarlo todo.
 
 ## Dos ventanas, un proyecto
 

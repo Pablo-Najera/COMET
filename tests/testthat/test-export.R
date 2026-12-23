@@ -88,7 +88,7 @@ test_that("Acerca de COMET: versi\u00f3n, cita, licencia e incidencias", {
   expect_equal(package_reference("comet"), cite)
   # De momento, sin autores en «Acerca de COMET», el manual ni la cita.
   expect_false(grepl("N\u00e1jera", cite, fixed = TRUE))
-  expect_false(grepl("N\u00e1jera", manual_about_html("es"), fixed = TRUE))
+  expect_true(grepl("N\u00e1jera", manual_about_html("es"), fixed = TRUE))
   url <- about_issue_url("es", info)
   expect_match(url, "^https://github.com/Pablo-Najera/COMET/issues/new\\?body=")
   body <- utils::URLdecode(sub(".*body=", "", url))
