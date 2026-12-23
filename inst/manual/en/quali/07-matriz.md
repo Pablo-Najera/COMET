@@ -8,7 +8,7 @@ It is the basis of *framework analysis* (Ritchie & Spencer, 1994; Gale et al., 2
 
 1. Choose the **columns** on the left. By default, the main categories.
 2. Press a cell. On the left you see the segments of that case in that category and in the codes it contains.
-3. Write the summary. The number in the cell says how many segments it has.
+3. Write the summary. The number in the cell says how many segments it has: press it to read them right there, below the summary, and again to hide them.
 
 A case is a participant, with all their documents, or a document if it has no participant. If two documents become the same person's, their summaries are joined.
 

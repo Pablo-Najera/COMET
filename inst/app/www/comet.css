@@ -887,6 +887,8 @@ body.cm-win-dragging iframe { pointer-events: none; }
 
 /* Acerca de COMET. */
 .cm-about-head { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1rem; }
+.cm-about-people { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 1rem; }
+.cm-about-people dt { font-weight: 600; } .cm-about-people dd { margin: 0; }
 .cm-about-logo { height: 44px; }
 .cm-about-version { font-weight: 600; color: var(--cm-icon); }
 .cm-about-tagline { color: var(--cm-muted); }
@@ -1111,3 +1113,8 @@ html[data-bs-theme="dark"] .cm-derived-error { color: #f5b5ad; }
 .cm-opt-variables .selectize-control.multi .selectize-input > .item { margin: 1px 0; }
 .cm-opt-variables .selectize-control.multi .selectize-input > input,
 .cm-opt-variables .selectize-control.multi .selectize-input.has-items > input { margin-top: 2px !important; }
+/* Logotipo oscuro: en el tema oscuro, el claro. */
+html[data-bs-theme="dark"] .cm-welcome-logo, html[data-bs-theme="dark"] .cm-about-logo { content: url(comet-logo-white.svg); }
+/* Botones secundarios legibles en el tema oscuro. */
+html[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-color: var(--cm-text); --bs-btn-border-color: var(--cm-muted);
+  --bs-btn-hover-color: var(--cm-ink); --bs-btn-hover-bg: var(--cm-chrome-2); --bs-btn-hover-border-color: var(--cm-muted); }

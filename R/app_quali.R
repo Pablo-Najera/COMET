@@ -102,6 +102,7 @@ quali_ui <- function(lang = "es") {
   view <- function(id, ..., active = FALSE) htmltools::tags$div(class = paste("cq-view", if (active) "is-active"), id = paste0("cq-view-", id), ...)
   page <- app_page(
     title = tr("quali.title", lang),
+    icon = "quali-favicon",
     head = htmltools::tagList(
       htmltools::tags$link(rel = "stylesheet", href = app_asset("quali.css")),
       htmltools::tags$script(src = app_asset("quali.js"))),
@@ -170,7 +171,8 @@ quali_server <- function(input, output, session, hub) {
   shiny::observe({
     s <- hub$settings()
     session$sendCustomMessage("cq-texts", list(lang = s$lang, texts = translations()[[s$lang]]$quali$js, title = tr("quali.title", s$lang),
-                                               palette = quali_palette(), statuses = quali_statuses(), pdf = !is.null(pdf_browser())))
+                                               palette = quali_palette(), icons = lapply(list(logo = "chat-text", import = "tray-arrow-down", paste = "clipboard-text", example = "book-open-text"),
+                                                        function(i) as.character(cm_icon(i))), statuses = quali_statuses(), pdf = !is.null(pdf_browser())))
     session$sendCustomMessage("cm-fonts", list(ui = s$ui_font %||% "plex", res = clean_plot_style(s$plot_style)$font, theme = s$ui_theme %||% "light"))
   }, priority = 10)
   shiny::observe({

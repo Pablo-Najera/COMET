@@ -37,6 +37,16 @@
 .cq-legend { padding: 12px; display: grid; gap: 4px; font-size: .74rem; color: var(--cm-muted); border-top: 1px solid var(--cm-line-soft); margin-top: 8px; }
 .cq-legend span { display: flex; gap: 7px; align-items: center; }
 .cq-legend .cq-status { margin: 0; }
+/* Inicio: logotipo conjunto, como en la cabecera. */
+.cq-welcome { margin: auto; }
+.cq-app .cq-welcome .btn-outline-secondary { border-color: var(--bs-btn-border-color); color: var(--bs-btn-color); background: none; }
+.cq-app .cq-welcome .btn-outline-secondary:hover { background: var(--bs-btn-hover-bg); color: var(--bs-btn-hover-color); }
+html[data-bs-theme="dark"] .cq-welcome-logo img { content: url(comet-logo-white.svg); }
+html[data-bs-theme="dark"] .cq-welcome-logo img.cq-logo { content: url(quali-logo-white.svg); }
+.cq-welcome-logo { display: flex; align-items: center; justify-content: center; gap: 22px; margin-bottom: 22px; }
+.cq-welcome-logo img { height: 50px; }
+.cq-welcome-logo img.cq-logo { height: 28px; }
+.cq-welcome-logo .cm-ico { font-size: 2.6rem; line-height: 1; color: var(--cm-hi); display: inline-flex; }
 .cq-empty { margin: auto; text-align: center; color: var(--cm-muted); max-width: 440px; padding: 24px; }
 .cq-empty > .bi { font-size: 2.4rem; }
 .cq-empty h2 { font-size: 1.25rem; color: var(--cm-ink); font-weight: 650; margin-top: 10px; }
@@ -288,7 +298,7 @@
 
 /* cuali.04 */
 .cq-brand { gap: 18px; padding-right: 26px; }
-.cq-brand .cm-ico { font-size: 1.8rem; line-height: 1; color: var(--cm-hi); display: inline-flex; }
+.cq-brand .cm-ico { font-size: 1.4rem; line-height: 1; color: var(--cm-hi); display: inline-flex; }
 .cm-brand img.cq-logo { height: 15px; }
 .cq-app .cq-toggle.cq-details-btn { font-weight: 500; }
 .cq-details { position: relative; }
@@ -335,6 +345,9 @@
 .cq-matrix td { min-width: 250px; vertical-align: top; border-bottom: 1px solid var(--cm-line); border-right: 1px solid var(--cm-line-soft); padding: 4px; background: var(--cm-white); }
 .cq-matrix td.is-active { box-shadow: inset 0 0 0 2px var(--cm-hi); }
 .cq-matrix textarea { width: 100%; min-height: 84px; border: 0; background: none; color: var(--cm-ink); resize: vertical; field-sizing: content; font-size: .85rem; padding: 4px 6px; outline: none; }
+.cq-mx-n { border: 0; cursor: pointer; margin: 2px 4px 4px; }
+.cq-mx-n:hover, .cq-mx-n.is-on { background: var(--cm-hi-soft); color: var(--cm-ink); }
+.cq-mx-list { max-height: 320px; overflow: auto; padding: 4px 4px 0; border-top: 1px solid var(--cm-line-soft); }
 .cq-mx-help { margin: 12px 16px 8px; color: var(--cm-muted); font-size: .82rem; }
 .cq-mx-cols summary { font-weight: 600; padding: 6px 0; }
 .cq-mx-head { font-size: .9rem; font-weight: 650; margin: 14px 0 8px; border-top: 1px solid var(--cm-line-soft); padding-top: 12px; }

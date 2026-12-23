@@ -666,6 +666,18 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **Preferencias** en las dos ventanas: `settings_server()`
   (`R/app_settings.R`). QUALI las envía a COMET (`hub$settings_in`).
 
+## Versión 0.2.2
+
+- **Inicio de QUALI** con las clases y los iconos del de COMET (`welcome()` en
+  `quali.js`) y el logotipo conjunto.
+- **Icono de QUALI:** lo crea `dev-docs/icono-quali.py` (SVG, PNG y
+  `installer/quali.ico`). En Windows, `comet-ventana.exe` se lo pone a su
+  ventana, con su propio identificador en la barra de tareas.
+- **Matriz:** el número de segmentos de cada celda los muestra u oculta en ella.
+- **Acerca de COMET:** creador y mantenedor, coautores y contribuidores salen de
+  los papeles de `Authors@R` en DESCRIPTION (`cre`; `aut` sin `cre`; `ctb`). Sin
+  nadie, una raya. La cita sigue sin autores (`comet_show_authors`).
+
 ## Módulo QUALI (análisis cualitativo, ventana propia)
 
 - **Ventanas:** el botón de la cinta abre `?cuali=<clave>`, otra sesión de

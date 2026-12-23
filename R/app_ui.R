@@ -114,7 +114,8 @@ app_asset <- function(file) {
 
 # Página con el tema, los iconos y las letras de COMET. La usan la ventana
 # principal y la del análisis cualitativo (R/app_quali.R).
-app_page <- function(..., title, head = NULL) {
+# `icon` es el nombre de los archivos del icono en www (sin tamaño ni extensión).
+app_page <- function(..., title, head = NULL, icon = "favicon") {
   bslib::page_fillable(
     title = title,
     padding = 0,
@@ -132,10 +133,10 @@ app_page <- function(..., title, head = NULL) {
       # Icono de la pestaña y de la barra de tareas de la ventana: vectorial
       # (Edge y Chrome lo dibujan al tamaño exacto, sin pixelarse); los PNG,
       # para otros navegadores.
-      htmltools::tags$link(rel = "icon", type = "image/svg+xml", sizes = "any", href = "comet-www/favicon.svg"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "32x32", href = "comet-www/favicon-32.png"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = "comet-www/favicon-192.png"),
-      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = "comet-www/favicon.png"),
+      htmltools::tags$link(rel = "icon", type = "image/svg+xml", sizes = "any", href = paste0("comet-www/", icon, ".svg")),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "32x32", href = paste0("comet-www/", icon, "-32.png")),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = paste0("comet-www/", icon, "-192.png")),
+      htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = paste0("comet-www/", icon, ".png")),
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
       htmltools::tags$link(rel = "stylesheet", href = app_asset("comet.css")),
       htmltools::tags$script(src = app_asset("comet.js")),
