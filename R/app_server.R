@@ -55,6 +55,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 
   # Análisis cualitativo: lo que comparten esta ventana y la suya (R/app_quali.R).
   hub <- quali_hub()
+  # Con la ventana de QUALI abierta, la barra tiene el botón para ir a ella.
+  shiny::observe(session$sendCustomMessage("cq-window", list(open = hub$windows() > 0)))
   session$onSessionEnded(function() {
     # Sin cambios pendientes no hace falta la copia de seguridad.
     if (!isTRUE(saved$dirty)) quali_recovery_clear(hub$token)
@@ -70,7 +72,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   quali_saved_rev <- shiny::reactiveVal(0L)
   shiny::observeEvent(hub$incoming(), {
     x <- hub$incoming()
-    if (isTRUE(x$merge)) commit(x$ds, structural = TRUE) else request_dataset(x$ds)
+    if (isTRUE(x$merge)) { hist_note(); commit(x$ds, structural = TRUE) } else request_dataset(x$ds)
     shiny::updateTabsetPanel(session, "view", "data")
   })
   # QUALI en uso en este proyecto: su botón queda resaltado en la cinta.
@@ -231,7 +233,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (length(res$save) && !is.null(ds)) {
       saved <- apply_saves(ds, res$save)
       if (length(saved$changed)) {
-        commit(saved$ds, structural = TRUE)
+        # Consecuencia de un cambio ya anotado, no un paso más del historial.
+        hist_note(); commit(saved$ds, structural = TRUE); hist_absorb()
         shiny::showNotification(tr("results.saved", shiny::isolate(settings())$lang, vars = paste(saved$changed, collapse = ", ")),
                                 type = "message", duration = 4)
       }
@@ -271,12 +274,15 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
   rerun_all <- function() for (id in names(st$inst)) request(id)
 
-  add_analysis <- function(analysis_id, options = NULL, after = NULL, title = NULL, result = NULL, collapsed = NULL) {
+  add_analysis <- function(analysis_id, options = NULL, after = NULL, title = NULL, result = NULL, collapsed = NULL, id = NULL) {
     a <- get_analysis(analysis_id)
     # Todos los análisis y gráficos van a la misma lista de resultados.
     area <- "analysis"
-    st$counter <- st$counter + 1L
-    id <- paste0("a", st$counter)
+    # Con `id`, un análisis eliminado que vuelve (Deshacer).
+    if (is.null(id)) {
+      st$counter <- st$counter + 1L
+      id <- paste0("a", st$counter)
+    }
     st$inst[[id]] <- list(id = id, analysis = analysis_id, area = area,
                           options = if (is.null(options)) default_options(a) else options, title = title,
                           collapsed = collapsed)
@@ -323,6 +329,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (is.null(inst)) return()
     area <- inst$area
     if (!is.null(worker)) worker$drop(id)
+    # Por si vuelve con Deshacer: sin cambios en los datos, no se recalcula.
+    st$gone[[id]] <- list(ds = shiny::isolate(dataset()), options = inst$options, result = shiny::isolate(st$res[[id]]()), collapsed = inst$collapsed)
     st$inst[[id]] <- NULL; st$res[[id]] <- NULL
     ids[[area]] <- setdiff(ids[[area]], id)
     if (identical(active[[area]], id)) active[[area]] <- if (length(ids[[area]])) utils::tail(ids[[area]], 1) else NULL
@@ -339,6 +347,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       shiny::showNotification(L("data.loaded", name = ds$name, n = nrow(ds$data), nvars = ncol(ds$data)),
                               type = "message", duration = 4)
     }
+    hist_reset()
   }
   request_dataset <- function(ds) {
     if (length(st$inst)) {
@@ -404,13 +413,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 
   # Datos: calcular, transformar y filtrar (R/app_transform.R).
   tfs <- transform_server(input, output, session, dataset,
-                          apply_ds = function(ds) commit(ds, structural = TRUE), L = L,
+                          apply_ds = function(ds) { hist_note(); commit(ds, structural = TRUE) }, L = L,
                           select = function(v) selected_var(v), lang = function() shiny::isolate(settings())$lang)
 
   # Datos: edición en la hoja -------------------------------------------------------
   shiny::observeEvent(input$grid_edits, {
     ds <- dataset()
     shiny::req(ds)
+    hist_note()
     edits <- input$grid_edits$edits
     n_before <- nrow(ds$data)
     types_before <- vapply(ds$vars, `[[`, "", "type")
@@ -451,6 +461,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   shiny::observeEvent(input$grid_action, {
     ds <- dataset()
     shiny::req(ds)
+    hist_note()
     a <- input$grid_action
     switch(a$action,
       insert_variable = {
@@ -487,6 +498,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     ds <- dataset()
     e <- input$var_edit
     shiny::req(ds, e$var %in% names(ds$vars))
+    hist_note()
     fail <- function(key) {
       shiny::showNotification(L(key, var = e$var), type = "error")
       meta_rev(meta_rev() + 1)  # vuelve a dibujar el editor con los valores guardados
@@ -561,6 +573,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       shiny::showNotification(L("results.planned"), type = "message", duration = 3)
       return()
     }
+    hist_note()
     add_analysis(id)
   })
   shiny::observeEvent(input$select_instance, {
@@ -573,7 +586,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (is.null(inst)) return()
     active[[inst$area]] <- if (identical(active[[inst$area]], inst$id)) NULL else inst$id
   })
-  shiny::observeEvent(input$remove_instance, remove_analysis(input$remove_instance))
+  shiny::observeEvent(input$remove_instance, { hist_note(); remove_analysis(input$remove_instance) })
   # Eliminar pide confirmación (para no perder análisis por error).
   shiny::observeEvent(input$remove_request, {
     id <- input$remove_request$id
@@ -593,7 +606,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
   shiny::observeEvent(input$confirm_remove, {
     shiny::removeModal()
-    if (!is.null(st$pending_remove)) remove_analysis(st$pending_remove)
+    if (!is.null(st$pending_remove)) { hist_note(); remove_analysis(st$pending_remove) }
     st$pending_remove <- NULL
   })
   # Plegar o desplegar un análisis en el visor (se recuerda al redibujar).
@@ -611,6 +624,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   })
   shiny::observeEvent(input$duplicate_instance, {
     src <- st$inst[[input$duplicate_instance$id]]
+    hist_note()
     if (!is.null(src)) add_analysis(src$analysis, options = src$options, after = src$id, title = src$title)
   })
   # Nombre del análisis editado en el visor de resultados (vacío: el original).
@@ -742,19 +756,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     shiny::showNotification(msg, type = if (length(imp$shared)) "warning" else "message", duration = if (length(imp$shared)) 8 else 3)
     request(id)
   })
-  # SEM: historial de lo hecho en el diagrama (efectos, covarianzas,
-  # correlaciones entre errores, igualdades y posiciones), para Deshacer y
-  # Rehacer. Es de la sesión: no se guarda en el proyecto.
+  # SEM: lo que se hace en el diagrama (efectos, covarianzas, correlaciones
+  # entre errores, igualdades y posiciones). Se deshace con el historial común.
   sem_hist_ids <- c("paths", "error_cors", "equalities", ".sem_pos")
-  st$sem_hist <- list()
-  sem_snapshot <- function(opts) opts[intersect(sem_hist_ids, names(opts))]
-  sem_commit <- function(id, old_opts, new_opts) {
-    h <- st$sem_hist[[id]] %||% list(undo = list(), redo = list())
-    h$undo <- utils::tail(c(h$undo, list(sem_snapshot(old_opts))), 50)
-    h$redo <- list()
-    st$sem_hist[[id]] <- h
-    sem_apply(id, new_opts)
-  }
+  sem_commit <- function(id, new_opts) { hist_note(); sem_apply(id, new_opts) }
   # Aviso cuando una variable cambia de papel al añadir o quitar efectos
   # (Pablo, 19-12): lo que cambia en el modelo.
   sem_role_notice <- function(old, new) {
@@ -804,22 +809,6 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     }
     request(id)
   }
-  shiny::observeEvent(input$sem_history, {
-    m <- input$sem_history
-    id <- m$id; inst <- st$inst[[id]]
-    h <- st$sem_hist[[id]]
-    if (is.null(inst) || is.null(h)) return()
-    from <- if (identical(m$dir, "redo")) "redo" else "undo"
-    to <- if (from == "undo") "redo" else "undo"
-    if (!length(h[[from]])) return()
-    snap <- h[[from]][[length(h[[from]])]]
-    h[[from]] <- h[[from]][-length(h[[from]])]
-    h[[to]] <- c(h[[to]], list(sem_snapshot(inst$options)))
-    st$sem_hist[[id]] <- h
-    opts <- inst$options
-    for (k in sem_hist_ids) opts[k] <- list(snap[[k]])
-    sem_apply(id, opts)
-  })
   # SEM: variable movida en el diagrama (modo Mover) o «Recolocar».
   shiny::observeEvent(input$sem_move, {
     m <- input$sem_move
@@ -839,7 +828,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       }
       opts[[".sem_pos"]] <- pos
     }
-    sem_commit(id, inst$options, opts)
+    sem_commit(id, opts)
   })
   # SEM: arco de una covarianza o correlación entre errores arrastrado en el
   # modo Mover (0.1.12): se guarda el factor de su curvatura.
@@ -855,7 +844,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (length(old) != 1 || !is.finite(old)) old <- 1
     pos[[paste0("~", key)]] <- round(min(4.5, max(.1, old * r)), 3)
     opts[[".sem_pos"]] <- pos
-    sem_commit(id, inst$options, opts)
+    sem_commit(id, opts)
   })
   # SEM: efectos dibujados en el diagrama (modo Conectar): de una o varias
   # variables a otra, o de una o varias moderadoras a un efecto. Dibujar un
@@ -931,7 +920,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                                       "(principio de marginalidad). El efecto quitado no se dibuja."),
                                 paste("Without the direct effect, the interaction is hard to interpret and depends on centering",
                                       "(principle of marginality). The removed effect is not drawn.")), type = "warning", duration = 7)
-    sem_commit(id, opts, new)
+    sem_commit(id, new)
   })
   # SEM: Correlacionar en el diagrama. Entre dos variables del modelo
   # estructural: entre exógenas, quita o vuelve a poner su covarianza (están
@@ -982,7 +971,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       }
       new$paths <- paths
     }
-    sem_commit(id, opts, new)
+    sem_commit(id, new)
   })
   # SEM: quitar lo seleccionado en el diagrama (tecla Supr): efectos,
   # covarianzas y correlaciones entre errores, por sus claves del dibujo.
@@ -1013,7 +1002,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     }
     new$paths <- paths
     if (identical(new, opts)) return()
-    sem_commit(id, opts, new)
+    sem_commit(id, new)
   })
   # Gráfico redimensionado arrastrando su esquina: nuevo ancho y alto (cm).
   shiny::observeEvent(input$plot_resize, {
@@ -1186,7 +1175,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     restored <<- TRUE
     saved <- clean_settings(input$stored_settings)
     if (length(saved)) settings(utils::modifyList(shiny::isolate(settings()), saved))
-    drawer_rev(drawer_rev() + 1)
+    redraw_settings()
   })
   shiny::observeEvent(settings(), {
     if (restored) session$sendCustomMessage("store-settings", stored_settings(settings()))
@@ -1339,130 +1328,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     set_mode(if (area == "visual") "visual" else "analysis")
   })
 
-  # Ajustes ---------------------------------------------------------------------------
-  # Preferencias: opciones generales del programa, en un panel lateral que se
-  # abre con la rueda dentada de la barra superior. (Las opciones de cada
-  # análisis están en el panel de opciones; véase el glosario del manual.)
-  # Se dibuja de nuevo solo al cambiar el idioma del programa o al leer los
-  # ajustes recordados (drawer_rev): los demás cambios ya están en los propios
-  # controles, y redibujar el panel lo devolvería arriba.
-  drawer_rev <- shiny::reactiveVal(0)
-  output$drawer_panel <- shiny::renderUI({
-    ui_lang(); drawer_rev()
-    s <- shiny::isolate(settings())
-    heading <- function(icon, key) htmltools::tags$h6(class = "cm-settings-heading", cm_icon(icon), " ", L(key))
-    htmltools::tagList(
-      htmltools::tags$div(class = "offcanvas-header",
-        htmltools::tags$h5(class = "offcanvas-title", id = "cm-drawer-title", cm_icon("gear-six"), " ", L("settings.title")),
-        htmltools::tags$button(type = "button", class = "btn-close", `data-bs-dismiss` = "offcanvas", `aria-label` = L("settings.close"))),
-      htmltools::tags$div(class = "offcanvas-body",
-        heading("translate", "settings.group_language"),
-        htmltools::tags$div(class = "cm-settings-grid",
-          shiny::radioButtons("set_lang", L("settings.language"),
-                              choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
-                              selected = s$lang, inline = TRUE),
-          shiny::radioButtons("set_results_lang", L("settings.results_language"),
-                              choiceNames = c("Espa\u00f1ol", "English"), choiceValues = c("es", "en"),
-                              selected = if (is.null(s$results_lang)) s$lang else s$results_lang, inline = TRUE)),
-        heading("quotes", "settings.group_style"),
-        shiny::radioButtons("set_pub_style", L("settings.pub_style"),
-                            choiceNames = c("APA 7", "AMA 11", "Chicago"), choiceValues = c("apa", "ama", "chicago"),
-                            selected = s$pub_style %||% "apa", inline = TRUE),
-        htmltools::tags$p(class = "cm-settings-help", L("settings.pub_style_help")),
-        heading("hash", "settings.group_numbers"),
-        htmltools::tags$div(class = "cm-settings-grid",
-          shiny::radioButtons("set_decimal", L("settings.decimal_mark"),
-                              choiceNames = c(L("settings.decimal_point"), L("settings.decimal_comma")), choiceValues = c(".", ","),
-                              selected = if (is.null(s$decimal)) "." else s$decimal, inline = TRUE)),
-        htmltools::tags$div(class = "cm-settings-grid",
-          shiny::numericInput("set_decimals", L("settings.decimals"), s$decimals, min = 0, max = 6, step = 1),
-          shiny::numericInput("set_p_decimals", L("settings.p_decimals"), s$p_decimals, min = 2, max = 6, step = 1)),
-        heading("text-aa", "settings.group_appearance"),
-        shiny::radioButtons("set_ui_theme", L("settings.ui_theme"),
-                            choiceNames = c(L("settings.theme_light"), L("settings.theme_dark")), choiceValues = c("light", "dark"),
-                            selected = s$ui_theme %||% "light", inline = TRUE),
-        htmltools::tags$div(class = "cm-settings-grid",
-          font_select("set_ui_font", L("settings.ui_font"), ui_font_choices(), s$ui_font %||% "plex", s$lang),
-          font_select("set_st_font", L("settings.results_font"), plot_style_choices()$font,
-                      clean_plot_style(s$plot_style)$font, s$lang),
-          # Zoom de toda la interfaz: lo aplica el navegador al momento (comet.js).
-          htmltools::tags$div(
-            class = "form-group cm-zoom",
-            htmltools::tags$label(class = "control-label", L("settings.zoom")),
-            htmltools::tags$div(
-              class = "cm-zoom-control",
-              htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "-10", title = L("settings.zoom_out"),
-                                     htmltools::tags$i(class = "bi bi-dash-lg")),
-              htmltools::tags$span(class = "cm-zoom-value", "100\u00a0%"),
-              htmltools::tags$button(type = "button", class = "cm-zoom-step", `data-step` = "10", title = L("settings.zoom_in"),
-                                     htmltools::tags$i(class = "bi bi-plus-lg"))))),
-        heading("calculator", "settings.group_results"),
-        shiny::checkboxInput("set_syntax", L("settings.show_syntax"), isTRUE(s$show_syntax)),
-        shiny::checkboxInput("set_auto_update", htmltools::tagList(L("settings.auto_update"),
-          htmltools::tags$span(class = "cm-help-tip", tabindex = "0", `data-tip` = L("settings.auto_update_help"),
-                               htmltools::tags$i(class = "bi bi-question-circle"))), !isFALSE(s$auto_update)),
-        plot_style_controls(clean_plot_style(s$plot_style), s$lang),
-        htmltools::tags$p(class = "cm-muted cm-small cm-drawer-live", htmltools::tags$i(class = "bi bi-lightning-charge"), " ",
-                          L("settings.applied_live")))
-    )
-  })
-  shiny::outputOptions(output, "drawer_panel", suspendWhenHidden = FALSE)
-  # Los ajustes se aplican al momento (sin botón "Aplicar"). Solo cuenta lo que
-  # cambia en un control respecto a su valor anterior: el primer valor que llega
-  # de cada control (al dibujarse el panel) no cambia nada, para no deshacer los
-  # ajustes recordados al iniciar.
-  last_seen <- new.env(parent = emptyenv())
-  settings_ids <- c("set_lang", "set_results_lang", "set_pub_style", "set_decimal", "set_decimals", "set_p_decimals", "set_ui_font", "set_ui_theme", "set_syntax",
-                    "set_auto_update", paste0("set_st_", c("font", "size", "theme", "grid", "legend", "palette", "fill", "accent")))
-  settings_inputs <- shiny::reactive(lapply(settings_ids, function(i) input[[i]]))
-  settings_debounced <- shiny::debounce(settings_inputs, 400)
-  shiny::observeEvent(settings_debounced(), ignoreInit = TRUE, apply_settings_now())
-  apply_settings_now <- function() {
-    s <- shiny::isolate(settings())
-    changed <- list()
-    for (i in settings_ids) {
-      v <- input[[i]]; prev <- last_seen[[i]]
-      if (!is.null(v)) assign(i, v, envir = last_seen)
-      if (!is.null(v) && !is.null(prev) && !identical(as.character(v), as.character(prev))) changed[[i]] <- v
-    }
-    if (!length(changed)) return(invisible())
-    pick <- function(id, field, ok = function(v) TRUE) {
-      v <- changed[[id]]
-      if (!is.null(v) && ok(v)) v else s[[field]]
-    }
-    clamp <- function(x, lo, hi, def) { x <- suppressWarnings(as.integer(x)); if (length(x) != 1 || is.na(x)) def else min(max(x, lo), hi) }
-    st <- clean_plot_style(s$plot_style)
-    for (k in c("font", "theme", "grid", "legend", "palette", "fill", "accent", "size")) {
-      v <- changed[[paste0("set_st_", k)]]
-      if (!is.null(v)) st[[k]] <- v
-    }
-    new <- utils::modifyList(s, list(
-      lang = pick("set_lang", "lang", function(v) v %in% comet_languages()),
-      results_lang = pick("set_results_lang", "results_lang", function(v) v %in% comet_languages()),
-      decimal = pick("set_decimal", "decimal", function(v) v %in% c(".", ",")),
-      pub_style = pick("set_pub_style", "pub_style", function(v) v %in% c("apa", "ama", "chicago")),
-      ui_font = pick("set_ui_font", "ui_font", function(v) v %in% names(ui_font_choices())),
-      ui_theme = pick("set_ui_theme", "ui_theme", function(v) v %in% c("light", "dark")),
-      decimals = clamp(pick("set_decimals", "decimals"), 0, 6, s$decimals),
-      p_decimals = clamp(pick("set_p_decimals", "p_decimals"), 2, 6, s$p_decimals),
-      show_syntax = isTRUE(as.logical(pick("set_syntax", "show_syntax"))),
-      auto_update = !isFALSE(as.logical(pick("set_auto_update", "auto_update"))),
-      plot_style = clean_plot_style(st)))
-    if (!identical(new, s)) settings(new)
-  }
-  # Vista previa del estilo de los gráficos (antes de aplicarlo).
-  output$style_preview <- shiny::renderUI({
-    st <- style_from_inputs(input, shiny::isolate(settings())$plot_style)
-    it <- tryCatch(style_preview_plot(st, results_settings(settings())$lang), error = function(e) NULL)
-    if (is.null(it)) return(NULL)
-    htmltools::tags$img(src = it$src, class = "cm-style-preview-img", alt = "")
-  })
-  shiny::observeEvent(input$style_reset, {
-    d <- plot_style_defaults()
-    for (k in c("font", "theme", "grid", "legend", "palette", "fill", "accent"))
-      shiny::updateSelectInput(session, paste0("set_st_", k), selected = d[[k]])
-    shiny::updateNumericInput(session, "set_st_size", value = d$size)
-  })
+  # Preferencias (R/app_settings.R): el mismo panel que en la ventana de QUALI. ---------
+  redraw_settings <- settings_server(input, output, session, settings, set = function(new) settings(new), L = L, ui_lang = ui_lang)
+  shiny::observeEvent(hub$settings_in(), settings(hub$settings_in()$settings))
 
   # Salidas: cabecera y cintas -----------------------------------------------------------
   output$header_tabs <- shiny::renderUI({
@@ -1477,18 +1345,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     })
   })
 
-  output$header_actions <- shiny::renderUI({
-    htmltools::tagList(
-      htmltools::tags$button(
-        type = "button", class = "btn cm-iconbtn", `data-cm-manual` = "",
-        title = L("settings.manual_title"), `aria-label` = L("settings.manual_title"),
-        cm_icon("book-open")),
-      htmltools::tags$button(
-        type = "button", class = "btn cm-iconbtn", `data-cm-drawer-tab` = "options",
-        title = L("toolbar.settings"), `aria-label` = L("toolbar.settings"),
-        cm_icon("gear-six"))
-    )
-  })
+  output$header_actions <- shiny::renderUI(header_actions_ui(ui_lang()))
 
   # Menú Archivo: proyectos (.comet), importar datos y exportar resultados.
   output$header_file <- shiny::renderUI({
@@ -1603,6 +1460,98 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     all_ids <- c(shiny::isolate(ids$analysis), shiny::isolate(ids$visual))
     Filter(Negate(is.null), lapply(all_ids, function(id) st$inst[[id]]))
   }
+  # Deshacer y Rehacer ------------------------------------------------------------------
+  # Un solo historial para todo lo que se hace en esta ventana: los datos, sus
+  # variables y los análisis con sus opciones (también el diagrama de SEM). Es
+  # de la sesión y empieza de nuevo con otros datos u otro proyecto. QUALI
+  # tiene el suyo. Cada paso guarda el estado entero (R no copia lo que no
+  # cambia). hist_note() anota el estado si ha cambiado: se llama cada medio
+  # segundo y antes de cada acción, para que no se junten dos en un paso.
+  hist <- new.env(parent = emptyenv())
+  hist$undo <- list(); hist$redo <- list(); hist$now <- NULL
+  hist_snap <- function() list(
+    ds = shiny::isolate(dataset()),
+    inst = lapply(ordered_instances(), function(i) list(id = i$id, analysis = i$analysis, options = i$options, title = i$title)))
+  # Al dibujar el panel, los controles envían los mismos valores, pero a veces
+  # con otro tipo (NA o NA_real_, 5L o 5): no es un cambio.
+  hist_norm <- function(o) lapply(o, function(v) if (length(v) == 1 && is.atomic(v) && is.na(v)) NA else if (is.integer(v)) as.numeric(v) else v)
+  # «Estimar» (SEM) no es un paso: no cambia lo especificado.
+  hist_key <- function(s) list(s$ds, lapply(s$inst, function(i) { i$options$estimate <- NULL; i$options <- hist_norm(i$options); i }))
+  hist_send <- function() session$sendCustomMessage("cm-history", list(undo = length(hist$undo) > 0, redo = length(hist$redo) > 0))
+  hist_absorb <- function() hist$now <- hist_snap()
+  hist_reset <- function() { hist$undo <- list(); hist$redo <- list(); st$gone <- list(); hist_absorb(); hist_send() }
+  hist_note <- function() {
+    now <- hist_snap()
+    if (!is.null(hist$now) && !identical(hist_key(now), hist_key(hist$now))) {
+      hist$undo <- utils::tail(c(hist$undo, list(hist$now)), 100)
+      hist$redo <- list()
+      hist$now <- now
+      hist_send()
+    } else hist$now <- now
+    invisible()
+  }
+  shiny::observe({ shiny::invalidateLater(500); hist_note() })
+  hist_restore_data <- function(ds) {
+    old <- shiny::isolate(dataset())
+    dataset(ds)
+    v <- shiny::isolate(selected_var())
+    if (!is.null(v) && !v %in% names(ds$vars)) selected_var(NULL)
+    # Solo han cambiado celdas: se corrigen en la hoja sin volver a enviarla.
+    cells <- if (!is.null(ds) && !is.null(old) && identical(shiny::isolate(input$view) %||% "data", "data") &&
+                 identical(ds$vars, old$vars) && nrow(ds$data) == nrow(old$data))
+      unlist(lapply(seq_along(ds$vars), function(k) {
+        a <- ds$data[[k]]; b <- old$data[[k]]
+        lapply(which(is.na(a) != is.na(b) | (!is.na(a) & !is.na(b) & a != b)), function(row)
+          list(row = row, field = paste0("f", k), value = if (is.na(a[row])) NULL else a[row]))
+      }), recursive = FALSE)
+    if (length(cells) && length(cells) <= 500)
+      return(session$sendCustomMessage("grid-update", list(cells = cells, n = nrow(ds$data), excluded = I(excluded_rows(ds)))))
+    meta_rev(shiny::isolate(meta_rev()) + 1)
+    push_grid(ds)
+  }
+  hist_restore <- function(to) {
+    new_data <- !identical(to$ds, shiny::isolate(dataset()))
+    if (new_data) hist_restore_data(to$ds)
+    want <- vapply(to$inst, `[[`, "", "id")
+    for (id in setdiff(names(st$inst), want)) remove_analysis(id)
+    for (x in to$inst) {
+      id <- x$id; inst <- st$inst[[id]]
+      if (is.null(inst)) {
+        g <- st$gone[[id]]
+        same <- !is.null(g) && identical(g$ds, to$ds) && identical(g$options, x$options)
+        add_analysis(x$analysis, options = x$options, title = x$title, result = if (same) g$result, collapsed = g$collapsed, id = id)
+        next
+      }
+      if (!identical(inst$title, x$title)) { st$inst[[id]]$title <- x$title; titles_rev(shiny::isolate(titles_rev()) + 1) }
+      if (identical(hist_norm(inst$options), hist_norm(x$options))) next
+      keys <- union(names(inst$options), names(x$options))
+      changed <- keys[!vapply(keys, function(k) identical(inst$options[[k]], x$options[[k]]), TRUE)]
+      if (!length(setdiff(changed, c(sem_hist_ids, "estimate")))) {
+        st$inst[[id]]$options$estimate <- x$options$estimate
+        sem_apply(id, x$options)
+        next
+      }
+      st$inst[[id]]$options <- x$options
+      active[[inst$area]] <- id
+      panel_rev[[inst$area]] <- shiny::isolate(panel_rev[[inst$area]]) + 1
+      # Con otros datos se recalculan todos (data_changed()).
+      if (!new_data) request(id)
+    }
+    if (!identical(shiny::isolate(ids$analysis), want)) ids$analysis <- want
+  }
+  shiny::observeEvent(input$cm_history, {
+    hist_note()
+    from <- if (identical(input$cm_history$dir, "redo")) "redo" else "undo"
+    to <- if (from == "undo") "redo" else "undo"
+    n <- length(hist[[from]])
+    if (!n) return()
+    x <- hist[[from]][[n]]
+    hist[[from]] <- hist[[from]][-n]
+    hist[[to]] <- c(hist[[to]], list(hist$now))
+    hist_restore(x)
+    hist_absorb()
+    hist_send()
+  })
   output$save_project <- shiny::downloadHandler(
     filename = function() paste0(project_name(), ".comet"),
     content = function(file) {
@@ -1691,6 +1640,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     # subidos con «Abrir proyecto» son una copia temporal.
     set_project(name, path = if (!from_upload && isTRUE(getOption("comet.desktop"))) normalizePath(path) else NULL,
                 reset = TRUE, from_upload = from_upload)
+    hist_reset()
     shiny::showNotification(L("project.loaded", name = name), type = "message", duration = 4)
     if (!p$same_version && length(p$analyses)) shiny::showNotification(L("project.recomputed"), type = "message", duration = 6)
     # Un proyecto con análisis cualitativo abre también QUALI, si el navegador deja.
@@ -1740,6 +1690,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     quali_recovery_clear(hub$token)
     meta_rev(shiny::isolate(meta_rev()) + 1)
     push_grid(NULL)
+    hist_reset()
     shiny::updateTabsetPanel(session, "view", "data")
   }
   shiny::observeEvent(input$confirm_new_project, { shiny::removeModal(); new_project() })

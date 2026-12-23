@@ -19,7 +19,8 @@ The order is not strict: moving back and forth is normal. In an empty project, *
 QUALI opens with its button, at the end of COMET's Analyses ribbon. Both windows share the project:
 
 - **Save** (Ctrl + S) in either window saves everything in the same `.comet` file. The first time, it asks where.
-- The button with the **COMET O**, top right, takes you to the COMET window. COMET's **QUALI** button brings you back.
+- The button with the **COMET O**, top right, takes you to the COMET window. In COMET, the same button, in the same place, brings you back.
+- **Preferences** (gear) are the same in both windows: what you change in one applies to the other. **Undo** and **Redo** belong to each window.
 - If you close QUALI, COMET stays open and nothing is lost. If you close COMET, QUALI closes too, with a warning if there are unsaved changes.
 - As soon as you do something in QUALI, its button in COMET turns yellow, even if you close the window.
 - Opening a project saved with a qualitative analysis opens both windows. If the browser stops the second one, press the yellow button.

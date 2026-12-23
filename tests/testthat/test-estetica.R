@@ -2,7 +2,7 @@ test_that("cada grupo del men\u00fa y cada bot\u00f3n de la cinta tiene su icono
   for (g in names(menu_groups())) expect_false(is.null(icon_svg(menu_icon(g))), info = g)
   for (n in c("database", "sigma", "presentation-chart", "book-open", "gear-six", "list", "file", "folder-open",
               "floppy-disk", "tray-arrow-down", "export", "book-open-text", "file-plus", "columns-plus-right",
-              "rows-plus-bottom", "tag", "function", "swap", "funnel", "signpost", "list-bullets", "caret-up"))
+              "rows-plus-bottom", "arrow-counter-clockwise", "arrow-clockwise", "chat-text", "tag", "function", "swap", "funnel", "signpost", "list-bullets", "caret-up"))
     expect_false(is.null(icon_svg(n)), info = n)
   # Iconos propios de ANOVA, regresión, TRI y CDM: distintos entre sí.
   own <- vapply(c("anova", "regression", "irt", "cdm"), menu_icon, "")

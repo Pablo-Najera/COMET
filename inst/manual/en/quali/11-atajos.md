@@ -2,7 +2,7 @@
 
 ## Shortcuts
 
-On a Mac, use Cmd instead of Ctrl.
+On a Mac, use ⌘ (Cmd) instead of Ctrl; Redo is ⇧⌘Z.
 
 | Key | What it does |
 |---|---|

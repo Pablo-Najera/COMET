@@ -21,6 +21,8 @@ quali_hub <- function() {
   hub$opened <- shiny::reactiveVal(0L)         # sube al abrir otro proyecto
   hub$undo <- list(); hub$redo <- list()
   hub$settings <- shiny::reactiveVal(default_settings())
+  hub$settings_in <- shiny::reactiveVal(NULL)  # preferencias cambiadas en la ventana de QUALI
+  hub$windows <- shiny::reactiveVal(0L)        # ventanas de QUALI abiertas
   hub$dataset <- shiny::reactiveVal(NULL)      # base abierta en COMET (para unir)
   hub$incoming <- shiny::reactiveVal(NULL)     # base que llega de la ventana cualitativa
   hub$saved <- shiny::reactiveVal(NULL)        # último guardado del proyecto
@@ -109,7 +111,7 @@ quali_ui <- function(lang = "es") {
         htmltools::tags$div(class = "cm-brand cq-brand", htmltools::tags$img(src = "comet-www/comet-logo-white.svg", alt = "COMET"),
                             cm_icon("chat-text"), htmltools::tags$img(class = "cq-logo", src = app_asset("quali-logo-white.svg"), alt = "QUALI")),
         htmltools::tags$div(class = "cm-tabs", id = "cq-tabs", role = "tablist"),
-        htmltools::tags$div(class = "cm-actions", id = "cq-actions")),
+        shiny::uiOutput("header_actions", class = "cm-actions")),
       view("docs", active = TRUE, htmltools::tags$div(class = "cm-workspace",
         htmltools::tags$aside(id = "cq-docs-side", class = "cm-pane cq-side"),
         splitter("#cq-docs-side", "quali-docs", "before", 220, 560),
@@ -139,6 +141,7 @@ quali_ui <- function(lang = "es") {
         shiny::fileInput("cq_files", NULL, multiple = TRUE, accept = paste0(".", quali_extensions())),
         shiny::fileInput("cq_book", NULL, accept = ".comet"),
         shiny::downloadLink("cq_file", "file")),
+      settings_drawer_ui(),
       manual_window_ui(),
       htmltools::tags$div(id = "cq-pop", class = "cq-pop", hidden = NA),
       htmltools::tags$div(id = "cq-dialog", class = "cq-dialog-layer", hidden = NA)))
@@ -154,7 +157,12 @@ quali_server <- function(input, output, session, hub) {
     session$sendCustomMessage("cq-closed", list(text = tr("quali.no_main", "es")))
     return(invisible())
   }
+  hub$windows(shiny::isolate(hub$windows()) + 1L)
+  session$onSessionEnded(function() hub$windows(max(0L, shiny::isolate(hub$windows()) - 1L)))
   lang <- shiny::reactive(hub$settings()$lang)
+  output$header_actions <- shiny::renderUI(header_actions_ui(lang(), quali = TRUE))
+  settings_server(input, output, session, hub$settings, set = function(new) hub$settings_in(list(settings = new, nonce = stats::runif(1))),
+                  L = function(key, ...) tr(key, lang(), ...), ui_lang = lang)
   L <- function(key, ...) tr(paste0("quali.", key), shiny::isolate(lang()), ...)
   say <- function(text, type = "message", duration = 5) shiny::showNotification(text, type = type, duration = duration)
   current <- function() shiny::isolate(hub$q()) %||% quali_project(shiny::isolate(lang()))

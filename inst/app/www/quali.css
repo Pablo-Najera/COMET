@@ -1,7 +1,6 @@
 /* Ventana del análisis cualitativo (www/quali.js). Usa las variables, los
  * paneles y las tablas de comet.css; aquí, solo lo propio. */
 .cq-title { display: flex; align-items: center; color: #fff; font-weight: 600; white-space: nowrap; }
-.cq-app .cm-iconbtn:disabled { opacity: .35; border: 0; color: #fff; }
 .cq-view { display: none; flex: 1 1 auto; min-height: 0; }
 .cq-view.is-active { display: flex; }
 .cq-view > .cm-workspace { width: 100%; }
@@ -291,9 +290,6 @@
 .cq-brand { gap: 18px; padding-right: 26px; }
 .cq-brand .cm-ico { font-size: 1.8rem; line-height: 1; color: var(--cm-hi); display: inline-flex; }
 .cm-brand img.cq-logo { height: 15px; }
-.cq-app .cq-to-comet { border: 1px solid rgba(255, 255, 255, .55); border-radius: 6px; padding: 3px 5px; margin-right: 8px; display: inline-flex; align-items: center; }
-.cq-to-comet:hover { background: rgba(255, 255, 255, .16); }
-.cq-to-comet img { width: 19px; height: 19px; }
 .cq-app .cq-toggle.cq-details-btn { font-weight: 500; }
 .cq-details { position: relative; }
 .cq-details-grid { padding-right: 34px; }

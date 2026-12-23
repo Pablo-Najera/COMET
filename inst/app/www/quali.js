@@ -155,14 +155,7 @@
           'data-cq-tab': x[0], onclick: function (e) { e.stopPropagation(); setTab(x[0]); } }, icon(x[1]), ' ', h('span', null, t('tab_' + x[0])));
       });
     });
-    redraw($('cq-actions'), function () {
-      function b(ic, tip, fn, off) { return h('button', { type: 'button', class: 'btn cm-iconbtn', title: tip, 'aria-label': tip, disabled: off, onclick: fn }, icon(ic)); }
-      return [h('button', { type: 'button', class: 'btn cm-iconbtn cq-to-comet', id: 'cq-to-comet', title: t('to_comet'), 'aria-label': t('to_comet'), onclick: toComet }, h('img', { src: 'comet-www/comet-o-white.svg', alt: '' })),
-        b('arrow-counterclockwise', t('undo') + ' (Ctrl + Z)', function () { history('undo'); }, !(S && S.undo)),
-        b('arrow-clockwise', t('redo') + ' (Ctrl + Y)', function () { history('redo'); }, !(S && S.redo)),
-        b('floppy', t('save') + ' (Ctrl + S)', save),
-        h('button', { type: 'button', class: 'btn cm-iconbtn', 'data-cm-manual': '', title: t('manual'), 'aria-label': t('manual') }, icon('book'))];
-    });
+    if (window.CometActions && S) CometActions.set(S.undo, S.redo);
     if (S) redraw($('cq-status'), function () { return [h('span', null, t('status_bar', { d: S.docs.length, c: S.codes.length, s: S.segList.length, l: S.linkList.length })), h('span', { class: 'cq-version' }, S.version)]; });
   }
   function setTab(tab) {
@@ -692,7 +685,7 @@
   document.addEventListener('mouseup', function (ev) {
     var pop = $('cq-pop');
     if (justSet) { justSet = false; return; }
-    if (ev.button !== 0 || (ev.target.closest && ev.target.closest('.cq-pop, .cq-dialog-layer, .cq-toolbar, .cq-panel, .cq-side, .cm-appbar, .cq-details, .cq-banner'))) return;
+    if (ev.button !== 0 || (ev.target.closest && ev.target.closest('.cq-pop, .cq-dialog-layer, .cq-toolbar, .cq-panel, .cq-side, .cm-appbar, .cm-drawer, .cq-details, .cq-banner'))) return;
     var inText = ev.target.closest && ev.target.closest('#cq-text');
     if (ui.linkFrom) {
       if (!inText) return;
@@ -1907,6 +1900,6 @@
     });
   });
 
-  window.CometQuali = { save: save, notify: notify, downloaded: function (n) { notify(t('downloaded', { name: n })); }, failed: function (m) { notify(t('save_error') + ' ' + m, 'error'); },
+  window.CometQuali = { save: save, history: history, toComet: toComet, notify: notify, downloaded: function (n) { notify(t('downloaded', { name: n })); }, failed: function (m) { notify(t('save_error') + ' ' + m, 'error'); },
     handOver: function (w, hd) { w.postMessage({ cometHandle: hd }, location.origin); } };
 })();
