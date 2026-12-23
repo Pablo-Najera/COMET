@@ -94,6 +94,14 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
   width: 32px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--cm-radius);
   color: rgba(255, 255, 255, .8); background: none; font-size: 1.15rem;
 }
+.cm-actions .cm-iconbtn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.cm-actions .cm-iconbtn .cm-ico { display: inline-flex; }
+.cm-actions .cm-iconbtn:disabled { opacity: .35; border-color: transparent; color: #fff; }
+/* Ir a la otra ventana: con recuadro. En COMET, solo con QUALI abierto. */
+.cm-actions .cm-to-window { border-color: rgba(255, 255, 255, .55); border-radius: 6px; margin-right: 8px; }
+.cm-actions .cm-to-window:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .55); }
+.cm-to-window img { width: 19px; height: 19px; }
+body:not(.quali-open) #cm-to-quali { display: none; }
 .cm-iconbtn:hover { color: #fff; background: rgba(255, 255, 255, .08); border-color: transparent; }
 
 /* Cinta de herramientas ---------------------------------------------------------- */

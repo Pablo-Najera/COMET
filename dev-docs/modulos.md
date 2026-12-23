@@ -653,6 +653,18 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - La ventana de QUALI se titula «QUALI», sin «COMET»: los lanzadores buscan la
   de COMET por su título.
 - **Manual:** capítulo básico en `modulos/quali.md`; el completo, en `quali/`.
+- **Barra superior, igual en las dos ventanas** (`header_actions_ui()`): ir a la
+  otra ventana, Deshacer, Rehacer, Guardar, manual y preferencias. El botón de
+  ir a QUALI solo se ve si está abierta (`hub$windows`). En un Mac, `comet.js`
+  cambia los atajos de los textos por los suyos (⌘Z, ⇧⌘Z, ⌘S).
+- **Deshacer y Rehacer en COMET:** un solo historial con el estado de los datos y
+  de los análisis (`hist_note()`, `hist_restore()` en `app_server.R`). Una acción
+  nueva que cambie el estado se anota sola en medio segundo; si no debe juntarse
+  con la anterior, llama antes a `hist_note()`. Lo que cambia por sí mismo
+  (guardar variables con los resultados) usa `hist_absorb()`. Los botones del
+  diagrama de SEM usan este mismo historial.
+- **Preferencias** en las dos ventanas: `settings_server()`
+  (`R/app_settings.R`). QUALI las envía a COMET (`hub$settings_in`).
 
 ## Módulo QUALI (análisis cualitativo, ventana propia)
 

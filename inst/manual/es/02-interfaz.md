@@ -17,16 +17,17 @@ Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el program
 | 7 | **Asistente** | *¿Qué análisis hago?* (en Análisis) o *¿Qué gráfico uso?* (en Visualización): propone análisis o gráficos según el objetivo y las variables. |
 | 8 | **Módulo** | Una parte de COMET con su propia ventana y su propio manual, separada de los análisis por dos rayas: **QUALI**, para el análisis cualitativo. El botón está en amarillo si el proyecto abierto lo usa. |
 | 9 | **Buscador** | Encuentra un análisis o un gráfico por su nombre o por términos relacionados. |
-| 10 | **Manual** | Abre la ventana de este manual. La ventana no bloquea el programa: se puede leer mientras se eligen las opciones, moverla por su barra superior, cambiar su tamaño por los bordes y maximizarla con doble clic en la barra. |
-| 11 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, tema, estilo de los gráficos… |
-| 12 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
-| 13 | **Cabecera del análisis** | Título del análisis en el panel de opciones, con los botones del manual, duplicar y eliminar. El **análisis activo** es el que está desplegado, marcado con una barra amarilla. |
-| 14 | **Lista de variables** | A la izquierda de las cajas: las variables de los datos (sus nombres; la descripción, al pasar el ratón), para llevarlas a las cajas. Las que ya están en alguna caja salen en gris. |
-| 15 | **Caja de variables** | A la derecha de la lista: donde se ponen las variables de un papel concreto (por ejemplo, *Variables dependientes*). Las variables se apilan una debajo de otra y la caja crece. |
-| 16 | **Sección** | Cada bloque plegable de opciones del análisis (*Especificaciones iniciales*, *Hipótesis*…). |
-| 17 | **Panel de resultados** | A la derecha: los resultados de todos los análisis abiertos, como un único documento. |
-| 18 | **Resultado** | Lo que produce un análisis: sus tablas, notas, gráficos e informe APA. |
-| 19 | **Tabla** | Cada tabla del resultado, con su título, sus notas y el botón *Copiar*. |
+| 10 | **Deshacer, Rehacer y Guardar** | Deshacen o repiten lo último hecho en COMET (Ctrl + Z y Ctrl + Y) y guardan el proyecto (Ctrl + S). A su izquierda, con la ventana de QUALI abierta, está el botón para ir a ella. |
+| 11 | **Manual** | Abre la ventana de este manual. La ventana no bloquea el programa: se puede leer mientras se eligen las opciones, moverla por su barra superior, cambiar su tamaño por los bordes y maximizarla con doble clic en la barra. |
+| 12 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, tema, estilo de los gráficos… |
+| 13 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
+| 14 | **Cabecera del análisis** | Título del análisis en el panel de opciones, con los botones del manual, duplicar y eliminar. El **análisis activo** es el que está desplegado, marcado con una barra amarilla. |
+| 15 | **Lista de variables** | A la izquierda de las cajas: las variables de los datos (sus nombres; la descripción, al pasar el ratón), para llevarlas a las cajas. Las que ya están en alguna caja salen en gris. |
+| 16 | **Caja de variables** | A la derecha de la lista: donde se ponen las variables de un papel concreto (por ejemplo, *Variables dependientes*). Las variables se apilan una debajo de otra y la caja crece. |
+| 17 | **Sección** | Cada bloque plegable de opciones del análisis (*Especificaciones iniciales*, *Hipótesis*…). |
+| 18 | **Panel de resultados** | A la derecha: los resultados de todos los análisis abiertos, como un único documento. |
+| 19 | **Resultado** | Lo que produce un análisis: sus tablas, notas, gráficos e informe APA. |
+| 20 | **Tabla** | Cada tabla del resultado, con su título, sus notas y el botón *Copiar*. |
 
 Dos distinciones que conviene tener presentes:
 
@@ -47,6 +48,18 @@ Dos distinciones que conviene tener presentes:
 | 6 | **Barra de estado** | Nombre de los datos, número de casos y de variables y, si lo hay, el filtro activo. A la derecha, la versión de COMET, que abre *Acerca de COMET*. Se ve en las tres pestañas. |
 
 Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana Calcular, la ventana Filtrar…), que se cierran con *Aceptar* o *Cancelar*.
+
+## Deshacer y rehacer {#deshacer}
+
+**Deshacer** quita el último cambio hecho en COMET y **Rehacer** lo repite: celdas y variables, casos, filtros, análisis añadidos o eliminados, su orden, sus opciones y lo hecho en el diagrama de SEM. Guarda hasta 100 pasos. El historial empieza de nuevo al abrir otros datos u otro proyecto, y se pierde al cerrar COMET. QUALI tiene su propio historial, en su ventana.
+
+Con el cursor en un cuadro de texto escrito, Ctrl + Z deshace solo lo escrito en ese cuadro.
+
+| Acción | Windows y Linux | Mac |
+|---|---|---|
+| Deshacer | Ctrl + Z | ⌘Z |
+| Rehacer | Ctrl + Y | ⇧⌘Z |
+| Guardar proyecto | Ctrl + S | ⌘S |
 
 ## La cinta y los menús
 

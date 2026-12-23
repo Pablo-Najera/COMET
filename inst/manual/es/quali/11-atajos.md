@@ -2,7 +2,7 @@
 
 ## Atajos
 
-En Mac, usa Cmd en lugar de Ctrl.
+En Mac, usa ⌘ (Cmd) en lugar de Ctrl; Rehacer es ⇧⌘Z.
 
 | Tecla | Qué hace |
 |---|---|

@@ -72,13 +72,36 @@ app_ui <- function(lang = "es") {
       ),
       # Barra de estado, común a las tres pestañas.
       shiny::uiOutput("status_data", class = "cm-statusbar"),
-      # Panel lateral (a la derecha) con las opciones del programa y el manual.
-      htmltools::tags$div(class = "offcanvas offcanvas-end cm-drawer", tabindex = "-1", id = "cm-drawer",
-                          `aria-labelledby` = "cm-drawer-title",
-                          shiny::uiOutput("drawer_panel", class = "cm-drawer-inner")),
+      settings_drawer_ui(),
       manual_window_ui()
     )
   )
+}
+
+# Panel lateral (a la derecha) con las preferencias (R/app_settings.R).
+settings_drawer_ui <- function() {
+  htmltools::tags$div(class = "offcanvas offcanvas-end cm-drawer", tabindex = "-1", id = "cm-drawer",
+                      `aria-labelledby` = "cm-drawer-title",
+                      shiny::uiOutput("drawer_panel", class = "cm-drawer-inner"))
+}
+
+# Botones de la derecha de la barra superior, los mismos y en el mismo orden en
+# las dos ventanas: ir a la otra, Deshacer, Rehacer, Guardar, manual y
+# preferencias. El de ir a QUALI solo se ve con su ventana abierta. Los atajos
+# se escriben con Ctrl; en un Mac, el navegador pone los suyos (comet.js).
+header_actions_ui <- function(lang, quali = FALSE) {
+  btn <- function(title, icon, ..., class = NULL) htmltools::tags$button(
+    type = "button", class = paste(c("btn cm-iconbtn", class), collapse = " "), title = title, `aria-label` = title, ..., icon)
+  L <- function(key) tr(key, lang)
+  htmltools::tagList(
+    btn(L(if (quali) "toolbar.to_comet" else "toolbar.to_quali"),
+        if (quali) htmltools::tags$img(src = "comet-www/comet-o-white.svg", alt = "") else cm_icon("chat-text"),
+        id = if (quali) "cq-to-comet" else "cm-to-quali", `data-cm-do` = "window", class = "cm-to-window"),
+    btn(paste(L("toolbar.undo"), "(Ctrl + Z)"), cm_icon("arrow-counter-clockwise"), `data-cm-do` = "undo", disabled = NA),
+    btn(paste(L("toolbar.redo"), "(Ctrl + Y)"), cm_icon("arrow-clockwise"), `data-cm-do` = "redo", disabled = NA),
+    btn(L("toolbar.save_button"), cm_icon("floppy-disk"), `data-cm-do` = "save"),
+    btn(L(if (quali) "quali.manual" else "settings.manual_title"), cm_icon("book-open"), `data-cm-manual` = ""),
+    btn(L("toolbar.settings"), cm_icon("gear-six"), `data-cm-drawer-tab` = "options"))
 }
 
 # Dirección de un archivo de la interfaz, con una marca de su contenido. Sin
