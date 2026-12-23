@@ -515,13 +515,13 @@ test_that("se estima lo que se dibuja: solo covarianzas, sin endógenas (Pablo, 
   expect_false(any(vapply(r$items, `[[`, "", "type") == "error"))
   ref <- lavaan::cfa("vis =~ x1+x2+x3\ntex =~ x4+x5+x6\nspe =~ x7+x8+x9", d)
   v <- attr(tab_of(r, "^Ajuste"), "values")
-  expect_equal(c(v$chisq, v$df), unname(lavaan::fitMeasures(ref, c("chisq", "df"))), tolerance = 1e-6)
+  expect_equal(c(v$chisq, v$df), as.numeric(lavaan::fitMeasures(ref, c("chisq", "df"))), tolerance = 1e-6)
   # Una observada ex\u00f3gena sin efectos entra por sus covarianzas con las latentes.
   o2 <- o; o2$observed <- "ageyr"; o2$exogenous <- c(o$exogenous, "ageyr")
   r2 <- sem_run(d, o2)
   ref2 <- lavaan::sem("vis =~ x1+x2+x3\ntex =~ x4+x5+x6\nspe =~ x7+x8+x9\nageyr ~~ vis + tex + spe", d)
   v2 <- attr(tab_of(r2, "^Ajuste"), "values")
-  expect_equal(c(v2$chisq, v2$df), unname(lavaan::fitMeasures(ref2, c("chisq", "df"))), tolerance = 1e-6)
+  expect_equal(c(v2$chisq, v2$df), as.numeric(lavaan::fitMeasures(ref2, c("chisq", "df"))), tolerance = 1e-6)
   expect_false(any(grepl("no entran en el modelo", vapply(r2$items, function(i) i$text %||% "", ""))))
   # Latente y observada ex\u00f3genas que predicen: su covarianza se estima (lavaan la dejar\u00eda en 0 con fixed.x).
   o3 <- list(items = c("x1", "x2", "x3"), factors = fs[1], observed = c("ageyr", "x9"), exogenous = c("vis", "ageyr"), endogenous = "x9",
@@ -530,7 +530,7 @@ test_that("se estima lo que se dibuja: solo covarianzas, sin endógenas (Pablo, 
   ref3 <- lavaan::sem("vis =~ x1+x2+x3\nx9 ~ vis + ageyr\nvis ~~ ageyr", d, fixed.x = FALSE)
   pe <- lavaan::parameterEstimates(ref3)
   expect_equal(tab_of(r3, "^Efectos directos")$b, pe$est[pe$op == "~"], tolerance = 1e-6)
-  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, unname(lavaan::fitMeasures(ref3, "chisq")), tolerance = 1e-6)
+  expect_equal(attr(tab_of(r3, "^Ajuste"), "values")$chisq, as.numeric(lavaan::fitMeasures(ref3, "chisq")), tolerance = 1e-6)
   # Dos observadas ex\u00f3genas solo correlacionadas.
   r4 <- sem_run(d, list(observed = c("x1", "x2"), exogenous = c("x1", "x2")))
   expect_false(any(vapply(r4$items, `[[`, "", "type") == "error"))

@@ -87,6 +87,17 @@ catalog <- function() {
             kw(c("caso unico", "n = 1", "n=1", "n de 1", "ab", "abab", "linea base multiple", "tau-u", "nap", "pnd", "analisis visual", "series temporales"),
                c("single case", "single-case", "n-of-1", "n = 1", "ab", "abab", "multiple baseline", "tau-u", "nap", "pnd", "visual analysis"))),
 
+    # Otros módulos previstos
+    planned("mixed", ttl("Modelos mixtos", "Mixed models"), "mixed", order = 1,
+            kw(c("modelos mixtos", "multinivel", "jerarquicos", "hlm", "efectos aleatorios", "lme4"),
+               c("mixed models", "multilevel", "hierarchical linear", "hlm", "random effects", "lme4"))),
+    planned("state_space", ttl("Modelos de estado-espacio", "State-space models"), "state_space", order = 1,
+            kw(c("estado-espacio", "espacio de estados", "kalman", "series temporales", "datos intensivos"),
+               c("state space", "kalman", "time series", "intensive longitudinal"))),
+    planned("meta", ttl("Meta-an\u00e1lisis", "Meta-analysis"), "meta", order = 1,
+            kw(c("metaanalisis", "meta-analisis", "forest plot", "tama\u00f1o del efecto", "heterogeneidad", "sesgo de publicacion"),
+               c("meta-analysis", "forest plot", "effect size", "heterogeneity", "publication bias"))),
+
     # Visualización: distribución
     viz_entry("viz_hist", ttl("Histograma", "Histogram"), "distribution", area = "visual", order = 1,
             kw(c("distribucion", "frecuencias"), c("distribution", "frequencies"))),
