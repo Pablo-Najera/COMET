@@ -36,7 +36,7 @@ app_ui <- function(lang = "es") {
     head = htmltools::tagList(
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/tabulator/tabulator.min.css"),
       htmltools::tags$script(src = "comet-www/vendor/tabulator/tabulator.min.js"),
-      htmltools::tags$script(src = "comet-www/varlist.js"),
+      htmltools::tags$script(src = app_asset("varlist.js")),
       htmltools::tags$script(src = "comet-www/comet-grid.js")),
     htmltools::tags$div(
       class = "cm-app",
@@ -81,6 +81,14 @@ app_ui <- function(lang = "es") {
   )
 }
 
+# Dirección de un archivo de la interfaz, con una marca de su contenido. Sin
+# ella, tras actualizar COMET el navegador puede seguir usando el archivo de la
+# versión anterior, que tiene guardado, con la página nueva.
+app_asset <- function(file) {
+  path <- system.file("app", "www", file, package = "comet")
+  paste0("comet-www/", file, if (nzchar(path)) paste0("?v=", substr(unname(tools::md5sum(path)), 1, 10)))
+}
+
 # Página con el tema, los iconos y las letras de COMET. La usan la ventana
 # principal y la del análisis cualitativo (R/app_quali.R).
 app_page <- function(..., title, head = NULL) {
@@ -106,8 +114,8 @@ app_page <- function(..., title, head = NULL) {
       htmltools::tags$link(rel = "icon", type = "image/png", sizes = "192x192", href = "comet-www/favicon-192.png"),
       htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = "comet-www/favicon.png"),
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
-      htmltools::tags$link(rel = "stylesheet", href = "comet-www/comet.css"),
-      htmltools::tags$script(src = "comet-www/comet.js"),
+      htmltools::tags$link(rel = "stylesheet", href = app_asset("comet.css")),
+      htmltools::tags$script(src = app_asset("comet.js")),
       head
     ),
     ...

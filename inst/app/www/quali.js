@@ -1907,6 +1907,6 @@
     });
   });
 
-  window.CometQuali = { save: save, notify: notify, failed: function (m) { notify(t('save_error') + ' ' + m, 'error'); },
+  window.CometQuali = { save: save, notify: notify, downloaded: function (n) { notify(t('downloaded', { name: n })); }, failed: function (m) { notify(t('save_error') + ' ' + m, 'error'); },
     handOver: function (w, hd) { w.postMessage({ cometHandle: hd }, location.origin); } };
 })();

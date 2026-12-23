@@ -288,8 +288,8 @@
 .cq-type-new .btn { white-space: nowrap; }
 
 /* cuali.04 */
-.cq-brand { gap: 12px; padding-right: 22px; }
-.cq-brand .cm-ico { font-size: 1.35rem; color: var(--cm-hi); display: inline-flex; }
+.cq-brand { gap: 18px; padding-right: 26px; }
+.cq-brand .cm-ico { font-size: 1.8rem; line-height: 1; color: var(--cm-hi); display: inline-flex; }
 .cm-brand img.cq-logo { height: 15px; }
 .cq-app .cq-to-comet { border: 1px solid rgba(255, 255, 255, .55); border-radius: 6px; padding: 3px 5px; margin-right: 8px; display: inline-flex; align-items: center; }
 .cq-to-comet:hover { background: rgba(255, 255, 255, .16); }

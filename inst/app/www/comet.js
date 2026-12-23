@@ -1769,7 +1769,14 @@ document.addEventListener('click', function (ev) {
       if (win && !win.closed && win.CometQuali) win.CometQuali.failed(String(e && e.message || e));
       send('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() });
     }
-    if (canSave() || !picker) { before().then(function () { save(false); }).catch(tell); return; }
+    if (canSave() || !picker) {
+      before().then(function () {
+        save(false);
+        // Sin acceso a archivos (Firefox), el proyecto se descarga: se dice dónde.
+        if (!picker && win.CometQuali) win.CometQuali.downloaded((name || document.body.getAttribute('data-project-name') || 'COMET') + '.comet');
+      }).catch(tell);
+      return;
+    }
     var suggested = (name || document.body.getAttribute('data-project-name') || 'COMET') + '.comet';
     win.showSaveFilePicker({ suggestedName: suggested, types: TYPES }).then(function (h) {
       return before().then(function () {

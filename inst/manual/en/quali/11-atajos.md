@@ -15,6 +15,8 @@ On a Mac, use Cmd instead of Ctrl.
 
 ## Frequently asked questions
 
+**It does not ask where to save.** Firefox and Safari do not let programs choose the place: the file goes to the downloads folder, and saving again downloads a new copy. With the installed program, Edge or Chrome, it does ask.
+
 **The analyses are empty.** By default only *Coded* documents enter. Change the status of those you have finished or include others in *Documents included*.
 
 **I cannot see “Count by”.** It only appears if some participant has several documents; with one per person, the result would be the same.

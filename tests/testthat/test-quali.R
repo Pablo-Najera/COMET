@@ -578,3 +578,13 @@ test_that("el manual de QUALI tiene los mismos cap\u00edtulos en los dos idiomas
   expect_equal(vapply(es, `[[`, "", "id"), vapply(en, `[[`, "", "id"))
   for (l in c("es", "en")) for (ch in manual_index(l, "quali")) expect_gt(nchar(manual_chapter_html(ch$id, l, book = "quali")), 400)
 })
+
+test_that("los estilos y programas de las dos ventanas llevan la marca de su contenido", {
+  # Sin ella, tras actualizar, el navegador mezcla archivos de dos versiones.
+  for (ui in list(app_ui("es"), quali_ui("es"))) {
+    html <- paste(as.character(htmltools::renderTags(ui)$head), as.character(ui))
+    own <- unique(unlist(regmatches(html, gregexpr('comet-www/[a-z]+\\.(js|css)[^"]*', html))))
+    expect_gte(length(own), 2)
+    expect_true(all(grepl("\\?v=[0-9a-f]{10}$", own)), info = paste(own, collapse = " "))
+  }
+})

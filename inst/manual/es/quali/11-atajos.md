@@ -15,6 +15,8 @@ En Mac, usa Cmd en lugar de Ctrl.
 
 ## Preguntas frecuentes
 
+**No me pregunta dónde guardar.** Firefox y Safari no permiten elegir el lugar: el archivo va a la carpeta de descargas, y al guardar otra vez se descarga una copia nueva. Con el programa instalado, Edge o Chrome, sí pregunta.
+
 **Los análisis salen vacíos.** Por defecto solo entran los documentos *Codificados*. Cambia el estado de los que hayas terminado o incluye otros en *Documentos que se incluyen*.
 
 **No veo «Contar por».** Solo aparece si algún participante tiene varios documentos; con uno por persona, el resultado sería el mismo.

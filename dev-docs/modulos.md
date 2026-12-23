@@ -664,6 +664,9 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   `quali_version()`, se ve en la barra de estado.
 - **Opciones de Análisis:** el servidor las envía solo al abrir un proyecto
   (`hub$opened`), no tras cada cambio: pisaría lo que se acaba de marcar.
+- **Archivos de la interfaz:** los `.js` y `.css` propios se enlazan con
+  `app_asset()`, que añade una marca de su contenido; si no, tras actualizar, el
+  navegador puede usar los de la versión anterior (QUALI salía en blanco).
 - **Navegador:** `www/quali.js` y `www/quali.css`. Los textos están en
   `quali.js` dentro de `inst/i18n/*.yaml`.
 - **Archivo `.comet`:** elemento `quali`; `quali_validate()` lo comprueba al

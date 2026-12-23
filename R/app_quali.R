@@ -101,13 +101,13 @@ quali_ui <- function(lang = "es") {
   page <- app_page(
     title = tr("quali.title", lang),
     head = htmltools::tagList(
-      htmltools::tags$link(rel = "stylesheet", href = "comet-www/quali.css"),
-      htmltools::tags$script(src = "comet-www/quali.js")),
+      htmltools::tags$link(rel = "stylesheet", href = app_asset("quali.css")),
+      htmltools::tags$script(src = app_asset("quali.js"))),
     htmltools::tags$div(
       class = "cm-app cq-app",
       htmltools::tags$header(class = "cm-appbar",
         htmltools::tags$div(class = "cm-brand cq-brand", htmltools::tags$img(src = "comet-www/comet-logo-white.svg", alt = "COMET"),
-                            cm_icon("chat-text"), htmltools::tags$img(class = "cq-logo", src = "comet-www/quali-logo-white.svg", alt = "QUALI")),
+                            cm_icon("chat-text"), htmltools::tags$img(class = "cq-logo", src = app_asset("quali-logo-white.svg"), alt = "QUALI")),
         htmltools::tags$div(class = "cm-tabs", id = "cq-tabs", role = "tablist"),
         htmltools::tags$div(class = "cm-actions", id = "cq-actions")),
       view("docs", active = TRUE, htmltools::tags$div(class = "cm-workspace",
