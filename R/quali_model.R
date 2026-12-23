@@ -12,19 +12,27 @@
 #               los códigos hermanos. Una categoría es un código que contiene
 #               otros. Un código con `levels` es un código con escala (p. ej.,
 #               intensidad: Baja, Media, Alta).
-#   segments    data.frame(id, doc, start, end, memo, created): segmentos del
-#               texto, con posiciones en caracteres (desde 0; `end`, excluido)
+#   segments    data.frame(id, doc, start, end, memo, created, quote): segmentos
+#               del texto, con posiciones en caracteres (desde 0; `end`,
+#               excluido). `quote`: 1 si es una cita para el informe
 #   codings     data.frame(segment, code, value): códigos de cada segmento;
 #               `value` es el nivel (1, 2...) en los códigos con escala
-#   link_types  tipos de relación: id, name, directed
-#   links       data.frame(id, from, to, type, memo, from_code, to_code):
+#   link_types  tipos de relación: id, name, directed, definition, include,
+#               exclude, example, memo
+#   links       data.frame(id, from, to, type, memo, from_code, to_code, dx, dy):
 #               relaciones entre segmentos (la evidencia en el texto).
 #               `from_code` y `to_code`, a qué código de cada segmento se
-#               refiere ("": sin especificar)
+#               refiere ("": sin especificar). `dx` y `dy`, dónde se ha puesto
+#               la etiqueta a mano, respecto al punto medio de los dos
+#               segmentos (NA: donde la coloque el programa)
 #   code_links  data.frame(id, from, to, type, memo): relaciones entre códigos,
 #               dibujadas en el mapa (la interpretación)
 #   map         posición (x, y) en el mapa de los códigos que están en él
 #   memo        memo del proyecto
+#   diary       diario de investigación: list(id, created, edited, text)
+#   summaries   data.frame(case, code, text): matriz de resúmenes. `case` es
+#               "p:<participante>" o, sin participante, "d:<documento>"
+#   matrix      columnas de la matriz: list(codes)
 #   analysis    opciones de la pestaña Análisis
 #   next_id     contador de identificadores
 #
@@ -39,14 +47,15 @@ quali_palette <- function() c("#e3a92b", "#4f8fcc", "#5fa562", "#d2694e", "#8d6c
                               "#7e9a2f", "#5b6fd0", "#c98a5a", "#6b7c8c")
 
 quali_empty_segments <- function() data.frame(id = character(0), doc = character(0), start = integer(0), end = integer(0),
-                                              memo = character(0), created = character(0), stringsAsFactors = FALSE)
+                                              memo = character(0), created = character(0), quote = integer(0), stringsAsFactors = FALSE)
 quali_empty_codings <- function() data.frame(segment = character(0), code = character(0), value = integer(0), stringsAsFactors = FALSE)
 quali_empty_links <- function() data.frame(id = character(0), from = character(0), to = character(0), type = character(0),
-                                           memo = character(0), from_code = character(0), to_code = character(0), stringsAsFactors = FALSE)
+                                           memo = character(0), from_code = character(0), to_code = character(0), dx = numeric(0), dy = numeric(0), stringsAsFactors = FALSE)
+quali_empty_summaries <- function() data.frame(case = character(0), code = character(0), text = character(0), stringsAsFactors = FALSE)
 quali_empty_code_links <- function() quali_empty_links()[c("id", "from", "to", "type", "memo")]
 
 # Nombre de la entrega, visible en la barra de estado de la ventana.
-quali_version <- function() "cuali.03"
+quali_version <- function() "cuali.04"
 
 #' Proyecto cualitativo vacío
 #'
@@ -56,10 +65,15 @@ quali_project <- function(lang = "es") {
   list(version = 1L, docs = list(),
        attributes = data.frame(name = character(0), type = character(0), stringsAsFactors = FALSE),
        codes = list(), segments = quali_empty_segments(), codings = quali_empty_codings(),
-       link_types = list(r1 = list(id = "r1", name = tr("quali.link_directed", lang), directed = TRUE),
-                         r2 = list(id = "r2", name = tr("quali.link_mutual", lang), directed = FALSE)),
-       links = quali_empty_links(), code_links = quali_empty_code_links(), map = list(), memo = "", analysis = list(), next_id = 1L)
+       link_types = list(r1 = quali_link_type_new("r1", tr("quali.link_directed", lang), TRUE),
+                         r2 = quali_link_type_new("r2", tr("quali.link_mutual", lang), FALSE)),
+       links = quali_empty_links(), code_links = quali_empty_code_links(), map = list(), memo = "", diary = list(),
+       summaries = quali_empty_summaries(), matrix = list(), analysis = list(), next_id = 1L)
 }
+
+quali_link_type_new <- function(id, name, directed) list(id = id, name = name, directed = directed, definition = "", include = "", exclude = "",
+                                                         example = "", memo = "")
+quali_card_fields <- function() c("definition", "include", "exclude", "example", "memo")
 
 quali_stop <- function(key) stop(errorCondition(key, class = "comet_quali", key = key))
 
@@ -165,10 +179,10 @@ quali_add_code <- function(q, name, parent = "", color = NULL, levels = NULL, de
   list(q = q, id = nid$id)
 }
 
-# Un segmento sin códigos, memo ni relaciones deja de existir.
+# Un segmento sin códigos, memo, relaciones ni marca de cita deja de existir.
 quali_prune <- function(q) {
   s <- q$segments
-  keep <- s$id %in% q$codings$segment | nzchar(s$memo) | s$id %in% c(q$links$from, q$links$to)
+  keep <- s$id %in% q$codings$segment | nzchar(s$memo) | s$quote %in% 1L | s$id %in% c(q$links$from, q$links$to)
   q$segments <- s[keep, , drop = FALSE]
   q
 }
@@ -193,8 +207,74 @@ quali_tidy <- function(q) {
   l$from_code[!paste(l$from, l$from_code) %in% has] <- ""
   l$to_code[!paste(l$to, l$to_code) %in% has] <- ""
   q$links <- l
-  for (nm in c("segments", "codings", "links", "code_links")) rownames(q[[nm]]) <- NULL
+  # Resúmenes vacíos, de códigos que ya no existen o de casos sin documentos.
+  s <- q$summaries
+  q$summaries <- s[nzchar(s$text) & s$code %in% ids & s$case %in% quali_case_of(q), , drop = FALSE]
+  for (nm in c("segments", "codings", "links", "code_links", "summaries")) rownames(q[[nm]]) <- NULL
   q
+}
+
+# Caso de cada documento: su participante o, si no se indica, el documento.
+quali_case_of <- function(q) {
+  vapply(q$docs, function(d) if (nzchar(d$participant)) paste0("p:", d$participant) else paste0("d:", d$id), "")
+}
+
+# Casos en el orden de los documentos: data.frame(case, label).
+quali_cases <- function(q) {
+  k <- quali_case_of(q)
+  d <- data.frame(case = unname(k), label = vapply(q$docs, function(d) if (nzchar(d$participant)) d$participant else d$name, ""), stringsAsFactors = FALSE)
+  d <- d[!duplicated(d$case), , drop = FALSE]
+  rownames(d) <- NULL
+  d
+}
+
+# ¿Hay algún participante con varios documentos? Solo entonces contar por
+# documentos o por participantes da resultados distintos.
+quali_multi <- function(q) {
+  p <- vapply(q$docs, `[[`, "", "participant")
+  anyDuplicated(p[nzchar(p)]) > 0
+}
+
+# Lo que hay en dos resúmenes se une en uno.
+quali_join_summaries <- function(s) {
+  key <- paste(s$case, s$code, sep = "\r")
+  if (!anyDuplicated(key)) return(s)
+  s$text <- vapply(key, function(k) paste(unique(s$text[key == k]), collapse = "\n"), "", USE.NAMES = FALSE)
+  s[!duplicated(key), , drop = FALSE]
+}
+
+# Al cambiar el participante de un documento, sus resúmenes van con él, salvo
+# que el participante anterior siga teniendo otros documentos.
+quali_move_case <- function(q, old, new) {
+  if (old == new || old %in% quali_case_of(q)) return(q)
+  q$summaries$case[q$summaries$case == old] <- new
+  q$summaries <- quali_join_summaries(q$summaries)
+  q
+}
+
+quali_set_participant <- function(q, id, value) {
+  old <- quali_case_of(q)[[id]]
+  q$docs[[id]]$participant <- quali_line(value)
+  quali_move_case(q, old, quali_case_of(q)[[id]])
+}
+
+# Quita las relaciones repetidas (tras fusionar tipos), en segmentos o en el mapa.
+quali_dedup_links <- function(q, l) {
+  keep <- rep(TRUE, nrow(l))
+  for (i in seq_len(nrow(l))[-1]) {
+    b <- l[seq_len(i - 1), , drop = FALSE][keep[seq_len(i - 1)], , drop = FALSE]
+    if (any(quali_same_link(q, b, l$from[i], l$to[i], l$type[i]))) keep[i] <- FALSE
+  }
+  l[keep, , drop = FALSE]
+}
+
+# Añade varios segmentos con el mismo código (R/quali_text.R, búsqueda).
+quali_code_many <- function(q, op) {
+  if (!length(op$items)) quali_stop("quali.err_segment")
+  code <- quali_line(op$code)
+  if (!nzchar(code)) { r <- quali_add_code(q, op$new_code, op$parent %||% ""); q <- r$q; code <- r$id }
+  for (i in op$items) q <- quali_apply(q, list(type = "segment_code", doc = i$doc, start = i$start, end = i$end, code = code, value = op$value))$q
+  list(q = q, id = code)
 }
 
 # ¿Ya existe esa relación? En las bidireccionales, también al revés.
@@ -272,16 +352,16 @@ quali_apply <- function(q, op) {
         d$name <- nm
       }
       if (!is.null(op$status) && isTRUE(op$status %in% quali_statuses())) d$status <- op$status
-      if (!is.null(op$participant)) d$participant <- quali_line(op$participant)
       if (!is.null(op$memo)) d$memo <- quali_text(op$memo)
       if (!is.null(op$text)) {
-        # Con segmentos, el texto no se cambia: las posiciones dejarían de valer.
-        if (any(q$segments$doc == id)) quali_stop("quali.err_locked")
         tx <- quali_clean_text(op$text)
         if (!nzchar(tx)) quali_stop("quali.err_empty_doc")
+        # Con segmentos, se recolocan sobre el texto corregido.
+        q <- quali_retext(q, id, tx, isTRUE(op$force))
         d$text <- tx
       }
       q$docs[[id]] <- d
+      if (!is.null(op$participant)) q <- quali_set_participant(q, id, op$participant)
     },
     doc_attr = {
       need(names(q$docs), "quali.err_doc")
@@ -301,6 +381,44 @@ quali_apply <- function(q, op) {
       q <- quali_drop_segments(q, q$segments$id[q$segments$doc == id])
       q$docs[[id]] <- NULL
     },
+    # Participantes: en todos los documentos del caso (quali_cases())
+    case_attr = {
+      ids <- names(q$docs)[quali_case_of(q) == quali_text(op$case, 300L)]
+      if (!length(ids)) quali_stop("quali.err_doc")
+      for (d in ids) q <- quali_apply(q, list(type = "doc_attr", id = d, name = op$name, value = op$value))$q
+    },
+    case_rename = {
+      ids <- names(q$docs)[quali_case_of(q) == quali_text(op$case, 300L)]
+      if (!length(ids)) quali_stop("quali.err_doc")
+      for (d in ids) q$docs[[d]]$participant <- quali_line(op$participant)
+      q <- quali_move_case(q, quali_text(op$case, 300L), quali_case_of(q)[[ids[1]]])
+    },
+    # Matriz de resúmenes
+    summary_set = {
+      case <- quali_text(op$case, 300L); code <- quali_line(op$code)
+      if (!case %in% quali_case_of(q)) quali_stop("quali.err_doc")
+      if (!code %in% names(q$codes)) quali_stop("quali.err_code")
+      s <- q$summaries
+      hit <- which(s$case == case & s$code == code)
+      if (length(hit)) s$text[hit] <- quali_text(op$text) else s[nrow(s) + 1L, ] <- list(case, code, quali_text(op$text))
+      q$summaries <- s
+    },
+    matrix_codes = q$matrix <- list(codes = intersect(quali_tree(q)$id, as.character(unlist(op$codes)))),
+    # Diario de investigación
+    diary_add = {
+      if (!nzchar(trimws(quali_text(op$text)))) quali_stop("quali.err_empty_note")
+      nid <- quali_new_id(q, "n"); q$next_id <- nid$next_id; out <- nid$id
+      q$diary[[out]] <- list(id = out, created = format(Sys.time(), "%Y-%m-%d %H:%M"), edited = "", text = quali_text(op$text))
+    },
+    diary_update = {
+      need(names(q$diary), "quali.err_note")
+      if (!nzchar(trimws(quali_text(op$text)))) quali_stop("quali.err_empty_note")
+      # La fecha no se cambia: si se corrige, consta cuándo.
+      if (!identical(q$diary[[id]]$text, quali_text(op$text))) {
+        q$diary[[id]]$text <- quali_text(op$text); q$diary[[id]]$edited <- format(Sys.time(), "%Y-%m-%d %H:%M")
+      }
+    },
+    diary_delete = { need(names(q$diary), "quali.err_note"); q$diary[[id]] <- NULL },
     # Atributos
     attr_add = {
       nm <- quali_line(op$name)
@@ -328,7 +446,7 @@ quali_apply <- function(q, op) {
         k$name <- nm
       }
       if (!is.null(op$color)) k$color <- quali_color(op$color, k$color)
-      for (f in c("definition", "include", "exclude", "example", "memo")) if (!is.null(op[[f]])) k[[f]] <- quali_text(op[[f]])
+      for (f in quali_card_fields()) if (!is.null(op[[f]])) k[[f]] <- quali_text(op[[f]])
       if ("levels" %in% names(op)) {
         lv <- quali_levels(op$levels)
         # Al cambiar la escala, cada segmento conserva su nivel si sigue
@@ -376,6 +494,10 @@ quali_apply <- function(q, op) {
       l <- l[l$from != l$to, , drop = FALSE]
       q$code_links <- l[!duplicated(l[c("from", "to", "type")]), , drop = FALSE]
       if (is.null(q$map[[to]]) && !is.null(q$map[[id]])) q$map[[to]] <- q$map[[id]]
+      q$summaries$code[q$summaries$code == id] <- to
+      q$summaries <- quali_join_summaries(q$summaries)
+      q$matrix$codes[q$matrix$codes == id] <- to
+      q$matrix$codes <- unique(q$matrix$codes)
       memo <- c(q$codes[[to]]$memo, q$codes[[id]]$memo)
       q$codes[[to]]$memo <- paste(memo[nzchar(memo)], collapse = "\n")
       q$codes[[id]] <- NULL
@@ -426,7 +548,7 @@ quali_apply <- function(q, op) {
       if (length(hit)) out <- q$segments$id[hit[1]]
       else {
         nid <- quali_new_id(q, "s"); q$next_id <- nid$next_id; out <- nid$id
-        q$segments[nrow(q$segments) + 1L, ] <- list(out, doc, st, en, "", format(Sys.time(), "%Y-%m-%d %H:%M"))
+        q$segments[nrow(q$segments) + 1L, ] <- list(out, doc, st, en, "", format(Sys.time(), "%Y-%m-%d %H:%M"), 0L)
       }
       if (nzchar(memo)) q$segments$memo[q$segments$id == out] <- memo
       if (nzchar(code)) q <- quali_set_coding(q, out, code, op$value)
@@ -449,6 +571,12 @@ quali_apply <- function(q, op) {
       q$segments$memo[q$segments$id == id] <- quali_text(op$memo)
       q <- quali_prune(q); out <- id
     },
+    segments_code = { r <- quali_code_many(q, op); q <- r$q; out <- r$id },
+    segment_quote = {
+      need(q$segments$id, "quali.err_segment")
+      q$segments$quote[q$segments$id == id] <- as.integer(isTRUE(op$on))
+      q <- quali_prune(q); out <- id
+    },
     segment_delete = { need(q$segments$id, "quali.err_segment"); q <- quali_drop_segments(q, id) },
     # Relaciones
     link_add = {
@@ -459,7 +587,7 @@ quali_apply <- function(q, op) {
       same <- quali_same_link(q, l, from, to, type)
       if (any(same)) quali_stop("quali.err_link_exists")
       nid <- quali_new_id(q, "l"); q$next_id <- nid$next_id; out <- nid$id
-      q$links[nrow(l) + 1L, ] <- list(out, from, to, type, "", quali_line(op$from_code), quali_line(op$to_code))
+      q$links[nrow(l) + 1L, ] <- list(out, from, to, type, "", quali_line(op$from_code), quali_line(op$to_code), NA_real_, NA_real_)
     },
     link_update = {
       need(q$links$id, "quali.err_link")
@@ -469,6 +597,13 @@ quali_apply <- function(q, op) {
       for (f in c("from_code", "to_code")) if (!is.null(op[[f]])) q$links[[f]][i] <- quali_line(op[[f]])
       if (isTRUE(op$reverse)) q$links[i, c("from", "to", "from_code", "to_code")] <- q$links[i, c("to", "from", "to_code", "from_code")]
       if (any(quali_same_link(q, q$links[-i, , drop = FALSE], q$links$from[i], q$links$to[i], q$links$type[i]))) quali_stop("quali.err_link_exists")
+    },
+    # Etiqueta puesta a mano; sin `dx` y `dy`, vuelve a colocarla el programa.
+    link_place = {
+      need(q$links$id, "quali.err_link")
+      xy <- suppressWarnings(as.numeric(c(op$dx %||% NA, op$dy %||% NA)))
+      if (length(xy) != 2 || !all(is.finite(xy))) xy <- c(NA_real_, NA_real_)
+      q$links[q$links$id == id, c("dx", "dy")] <- as.list(round(pmin(4000, pmax(-4000, xy)), 1))
     },
     link_delete = {
       need(q$links$id, "quali.err_link")
@@ -523,7 +658,7 @@ quali_apply <- function(q, op) {
       nid <- quali_new_id(q, "r"); q$next_id <- nid$next_id; out <- nid$id
       # r1 y r2 son los iniciales: los nuevos no pueden repetirlos.
       while (out %in% names(q$link_types)) { nid <- quali_new_id(q, "r"); q$next_id <- nid$next_id; out <- nid$id }
-      q$link_types[[out]] <- list(id = out, name = nm, directed = !identical(op$directed, FALSE))
+      q$link_types[[out]] <- quali_link_type_new(out, nm, !identical(op$directed, FALSE))
     },
     link_type_update = {
       need(names(q$link_types), "quali.err_link")
@@ -535,6 +670,36 @@ quali_apply <- function(q, op) {
         q$link_types[[id]]$name <- nm
       }
       if (!is.null(op$directed)) q$link_types[[id]]$directed <- isTRUE(op$directed)
+      for (f in quali_card_fields()) if (!is.null(op[[f]])) q$link_types[[id]][[f]] <- quali_text(op[[f]])
+    },
+    link_type_merge = {
+      need(names(q$link_types), "quali.err_link")
+      to <- quali_line(op$to)
+      if (!to %in% names(q$link_types) || to == id) quali_stop("quali.err_type_merge")
+      for (nm in c("links", "code_links")) {
+        q[[nm]]$type[q[[nm]]$type == id] <- to
+        q[[nm]] <- quali_dedup_links(q, q[[nm]])
+      }
+      memo <- c(q$link_types[[to]]$memo, q$link_types[[id]]$memo)
+      q$link_types[[to]]$memo <- paste(memo[nzchar(memo)], collapse = "\n")
+      q$link_types[[id]] <- NULL
+      out <- to
+    },
+    # Dividir: tipos nuevos con las relaciones elegidas (de los textos y del
+    # mapa). `parts`: lista de list(name, links). Las demás siguen en el tipo.
+    link_type_split = {
+      need(names(q$link_types), "quali.err_link")
+      parts <- Filter(function(p) nzchar(quali_line(p$name)), op$parts)
+      if (!length(parts)) quali_stop("quali.err_type_split")
+      own <- c(q$links$id[q$links$type == id], q$code_links$id[q$code_links$type == id])
+      moved <- unlist(lapply(parts, function(p) as.character(unlist(p$links))))
+      if (anyDuplicated(moved) || !all(moved %in% own)) quali_stop("quali.err_link")
+      for (p in parts) {
+        r <- quali_apply(q, list(type = "link_type_add", name = p$name, directed = q$link_types[[id]]$directed))
+        q <- r$q
+        for (nm in c("links", "code_links")) q[[nm]]$type[q[[nm]]$id %in% as.character(unlist(p$links))] <- r$id
+      }
+      out <- id
     },
     link_type_delete = {
       need(names(q$link_types), "quali.err_link")
@@ -555,12 +720,14 @@ quali_validate <- function(q) {
   base <- quali_project()
   frame <- function(x, like) {
     if (!is.data.frame(x)) return(like)
-    # Los proyectos de cuali.01 no tienen los códigos de las relaciones.
-    if (all(c("from", "to") %in% names(x))) for (nm in intersect(c("from_code", "to_code"), setdiff(names(like), names(x)))) x[[nm]] <- rep("", nrow(x))
+    # Columnas que no tenían los proyectos de entregas anteriores.
+    later <- list(from_code = "", to_code = "", quote = 0L, dx = NA_real_, dy = NA_real_)
+    for (nm in intersect(names(later), setdiff(names(like), names(x)))) x[[nm]] <- rep(later[[nm]], nrow(x))
     if (!all(names(like) %in% names(x))) return(like)
     x <- x[names(like)]
     for (nm in names(like)) {
-      if (is.integer(like[[nm]])) x[[nm]] <- suppressWarnings(as.integer(x[[nm]])) else x[[nm]] <- as.character(x[[nm]])
+      if (is.integer(like[[nm]])) x[[nm]] <- suppressWarnings(as.integer(x[[nm]]))
+      else if (is.numeric(like[[nm]])) x[[nm]] <- suppressWarnings(as.numeric(x[[nm]])) else x[[nm]] <- as.character(x[[nm]])
       if (is.character(x[[nm]])) x[[nm]][is.na(x[[nm]])] <- ""
     }
     x
@@ -583,7 +750,11 @@ quali_validate <- function(q) {
   names(codes) <- vapply(codes, `[[`, "", "id")
   for (i in names(codes)) if (!codes[[i]]$parent %in% names(codes)) codes[[i]]$parent <- ""
   types <- Filter(function(t) is.list(t) && chr(t$id) && chr(t$name), if (is.list(q$link_types)) q$link_types else list())
-  types <- lapply(types, function(t) list(id = t$id, name = t$name, directed = !identical(t$directed, FALSE)))
+  types <- lapply(types, function(t) {
+    out <- quali_link_type_new(t$id, t$name, !identical(t$directed, FALSE))
+    for (f in quali_card_fields()) if (chr(t[[f]])) out[[f]] <- t[[f]]
+    out
+  })
   names(types) <- vapply(types, `[[`, "", "id")
   out <- base
   out$docs <- docs[!duplicated(names(docs))]; out$codes <- codes[!duplicated(names(codes))]
@@ -598,6 +769,7 @@ quali_validate <- function(q) {
   len <- vapply(out$docs, function(d) nchar(d$text), 0L)
   ok <- s$doc %in% names(len) & !is.na(s$start) & !is.na(s$end) & !duplicated(s$id)
   ok[ok] <- s$start[ok] >= 0 & s$end[ok] > s$start[ok] & s$end[ok] <= len[s$doc[ok]]
+  s$quote[is.na(s$quote)] <- 0L
   out$segments <- s[ok, , drop = FALSE]
   cd <- frame(q$codings, base$codings)
   cd <- cd[cd$segment %in% out$segments$id & cd$code %in% names(out$codes), , drop = FALSE]
@@ -615,15 +787,21 @@ quali_validate <- function(q) {
   }
   if (chr(q$memo)) out$memo <- q$memo
   if (is.list(q$analysis)) out$analysis <- q$analysis
+  notes <- Filter(function(n) is.list(n) && chr(n$id) && chr(n$text), if (is.list(q$diary)) q$diary else list())
+  notes <- lapply(notes, function(n) list(id = n$id, created = if (chr(n$created)) n$created else "", edited = if (chr(n$edited)) n$edited else "", text = n$text))
+  names(notes) <- vapply(notes, `[[`, "", "id")
+  if (length(notes)) out$diary <- notes[!duplicated(names(notes))]
+  out$summaries <- quali_join_summaries(frame(q$summaries, base$summaries))
+  if (is.list(q$matrix) && is.character(q$matrix$codes)) out$matrix <- list(codes = intersect(q$matrix$codes, names(out$codes)))
   out <- quali_tidy(out)
-  ids <- c(names(out$docs), names(out$codes), names(out$link_types), out$segments$id, out$links$id, out$code_links$id)
+  ids <- c(names(out$docs), names(out$codes), names(out$link_types), names(out$diary), out$segments$id, out$links$id, out$code_links$id)
   num <- suppressWarnings(as.integer(sub("^[a-z]+", "", ids)))
   out$next_id <- max(1L, num[!is.na(num)] + 1L)
   for (nm in c("segments", "codings", "links", "attributes")) rownames(out[[nm]]) <- NULL
   out
 }
 
-quali_is_empty <- function(q) is.null(q) || (!length(q$docs) && !length(q$codes) && !nzchar(q$memo))
+quali_is_empty <- function(q) is.null(q) || (!length(q$docs) && !length(q$codes) && !length(q$diary) && !nzchar(q$memo))
 
 # Número de párrafo (desde 1) en el que está una posición del texto: los
 # párrafos son las líneas no vacías, como los numera el visor.

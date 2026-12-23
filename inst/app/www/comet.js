@@ -127,6 +127,8 @@
   var qualiToken = null, qualiWin = null;
   function openQuali() {
     if (!qualiToken) return;
+    // Con nombre, QUALI puede volver a esta ventana (quali.js, toComet()).
+    if (!window.name) window.name = 'comet_' + qualiToken.slice(0, 8);
     if (qualiWin && !qualiWin.closed) { qualiWin.focus(); return; }
     var w = Math.max(900, Math.round(screen.availWidth * .92)), h = Math.max(600, Math.round(screen.availHeight * .92));
     qualiWin = window.open(location.pathname + '?cuali=' + qualiToken, 'comet_cuali_' + qualiToken.slice(0, 8),
@@ -135,12 +137,8 @@
   document.addEventListener('DOMContentLoaded', function () {
     if (!window.Shiny) return;
     Shiny.addCustomMessageHandler('cq-token', function (msg) { qualiToken = msg.token; });
-    // «Guardar» en la ventana cualitativa: guarda el proyecto entero, si ya
-    // tiene archivo; la primera vez hay que elegirlo desde esta ventana.
-    Shiny.addCustomMessageHandler('cq-save', function (msg) {
-      if (window.CometProject && CometProject.canSave()) CometProject.save(false);
-      else if (qualiWin && !qualiWin.closed && qualiWin.CometQuali) qualiWin.CometQuali.notify(msg.text);
-    });
+    // Con análisis cualitativo en el proyecto, su botón queda resaltado.
+    Shiny.addCustomMessageHandler('cq-active', function (msg) { document.body.classList.toggle('has-quali', !!msg.on); });
   });
 
   // Clics ---------------------------------------------------------------------------
@@ -1757,6 +1755,33 @@ document.addEventListener('click', function (ev) {
       send('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() });
     });
   }
+  // Guardar desde la ventana de QUALI (`win`). La primera vez, el lugar se elige
+  // allí y el acceso al archivo se envía aquí, donde queda ligado al proyecto.
+  // `before()` espera a que llegue al servidor lo último que se ha escrito.
+  var adopt = null;
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin || !adopt || ev.source !== adopt.win || !ev.data || !ev.data.cometHandle) return;
+    var f = adopt.done; adopt = null; f(ev.data.cometHandle);
+  });
+  function saveFrom(win, before) {
+    function tell(e) {
+      if (e && e.name === 'AbortError') return;
+      if (win && !win.closed && win.CometQuali) win.CometQuali.failed(String(e && e.message || e));
+      send('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() });
+    }
+    if (canSave() || !picker) { before().then(function () { save(false); }).catch(tell); return; }
+    var suggested = (name || document.body.getAttribute('data-project-name') || 'COMET') + '.comet';
+    win.showSaveFilePicker({ suggestedName: suggested, types: TYPES }).then(function (h) {
+      return before().then(function () {
+        return new Promise(function (ok) { adopt = { win: win, done: ok }; win.CometQuali.handOver(window, h); });
+      });
+    }).then(function (h) {
+      return fetchBlob(href('save_project')).then(function (b) { return writeTo(h, b); }).then(function () {
+        handle = h; serverPath = false;
+        send('project_saved', { name: h.name, nonce: Date.now() });
+      });
+    }).catch(tell);
+  }
   function open() {
     var input = document.getElementById('project_file');
     if (typeof window.showOpenFilePicker !== 'function' || !input || !window.DataTransfer) {
@@ -1797,7 +1822,7 @@ document.addEventListener('click', function (ev) {
   });
   // ¿Se puede guardar sin preguntar dónde?
   function canSave() { return !!(handle || serverPath || (!picker && name)); }
-  window.CometProject = { save: save, open: open, canSave: canSave };
+  window.CometProject = { save: save, saveFrom: saveFrom, open: open, canSave: canSave };
 })();
 
 /* Exportar resultados: con Edge o Chrome, se pregunta dónde guardar el

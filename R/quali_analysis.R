@@ -9,9 +9,9 @@ quali_analysis_defaults <- function() {
   list(codes = NULL, links = NULL, doc_status = "coded", doc_filters = list(), doc_add = character(0), doc_remove = character(0),
        unit = "document", subcodes = TRUE,
        freq = TRUE, matrix = TRUE, cross = FALSE, cross_rows = "codes", cross_cols = "", cross_by = "document", cross_pct = "row", map = FALSE, cooc = FALSE, cooc_by = "overlap", relations = FALSE, line = FALSE,
-       codebook = FALSE, segments = TRUE, match = "any", contains = "", words = FALSE, cloud = FALSE, kwic = FALSE, term = "",
+       codebook = FALSE, summary = FALSE, quotes = FALSE, segments = TRUE, match = "any", contains = "", words = FALSE, cloud = FALSE, kwic = FALSE, term = "",
        words_base = "all", stopwords = TRUE, min_chars = 3L, max_words = 30L, exclude_speakers = "",
-       m_presence = TRUE, m_n = TRUE, m_rate = FALSE, m_pct = FALSE)
+       m_presence = TRUE, m_n = TRUE, m_rate = FALSE, m_pct = FALSE, plots = list())
 }
 
 # Opciones que llegan del navegador o de un archivo, con sus valores posibles.
@@ -26,6 +26,7 @@ quali_analysis_options <- function(x) {
     if (k == "doc_status") d[[k]] <- intersect(quali_statuses(), as.character(unlist(v)))
     else if (k %in% c("doc_add", "doc_remove")) d[[k]] <- unique(as.character(unlist(v)))
     else if (k == "doc_filters") d[[k]] <- quali_clean_filters(v)
+    else if (k == "plots") d[[k]] <- quali_clean_sizes(v)
     else if (k %in% c("codes", "links")) d[k] <- list(if (is.null(v)) NULL else as.character(unlist(v)))
     else if (k %in% names(choices)) { if (isTRUE(as.character(v)[1] %in% choices[[k]])) d[[k]] <- as.character(v)[1] }
     else if (is.logical(d[[k]])) d[[k]] <- isTRUE(as.logical(v)[1])
@@ -33,6 +34,22 @@ quali_analysis_options <- function(x) {
     else d[[k]] <- quali_line(v)
   }
   d
+}
+
+# Tamaño de cada figura (pulgadas), por su título.
+quali_clean_sizes <- function(x) {
+  if (!is.list(x) || is.null(names(x))) return(list())
+  num <- function(v) { v <- suppressWarnings(as.numeric(unlist(v))); if (length(v) == 1 && is.finite(v)) min(30, max(1.5, v)) else NA_real_ }
+  x <- lapply(names(x), function(n) if (is.list(x[[n]])) list(w = num(x[[n]]$w), h = num(x[[n]]$h), title = n))
+  x <- Filter(function(z) !is.null(z) && nzchar(z$title) && !is.na(z$w) && !is.na(z$h), x)
+  stats::setNames(x, vapply(x, `[[`, "", "title"))
+}
+
+# Cuánto se ha ampliado una figura, para que sus letras crezcan con ella.
+quali_plot_scale <- function(title, width) {
+  pc <- getOption("comet.plot_ctx")
+  w <- if (is.environment(pc)) pc$sizes[[title]]$w else NULL
+  if (is.null(w)) 1 else w / width
 }
 
 # Escribe en los textos con formato (markup) un nombre puesto por el usuario.
@@ -130,11 +147,15 @@ quali_run <- function(q, options = list(), lang = "es", settings = default_setti
   settings$lang <- lang
   L <- function(key, ...) tr(paste0("quali.r_", key), lang, ...)
   if (!length(q$docs)) return(results(note(L("no_docs"))))
+  if (!quali_multi(q)) o <- quali_one_unit(o)
   s <- quali_scope(q, o)
   old <- with_style(settings); on.exit(options(old), add = TRUE)
   style <- clean_plot_style(settings$plot_style)
   old_style <- base::options(comet.plot_style = style); on.exit(base::options(old_style), add = TRUE)
   restore <- set_text_defaults(style); on.exit(restore(), add = TRUE)
+  # Tamaños elegidos arrastrando la esquina de cada figura.
+  ctx <- new.env(parent = emptyenv()); ctx$n <- 0L; ctx$by_title <- TRUE; ctx$sizes <- o$plots
+  old_ctx <- base::options(comet.plot_ctx = ctx); on.exit(base::options(old_ctx), add = TRUE)
   if (!length(s$docs)) return(results(note(L("no_coded_docs"))))
   has_codes <- length(s$codes) > 0
   segs <- quali_code_segments(s$q, s$codes, o$subcodes)
@@ -154,9 +175,19 @@ quali_run <- function(q, options = list(), lang = "es", settings = default_setti
   if (o$words || o$cloud) do.call(add, quali_words_items(s, segs, o, L, lang))
   if (o$kwic) add(quali_kwic(s, o, L))
   if (o$codebook) add(quali_codebook(s, L))
+  if (o$summary) add(quali_summary_table(s, L))
+  if (o$quotes) add(quali_quotes(s, L))
   if (has_codes && o$segments) add(quali_retrieve(s, segs, o, L))
   if (!length(items)) items <- list(note(L("choose_analysis")))
   do.call(results, items)
+}
+
+# Con un documento por participante, contar por documentos o por participantes
+# da lo mismo: se usa el documento.
+quali_one_unit <- function(o) {
+  o$unit <- "document"
+  if (o$cross_by == "participant") o$cross_by <- "document"
+  o
 }
 
 quali_docs_note <- function(s, L) L("note_docs", n = length(s$docs))
@@ -439,7 +470,9 @@ quali_map_items <- function(s, L) {
   q <- s$q
   if (!length(q$map)) return(list(note(L("no_map"))))
   m <- quali_map_plot(q)
-  out <- list(result_plot(m$plot, title = L("map_title"), note = paste(c(L("note_map"), if (any(vapply(names(q$map), function(i) q$codes[[i]]$parent %in% names(q$map), TRUE))) L("note_map_parents")), collapse = " "), width = m$width, height = m$height))
+  k <- quali_plot_scale(L("map_title"), m$width)
+  if (k != 1) m <- quali_map_plot(q, scale = k)
+  out <- list(result_plot(m$plot, title = L("map_title"), note = paste(c(L("note_map"), if (any(vapply(names(q$map), function(i) q$codes[[i]]$parent %in% names(q$map), TRUE))) L("note_map_parents")), collapse = " "), width = m$width, height = m$height, keep_aspect = TRUE))
   l <- q$code_links
   if (!nrow(l)) return(out)
   sup <- lapply(seq_len(nrow(l)), function(i) quali_map_support(q, i))
@@ -504,6 +537,58 @@ quali_codebook <- function(s, L) {
                               res_col("ex", L("example"), "text")), title = L("codebook_title"))
   t$wide_text <- TRUE
   t
+}
+
+# Matriz de resúmenes: casos en filas y las columnas elegidas en la pestaña
+# Matriz (por defecto, las categorías principales).
+quali_matrix_codes <- function(q) {
+  t <- quali_tree(q)
+  k <- intersect(t$id, q$matrix$codes)
+  if (length(k)) k else t$id[t$depth == 0]
+}
+
+quali_summary_table <- function(s, L) {
+  q <- s$q
+  codes <- quali_matrix_codes(q)
+  q$docs <- q$docs[s$docs]
+  cases <- quali_cases(q)
+  m <- q$summaries[q$summaries$case %in% cases$case & q$summaries$code %in% codes, , drop = FALSE]
+  if (!nrow(m)) return(note(L("no_summaries")))
+  tab <- data.frame(case = cases$label, stringsAsFactors = FALSE)
+  for (j in seq_along(codes)) {
+    x <- m$text[match(paste(cases$case, codes[j]), paste(m$case, m$code))]
+    tab[[paste0("c", j)]] <- ifelse(is.na(x), "", quali_esc(gsub("\n", " ", x, fixed = TRUE)))
+  }
+  t <- result_table(tab, c(list(res_col("case", L("case"), "text")),
+                           lapply(seq_along(codes), function(j) res_col(paste0("c", j), quali_esc(q$codes[[codes[j]]]$name), "text"))),
+                    title = L("summary_title"), notes = L("note_summary"))
+  t$wide_text <- TRUE
+  t
+}
+
+# Citas marcadas para el informe, por código, con su participante.
+quali_quotes <- function(s, L) {
+  q <- s$q
+  q$segments <- q$segments[q$segments$quote %in% 1L, , drop = FALSE]
+  if (!nrow(q$segments)) return(note(L("no_quotes")))
+  s$q <- q
+  o <- quali_analysis_defaults()
+  d <- if (length(s$codes)) quali_retrieve_data(s, quali_code_segments(q, s$codes, FALSE), utils::modifyList(o, list(subcodes = FALSE)))
+  # Las marcadas sin ningún código también son citas.
+  left <- setdiff(q$segments$id, q$codings$segment)
+  if (length(left)) d <- rbind(d, quali_segment_rows(q, q$segments[q$segments$id %in% left, , drop = FALSE]))
+  if (is.null(d)) return(note(L("no_quotes")))
+  who <- vapply(d$doc, function(i) q$docs[[i]]$participant, "")
+  d$name <- ifelse(nzchar(who) & who != d$name, paste0(who, ", ", d$name), d$name)
+  structure(list(type = "quali_segments", title = L("quotes_title"), groups = quali_groups(q, d, function(g) L("no_code"))), class = "comet_item")
+}
+
+# Filas de unos segmentos, sin código, como las de quali_retrieve_data().
+quali_segment_rows <- function(q, sg) {
+  data.frame(doc = sg$doc, start = sg$start, end = sg$end, id = sg$id, group = "",
+             text = vapply(seq_len(nrow(sg)), function(i) substr(q$docs[[sg$doc[i]]]$text, sg$start[i] + 1, sg$end[i]), ""),
+             par = vapply(seq_len(nrow(sg)), function(i) as.integer(quali_paragraph(q$docs[[sg$doc[i]]]$text, sg$start[i])), 0L),
+             name = vapply(sg$doc, function(i) q$docs[[i]]$name, ""), level = "", memo = sg$memo, stringsAsFactors = FALSE)
 }
 
 # Texto: palabras y palabras en contexto -------------------------------------------------
@@ -591,13 +676,13 @@ quali_words_items <- function(s, segs, o, L, lang) {
     xy <- quali_cloud_layout(top)
     col <- rep(c("#2f3d4c", "#a67412", "#4b7fb0", "#4b8a4e", "#8d6cc0"), length.out = nrow(xy))
     p <- ggplot2::ggplot(xy, ggplot2::aes(.data$x, .data$y, label = .data$word)) +
-      ggplot2::geom_text(size = xy$size, colour = col, fontface = "bold") +
+      ggplot2::geom_text(size = xy$size * quali_plot_scale(L("cloud_title"), 7), colour = col, fontface = "bold") +
       ggplot2::coord_fixed(xlim = c(-3.4, 3.4), ylim = c(-2.1, 2.1), expand = FALSE) + theme_apa() +
       ggplot2::theme(axis.line = ggplot2::element_blank(), axis.text = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank(),
                      axis.title = ggplot2::element_blank())
     lost <- nrow(top) - nrow(xy)
     out <- c(out, list(result_plot(p, title = L("cloud_title"), note = paste(c(nt, L("note_cloud"), if (lost > 0) L("note_cloud_lost", n = lost)), collapse = " "),
-                                   width = 7, height = 4.6)))
+                                   width = 7, height = 4.6, keep_aspect = TRUE)))
   }
   out
 }
@@ -709,14 +794,20 @@ quali_retrieve_data <- function(s, segs, o) {
 quali_retrieve <- function(s, segs, o, L) {
   d <- quali_retrieve_data(s, segs, o)
   if (is.null(d)) return(note(L("no_segments")))
-  tree <- quali_tree(s$q)
-  path <- function(id) { p <- character(0); while (nzchar(id)) { p <- c(s$q$codes[[id]]$name, p); id <- s$q$codes[[id]]$parent }; paste(p, collapse = " \u203a ") }
-  groups <- lapply(unique(d$group), function(g) {
-    list(label = if (nzchar(g)) path(g) else paste(vapply(names(segs), function(i) s$q$codes[[i]]$name, ""), collapse = " + "),
-         color = if (nzchar(g)) s$q$codes[[g]]$color else "", rows = d[d$group == g, , drop = FALSE])
-  })
+  groups <- quali_groups(s$q, d, function(g) paste(vapply(names(segs), function(i) s$q$codes[[i]]$name, ""), collapse = " + "))
   structure(list(type = "quali_segments", title = L("segments_title"), groups = groups), class = "comet_item")
 }
+
+quali_path <- function(q, id) {
+  p <- character(0)
+  while (nzchar(id)) { p <- c(q$codes[[id]]$name, p); id <- q$codes[[id]]$parent }
+  paste(p, collapse = " \u203a ")
+}
+
+# Grupos de segmentos por código; `other` da el nombre del grupo sin código.
+quali_groups <- function(q, d, other) lapply(unique(d$group), function(g) {
+  list(label = if (nzchar(g)) quali_path(q, g) else other(g), color = if (nzchar(g)) q$codes[[g]]$color else "", rows = d[d$group == g, , drop = FALSE])
+})
 
 # Los elementos propios, como tablas normales, para exportarlos (Word, PDF...).
 quali_plain_items <- function(res, lang = "es") {
@@ -733,6 +824,7 @@ quali_plain_items <- function(res, lang = "es") {
       return(result_table(d, list(res_col("code", L("code"), "text"), res_col("text", L("segment"), "text"), res_col("doc", L("document"), "text")),
                           title = it$title))
     }
+    it$resizable <- NULL
     it
   })
   res

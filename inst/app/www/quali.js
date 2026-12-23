@@ -14,10 +14,14 @@
     seg: null,                          // segmento elegido
     linkFrom: null,                     // primer segmento de una relación
     filter: { status: [], attrs: [] }, showFilters: false, sort: 'added', group: '',     // lista de documentos
+    mapSel: {},                         // códigos elegidos en el mapa
     mapMode: 'move', mapParents: true, mapEdge: null,
+    emph: null, emphAt: 0,              // código resaltado en el texto
+    mx: null,                           // celda de la matriz {case, code}
+    memoKinds: null, memoSearch: '',
     editing: false, details: false, collapsed: {}, type: null
   };
-  var AN = null, dsVars = [], calls = {}, callId = 0, goAfter = null;
+  var AN = null, items = [], exFormat = 'docx', exDrop = {}, hasPdf = false, ready = {}, dsVars = [], calls = {}, callId = 0, goAfter = null;
 
   // Utilidades ------------------------------------------------------------------
   function $(id) { return document.getElementById(id); }
@@ -92,7 +96,7 @@
     S.codeMap = {}; S.codes.forEach(function (c) { S.codeMap[c.id] = c; c.segs = []; c.kids = 0; });
     S.codes.forEach(function (c) { if (c.parent && S.codeMap[c.parent]) S.codeMap[c.parent].kids++; });
     S.segMap = {}; S.segList = S.segments.id.map(function (id, i) {
-      return (S.segMap[id] = { id: id, doc: S.segments.doc[i], start: S.segments.start[i], end: S.segments.end[i], memo: S.segments.memo[i], codes: [] });
+      return (S.segMap[id] = { id: id, doc: S.segments.doc[i], start: S.segments.start[i], end: S.segments.end[i], memo: S.segments.memo[i], quote: S.segments.quote[i] === 1, codes: [] });
     });
     S.codings.segment.forEach(function (s, i) {
       var c = S.codings.code[i], v = S.codings.value[i];
@@ -103,7 +107,7 @@
     var ord = {}; S.codes.forEach(function (c, i) { ord[c.id] = i; });
     S.segList.forEach(function (s) { s.codes.sort(function (a, b) { return ord[a.id] - ord[b.id]; }); });
     S.linkList = S.links.id.map(function (id, i) { return { id: id, from: S.links.from[i], to: S.links.to[i], type: S.links.type[i], memo: S.links.memo[i],
-      from_code: S.links.from_code[i], to_code: S.links.to_code[i] }; });
+      from_code: S.links.from_code[i], to_code: S.links.to_code[i], dx: S.links.dx[i], dy: S.links.dy[i] }; });
     S.mapLinks = S.code_links.id.map(function (id, i) { return { id: id, from: S.code_links.from[i], to: S.code_links.to[i], type: S.code_links.type[i], memo: S.code_links.memo[i] }; });
     S.mapPos = {}; S.map.forEach(function (p) { S.mapPos[p.id] = [p.x, p.y]; });
     S.typeMap = {}; S.types.forEach(function (x) { S.typeMap[x.id] = x; });
@@ -145,29 +149,79 @@
 
   // Cabecera ----------------------------------------------------------------------------
   function drawTop() {
-    $('cq-title').textContent = T._title || '';
     redraw($('cq-tabs'), function () {
-      return [['docs', 'file-earmark-text'], ['codes', 'tags'], ['analysis', 'bar-chart-line']].map(function (x) {
+      return [['docs', 'file-earmark-text'], ['codes', 'tags'], ['matrix', 'grid-3x3'], ['memos', 'journal-text'], ['analysis', 'bar-chart-line']].map(function (x) {
         return h('button', { type: 'button', role: 'tab', class: 'cm-tab' + (ui.tab === x[0] ? ' is-active' : ''), 'aria-selected': ui.tab === x[0] ? 'true' : 'false',
           'data-cq-tab': x[0], onclick: function (e) { e.stopPropagation(); setTab(x[0]); } }, icon(x[1]), ' ', h('span', null, t('tab_' + x[0])));
       });
     });
     redraw($('cq-actions'), function () {
       function b(ic, tip, fn, off) { return h('button', { type: 'button', class: 'btn cm-iconbtn', title: tip, 'aria-label': tip, disabled: off, onclick: fn }, icon(ic)); }
-      return [b('arrow-counterclockwise', t('undo') + ' (Ctrl + Z)', function () { history('undo'); }, !(S && S.undo)),
+      return [h('button', { type: 'button', class: 'btn cm-iconbtn cq-to-comet', id: 'cq-to-comet', title: t('to_comet'), 'aria-label': t('to_comet'), onclick: toComet }, h('img', { src: 'comet-www/comet-o-white.svg', alt: '' })),
+        b('arrow-counterclockwise', t('undo') + ' (Ctrl + Z)', function () { history('undo'); }, !(S && S.undo)),
         b('arrow-clockwise', t('redo') + ' (Ctrl + Y)', function () { history('redo'); }, !(S && S.redo)),
-        b('floppy', t('save') + ' (Ctrl + S)', save)];
+        b('floppy', t('save') + ' (Ctrl + S)', save),
+        h('button', { type: 'button', class: 'btn cm-iconbtn', 'data-cm-manual': '', title: t('manual'), 'aria-label': t('manual') }, icon('book'))];
     });
     if (S) redraw($('cq-status'), function () { return [h('span', null, t('status_bar', { d: S.docs.length, c: S.codes.length, s: S.segList.length, l: S.linkList.length })), h('span', { class: 'cq-version' }, S.version)]; });
   }
   function setTab(tab) {
     ui.tab = tab; ui.mapEdge = null; closePop();
-    ['docs', 'codes', 'analysis'].forEach(function (x) { $('cq-view-' + x).classList.toggle('is-active', x === tab); });
+    ['docs', 'codes', 'matrix', 'memos', 'analysis'].forEach(function (x) { $('cq-view-' + x).classList.toggle('is-active', x === tab); });
     drawTop(); drawAll();
     // Shiny no calcula lo que no se ve: se le avisa de que la pestaña ha cambiado.
     if (window.jQuery) jQuery($('cq-view-analysis')).trigger(tab === 'analysis' ? 'shown' : 'hidden');
   }
-  function save() { send('cq_save', { nonce: Math.random() }); }
+  // Va a la ventana de COMET. Según el sistema, hace falta una u otra forma.
+  function toComet() {
+    var w = window.opener;
+    if (!w || w.closed) return;
+    try { w.focus(); if (w.name) window.open('', w.name); } catch (e) { /* sin permiso para cambiar de ventana */ }
+  }
+  // Espera a que el servidor haya recibido todo lo anterior (p. ej., un memo
+  // que se estaba escribiendo).
+  function prepare_(m) {
+    return new Promise(function (ok, no) {
+      var n = String(Math.random());
+      ready[n] = ok; m.nonce = n; send('cq_prepare', m);
+      setTimeout(function () { if (ready[n]) { delete ready[n]; no(new Error('timeout')); } }, 60000);
+    });
+  }
+  function commitField() { var a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur(); }
+  // Guardar: el proyecto entero lo guarda la ventana de COMET (comet.js). La
+  // primera vez, la ventana para elegir el lugar se abre aquí.
+  function save() {
+    commitField();
+    var w = window.opener;
+    if (!w || w.closed || !w.CometProject) return notify(t('save_no_main'));
+    w.CometProject.saveFrom(window, function () { return prepare_({ what: 'none' }); });
+  }
+  var FILES = { docx: ['Word', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], pdf: ['PDF', 'application/pdf'], html: ['HTML', 'text/html'],
+    csv: ['CSV', 'text/csv'], png: ['PNG', 'image/png'] };
+  // Guarda un archivo: pregunta dónde, avisa mientras se prepara y al terminar.
+  function saveFile(what, name, ext, extra) {
+    commitField();
+    var file = name.replace(/[\\/:*?"<>|]+/g, '_') + '.' + ext, accept = {}, m = { what: what, name: file }, note = 'cq-saving-' + Math.random().toString(36).slice(2);
+    accept[FILES[ext][1]] = ['.' + ext];
+    Object.keys(extra || {}).forEach(function (k) { m[k] = extra[k]; });
+    var pick = typeof window.showSaveFilePicker === 'function' ? window.showSaveFilePicker({ suggestedName: file, types: [{ description: FILES[ext][0], accept: accept }] }) : Promise.resolve(null);
+    return pick.then(function (hd) {
+      var shown = hd ? hd.name : file;
+      notify(t('saving', { name: shown }), 'message', note, null);
+      return prepare_(m).then(function () { return fetch($('cq_file').getAttribute('href'), { credentials: 'same-origin' }); }).then(function (r) {
+        if (!r.ok) { var e = new Error('HTTP ' + r.status); e.told = true; throw e; }     // el servidor ya dice por qué
+        return r.blob();
+      }).then(function (b) {
+        if (hd) return hd.createWritable().then(function (w) { return w.write(b).then(function () { return w.close(); }); });
+        var a = h('a', { href: URL.createObjectURL(b), download: file }); document.body.appendChild(a); a.click(); a.remove();
+      }).then(function () { notify(t(hd ? 'saved_as' : 'downloaded', { name: shown }), 'message', note, 7000); return true; });
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') return false;                                      // se canceló la ventana
+      if (window.Shiny && Shiny.notifications) Shiny.notifications.remove(note);
+      if (!e || !e.told) notify(t('save_error') + ' ' + (e && e.message || e), 'error');
+      return false;
+    });
+  }
 
   // Documentos: panel izquierdo --------------------------------------------------------------
   function pickFiles() { var f = document.querySelector('#cq_files'); if (f) { f.value = ''; f.click(); } }
@@ -249,7 +303,7 @@
       return [
         h('div', { class: 'cq-side-head' },
           btn(t('import'), 'upload', pickFiles, 'btn-primary'), btn(t('paste'), 'clipboard-plus', pasteDialog),
-          mini('journal-text', t('memo_project'), projectMemo)),
+          ),
         S.docs.length > 1 ? [h('div', { class: 'cq-find' }, h('input', { type: 'search', class: 'form-control form-control-sm', placeholder: t('search_docs'), 'aria-label': t('search_docs'),
           id: 'cq-doc-search', value: ui.search, oninput: function (e) { ui.search = e.target.value; drawDocs(); } }),
           h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary cq-toggle' + (ui.showFilters || active ? ' is-on' : ''), 'aria-expanded': ui.showFilters ? 'true' : 'false', id: 'cq-filters',
@@ -262,13 +316,14 @@
               h('option', { value: '' }, t('group_none')), S.attributes.map(function (a) { return h('option', { value: a.name, selected: ui.group === a.name }, t('group_by', { a: a.name })); })))) : null,
         active || q ? h('div', { class: 'cq-filter-count' }, t('filter_count', { n: list.length, t: S.docs.length }), btn(t('filters_clear'), null, function () { ui.filter = { status: [], attrs: [] }; ui.search = ''; if (document.activeElement) document.activeElement.blur(); drawDocs(); }, 'btn-link')) : null] : null,
         list.length ? docGroups(list) : S.docs.length ? h('p', { class: 'cq-hint' }, t('filter_empty')) : null,
-        S.docs.length ? h('div', { class: 'cq-side-foot' }, btn(t('pseudo'), 'incognito', pseudoDialog, 'btn-link')) : null,
-        S.docs.length ? h('div', { class: 'cq-legend' }, statuses.map(function (s) { return h('span', null, statusDot(s), t('st_' + s)); })) : null
+        S.docs.length ? h('div', { class: 'cq-legend' }, statuses.map(function (s) { return h('span', null, statusDot(s), t('st_' + s)); })) : null,
+        S.docs.length ? h('div', { class: 'cq-side-foot' }, btn(t('search_all'), 'search', searchDialog, 'btn-link'), btn(t('people'), 'people', peopleDialog, 'btn-link'),
+          btn(t('pseudo'), 'incognito', pseudoDialog, 'btn-link'), btn(t('docs_export'), 'file-earmark-arrow-down', docsDialog, 'btn-link')) : null
       ];
     });
   }
   function openDoc(id) {
-    if (ui.doc !== id) { ui.doc = id; ui.pending = null; ui.seg = null; ui.editing = false; closePop(); $('cq-docs-main')._top = 0; }
+    if (ui.doc !== id) { ui.emphAt = 0; ui.doc = id; ui.pending = null; ui.seg = null; ui.editing = false; closePop(); $('cq-docs-main')._top = 0; }
     drawDocs(); drawMain(); drawPanel();
   }
 
@@ -301,13 +356,12 @@
             S.codes.length ? null : btn(t('example'), 'book', function () { goAfter = 'first'; send('cq_example', { nonce: Math.random() }); }))]));
       return;
     }
-    var locked = docSegs(d.id).length > 0;
     append(main, h('div', { class: 'cq-toolbar' },
       h('div', { class: 'cq-tool-title' }, h('strong', { title: d.name }, d.name),
         h('select', { class: 'form-select form-select-sm cq-status-select', 'aria-label': t('status'), onchange: function (e) { op({ type: 'doc_update', id: d.id, status: e.target.value }); } },
           statuses.map(function (s) { return h('option', { value: s, selected: s === d.status }, t('st_' + s)); })),
         statusDot(d.status),
-        h('button', { type: 'button', class: 'btn btn-sm btn-link cq-details-btn' + (ui.details ? ' is-on' : ''), 'aria-expanded': ui.details ? 'true' : 'false',
+        h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary cq-toggle cq-details-btn' + (ui.details ? ' is-on' : ''), 'aria-expanded': ui.details ? 'true' : 'false',
           onclick: function () { ui.details = !ui.details; drawMain(); } }, icon('card-list'), ' ', t('doc_details'))),
       h('div', { class: 'cq-tools' },
         ui.editing ? [btn(t('edit_done'), 'check-lg', saveText, 'btn-primary'), btn(t('cancel'), null, function () { ui.editing = false; drawMain(); })] : [
@@ -316,9 +370,16 @@
               onclick: function () { setMode(m); } }, icon(m === 'code' ? 'highlighter' : 'bezier2'), ' ', t('mode_' + m));
           })),
           toggle('labels', 'tag', 'show_labels'), toggle('links', 'share', 'show_links'),
-          h('span', { class: 'cq-edit-wrap', title: locked ? t('edit_locked') : null },
-            h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', disabled: locked, onclick: function () { ui.editing = true; closePop(); drawMain(); } },
-              icon('pencil'), ' ', t('edit_text')))])));
+          btn(t('edit_text'), 'pencil', function () { ui.editing = true; ui.pending = null; ui.seg = null; closePop(); drawMain(); }, null, t('edit_text_tip'))])));
+    if (ui.editing) append(main, h('div', { class: 'cq-banner' }, icon('pencil'), ' ', t(docSegs(d.id).length ? 'edit_coded' : 'edit_free')));
+    var em = ui.emph && code(ui.emph) && !ui.editing ? code(ui.emph) : null;
+    if (em) {
+      var eList = emphSegs();
+      append(main, h('div', { class: 'cq-banner cq-emph-bar', role: 'status' }, h('span', { class: 'cq-dot', style: 'background:' + em.color }), h('strong', null, em.name),
+        h('span', null, eList.length ? t('emph_at', { i: Math.min(ui.emphAt + 1, eList.length), n: eList.length }) : t('emph_none')),
+        eList.length > 1 ? [mini('chevron-left', t('previous'), function () { emphGo(-1); }), mini('chevron-right', t('next'), function () { emphGo(1); })] : null,
+        btn(t('emph_off'), 'x-lg', function () { ui.emph = null; drawMain(); drawPanel(); }, 'btn-link')));
+    }
     if (ui.linkFrom) append(main, h('div', { class: 'cq-banner', role: 'status' }, icon('bezier2'), ' ', t('link_banner'), ' ', btn(t('cancel') + ' (Esc)', null, function () { ui.linkFrom = null; drawMain(); })));
     if (ui.details) append(main, detailsPanel(d));
     var x = texts[d.id];
@@ -328,7 +389,7 @@
       append(main, area); area.focus(); area.setSelectionRange(0, 0);
       return;
     }
-    var scroll = h('div', { class: 'cq-text-scroll' }), body = h('div', { class: 'cq-text mode-' + ui.mode + (ui.labels ? ' with-labels' : ''), id: 'cq-text' });
+    var scroll = h('div', { class: 'cq-text-scroll' }), body = h('div', { class: 'cq-text mode-' + ui.mode + (em ? ' has-emph' : '') + (ui.labels ? ' with-labels' : ''), id: 'cq-text' });
     append(scroll, body); append(main, scroll);
     if (!x || x.hash !== d.hash) { if (!x || x.asked !== d.hash) { send('cq_open', { id: d.id, nonce: Math.random() }); if (x) x.asked = d.hash; } }
     if (x) drawText(body, d, x);
@@ -342,11 +403,19 @@
   function setMode(m) { ui.mode = m; ui.linkFrom = null; ui.pending = null; closePop(); drawMain(); drawPanel(); }
   function saveText() {
     var v = $('cq-edit').value, id = ui.doc;
-    op({ type: 'doc_update', id: id, text: v }, function (ok) { if (ok) { ui.editing = false; drawMain(); } });
+    function done(ok, x, lost) {
+      if (ok) { ui.editing = false; drawMain(); return; }
+      // El cambio deja segmentos sin texto: se eliminarían.
+      if (lost) confirm(t('edit_text'), t('edit_lost', { n: lost }), t('edit_done'), function () { op({ type: 'doc_update', id: id, text: v, force: true }, done); });
+    }
+    op({ type: 'doc_update', id: id, text: v }, done);
   }
 
   function detailsPanel(d) {
     return h('div', { class: 'cq-details' },
+      h('button', { type: 'button', class: 'cm-mini cq-danger cq-doc-delete', title: t('doc_delete'), 'aria-label': t('doc_delete'), onclick: function () {
+        confirm(t('doc_delete'), t('doc_delete_ask', { n: docSegs(d.id).length }), t('delete'), function () { ui.doc = null; op({ type: 'doc_delete', id: d.id }); });
+      } }, icon('trash')),
       h('div', { class: 'cq-details-grid' },
         field(t('name'), textInput('cq-d-name', d.name, function (v) { op({ type: 'doc_update', id: d.id, name: v }); })),
         field(t('participant'), textInput('cq-d-part', d.participant, function (v) { op({ type: 'doc_update', id: d.id, participant: v }); }), t('participant_help')),
@@ -356,11 +425,8 @@
               { inputmode: a.type === 'number' ? 'decimal' : null, 'aria-label': a.name, list: a.type === 'text' ? 'cq-dl-' + a.name : null }),
             a.type === 'text' ? h('datalist', { id: 'cq-dl-' + a.name }, uniq(S.docs.map(function (z) { return z.attrs[a.name]; })).map(function (v) { return h('option', { value: v }); })) : null);
         }),
-        h('div', { class: 'cm-field cq-attr-add' }, h('label', null, t('attributes'), tip(t('attributes_help'))), btn(t('attr_add'), 'plus-lg', attrDialog))),
-      field(t('memo_doc'), memoInput('cq-d-memo', d.memo, function (v) { op({ type: 'doc_update', id: d.id, memo: v }); }, 2)),
-      h('div', { class: 'cq-details-foot' }, btn(t('doc_delete'), 'trash', function () {
-        confirm(t('doc_delete'), t('doc_delete_ask', { n: docSegs(d.id).length }), t('delete'), function () { ui.doc = null; op({ type: 'doc_delete', id: d.id }); });
-      }, 'btn-link cq-danger')));
+        h('div', { class: 'cm-field cq-attr-add' }, h('label', null, t('attributes'), tip(t('attributes_help'))), btn(t('attr_add'), 'plus-lg', function () { attrDialog(); }))),
+      field(t('memo_doc'), memoInput('cq-d-memo', d.memo, function (v) { op({ type: 'doc_update', id: d.id, memo: v }); }, 2)));
   }
   function uniq(x) { return x.filter(function (v, i) { return v && x.indexOf(v) === i; }).sort(); }
 
@@ -371,6 +437,7 @@
     var pend = ui.pending && ui.pending.doc === d.id ? ui.pending : null;
     var linked = {};
     S.linkList.forEach(function (l) { linked[l.from] = (linked[l.from] || 0) + 1; linked[l.to] = (linked[l.to] || 0) + 1; });
+    var em = ui.emph && code(ui.emph) ? descendants(ui.emph) : null;
     var pos = 0, num = 0, frag = document.createDocumentFragment();
     x.raw.split('\n').forEach(function (line) {
       var a = x.c(pos), b = x.c(pos + line.length);
@@ -389,6 +456,7 @@
         var on = here.filter(function (s) { return s.start <= s0 && s.end >= e0 && e0 > s0; });
         var sp = h('span', { 'data-s': s0, 'data-e': e0 }, x.slice(s0, e0));
         if (on.length) paint(sp, on);
+        if (em && on.some(function (s) { return s.codes.some(function (c) { return em.indexOf(c.id) >= 0; }); })) sp.classList.add('is-emph');
         if (pend && pend.start <= s0 && pend.end >= e0 && e0 > s0) sp.classList.add('cq-pending');
         p.appendChild(sp);
         // Al final de cada segmento: sus códigos, memo y relaciones.
@@ -399,6 +467,7 @@
             marks.push(h('span', { class: 'cq-tag', style: 'background:' + alpha(k.color, .22) + ';border-color:' + k.color }, k.name,
               k.levels.length ? h('b', null, ' ' + (c.value ? k.levels[c.value - 1] : '?')) : null));
           });
+          if (s.quote) marks.push(h('span', { class: 'cq-mark', title: t('quote') }, icon('star-fill')));
           if (s.memo) marks.push(h('span', { class: 'cq-mark', title: s.memo }, icon('sticky')));
           if (linked[s.id] && (!ui.links || otherDoc(s))) marks.push(h('span', { class: 'cq-mark', title: t('links') + ': ' + linked[s.id] }, icon('bezier2')));
           if (marks.length) p.appendChild(h('span', { class: 'cq-tags', 'data-seg': s.id }, marks));
@@ -568,6 +637,7 @@
           mini('pencil', t('link_title'), function () { linkDialog(l.from, l.to, l); }));
       })) : null,
       h('div', { class: 'cq-pop-foot' },
+        btn(t(s.quote ? 'quote' : 'quote_add'), s.quote ? 'star-fill' : 'star', function () { op({ type: 'segment_quote', id: id, on: !s.quote }); }, 'btn-link cq-quote-btn' + (s.quote ? ' is-on' : ''), t('quote_tip')),
         btn(t('link_with'), 'bezier2', function () { ui.linkFrom = id; closePop(); drawMain(); }, 'btn-link'),
         btn(t('seg_delete'), 'trash', function () { closePop(); ui.seg = null; op({ type: 'segment_delete', id: id }); }, 'btn-link cq-danger'))]);
     if (typed) { $('cq-adder').value = typed; $('cq-adder').dispatchEvent(new Event('input')); }
@@ -630,7 +700,7 @@
       if (to && to.id !== ui.linkFrom) { var f = ui.linkFrom; ui.linkFrom = null; drawMain(); linkDialog(f, to.id); }
       return;
     }
-    if (ev.target.closest && ev.target.closest('.cq-link-hit')) return;
+    if (ev.target.closest && ev.target.closest('.cq-link-hit, .cq-link-label')) return;
     if (ui.mode !== 'code' || ui.tab !== 'docs') return;
     // La selección del navegador se actualiza después del evento.
     setTimeout(function () {
@@ -657,7 +727,25 @@
     svg.innerHTML = '<defs><marker id="cq-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>';
     body.appendChild(svg);
     if (!ui.links) return;
-    var o = body.getBoundingClientRect(), right = body.clientWidth;
+    var o = body.getBoundingClientRect(), right = body.clientWidth, busy = null, placed = [];
+    // Lo que ocupa el texto, para poner cada etiqueta donde no lo tape.
+    function boxes() {
+      if (!busy) {
+        busy = [];
+        body.querySelectorAll('[data-s], .cq-tag').forEach(function (e) {
+          var r = e.getClientRects();
+          for (var i = 0; i < r.length; i++) if (r[i].width > 1) busy.push([(r[i].left - o.left) / z, (r[i].top - o.top) / z + 4, (r[i].right - o.left) / z, (r[i].bottom - o.top) / z - 3]);
+        });
+      }
+      return busy;
+    }
+    function hidden(x, y, w) {
+      var a = x - w / 2 - 2, b = x + w / 2 + 2, c = y - 7, d = y + 6, sum = 0;
+      function add(r, k) { var u = Math.min(b, r[2]) - Math.max(a, r[0]), v = Math.min(d, r[3]) - Math.max(c, r[1]); if (u > 0 && v > 0) sum += u * v * k; }
+      boxes().forEach(function (r) { if (r[1] < d && r[3] > c) add(r, 1); });
+      placed.forEach(function (r) { add(r, 2); });
+      return sum;
+    }
     S.linkList.forEach(function (l) {
       var a = seg(l.from), b = seg(l.to), ty = S.typeMap[l.type];
       if (!a || !b || a.doc !== ui.doc || b.doc !== ui.doc) return;
@@ -665,26 +753,63 @@
       if (!ra || !rb) return;
       var down = a.start <= b.start;
       function pt(r, low) { var q = low ? r.last : r.first; return [((q.left + Math.min(q.right, q.left + 160)) / 2 - o.left) / z, ((low ? q.bottom : q.top) - o.top) / z]; }
-      var p = pt(ra, down), q = pt(rb, !down);
-      // La curva se abre hacia la derecha tanto más cuanto más lejos están.
-      var bow = Math.min(120, 24 + Math.abs(q[1] - p[1]) * .25), mx = Math.min(right - 12, Math.max(p[0], q[0]) + bow);
+      var p = pt(ra, down), q = pt(rb, !down), flat = Math.abs(q[1] - p[1]) < 40;
       // En la misma línea, un arco por debajo del texto.
-      var flat = Math.abs(q[1] - p[1]) < 40, low = Math.max(ra.last.bottom, rb.last.bottom);
-      if (flat) { p[1] = q[1] = (low - o.top) / z; mx = (p[0] + q[0]) / 2; }
-      var path_d = flat ? 'M' + p + ' C' + [p[0] + (q[0] - p[0]) * .2, p[1] + 26] + ' ' + [p[0] + (q[0] - p[0]) * .8, p[1] + 26] + ' ' + q : 'M' + p + ' C' + [mx, p[1] + (q[1] - p[1]) * .15] + ' ' + [mx, p[1] + (q[1] - p[1]) * .85] + ' ' + q;
-      function el(cls) { var e = document.createElementNS(NS, 'path'); e.setAttribute('d', path_d); e.setAttribute('class', cls); return e; }
+      if (flat) p[1] = q[1] = (Math.max(ra.last.bottom, rb.last.bottom) - o.top) / z;
+      var tx = document.createElementNS(NS, 'text'), mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      tx.setAttribute('class', 'cq-link-label'); tx.setAttribute('text-anchor', 'middle'); tx.textContent = ty.name; svg.appendChild(tx);
+      var w = tx.getBBox ? tx.getBBox().width : ty.name.length * 6, at;
+      function clamp(x) { return Math.max(w / 2 + 4, Math.min(right - w / 2 - 4, x)); }
+      if (ldrag && ldrag.id === l.id && ldrag.at) at = ldrag.at;
+      // Puesta a mano: a la misma distancia de sus segmentos, aunque el texto se recoloque.
+      else if (l.dx !== null && l.dy !== null) at = [clamp(mid[0] + l.dx), mid[1] + l.dy];
+      else {
+        var far = Math.abs(q[1] - p[1]), x0 = flat ? mid[0] : Math.max(p[0], q[0]) + Math.min(90, 18 + far * .19) + w / 2, best = Infinity;
+        (flat ? [0, 30, -30, 60, -60, 100, -100] : [0, 25, -25, 50, -50, 80, 120, 170, 230, 300, 380, 460]).forEach(function (dx) {
+          (flat ? [18, 24, 12, 30, 40] : [0, 8, -8, 16, -16, 24, -24, 34, -34, 46, -46]).forEach(function (dy) {
+            var x = clamp(x0 + dx), y = mid[1] + dy, cost = hidden(x, y, w) + (Math.abs(x - x0) + 2 * Math.abs(dy)) * .12;
+            if (cost < best) { best = cost; at = [x, y]; }
+          });
+        });
+      }
+      placed.push([at[0] - w / 2, at[1] - 7, at[0] + w / 2, at[1] + 6]);
+      // La curva pasa por la etiqueta.
+      var c = [2 * at[0] - mid[0], 2 * at[1] - mid[1]], d = 'M' + p + ' Q' + c + ' ' + q;
+      function el(cls) { var e = document.createElementNS(NS, 'path'); e.setAttribute('d', d); e.setAttribute('class', cls); return e; }
       var line = el('cq-link' + (ui.seg === l.from || ui.seg === l.to ? ' is-on' : ''));
       line.setAttribute('marker-end', 'url(#cq-arrow)');
       if (!ty.directed) line.setAttribute('marker-start', 'url(#cq-arrow)');
+      tx.setAttribute('x', at[0]); tx.setAttribute('y', at[1] + 3);
       var hit = el('cq-link-hit');
-      hit.addEventListener('click', function (e) { e.stopPropagation(); linkDialog(l.from, l.to, l); });
-      var tx = document.createElementNS(NS, 'text'), mid = flat ? [mx, p[1] + 17] : [p[0] * .125 + mx * .75 + q[0] * .125, (p[1] + q[1]) / 2];
-      tx.setAttribute('x', Math.min(mid[0] + 5, right - 4)); tx.setAttribute('y', mid[1] + 3); tx.setAttribute('class', 'cq-link-label'); tx.textContent = ty.name;
-      svg.appendChild(line); svg.appendChild(tx); svg.appendChild(hit);
-      // Si el nombre no cabe a la derecha, va a la izquierda de la curva.
-      if (tx.getBBox && mid[0] + 5 + tx.getBBox().width > right) { tx.setAttribute('text-anchor', 'end'); tx.setAttribute('x', right - 4); }
+      [hit, tx].forEach(function (e) {
+        e.setAttribute('data-link', l.id);
+        e.addEventListener('pointerdown', function (ev) {
+          if (ev.button !== 0) return;
+          ev.preventDefault(); ev.stopPropagation();
+          ldrag = { id: l.id, x: ev.clientX, y: ev.clientY, from: at, mid: mid, at: null };
+        });
+      });
+      svg.insertBefore(line, tx); svg.insertBefore(hit, tx);
     });
   }
+  // Arrastrar una relación (la etiqueta o la línea) la cambia de sitio; un clic la abre.
+  var ldrag = null;
+  document.addEventListener('pointermove', function (ev) {
+    if (!ldrag) return;
+    var z = zoom(), dx = (ev.clientX - ldrag.x) / z, dy = (ev.clientY - ldrag.y) / z;
+    if (!ldrag.at && Math.abs(dx) + Math.abs(dy) < 5) return;
+    ldrag.at = [Math.max(10, ldrag.from[0] + dx), Math.max(4, ldrag.from[1] + dy)];
+    drawLinks();
+  });
+  document.addEventListener('pointerup', function () {
+    if (!ldrag) return;
+    var g = ldrag, l = byId(S.linkList, g.id); ldrag = null; justSet = true;
+    setTimeout(function () { justSet = false; }, 0);
+    if (!l) return;
+    if (!g.at) return linkDialog(l.from, l.to, l);
+    l.dx = g.at[0] - g.mid[0]; l.dy = g.at[1] - g.mid[1];
+    drawLinks(); op({ type: 'link_place', id: l.id, dx: l.dx, dy: l.dy });
+  });
   window.addEventListener('resize', function () { if (ui.tab === 'docs') drawLinks(); if (S && ui.tab === 'codes' && ui.view === 'map') drawMap(); });
 
   function linkDialog(from, to, l) {
@@ -717,6 +842,7 @@
           dir = h('select', { class: 'form-select form-select-sm', 'aria-label': t('link_title') }, h('option', { value: '1' }, '→ ' + t('link_directed')), h('option', { value: '0' }, '↔ ' + t('link_mutual'))),
           btn(t('accept'), null, function () { if (name.value.trim()) go({ new_type: name.value, directed: dir.value === '1' }); }, 'btn-primary')),
         h('small', { class: 'cm-muted' }, t('type_help')),
+        l && l.dx !== null ? btn(t('link_replace'), 'magic', function () { op({ type: 'link_place', id: l.id }); close(); }, 'btn-link') : null,
         l ? h('div', { class: 'cq-pop-foot' }, S.typeMap[l.type].directed ? btn(t('link_reverse'), 'arrow-left-right', function () { op({ type: 'link_update', id: l.id, reverse: true }); close(); }, 'btn-link') : null,
           btn(t('delete'), 'trash', function () { op({ type: 'link_delete', id: l.id }); close(); }, 'btn-link cq-danger')) : null];
     });
@@ -744,7 +870,7 @@
         h('ul', { class: 'cq-palette' }, visibleCodes().map(function (c) {
           return h('li', { style: 'padding-left:' + (c.depth * 14) + 'px' },
             c.kids ? mini(ui.collapsed[c.id] ? 'chevron-right' : 'chevron-down', c.name, function () { ui.collapsed[c.id] = !ui.collapsed[c.id]; drawPanel(); }) : h('span', { class: 'cq-nokids' }),
-            h('button', { type: 'button', class: 'cq-code' + (c.kids ? ' is-parent' : '') + (active.indexOf(c.id) >= 0 ? ' is-on' : ''), 'data-code': c.id, title: c.definition || path(c),
+            h('button', { type: 'button', class: 'cq-code' + (c.kids ? ' is-parent' : '') + (active.indexOf(c.id) >= 0 ? ' is-on' : '') + (ui.emph === c.id ? ' is-emph' : ''), 'data-code': c.id, title: c.definition || path(c),
               onclick: function () { panelClick(c, active); } },
               h('span', { class: 'cq-dot', style: 'background:' + c.color }), h('span', { class: 'cq-code-name' }, c.name),
               here[c.id] ? h('span', { class: 'cq-count' }, here[c.id]) : null, keys[c.id] ? h('kbd', null, keys[c.id]) : null),
@@ -757,12 +883,20 @@
   function panelClick(c, active) {
     if (ui.pending) return applyCode({ code: c.id });
     if (ui.seg) { if (active.indexOf(c.id) >= 0) op({ type: 'segment_remove_code', id: ui.seg, code: c.id }); else applyCode({ code: c.id }); return; }
-    // Sin nada elegido, va al siguiente segmento de ese código en el documento.
-    var list = codeSegs(c.id).filter(function (s) { return s.doc === ui.doc; }).sort(function (a, b) { return a.start - b.start; });
+    // Sin nada elegido, resalta todos los segmentos del código y de los que contiene.
+    ui.emph = ui.emph === c.id ? null : c.id; ui.emphAt = 0;
+    drawMain(); drawPanel();
+    if (ui.emph) emphGo(0);
+  }
+  function emphSegs() {
+    return codeSegs(ui.emph).filter(function (s) { return s.doc === ui.doc; }).sort(function (a, b) { return a.start - b.start; });
+  }
+  function emphGo(step) {
+    var list = emphSegs();
     if (!list.length) return;
-    var i = (c.id === ui.lastCode ? (ui.lastAt || 0) + 1 : 0) % list.length;
-    ui.lastCode = c.id; ui.lastAt = i;
-    flash(list[i].start, list[i].end);
+    ui.emphAt = (ui.emphAt + step + list.length) % list.length;
+    if (step) drawMain();
+    flash(list[ui.emphAt].start, list[ui.emphAt].end);
   }
   function flash(start, end) {
     var r = document.querySelectorAll('#cq-text [data-s]'), first = null;
@@ -785,9 +919,10 @@
   // Pestaña Códigos: árbol ------------------------------------------------------------------------------------
   function drawTree() {
     redraw($('cq-tree-side'), function () {
-      return [h('div', { class: 'cq-side-head' }, h('div', { class: 'cq-seg-btns' }, ['codes', 'map', 'types'].map(function (v) {
+      return [h('div', { class: 'cq-side-head' }, h('div', { class: 'cq-seg-btns' }, ['codes', 'types', 'map'].map(function (v) {
         return h('button', { type: 'button', class: ui.view === v ? 'is-on' : '', 'data-code-view': v, onclick: function () { ui.view = v; ui.mapEdge = null; closePop(); drawTree(); drawCode(); } }, t('view_' + v));
-      })), btn(t(ui.view === 'types' ? 'type_new' : 'new_code'), 'plus-lg', ui.view === 'types' ? newType : function () { newCode(''); })),
+      })), btn(t(ui.view === 'types' ? 'type_new' : 'new_code'), 'plus-lg', ui.view === 'types' ? newType : function () { newCode(''); }),
+        ui.view === 'map' ? null : mini('box-arrow-in-down', t('book_import'), pickBook)),
       ui.view === 'map' ? mapSide() : ui.view === 'types' ? h('ul', { class: 'cq-tree' }, S.types.map(function (x) {
         var n = S.linkList.filter(function (l) { return l.type === x.id; }).length;
         return h('li', null, h('button', { type: 'button', class: 'cq-node' + (ui.type === x.id ? ' is-active' : ''), onclick: function () { ui.type = x.id; drawTree(); drawCode(); } },
@@ -890,7 +1025,7 @@
               var to = code(e.target.value); e.target.value = '';
               if (to) confirm(t('merge'), t('merge_ask', { a: c.name, b: to.name }), t('accept'), function () { op({ type: 'code_merge', id: c.id, to: to.id }, function (ok) { if (ok) { ui.code = to.id; drawTree(); drawCode(); } }); });
             } }, options(t('merge'))) : null,
-            btn(t('split'), 'signpost-split', function () { splitDialog(c); }),
+            btn(t('split'), 'signpost-split', function () { splitCode(c); }),
             btn(t('code_delete'), 'trash', function () {
               confirm(t('code_delete'), t('code_delete_ask', { name: c.name, k: inner.length - 1, n: segs.length }), t('delete'), function () { ui.code = null; op({ type: 'code_delete', id: c.id }); });
             }, 'btn-link cq-danger'))),
@@ -906,11 +1041,13 @@
         }));
     });
   }
-  function quoteCard(s, inner) {
+  function quoteCard(s, inner, color) {
     var x = texts[s.doc];
     if (!x) send('cq_open', { id: s.doc, nonce: Math.random() });
     return h('blockquote', { class: 'cq-quote cq-go', tabindex: '0', role: 'button', title: t('go_text'), 'data-doc': s.doc, 'data-start': s.start, 'data-end': s.end, 'data-segid': s.id,
-      style: 'border-color:' + code(ui.code).color },
+      style: 'border-color:' + (color || code(ui.code).color) },
+      h('button', { type: 'button', class: 'cm-mini cq-star' + (s.quote ? ' is-on' : ''), title: t(s.quote ? 'quote' : 'quote_add'), 'aria-label': t(s.quote ? 'quote' : 'quote_add'), 'aria-pressed': s.quote ? 'true' : 'false',
+        onclick: function (e) { e.stopPropagation(); op({ type: 'segment_quote', id: s.id, on: !s.quote }); } }, icon(s.quote ? 'star-fill' : 'star')),
       h('p', null, x ? x.slice(s.start, s.end) : '…'), h('footer', null, s.codes.map(function (c) {
         var k = code(c.id);
         return h('span', { class: 'cq-tag' + (inner.indexOf(c.id) >= 0 ? '' : ' is-other'), style: 'background:' + alpha(k.color, .2) + ';border-color:' + k.color }, k.name, k.levels.length ? h('b', null, ' ' + (c.value ? k.levels[c.value - 1] : '?')) : null);
@@ -930,21 +1067,301 @@
   function typeCard() {
     var x = S.typeMap[ui.type];
     if (!x) return h('div', { class: 'cq-empty' }, icon('bezier2'), h('p', null, t('type_help')));
-    var links = S.linkList.filter(function (l) { return l.type === x.id; });
-    return h('div', { class: 'cq-card' }, h('div', { class: 'cq-card-head' }, textInput('cq-t-name', x.name, function (v) { op({ type: 'link_type_update', id: x.id, name: v }, function (ok) { if (!ok) drawCode(); }); }, { class: 'form-control cq-card-name', 'aria-label': t('type_name') })),
-      h('div', { class: 'cq-card-row' }, h('select', { class: 'form-select form-select-sm', style: 'width:auto', 'aria-label': t('link_title'), onchange: function (e) { op({ type: 'link_type_update', id: x.id, directed: e.target.value === '1' }); } },
-        h('option', { value: '1', selected: x.directed }, '→ ' + t('link_directed')), h('option', { value: '0', selected: !x.directed }, '↔ ' + t('link_mutual'))),
-        btn(t('delete'), 'trash', function () { confirm(t('delete'), t('type_delete_ask', { name: x.name, n: links.length }), t('delete'), function () { ui.type = null; op({ type: 'link_type_delete', id: x.id }); }); }, 'btn-link cq-danger')),
-      h('h3', null, t('links'), h('span', { class: 'cq-count' }, links.length)),
-      links.map(function (l) {
-        var a = seg(l.from), b = seg(l.to);
-        return h('div', { class: 'cq-link-card' }, quoteLink(a), h('b', null, x.directed ? '→' : '↔'), quoteLink(b));
-      }));
+    var links = S.linkList.filter(function (l) { return l.type === x.id; }), arrows = S.mapLinks.filter(function (l) { return l.type === x.id; });
+    var others = S.types.filter(function (y) { return y.id !== x.id; }), sign = x.directed ? ' → ' : ' ↔ ';
+    function set(k) { return function (v) { var o = { type: 'link_type_update', id: x.id }; o[k] = v; op(o, function (ok) { if (!ok) drawCode(); }); }; }
+    return h('div', { class: 'cq-card' },
+      h('div', { class: 'cq-card-head' }, h('b', { class: 'cq-arrow-ico' }, sign), textInput('cq-t-name', x.name, set('name'), { class: 'form-control cq-card-name', 'aria-label': t('type_name') })),
+      h('div', { class: 'cq-card-row' },
+        field(t('link_title'), h('select', { class: 'form-select form-select-sm', id: 'cq-t-dir', onchange: function (e) { op({ type: 'link_type_update', id: x.id, directed: e.target.value === '1' }); } },
+          h('option', { value: '1', selected: x.directed }, '→ ' + t('link_directed')), h('option', { value: '0', selected: !x.directed }, '↔ ' + t('link_mutual')))),
+        h('div', { class: 'cq-card-actions' },
+          others.length ? h('select', { class: 'form-select form-select-sm cq-merge', id: 'cq-t-merge', 'aria-label': t('merge'), onchange: function (e) {
+            var to = S.typeMap[e.target.value]; e.target.value = '';
+            if (to) confirm(t('merge'), t('type_merge_ask', { a: x.name, b: to.name }), t('accept'), function () { op({ type: 'link_type_merge', id: x.id, to: to.id }, function (ok) { if (ok) { ui.type = to.id; drawTree(); drawCode(); } }); });
+          } }, h('option', { value: '' }, t('merge')), others.map(function (y) { return h('option', { value: y.id }, y.name); })) : null,
+          btn(t('split'), 'signpost-split', function () {
+            splitDialog({ title: t('split_title', { name: x.name }), help: t('type_split_help', { name: x.name }), need: t('type_split_need'), label: t('type_split_new'),
+              items: links.map(function (l) { var a = seg(l.from), b = seg(l.to); return { id: l.id, text: function () { return '«' + snippet(a, 110) + '»' + sign + '«' + snippet(b, 110) + '»'; }, sub: doc(a.doc).name }; })
+                .concat(arrows.map(function (l) { return { id: l.id, text: function () { return code(l.from).name + sign + code(l.to).name; }, sub: t('view_map') }; })),
+              save: function (parts, done) { op({ type: 'link_type_split', id: x.id, parts: parts.map(function (p) { return { name: p.name, links: p.ids }; }) }, function (ok) { if (ok) { done(); drawTree(); drawCode(); } }); } });
+          }),
+          btn(t('type_delete'), 'trash', function () { confirm(t('type_delete'), t('type_delete_ask', { name: x.name, n: links.length }), t('delete'), function () { ui.type = null; op({ type: 'link_type_delete', id: x.id }); }); }, 'btn-link cq-danger'))),
+      field(t('definition'), memoInput('cq-t-def', x.definition, set('definition'), 2, '')),
+      h('div', { class: 'cq-card-two' }, field(t('include'), memoInput('cq-t-inc', x.include, set('include'), 2, '')), field(t('exclude'), memoInput('cq-t-exc', x.exclude, set('exclude'), 2, ''))),
+      field(t('example_field'), memoInput('cq-t-exa', x.example, set('example'), 2, '')),
+      field(t('memo_type'), memoInput('cq-t-memo', x.memo, set('memo'), 2)),
+      h('h3', null, t('type_links'), h('span', { class: 'cq-count' }, links.length)),
+      links.map(function (l) { return h('div', { class: 'cq-link-card' }, quoteLink(seg(l.from)), h('b', null, sign), quoteLink(seg(l.to))); }),
+      h('h3', null, t('type_arrows'), h('span', { class: 'cq-count' }, arrows.length)),
+      arrows.map(function (l) { return h('p', { class: 'cq-type-arrow' }, code(l.from).name, h('b', null, sign), code(l.to).name, l.memo ? h('small', null, l.memo) : null); }));
   }
   function quoteLink(s) {
     var c = s.codes.length ? code(s.codes[0].id).color : '#999';
     return h('blockquote', { class: 'cq-quote cq-go', tabindex: '0', role: 'button', 'data-doc': s.doc, 'data-start': s.start, 'data-end': s.end, 'data-segid': s.id, style: 'border-color:' + c },
       h('p', null, snippet(s, 160)), h('footer', null, s.codes.map(function (k) { return code(k.id).name; }).join(', '), ' · ', doc(s.doc).name));
+  }
+
+  // ¿Hay participantes con varios documentos? Solo entonces cambia algo contar por unos u otros.
+  function multi() { var seen = {}; return S.docs.some(function (d) { if (!d.participant) return false; if (seen[d.participant]) return true; seen[d.participant] = 1; return false; }); }
+  // Casos: participantes o, sin identificador, documentos (quali_cases() en R).
+  function caseOf(d) { return d.participant ? 'p:' + d.participant : 'd:' + d.id; }
+  function cases() {
+    var out = [], by = {};
+    S.docs.forEach(function (d) { var k = caseOf(d); if (!by[k]) { by[k] = { id: k, label: d.participant || d.name, participant: d.participant, docs: [] }; out.push(by[k]); } by[k].docs.push(d); });
+    return out;
+  }
+
+  // Opciones de las palabras (frecuentes y nube).
+  function wordOptions() {
+    return h('div', { class: 'cq-an-extra', id: 'cq-word-options' }, h('div', { class: 'cq-radios' }, ['all', 'coded'].map(function (v) {
+      return h('label', null, h('input', { type: 'radio', name: 'cq-an-words_base', checked: AN.words_base === v, onchange: function () { setAn('words_base', v); } }), ' ', t('an_base_' + v)); })),
+      h('label', { class: 'cq-line' }, h('input', { type: 'checkbox', checked: AN.stopwords, onchange: function (e) { setAn('stopwords', e.target.checked); } }), ' ', t('an_stop')),
+      h('label', { class: 'cq-line' }, t('an_max'), ' ', h('input', { type: 'number', class: 'form-control form-control-sm cq-num', min: 5, max: 200, value: AN.max_words, onchange: function (e) { setAn('max_words', Math.max(1, +e.target.value || 30)); } })),
+      h('label', null, t('an_speakers'), h('input', { type: 'text', class: 'form-control form-control-sm', id: 'cq-an-exclude_speakers', value: AN.exclude_speakers, placeholder: t('an_speakers_ph'), oninput: function (e) { setAn('exclude_speakers', e.target.value, false); } })),
+      AN.words && AN.cloud ? h('small', { class: 'cm-muted' }, t('an_words_both')) : null);
+  }
+
+  // Exportar -----------------------------------------------------------------------------
+  function formats(name, value, change) {
+    return h('div', { class: 'cq-radios cq-inline cq-formats' }, ['docx', 'pdf', 'html'].filter(function (f) { return f !== 'pdf' || hasPdf; }).map(function (f) {
+      return h('label', null, h('input', { type: 'radio', name: name, value: f, checked: value === f, onchange: function () { change(f); } }), ' ', { docx: 'Word', pdf: 'PDF', html: t('format_html') }[f]);
+    }));
+  }
+  function resultsExport() {
+    var on = items.filter(function (x) { return !exDrop[x]; });
+    return [formats('cq-ex-format', exFormat, function (f) { exFormat = f; }), hasPdf ? null : h('small', { class: 'cm-muted' }, t('no_pdf')),
+      h('strong', { class: 'cq-sub' }, t('an_results_which')),
+      items.length ? [h('div', { class: 'cq-all' }, btn(t('all'), null, function () { exDrop = {}; drawAnalysis(); }, 'btn-link'), btn(t('none'), null, function () { items.forEach(function (x) { exDrop[x] = 1; }); drawAnalysis(); }, 'btn-link')),
+        h('ul', { class: 'cq-checks', id: 'cq-ex-list' }, items.map(function (x) {
+          return h('li', null, h('label', null, h('input', { type: 'checkbox', checked: !exDrop[x], 'data-ex': x, onchange: function (e) { if (e.target.checked) delete exDrop[x]; else exDrop[x] = 1; drawAnalysis(); } }), ' ', x)); }))] : h('p', { class: 'cq-hint' }, t('an_results_none')),
+      h('button', { type: 'button', class: 'btn btn-sm btn-primary', id: 'cq-ex-go', disabled: !on.length, onclick: function () { flushAn(); saveFile('results', 'QUALI', exFormat, { format: exFormat, drop: Object.keys(exDrop) }); } }, icon('file-earmark-arrow-down'), ' ', t('export'))];
+  }
+  function docsDialog() {
+    var pick = {}, fmt = 'docx', memos = false, comments = false, body = h('div', { class: 'cq-dialog-grid' });
+    S.docs.forEach(function (d) { pick[d.id] = docSegs(d.id).length > 0; });
+    function draw() {
+      var n = S.docs.filter(function (d) { return pick[d.id]; }).length;
+      redraw(body, function () {
+        return [h('p', null, t('docs_export_help')), formats('cq-dx-format', fmt, function (f) { fmt = f; draw(); }), hasPdf ? null : h('small', { class: 'cm-muted' }, t('no_pdf')),
+          fmt === 'docx' ? h('div', { class: 'cq-radios' }, [false, true].map(function (v) {
+            return h('label', null, h('input', { type: 'radio', name: 'cq-dx-where', checked: comments === v, onchange: function () { comments = v; } }), ' ', t(v ? 'docs_comments' : 'docs_inline')); })) : null,
+          h('label', null, h('input', { type: 'checkbox', id: 'cq-dx-memos', checked: memos, onchange: function (e) { memos = e.target.checked; } }), ' ', t('docs_memos')),
+          h('div', { class: 'cq-all' }, btn(t('all'), null, function () { S.docs.forEach(function (d) { pick[d.id] = true; }); draw(); }, 'btn-link'), btn(t('none'), null, function () { pick = {}; draw(); }, 'btn-link')),
+          h('ul', { class: 'cq-checks cq-doc-checks' }, S.docs.map(function (d) {
+            return h('li', null, h('label', null, h('input', { type: 'checkbox', checked: !!pick[d.id], 'data-dx': d.id, onchange: function (e) { pick[d.id] = e.target.checked; draw(); } }), statusDot(d.status), d.name, h('small', { class: 'cm-muted' }, ' ' + docSegs(d.id).length + ' ' + t('segments')))); })),
+          h('div', { class: 'cq-dialog-foot' }, btn(t('cancel'), null, function () { $('cq-dialog')._close(); }), h('button', { type: 'button', class: 'btn btn-sm btn-primary', id: 'cq-dx-go', disabled: !n, onclick: function () {
+            var ids = S.docs.filter(function (d) { return pick[d.id]; }).map(function (d) { return d.id; });
+            saveFile('docs', ids.length === 1 ? doc(ids[0]).name : t('docs_file'), fmt, { format: fmt, docs: ids, comments: comments, memos: memos }).then(function (ok) { if (ok) $('cq-dialog')._close(); });
+          } }, icon('file-earmark-arrow-down'), ' ', t('export')))];
+      });
+    }
+    draw();
+    dialog(t('docs_export'), function () { return body; }, true);
+  }
+
+  // Buscar en todos los documentos y codificar lo encontrado -----------------------------------
+  function searchDialog() {
+    var term, unit = ui.findUnit || 'sentence', skip, list = h('div', { class: 'cq-find-list' }), foot = h('div'), rows = null, total = 0, off = {}, timer, asked = '';
+    closePop();
+    function key(r) { return r.doc + ' ' + r.start + ' ' + r.end; }
+    function ask() {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (!term.value.trim()) { rows = null; draw(); return; }
+        asked = String(Math.random()); send('cq_search', { term: term.value, unit: unit, skip: skip.value, nonce: asked });
+      }, 250);
+    }
+    function chosen() { return (rows || []).filter(function (r) { return !off[key(r)]; }); }
+    function marked(r) {
+      var ch = Array.from(r.text), out = [], at = 0;
+      r.hits.split(' ').map(function (x) { return x.split('-').map(Number); }).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (m) {
+        if (m[0] < at) return;
+        out.push(ch.slice(at, m[0]).join(''), h('mark', null, ch.slice(m[0], m[1]).join(''))); at = m[1]; });
+      return out.concat(ch.slice(at).join(''));
+    }
+    function draw() {
+      redraw(list, function () {
+        if (!rows) return h('p', { class: 'cq-hint' }, t('find_help'));
+        if (!rows.length) return h('p', { class: 'cq-hint' }, t('find_none'));
+        return S.docs.map(function (d) {
+          var here = rows.filter(function (r) { return r.doc === d.id; });
+          return here.length ? [h('h4', { class: 'cq-group' }, d.name, h('span', { class: 'cq-count' }, here.length)), here.map(function (r) {
+            // Los códigos que ya tiene ese trozo del texto.
+            var has = uniq([].concat.apply([], docSegs(d.id).filter(function (s) { return s.start < r.end && s.end > r.start; }).map(function (s) { return s.codes.map(function (c) { return c.id; }); })));
+            return h('div', { class: 'cq-split-item' + (off[key(r)] ? ' is-off' : '') }, h('input', { type: 'checkbox', checked: !off[key(r)], 'aria-label': r.text, 'data-find': key(r), onchange: function (e) { if (e.target.checked) delete off[key(r)]; else off[key(r)] = 1; draw(); } }),
+              h('span', null, marked(r), has.length ? h('small', null, has.map(function (c) { var k = code(c); return h('span', { class: 'cq-tag', style: 'background:' + alpha(k.color, .2) + ';border-color:' + k.color }, k.name); })) : null),
+              mini('box-arrow-up-right', t('go_text'), function () { $('cq-dialog')._close(); goTo(d.id, r.start, r.end); }));
+          })] : null;
+        });
+      });
+      foot.textContent = '';
+      var n = chosen().length;
+      if (rows && rows.length) append(foot, [h('div', { class: 'cq-find-count' }, h('span', { id: 'cq-find-n' }, t('find_count', { n: n, t: total })), total > rows.length ? ' ' + t('find_max', { n: rows.length }) : null,
+        btn(t('all'), null, function () { off = {}; draw(); }, 'btn-link'), btn(t('none'), null, function () { rows.forEach(function (r) { off[key(r)] = 1; }); draw(); }, 'btn-link')),
+        n ? [h('strong', { class: 'cq-sub' }, t('find_code')), codeAdder(t('new_code_ph'), function (what) {
+          var o = { type: 'segments_code', items: chosen().map(function (r) { return { doc: r.doc, start: r.start, end: r.end }; }) };
+          Object.keys(what).forEach(function (k) { o[k] = what[k]; });
+          op(o, function (ok, id) { if (ok) { notify(t('find_done', { n: n, code: code(id).name })); draw(); } });
+        }, [], true)] : null]);
+    }
+    ui.onSearch = function (m) { if (!document.contains(list)) { ui.onSearch = null; return; } if (m.nonce !== asked) return; rows = m.rows; total = m.total; off = {}; draw(); };
+    dialog(t('search_all'), function () {
+      return [h('div', { class: 'cq-type-new' }, term = h('input', { type: 'search', class: 'form-control form-control-sm', id: 'cq-find-term', placeholder: t('find_ph'), 'aria-label': t('search_all'), oninput: ask }),
+          h('select', { class: 'form-select form-select-sm', id: 'cq-find-unit', 'aria-label': t('find_unit'), onchange: function (e) { unit = ui.findUnit = e.target.value; ask(); } }, ['word', 'sentence', 'paragraph'].map(function (u) { return h('option', { value: u, selected: u === unit }, t('find_' + u)); }))),
+        h('label', { class: 'cq-find-skip' }, h('small', null, t('an_speakers')), skip = h('input', { type: 'text', class: 'form-control form-control-sm', id: 'cq-find-skip', placeholder: t('an_speakers_ph'), oninput: ask })), list, foot];
+    }, true);
+    draw();
+  }
+
+  // Participantes y sus atributos -------------------------------------------------------------
+  function peopleDialog() {
+    var body = h('div', { class: 'cq-people' }), vars = {}, open = false;
+    closePop();
+    function cell(c, a, i, j) {
+      var vals = c.docs.map(function (d) { return d.attrs[a.name] || ''; }), same = vals.every(function (v) { return v === vals[0]; });
+      return h('td', null, textInput('cq-pe-' + i + '-' + j, same ? vals[0] : '', function (v) { if (same || v) op({ type: 'case_attr', case: c.id, name: a.name, value: v }, function (ok) { if (!ok) draw(); }); },
+        { 'aria-label': c.label + ': ' + a.name, inputmode: a.type === 'number' ? 'decimal' : null, placeholder: same ? null : t('people_mixed'), onpaste: function (e) { paste(e, i, j); } }));
+    }
+    // Pegar varias celdas copiadas de una hoja de cálculo.
+    function paste(ev, i, j) {
+      var tx = (ev.clipboardData || window.clipboardData).getData('text').replace(/\r/g, '').replace(/\n$/, '');
+      if (!/[\t\n]/.test(tx)) return;
+      ev.preventDefault(); ev.target.value = ev.target.defaultValue;
+      var cs = cases(), ops = [];
+      tx.split('\n').forEach(function (line, r) { line.split('\t').forEach(function (v, k) { var c = cs[i + r], a = S.attributes[j + k]; if (c && a) ops.push({ type: 'case_attr', case: c.id, name: a.name, value: v.trim() }); }); });
+      if (ops.length) op(ops, draw);
+    }
+    function draw() {
+      if (!document.contains(body) && body._shown) { ui.onState = null; return; }
+      redraw(body, function () {
+        var cs = cases(), picked = dsVars.filter(function (v) { return vars[v]; });
+        return [h('p', null, t('people_help')),
+          h('div', { class: 'cq-people-table' }, h('table', null, h('thead', null, h('tr', null, h('th', null, t('participant')), h('th', null, t('tab_docs')), S.attributes.map(function (a) { return h('th', null, a.name); }))),
+            h('tbody', null, cs.map(function (c, i) {
+              return h('tr', null, h('td', null, textInput('cq-pe-id-' + i, c.participant, function (v) { op({ type: 'case_rename', case: c.id, participant: v }); }, { 'aria-label': t('participant'), placeholder: t('people_none') })),
+                h('td', { class: 'cq-people-docs' }, c.docs.map(function (d) { return d.name; }).join(', ')), S.attributes.map(function (a, j) { return cell(c, a, i, j); })); })))),
+          h('div', { class: 'cq-type-new' }, btn(t('attr_add'), 'plus-lg', function () { attrDialog(peopleDialog); }),
+            dsVars.length ? h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', id: 'cq-pe-base', 'aria-expanded': open ? 'true' : 'false', onclick: function () { open = !open; draw(); } }, icon('table'), ' ', t('people_base')) : h('small', { class: 'cm-muted' }, t('people_no_base'))),
+          open && dsVars.length ? h('div', { class: 'cq-filter-box' }, h('label', null, t('an_key'), h('select', { class: 'form-select form-select-sm', id: 'cq-pe-key', onchange: function (e) { ui.key = e.target.value; draw(); } },
+              h('option', { value: '' }, t('cross_choose')), dsVars.map(function (v) { return h('option', { value: v, selected: v === ui.key }, v); }))),
+            h('strong', { class: 'cq-sub' }, t('people_vars')), h('ul', { class: 'cq-checks cq-doc-checks cq-vars' }, dsVars.filter(function (v) { return v !== ui.key; }).map(function (v) {
+              return h('li', null, h('label', null, h('input', { type: 'checkbox', checked: !!vars[v], 'data-var': v, onchange: function (e) { vars[v] = e.target.checked; draw(); } }), v)); })),
+            h('button', { type: 'button', class: 'btn btn-sm btn-primary', id: 'cq-pe-go', disabled: !ui.key || !picked.length, onclick: function () { send('cq_attrs', { key: ui.key, vars: picked, nonce: Math.random() }); open = false; vars = {}; draw(); } }, t('people_bring'))) : null];
+      });
+    }
+    draw();
+    dialog(t('people'), function () { return body; }, 'xl');
+    body._shown = true; ui.onState = draw;
+  }
+
+  // Libro de códigos de otro proyecto -----------------------------------------------------------
+  function pickBook() { var f = $('cq_book'); if (f) { f.value = ''; f.click(); } }
+  function bookDialog(m) {
+    var on = {}, types = m.types > 0, by = {}, body = h('div', { class: 'cq-dialog-grid' });
+    m.codes.forEach(function (c) { on[c.id] = true; by[c.id] = c; });
+    function draw() {
+      var n = m.codes.filter(function (c) { return on[c.id]; }).length;
+      redraw(body, function () {
+        return [h('p', null, t('book_help')), h('div', { class: 'cq-all' }, btn(t('all'), null, function () { m.codes.forEach(function (c) { on[c.id] = true; }); draw(); }, 'btn-link'), btn(t('none'), null, function () { on = {}; draw(); }, 'btn-link')),
+          h('ul', { class: 'cq-checks cq-book-list' }, m.codes.map(function (c) {
+            return h('li', { style: 'padding-left:' + c.depth * 18 + 'px' }, h('label', { title: c.definition || null }, h('input', { type: 'checkbox', checked: !!on[c.id], 'data-book': c.id, onchange: function (e) {
+              // Con una categoría va lo que contiene; con un código, sus categorías.
+              var set = [c.id]; m.codes.forEach(function (k) { if (set.indexOf(k.parent) >= 0) set.push(k.id); });
+              set.forEach(function (k) { on[k] = e.target.checked; });
+              if (e.target.checked) for (var p = c.parent; p; p = by[p].parent) on[p] = true;
+              draw();
+            } }), h('span', { class: 'cq-dot', style: 'background:' + c.color }), ' ', c.name, c.same ? h('small', { class: 'cm-muted' }, ' (' + t('book_same') + ')') : null)); })),
+          m.types ? h('label', null, h('input', { type: 'checkbox', checked: types, onchange: function (e) { types = e.target.checked; draw(); } }), ' ', t('book_types', { n: m.types })) : null,
+          h('div', { class: 'cq-dialog-foot' }, btn(t('cancel'), null, function () { $('cq-dialog')._close(); }), h('button', { type: 'button', class: 'btn btn-sm btn-primary', id: 'cq-book-go', disabled: !n && !types, onclick: function () {
+            send('cq_book_add', { codes: m.codes.filter(function (c) { return on[c.id]; }).map(function (c) { return c.id; }), types: types, nonce: Math.random() }); $('cq-dialog')._close(); } }, t('book_add')))];
+      });
+    }
+    draw();
+    dialog(t('book_title', { name: m.name }), function () { return body; }, true);
+  }
+
+  // Pestaña Matriz: un resumen por caso y categoría ------------------------------------------------
+  function matrixCodes() {
+    var own = S.codes.filter(function (c) { return S.matrix.indexOf(c.id) >= 0; });
+    return own.length ? own : S.codes.filter(function (c) { return !c.parent; });
+  }
+  function summary(c, k) { for (var i = 0; i < S.summaries.case.length; i++) if (S.summaries.case[i] === c && S.summaries.code[i] === k) return S.summaries.text[i]; return ''; }
+  function cellSegs(c, k) { var ids = c.docs.map(function (d) { return d.id; }); return codeSegs(k).filter(function (s) { return ids.indexOf(s.doc) >= 0; }).sort(function (a, b) { return ids.indexOf(a.doc) - ids.indexOf(b.doc) || a.start - b.start; }); }
+  function drawMatrix() { drawMatrixSide(); drawMatrixMain(); }
+  function drawMatrixSide() {
+    var cols = matrixCodes().map(function (c) { return c.id; });
+    redraw($('cq-mx-side'), function () {
+      var c = ui.mx ? cases().filter(function (x) { return x.id === ui.mx.case; })[0] : null, k = ui.mx ? code(ui.mx.code) : null, list = c && k ? cellSegs(c, k.id) : [];
+      return [h('div', { class: 'cq-an-body' },
+        h('details', { class: 'cq-mx-cols', open: !ui.collapsed['mx-cols'], ontoggle: function (e) { ui.collapsed['mx-cols'] = !e.target.open; } }, h('summary', null, t('mx_cols')),
+          !S.codes.length ? h('p', { class: 'cq-hint' }, t('code_tree_empty')) : h('ul', { class: 'cq-checks' }, S.codes.map(function (x) {
+            return h('li', { style: 'padding-left:' + x.depth * 16 + 'px' }, h('label', null, h('input', { type: 'checkbox', checked: cols.indexOf(x.id) >= 0, 'data-mx-code': x.id, onchange: function (e) {
+              op({ type: 'matrix_codes', codes: e.target.checked ? cols.concat([x.id]) : cols.filter(function (z) { return z !== x.id; }) }); } }), h('span', { class: 'cq-dot', style: 'background:' + x.color }), ' ', x.name)); }))),
+        c && k ? [h('h3', { class: 'cq-mx-head' }, c.label, ' · ', k.name, h('span', { class: 'cq-count' }, list.length)),
+          list.length ? list.map(function (s) { return quoteCard(s, descendants(k.id), k.color); }) : h('p', { class: 'cq-hint' }, t('mx_no_segments'))] : h('p', { class: 'cq-hint' }, t('mx_pick')))];
+    });
+  }
+  function drawMatrixMain() {
+    redraw($('cq-mx-main'), function () {
+      var cs = cases(), cols = matrixCodes();
+      if (!cs.length || !cols.length) return h('div', { class: 'cq-empty' }, icon('grid-3x3'), h('p', null, t('mx_empty')));
+      return [h('p', { class: 'cq-mx-help' }, t('mx_help')), h('table', { class: 'cq-matrix' },
+        h('thead', null, h('tr', null, h('th', null, t('mx_case')), cols.map(function (k) { return h('th', { title: k.definition || path(k) }, h('span', { class: 'cq-dot', style: 'background:' + k.color }), ' ', k.name); }))),
+        h('tbody', null, cs.map(function (c, i) {
+          return h('tr', null, h('th', { scope: 'row' }, c.label, c.participant ? h('small', null, c.docs.map(function (d) { return d.name; }).join(', ')) : null), cols.map(function (k, j) {
+            var n = cellSegs(c, k.id).length, on = ui.mx && ui.mx.case === c.id && ui.mx.code === k.id;
+            return h('td', { class: on ? 'is-active' : '' }, h('textarea', { id: 'cq-mx-' + i + '-' + j, value: summary(c.id, k.id), 'aria-label': c.label + ', ' + k.name, placeholder: n ? t('mx_ph') : '',
+              onfocus: function (e) {
+                if (ui.mx && ui.mx.case === c.id && ui.mx.code === k.id) return;
+                ui.mx = { case: c.id, code: k.id };
+                document.querySelectorAll('.cq-matrix td.is-active').forEach(function (z) { z.classList.remove('is-active'); });
+                e.target.closest('td').classList.add('is-active'); drawMatrixSide();
+              },
+              onchange: function (e) { op({ type: 'summary_set', case: c.id, code: k.id, text: e.target.value }); } }), h('span', { class: 'cq-count' }, n + ' ' + t(n === 1 ? 'segment' : 'segments')));
+          })); })))];
+    });
+  }
+
+  // Pestaña Memos: diario y todos los memos ----------------------------------------------------------
+  function allMemos() {
+    var out = [];
+    function put(kind, id, title, text, save, go, extra) { out.push({ kind: kind, id: kind + '-' + id, title: title, text: text, save: save, go: go, extra: extra }); }
+    S.diary.slice().reverse().forEach(function (n) {
+      put('diary', n.id, n.created, n.text, function (v) { op(v.trim() ? { type: 'diary_update', id: n.id, text: v } : { type: 'diary_delete', id: n.id }); }, null, { edited: n.edited, del: function () { confirm(t('delete'), t('diary_delete_ask'), t('delete'), function () { op({ type: 'diary_delete', id: n.id }); }); } }); });
+    put('project', 'p', t('memo_project'), S.memo, function (v) { op({ type: 'memo', memo: v }); });
+    S.docs.forEach(function (d) { if (d.memo) put('docs', d.id, d.name, d.memo, function (v) { op({ type: 'doc_update', id: d.id, memo: v }); }, function () { ui.details = true; setTab('docs'); openDoc(d.id); }); });
+    S.codes.forEach(function (c) { if (c.memo) put('codes', c.id, path(c), c.memo, function (v) { op({ type: 'code_update', id: c.id, memo: v }); }, function () { ui.view = 'codes'; ui.code = c.id; setTab('codes'); }); });
+    S.types.forEach(function (x) { if (x.memo) put('types', x.id, x.name, x.memo, function (v) { op({ type: 'link_type_update', id: x.id, memo: v }); }, function () { ui.view = 'types'; ui.type = x.id; setTab('codes'); }); });
+    S.docs.forEach(function (d) { docSegs(d.id).sort(function (a, b) { return a.start - b.start; }).forEach(function (s) {
+      if (s.memo) put('segments', s.id, d.name, s.memo, function (v) { op({ type: 'segment_memo', id: s.id, memo: v }); }, function () { goTo(s.doc, s.start, s.end, s.id); }, { quote: '«' + snippet(s, 160) + '»', codes: s.codes }); }); });
+    S.mapLinks.forEach(function (l) { if (l.memo) put('map', l.id, code(l.from).name + (S.typeMap[l.type].directed ? ' → ' : ' ↔ ') + code(l.to).name, l.memo, function (v) { op({ type: 'code_link_update', id: l.id, memo: v }); }, function () { ui.view = 'map'; setTab('codes'); }); });
+    return out;
+  }
+  function drawMemos() {
+    var all = allMemos(), kinds = ['diary', 'project', 'docs', 'codes', 'types', 'segments', 'map'], sel = ui.memoKinds || kinds, q = fold(ui.memoSearch);
+    redraw($('cq-memo-side'), function () {
+      return [h('div', { class: 'cq-an-body' }, h('input', { type: 'search', class: 'form-control form-control-sm', id: 'cq-memo-search', placeholder: t('memo_search'), 'aria-label': t('memo_search'), value: ui.memoSearch, oninput: function (e) { ui.memoSearch = e.target.value; drawMemos(); } }),
+        h('ul', { class: 'cq-checks cq-memo-kinds' }, kinds.map(function (k) {
+          var n = all.filter(function (m) { return m.kind === k && m.text; }).length;
+          return h('li', null, h('label', null, h('input', { type: 'checkbox', checked: sel.indexOf(k) >= 0, 'data-memo-kind': k, onchange: function (e) { ui.memoKinds = kinds.filter(function (z) { return z === k ? e.target.checked : sel.indexOf(z) >= 0; }); drawMemos(); } }), ' ', t('mk_' + k), h('span', { class: 'cq-count' }, n))); })),
+        h('p', { class: 'cq-hint' }, t('memo_help')))];
+    });
+    redraw($('cq-memo-main'), function () {
+      var note;
+      function add() { if (!note.value.trim()) return; op({ type: 'diary_add', text: note.value }, function (ok) { if (ok) { var n = $('cq-diary-new'); if (n) n.value = ''; } }); }
+      return h('div', { class: 'cq-card' }, sel.indexOf('diary') >= 0 ? h('div', { class: 'cq-diary-new' }, note = memoInput('cq-diary-new', '', function () {}, 3, t('diary_ph')), btn(t('diary_add'), 'plus-lg', add, 'btn-primary')) : null,
+        kinds.filter(function (k) { return sel.indexOf(k) >= 0; }).map(function (k) {
+          var here = all.filter(function (m) { return m.kind === k && (!q || fold(m.title + ' ' + m.text).indexOf(q) >= 0); });
+          return here.length ? h('section', null, h('h3', null, t('mk_' + k)), here.map(function (m) {
+            var x = m.extra || {};
+            return h('div', { class: 'cq-memo-card', 'data-memo': m.id }, h('header', null, h('strong', null, m.title), x.edited ? h('small', null, t('diary_edited', { d: x.edited })) : null,
+              m.go ? mini('box-arrow-up-right', t('memo_go'), m.go) : null, x.del ? mini('trash', t('delete'), x.del) : null),
+              x.quote ? h('p', { class: 'cq-memo-quote' }, x.quote, ' ', x.codes.map(function (c) { var z = code(c.id); return h('span', { class: 'cq-tag', style: 'background:' + alpha(z.color, .2) + ';border-color:' + z.color }, z.name); })) : null,
+              memoInput('cq-m-' + m.id, m.text, m.save, Math.min(10, Math.max(2, m.text.split('\n').length + Math.floor(m.text.length / 95)))));
+          })) : null;
+        }));
+    });
   }
 
   // Pestaña Análisis: opciones ----------------------------------------------------------------------------------------
@@ -986,19 +1403,15 @@
         section('an_codes', true, [S.codes.length ? picker('codes', S.codes) : h('p', { class: 'cq-hint' }, t('code_tree_empty')),
           h('label', { class: 'cq-line' }, h('input', { type: 'checkbox', checked: AN.subcodes, onchange: function (e) { setAn('subcodes', e.target.checked); } }), ' ', t('an_subcodes'))]),
         section('an_types', false, picker('links', S.types)),
-        section('an_docs', true, docPicker().concat([h('strong', { class: 'cq-sub' }, t('an_unit')), radio('unit', ['document', 'participant'], 'an_unit_')])),
+        section('an_docs', true, docPicker().concat(multi() ? [h('strong', { class: 'cq-sub' }, t('an_unit'), tip(t('an_unit_tip'))), radio('unit', ['document', 'participant'], 'an_unit_')] : [])),
         section('an_list', true, [
           check('segments', true, [radio('match', ['any', 'all'], 'an_match_'), text('contains', t('an_contains') + '…')]),
           check('freq', true), check('matrix', true),
           check('cross', true, crossControls()),
           check('cooc', true, radio('cooc_by', ['overlap', 'document'], 'an_cooc_')),
-          check('map', true), check('relations', true), check('line', true), check('codebook', true)]),
+          check('map', true), check('relations', true), check('line', true), check('codebook', true), check('summary', true), check('quotes', true)]),
         section('an_text', false, [
-          check('words'), check('cloud'),
-          AN.words || AN.cloud ? h('div', { class: 'cq-an-extra' }, radio('words_base', ['all', 'coded'], 'an_base_'),
-            h('label', { class: 'cq-line' }, h('input', { type: 'checkbox', checked: AN.stopwords, onchange: function (e) { setAn('stopwords', e.target.checked); } }), ' ', t('an_stop')),
-            h('label', { class: 'cq-line' }, t('an_max'), ' ', h('input', { type: 'number', class: 'form-control form-control-sm cq-num', min: 5, max: 200, value: AN.max_words, onchange: function (e) { setAn('max_words', Math.max(1, +e.target.value || 30)); } })),
-            h('label', null, t('an_speakers'), text('exclude_speakers', t('an_speakers_ph')))) : null,
+          check('words'), AN.words ? wordOptions() : null, check('cloud'), AN.cloud && !AN.words ? wordOptions() : null,
           check('kwic', true, text('term', t('an_term')))]),
         section('an_export', false, [h('p', { class: 'cq-hint' }, t('an_export_help')),
           ['m_presence', 'm_n', 'm_rate', 'm_pct'].map(function (k) {
@@ -1007,8 +1420,8 @@
           dsVars.length ? h('div', { class: 'cq-merge-box' }, h('select', { class: 'form-select form-select-sm', id: 'cq-key', 'aria-label': t('an_key'), onchange: function (e) { ui.key = e.target.value; } },
             h('option', { value: '' }, t('an_key') + '…'), dsVars.map(function (v) { return h('option', { value: v, selected: v === ui.key }, v); })),
             btn(t('an_to_merge'), 'node-plus', function () { flushAn(); send('cq_export', { to: 'merge', key: $('cq-key').value, nonce: Math.random() }); })) : null,
-          btn(t('an_csv'), 'filetype-csv', function () { flushAn(); setTimeout(function () { $('cq_csv').click(); }, 250); })]),
-        h('div', { class: 'cq-an-foot' }, btn(t('an_word'), 'file-earmark-word', function () { $('cq_docx').click(); }))
+          btn(t('an_csv'), 'filetype-csv', function () { flushAn(); saveFile('csv', 'QUALI', 'csv'); })]),
+        section('an_results', false, resultsExport())
       ];
     });
   }
@@ -1054,7 +1467,7 @@
     // Por segmentos, el % de columna solo se ofrece con un atributo en las columnas.
     var col = AN.cross_by !== 'segment' || AN.cross_cols.indexOf('attr:') === 0;
     if (!col && AN.cross_pct === 'col') AN.cross_pct = 'row';
-    return [pick('cross_rows'), pick('cross_cols', t('cross_choose')), h('label', { class: 'cq-cross' }, h('span', null, t('cross_by')), sel('cross_by', ['segment', 'document', 'participant'])),
+    return [pick('cross_rows'), pick('cross_cols', t('cross_choose')), h('label', { class: 'cq-cross' }, h('span', null, t('cross_by')), sel('cross_by', ['segment', 'document'].concat(multi() ? ['participant'] : []))),
       sel('cross_pct', ['none', 'row'].concat(col ? ['col'] : []))];
   }
   function flushAn() { clearTimeout(anTimer); send('cq_analysis', AN); }
@@ -1120,7 +1533,7 @@
       btn(t('map_layout'), 'grid', function () { op({ type: 'map_layout' }); }, null, t('map_layout_tip')),
       h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary cq-toggle' + (ui.mapParents ? ' is-on' : ''), title: t('map_parents_tip'), 'aria-pressed': ui.mapParents ? 'true' : 'false',
         onclick: function () { ui.mapParents = !ui.mapParents; send('cq_map_parents', ui.mapParents); drawMap(); } }, icon('diagram-2'), ' ', t('map_parents'))),
-      ids.length ? btn(t('map_png'), 'image', function () { $('cq_png').click(); }) : null));
+      ids.length ? btn(t('map_png'), 'image', function () { saveFile('map', t('an_map'), 'png', { parents: ui.mapParents }); }) : null));
     if (!ids.length) { append(main, h('div', { class: 'cq-empty' }, icon('diagram-3'), h('p', null, t('map_empty')))); return; }
     var scroll = h('div', { class: 'cq-map-scroll' }), svg = sv('svg', { id: 'cq-map', class: 'mode-' + ui.mapMode });
     scroll.appendChild(svg); main.appendChild(scroll);
@@ -1144,7 +1557,7 @@
       svg.appendChild(hit);
     });
     ids.forEach(function (i) {
-      var c = code(i), b = box[i], g = sv('g', { class: 'cq-map-node', 'data-code': i, transform: 'translate(' + S.mapPos[i] + ')', tabindex: '0', role: 'button', 'aria-label': c.name });
+      var c = code(i), b = box[i], g = sv('g', { class: 'cq-map-node' + (ui.mapSel[i] ? ' is-selected' : ''), 'data-code': i, transform: 'translate(' + S.mapPos[i] + ')', tabindex: '0', role: 'button', 'aria-label': c.name });
       g.appendChild(sv('rect', { x: -b.w / 2, y: -b.h / 2, width: b.w, height: b.h, rx: 6, style: 'stroke:' + c.color }));
       b.lines.forEach(function (x, k) { g.appendChild(sv('text', { x: 0, y: (k - (b.lines.length - 1) / 2) * 16 + 4.5, 'text-anchor': 'middle' }, x)); });
       svg.appendChild(g);
@@ -1152,24 +1565,46 @@
     scroll.scrollTop = top; scroll.scrollLeft = left;
   }
   var mdrag = null;
+  function paintMapSel() { document.querySelectorAll('.cq-map-node').forEach(function (n) { n.classList.toggle('is-selected', !!ui.mapSel[n.getAttribute('data-code')]); }); }
   function mapPoint(ev) { var r = $('cq-map').getBoundingClientRect(), z = zoom(); return [(ev.clientX - r.left) / z, (ev.clientY - r.top) / z]; }
   function nodeAt(ev) { var e = document.elementFromPoint(ev.clientX, ev.clientY), n = e && e.closest && e.closest('.cq-map-node'); return n ? n.getAttribute('data-code') : null; }
   document.addEventListener('pointerdown', function (ev) {
-    var n = ev.target.closest && ev.target.closest('.cq-map-node');
-    if (!n || ev.button !== 0) return;
+    var n = ev.target.closest && ev.target.closest('.cq-map-node'), plus = ev.ctrlKey || ev.metaKey || ev.shiftKey;
+    if (ev.button !== 0) return;
+    if (!n) {
+      // Zona vacía, en el modo Mover: rectángulo de selección (con Ctrl, se añade).
+      if (ui.mapMode !== 'move' || !ev.target.closest || !ev.target.closest('#cq-map') || ev.target.closest('[data-edge]')) return;
+      ev.preventDefault(); if (document.activeElement) document.activeElement.blur();
+      mdrag = { band: true, at: mapPoint(ev), base: plus ? Object.keys(ui.mapSel) : [], moved: false };
+      return;
+    }
     ev.preventDefault();
     var id = n.getAttribute('data-code');
-    mdrag = { id: id, el: n, at: mapPoint(ev), from: S.mapPos[id].slice(), moved: false };
+    if (plus && ui.mapMode === 'move') { if (ui.mapSel[id]) delete ui.mapSel[id]; else ui.mapSel[id] = 1; paintMapSel(); return; }
+    // Al arrastrar un código elegido se mueven todos los elegidos.
+    var ids = ui.mapMode === 'move' && ui.mapSel[id] ? Object.keys(ui.mapSel).filter(function (k) { return S.mapPos[k]; }) : [id];
+    mdrag = { id: id, el: n, ids: ids, at: mapPoint(ev), from: S.mapPos[id].slice(), moved: false };
   });
   document.addEventListener('pointermove', function (ev) {
     if (!mdrag || !$('cq-map')) return;
     var p = mapPoint(ev), dx = p[0] - mdrag.at[0], dy = p[1] - mdrag.at[1];
     if (Math.abs(dx) + Math.abs(dy) > 4) mdrag.moved = true;
     if (!mdrag.moved) return;
+    if (mdrag.band) {
+      var x0 = Math.min(p[0], mdrag.at[0]), x1 = Math.max(p[0], mdrag.at[0]), y0 = Math.min(p[1], mdrag.at[1]), y1 = Math.max(p[1], mdrag.at[1]);
+      var r = $('cq-map').querySelector('.cq-map-band');
+      if (!r) { r = sv('rect', { class: 'cq-map-band' }); $('cq-map').appendChild(r); }
+      r.setAttribute('x', x0); r.setAttribute('y', y0); r.setAttribute('width', x1 - x0); r.setAttribute('height', y1 - y0);
+      ui.mapSel = {}; mdrag.base.forEach(function (k) { ui.mapSel[k] = 1; });
+      Object.keys(S.mapPos).forEach(function (k) { var c = S.mapPos[k], w = mapBox(code(k)); if (c[0] + w.w / 2 > x0 && c[0] - w.w / 2 < x1 && c[1] + w.h / 2 > y0 && c[1] - w.h / 2 < y1) ui.mapSel[k] = 1; });
+      paintMapSel();
+      return;
+    }
     if (ui.mapMode === 'move') {
-      var b = mapBox(code(mdrag.id));
-      mdrag.to = [Math.max(b.w / 2 + 4, mdrag.from[0] + dx), Math.max(b.h / 2 + 4, mdrag.from[1] + dy)];
-      mdrag.el.setAttribute('transform', 'translate(' + mdrag.to + ')');
+      // El grupo entero se para en el borde, sin deformarse.
+      mdrag.ids.forEach(function (k) { var b = mapBox(code(k)); dx = Math.max(dx, b.w / 2 + 4 - S.mapPos[k][0]); dy = Math.max(dy, b.h / 2 + 4 - S.mapPos[k][1]); });
+      mdrag.by = [dx, dy];
+      mdrag.ids.forEach(function (k) { $('cq-map').querySelector('.cq-map-node[data-code="' + k + '"]').setAttribute('transform', 'translate(' + [S.mapPos[k][0] + dx, S.mapPos[k][1] + dy] + ')'); });
       return;
     }
     var svg = $('cq-map'), line = svg.querySelector('.cq-draft');
@@ -1182,15 +1617,24 @@
   document.addEventListener('pointerup', function (ev) {
     if (!mdrag) return;
     var d = mdrag; mdrag = null;
-    if (!d.moved) return nodePop(d.id);
-    if (ui.mapMode === 'move') { S.mapPos[d.id] = d.to; drawMap(); op({ type: 'map_place', places: [{ id: d.id, x: d.to[0], y: d.to[1] }] }); return; }
+    if (d.band) {
+      var r = document.querySelector('.cq-map-band'); if (r) r.remove();
+      if (!d.moved && !d.base.length) { ui.mapSel = {}; paintMapSel(); }
+      return;
+    }
+    if (!d.moved) { if (!ui.mapSel[d.id]) { ui.mapSel = {}; paintMapSel(); } return nodePop(d.id); }
+    if (ui.mapMode === 'move') {
+      d.ids.forEach(function (k) { S.mapPos[k] = [S.mapPos[k][0] + d.by[0], S.mapPos[k][1] + d.by[1]]; });
+      drawMap(); op({ type: 'map_place', places: d.ids.map(function (k) { return { id: k, x: S.mapPos[k][0], y: S.mapPos[k][1] }; }) });
+      return;
+    }
     var to = nodeAt(ev);
     drawMap();
     if (to && to !== d.id) mapLinkDialog(d.id, to);
   });
   document.addEventListener('click', function (ev) {
     if (ui.tab !== 'codes' || ui.view !== 'map' || !ev.target.closest) return;
-    var e = ev.target.closest('[data-edge]');
+    var e = ev.target.closest('#cq-map [data-edge]');
     if (e) return edgePop(e.getAttribute('data-edge'));
     if (ev.target.closest('#cq-map') && !ev.target.closest('.cq-map-node') && (ui.mapEdge || !$('cq-pop').hidden)) { ui.mapEdge = null; closePop(); drawMap(); }
   });
@@ -1229,7 +1673,7 @@
       other.length ? [h('h5', null, t('map_other'), h('span', { class: 'cq-count' }, other.length)), supportList(other)] : null,
       h('div', { class: 'cq-pop-foot' }, ty.directed ? btn(t('link_reverse'), 'arrow-left-right', function () { op({ type: 'code_link_update', id: id, reverse: true }); }, 'btn-link') : h('span'),
         btn(t('delete'), 'trash', function () { ui.mapEdge = null; closePop(); op({ type: 'code_link_delete', id: id }); }, 'btn-link cq-danger'))]);
-    var r = document.querySelector('[data-edge="' + id + '"]').getBoundingClientRect(), m = { left: (r.left + r.right) / 2, right: (r.left + r.right) / 2, top: (r.top + r.bottom) / 2, bottom: (r.top + r.bottom) / 2 + 12 };
+    var r = document.querySelector('#cq-map [data-edge="' + id + '"]').getBoundingClientRect(), m = { left: (r.left + r.right) / 2, right: (r.left + r.right) / 2, top: (r.top + r.bottom) / 2, bottom: (r.top + r.bottom) / 2 + 12 };
     placePop({ first: m, last: m });
   }
   function mapLinkDialog(from, to) {
@@ -1246,9 +1690,15 @@
   }
 
   // Dividir un código --------------------------------------------------------------------------------------------------------------
-  function splitDialog(c) {
-    var own = S.segList.filter(function (s) { return s.codes.some(function (k) { return k.id === c.id; }); });
-    if (!own.length) return notify(t('split_need'));
+  // x: { title, help, need, label, items: [{id, text(), sub}], save(parts, done) }
+  function splitCode(c) {
+    splitDialog({ title: t('split_title', { name: c.name }), help: t('split_help', { name: c.name }), need: t('split_need'), label: t('split_new'),
+      items: S.segList.filter(function (s) { return s.codes.some(function (k) { return k.id === c.id; }); }).map(function (s) { return { id: s.id, text: function () { return snippet(s, 400); }, sub: doc(s.doc).name }; }),
+      save: function (parts, done) { op({ type: 'code_split', id: c.id, parts: parts.map(function (p) { return { name: p.name, segments: p.ids }; }) }, function (ok) { if (ok) { done(); ui.collapsed[c.id] = false; drawTree(); drawCode(); } }); } });
+  }
+  function splitDialog(cfg) {
+    var own = cfg.items;
+    if (!own.length) return notify(cfg.need);
     var parts = [], where = {}, marked = {}, bar = h('div', { class: 'cq-split-bar' }), list = h('div', { class: 'cq-split-list' }), name, foot;
     var cols = palette.length ? palette : ['#888888'];
     function add() { var v = name.value.trim(); if (!v || parts.some(function (p) { return fold(p) === fold(v); })) return; parts.push(v); name.value = ''; draw(); name.focus(); }
@@ -1260,19 +1710,18 @@
         return h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', disabled: !any, 'data-part': p, onclick: function () { assign(p); } }, h('span', { class: 'cq-dot', style: 'background:' + cols[i % cols.length] }), ' ', p, h('span', { class: 'cq-count' }, count(p)));
       }).concat(parts.length ? [h('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', disabled: !any, onclick: function () { assign(null); } }, t('split_rest'), h('span', { class: 'cq-count' }, own.length - Object.keys(where).length))] : []); });
       redraw(list, function () { return own.map(function (s) {
-        var p = where[s.id], x = snippet(s, 400);
+        var p = where[s.id], x = s.text();
         return h('label', { class: 'cq-split-item', style: p ? 'border-color:' + cols[parts.indexOf(p) % cols.length] : null }, h('input', { type: 'checkbox', checked: marked[s.id], 'data-split': s.id, onchange: function (e) { marked[s.id] = e.target.checked; draw(); } }),
-          h('span', null, x, h('small', null, doc(s.doc).name, p ? h('b', null, ' · ' + p) : null)));
+          h('span', null, x, h('small', null, s.sub, p ? h('b', null, ' · ' + p) : null)));
       }); });
       if (foot) foot.disabled = !parts.length;
     }
-    dialog(t('split_title', { name: c.name }), function (close) {
-      var out = [h('p', null, t('split_help', { name: c.name })),
-        h('div', { class: 'cq-type-new' }, name = h('input', { type: 'text', class: 'form-control form-control-sm', id: 'cq-split-name', placeholder: t('split_new'), 'aria-label': t('split_new'), onkeydown: function (e) { if (e.key === 'Enter') add(); } }), btn(t('split_add'), 'plus-lg', add)),
+    dialog(cfg.title, function (close) {
+      var out = [h('p', null, cfg.help),
+        h('div', { class: 'cq-type-new' }, name = h('input', { type: 'text', class: 'form-control form-control-sm', id: 'cq-split-name', placeholder: cfg.label, 'aria-label': cfg.label, onkeydown: function (e) { if (e.key === 'Enter') add(); } }), btn(t('split_add'), 'plus-lg', add)),
         bar, h('div', { class: 'cq-all' }, btn(t('all'), null, function () { own.forEach(function (s) { marked[s.id] = true; }); draw(); }, 'btn-link'), btn(t('none'), null, function () { marked = {}; draw(); }, 'btn-link')), list,
         h('div', { class: 'cq-dialog-foot' }, btn(t('cancel'), null, close), foot = btn(t('accept'), null, function () {
-          op({ type: 'code_split', id: c.id, parts: parts.map(function (p) { return { name: p, segments: own.filter(function (s) { return where[s.id] === p; }).map(function (s) { return s.id; }) }; }) }, function (ok) {
-            if (ok) { close(); ui.collapsed[c.id] = false; drawTree(); drawCode(); } });
+          cfg.save(parts.map(function (p) { return { name: p, ids: own.filter(function (s) { return where[s.id] === p; }).map(function (s) { return s.id; }) }; }), close);
         }, 'btn-primary'))];
       draw();
       return out;
@@ -1293,7 +1742,7 @@
       ui.pseudoDone = function () {
         ui.pseudoDone = null;
         body.textContent = '';
-        append(body, [h('p', null, h('strong', null, t('pseudo_done'))), h('p', null, t('pseudo_done_help')), h('div', { class: 'cq-dialog-foot' }, btn(t('close'), null, close), btn(t('pseudo_key'), 'download', function () { $('cq_key').click(); }, 'btn-primary'))]);
+        append(body, [h('p', null, h('strong', null, t('pseudo_done'))), h('p', null, t('pseudo_done_help')), h('div', { class: 'cq-dialog-foot' }, btn(t('close'), null, close), btn(t('pseudo_key'), 'download', function () { saveFile('key', t('pseudo_file'), 'csv'); }, 'btn-primary'))]);
       };
       return body;
     }, true);
@@ -1330,10 +1779,10 @@
   // Ventanas de diálogo --------------------------------------------------------------------------------------------------
   function dialog(title, build, wide) {
     var layer = $('cq-dialog'), back = document.activeElement;
-    function close() { layer.hidden = true; layer.textContent = ''; if (back && back.focus && document.contains(back)) back.focus({ preventScroll: true }); }
+    function close() { ui.onState = null; layer.hidden = true; layer.textContent = ''; if (back && back.focus && document.contains(back)) back.focus({ preventScroll: true }); }
     layer._close = close;
     layer.textContent = '';
-    var box = h('div', { class: 'cq-dialog' + (wide ? ' is-wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', null, h('h2', null, title), mini('x-lg', t('close'), close)), h('div', { class: 'cq-dialog-body' }, build(close)));
+    var box = h('div', { class: 'cq-dialog' + (wide ? ' is-wide' : '') + (wide === 'xl' ? ' is-xl' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', null, h('h2', null, title), mini('x-lg', t('close'), close)), h('div', { class: 'cq-dialog-body' }, build(close)));
     layer.appendChild(box); layer.hidden = false;
     var f = box.querySelector('.cq-dialog-body input, .cq-dialog-body textarea, .cq-dialog-body .btn-primary, .cq-dialog-body button');
     if (f) f.focus();
@@ -1350,31 +1799,28 @@
         }, 'btn-primary'))];
     });
   }
-  function attrDialog() {
+  function attrDialog(back) {
     var name, kind;
     dialog(t('attr_add'), function (close) {
-      function go() { op({ type: 'attr_add', name: name.value, kind: kind.value }, function (ok) { if (ok) close(); }); }
+      function go() { op({ type: 'attr_add', name: name.value, kind: kind.value }, function (ok) { if (ok) { close(); if (back) back(); } }); }
       return [field(t('attr_name'), name = h('input', { type: 'text', class: 'form-control', onkeydown: function (e) { if (e.key === 'Enter') go(); } })),
         kind = h('select', { class: 'form-select', 'aria-label': t('attributes') }, h('option', { value: 'text' }, t('attr_text')), h('option', { value: 'number' }, t('attr_number'))),
         h('div', { class: 'cq-dialog-foot' }, btn(t('cancel'), null, close), btn(t('accept'), null, go, 'btn-primary'))];
     });
   }
-  function projectMemo() {
-    var m;
-    dialog(t('memo_project'), function (close) {
-      return [m = h('textarea', { class: 'form-control', rows: 12, placeholder: t('memo_ph'), value: S.memo, 'aria-label': t('memo_project') }),
-        h('div', { class: 'cq-dialog-foot' }, btn(t('cancel'), null, close), btn(t('accept'), null, function () { op({ type: 'memo', memo: m.value }); close(); }, 'btn-primary'))];
-    });
+  function notify(text, type, id, ms) {
+    if (window.Shiny && Shiny.notifications) Shiny.notifications.show({ html: h('div', null, text).innerHTML, type: type || 'message', id: id, duration: ms === undefined ? 6000 : ms });
   }
-  function notify(text) { if (window.Shiny && Shiny.notifications) Shiny.notifications.show({ html: h('div', null, text).innerHTML, type: 'message', duration: 6000 }); }
 
   // Teclado ------------------------------------------------------------------------------------------------------------------
   document.addEventListener('keydown', function (ev) {
     var layer = $('cq-dialog');
     if (ev.key === 'Escape') {
       if (layer && !layer.hidden) { layer._close(); return; }
+      if (ui.tab === 'codes' && ui.view === 'map' && $('cq-pop').hidden && !ui.mapEdge && Object.keys(ui.mapSel).length) { ui.mapSel = {}; paintMapSel(); return; }
       if (ui.tab === 'codes' && (ui.mapEdge || !$('cq-pop').hidden)) { ui.mapEdge = null; closePop(); drawCode(); return; }
       if (ui.linkFrom) { ui.linkFrom = null; drawMain(); return; }
+      if (ui.tab === 'docs' && ui.emph && !ui.pending && !ui.seg && $('cq-pop').hidden) { ui.emph = null; drawMain(); drawPanel(); return; }
       if (ui.pending || ui.seg || !$('cq-pop').hidden) {
         // El memo a medio escribir se guarda antes de cerrar.
         if (document.activeElement && document.activeElement.id === 'cq-s-memo') document.activeElement.blur();
@@ -1389,6 +1835,9 @@
       else if (k === 'y' || (k === 'z' && ev.shiftKey)) { ev.preventDefault(); history('redo'); }
     }
     if (!field_on && (ev.key === 'Delete' || ev.key === 'Backspace') && ui.seg && ui.tab === 'docs') { var id = ui.seg; ui.seg = null; closePop(); op({ type: 'segment_delete', id: id }); }
+    // En el mapa, Supr quita los elegidos (del mapa, no del libro de códigos).
+    var chosen = Object.keys(ui.mapSel).filter(function (k) { return S && S.mapPos[k]; });
+    if (!field_on && (ev.key === 'Delete' || ev.key === 'Backspace') && ui.tab === 'codes' && ui.view === 'map' && chosen.length) { ui.mapSel = {}; closePop(); op({ type: 'map_remove', ids: chosen }); }
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('cq-go')) { ev.preventDefault(); ev.target.click(); }
   });
   document.addEventListener('click', function (ev) {
@@ -1401,6 +1850,8 @@
     drawTop();
     if (ui.tab === 'docs') { drawDocs(); drawMain(); drawPanel(); }
     if (ui.tab === 'codes') { drawTree(); drawCode(); }
+    if (ui.tab === 'matrix') drawMatrix();
+    if (ui.tab === 'memos') drawMemos();
     if (ui.tab === 'analysis') drawAnalysis();
   }
 
@@ -1409,7 +1860,7 @@
     if (!window.Shiny) return;
     var on = Shiny.addCustomMessageHandler;
     on('cq-texts', function (m) {
-      T = m.texts; T._title = m.title; palette = m.palette; statuses = m.statuses;
+      T = m.texts; T._title = m.title; palette = m.palette; statuses = m.statuses; hasPdf = m.pdf;
       document.documentElement.lang = m.lang; document.title = m.title + ' — COMET';
       drawTop(); drawAll();
     });
@@ -1422,6 +1873,8 @@
       if (goAfter === 'first' && S.docs.length) { goAfter = null; ui.doc = S.docs[0].id; }
       // Mientras se corrige el texto, no se redibuja el visor (se perdería lo escrito).
       if (ui.editing && ui.tab === 'docs') { drawTop(); drawDocs(); drawPanel(); } else drawAll();
+      if (ui.emph && !code(ui.emph)) ui.emph = null;
+      if (ui.onState) ui.onState();
       var p = $('cq-pop');
       if (!p.hidden && p._for && p._for !== 'pending') openSegment(p._for, true);
       if (ui.mapEdge) { if (byId(S.mapLinks, ui.mapEdge) && !p.hidden) { if (!p.contains(document.activeElement) || document.activeElement.id !== 'cq-e-memo') edgePop(ui.mapEdge); } else ui.mapEdge = null; }
@@ -1430,14 +1883,21 @@
       texts[m.id] = prepare(m.text); texts[m.id].hash = m.hash;
       if (goAfter && goAfter[0] === m.id) { var g = goAfter; goAfter = null; goTo.apply(null, g); return; }
       if (ui.tab === 'docs' && ui.doc === m.id && !ui.editing) drawMain();
+      if (ui.tab === 'matrix') drawMatrix();
+      if (ui.tab === 'memos') drawMemos();
       if (ui.tab === 'codes') { drawCode(); if (ui.mapEdge && !$('cq-pop').hidden) edgePop(ui.mapEdge); }
       if (ui.onText) ui.onText();
       var p = $('cq-pop');
       if (!p.hidden && p._for && p._for !== 'pending') openSegment(p._for, true);
     });
-    on('cq-done', function (m) { var f = calls[m.call]; delete calls[m.call]; if (f) setTimeout(function () { f(m.ok, m.id); }, 0); });
+    on('cq-done', function (m) { var f = calls[m.call]; delete calls[m.call]; if (f) setTimeout(function () { f(m.ok, m.id, m.lost); }, 0); });
+    on('cq-ready', function (m) { var f = ready[m.nonce]; delete ready[m.nonce]; if (f) f(); });
+    on('cq-items', function (m) { items = [].concat(m.titles || []); if (ui.tab === 'analysis') drawAnalysis(); });
+    on('cq-search', function (m) { if (ui.onSearch) ui.onSearch(m); });
+    on('cq-book', bookDialog);
     on('cq-imported', function (m) { if (m.id) { if (doc(m.id)) openDoc(m.id); else ui.doc = m.id; } });
     on('cq-analysis', function (m) { AN = m.options; ['codes', 'links', 'doc_status', 'doc_add', 'doc_remove', 'doc_filters'].forEach(function (k) { if (AN[k] !== null && AN[k] !== undefined) AN[k] = [].concat(AN[k]); }); AN.doc_filters.forEach(function (f) { if (f.values !== undefined) f.values = [].concat(f.values); }); if (ui.tab === 'analysis') drawAnalysis(); send('cq_analysis', AN); });
+    on('cq-plots', function (m) { if (AN) AN.plots = m.plots; });
     on('cq-dataset', function (m) { dsVars = m.vars || []; if (ui.tab === 'analysis') drawAnalysis(); });
     on('cq-found', function (m) { if (ui.found) ui.found(m); });
     on('cq-pseudo-done', function (m) { if (m.ok && ui.pseudoDone) ui.pseudoDone(); });
@@ -1447,5 +1907,6 @@
     });
   });
 
-  window.CometQuali = { save: save, notify: notify };
+  window.CometQuali = { save: save, notify: notify, failed: function (m) { notify(t('save_error') + ' ' + m, 'error'); },
+    handOver: function (w, hd) { w.postMessage({ cometHandle: hd }, location.origin); } };
 })();

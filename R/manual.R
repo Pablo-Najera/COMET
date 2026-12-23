@@ -4,6 +4,7 @@
 # - indice.yaml: los capítulos, en orden (id, título, archivo y los análisis
 #   que explica cada uno, para enlazarlos desde el programa).
 # - Un archivo Markdown por capítulo; las imágenes, en inst/manual/img/.
+# - quali/: el manual de QUALI (análisis cualitativo), con su propio índice.
 # - opciones/<archivo>.yaml: la descripción de cada opción de los análisis.
 #
 # El Markdown admite dos directivas, cada una en una línea propia, que se
@@ -31,11 +32,12 @@ manual_dir <- function(lang = "es") {
 #' Capítulos del manual
 #'
 #' @param lang Idioma ("es" o "en").
+#' @param book `"comet"` o `"quali"` (el manual propio de QUALI).
 #' @return Lista de capítulos, cada uno con `id`, `title`, `file`, `part` y
 #'   `analyses` (los análisis que explica).
 #' @export
-manual_index <- function(lang = "es") {
-  idx <- yaml::read_yaml(file.path(manual_dir(lang), "indice.yaml"))
+manual_index <- function(lang = "es", book = "comet") {
+  idx <- yaml::read_yaml(file.path(manual_dir(lang), if (book == "quali") "quali" else "", "indice.yaml"))
   lapply(idx$chapters, function(ch) {
     ch$analyses <- as.character(unlist(ch$analyses))
     ch
@@ -245,8 +247,8 @@ manual_result_html <- function(spec, lang = "es") {
 }
 
 # Capítulo en HTML.
-manual_chapter_html <- function(id, lang = "es", img_prefix = "comet-manual/img/") {
-  ch <- Filter(function(x) identical(x$id, id), manual_index(lang))
+manual_chapter_html <- function(id, lang = "es", img_prefix = "comet-manual/img/", book = "comet") {
+  ch <- Filter(function(x) identical(x$id, id), manual_index(lang, book))
   if (!length(ch)) return("")
   ch <- ch[[1]]
   md <- readLines(file.path(manual_dir(lang), ch$file), warn = FALSE, encoding = "UTF-8")
@@ -452,8 +454,8 @@ manual_head_ui <- function(L) {
 }
 
 # Índice de la ventana del manual, por partes.
-manual_nav_ui <- function(current, lang = "es") {
-  idx <- manual_index(lang)
+manual_nav_ui <- function(current, lang = "es", book = "comet") {
+  idx <- manual_index(lang, book)
   out <- list()
   part <- ""
   for (ch in idx) {

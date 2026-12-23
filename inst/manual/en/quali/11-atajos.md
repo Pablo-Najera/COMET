@@ -1,0 +1,26 @@
+# Shortcuts and FAQ
+
+## Shortcuts
+
+On a Mac, use Cmd instead of Ctrl.
+
+| Key | What it does |
+|---|---|
+| Ctrl + S | Save the project |
+| Ctrl + Z / Ctrl + Y | Undo and redo |
+| 1 to 9 | Apply the code with that number, with text selected |
+| Enter | Apply or create the code you typed |
+| Del | Delete the selected segment; on the map, remove the selected codes |
+| Esc | Close, cancel or clear the highlight |
+
+## Frequently asked questions
+
+**The analyses are empty.** By default only *Coded* documents enter. Change the status of those you have finished or include others in *Documents included*.
+
+**I cannot see “Count by”.** It only appears if some participant has several documents; with one per person, the result would be the same.
+
+**I deleted something by mistake.** Ctrl + Z undoes up to 100 changes, including pseudonymizing and importing. That history is lost when you close the project.
+
+**Can two people code at the same time?** Not in the same file. Each can work on a copy, but QUALI does not yet merge copies or compute agreement.
+
+**Which approach does QUALI follow?** None in particular. It works for thematic, content, framework or grounded theory analysis. The choice, and what to report, depend on your question.

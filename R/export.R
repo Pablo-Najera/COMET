@@ -42,19 +42,24 @@ export_subtitle <- function(settings) {
 #' @export
 export_results_html <- function(items, settings = default_settings(), title = "COMET", print = FALSE) {
   items <- export_number(items)
-  www <- system.file("app", "www", package = "comet")
-  read <- function(f) tryCatch(paste(readLines(file.path(www, f), warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
-                               error = function(e) "")
   body <- lapply(items, function(x) htmltools::tags$section(
     class = "cm-export-analysis",
     htmltools::tags$h1(class = "cm-export-title", x$title),
     render_results(x$result, utils::modifyList(settings, list(export = TRUE)))))
+  export_page(body, settings, title, print)
+}
+
+# Página completa, con sus estilos, a partir de su contenido.
+export_page <- function(body, settings, title, print = FALSE, css = "") {
+  www <- system.file("app", "www", package = "comet")
+  read <- function(f) tryCatch(paste(readLines(file.path(www, f), warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
+                               error = function(e) "")
   # La cabecera se escribe a mano: htmltools no conserva <head> al convertir
   # una página completa en texto (y la página exportada perdía sus estilos).
   head <- paste0("<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
                  "<meta name=\"generator\" content=\"COMET ", comet_info()$version, "\">",
                  "<title>", htmltools::htmlEscape(title), "</title><style>", if (print) export_font_faces(www),
-                 read("export.css"), "</style></head>")
+                 read("export.css"), css, "</style></head>")
   body_tag <- htmltools::tags$body(
     class = paste("cm-export", if (print) "cm-export-print"),
     htmltools::tags$header(class = "cm-export-head",
@@ -114,20 +119,24 @@ pdf_browser <- function() {
 #'   imprimir.
 #' @export
 export_results_pdf <- function(items, file, settings = default_settings(), title = "COMET") {
+  export_print_pdf(export_results_html(items, settings, title, print = TRUE), file, settings$lang)
+}
+
+export_print_pdf <- function(page, file, lang) {
   browser <- pdf_browser()
-  if (is.null(browser)) stop(tr("export.no_browser", settings$lang))
+  if (is.null(browser)) stop(tr("export.no_browser", lang))
   dir <- tempfile("comet-pdf-")
   dir.create(dir)
   on.exit(unlink(dir, recursive = TRUE), add = TRUE)
   html <- file.path(dir, "resultados.html")
-  writeLines(enc2utf8(export_results_html(items, settings, title, print = TRUE)), html, useBytes = TRUE)
+  writeLines(enc2utf8(page), html, useBytes = TRUE)
   out <- file.path(dir, "resultados.pdf")
   url <- paste0("file:///", sub("^/", "", normalizePath(html, winslash = "/")))
   args <- c("--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--no-pdf-header-footer",
             paste0("--user-data-dir=", shQuote(file.path(dir, "perfil"))),
             paste0("--print-to-pdf=", shQuote(out)), url)
   res <- suppressWarnings(system2(browser, args, stdout = FALSE, stderr = FALSE, timeout = 120))
-  if (!file.exists(out) || file.info(out)$size == 0) stop(tr("export.pdf_failed", settings$lang))
+  if (!file.exists(out) || file.info(out)$size == 0) stop(tr("export.pdf_failed", lang))
   file.copy(out, file, overwrite = TRUE)
   invisible(file)
 }
@@ -420,6 +429,13 @@ export_results_docx <- function(items, file, settings = default_settings(), titl
   old <- with_style(settings)
   on.exit(options(old), add = TRUE)
   b <- docx_body(items, settings, title)
+  docx_package(b$xml, file, title, b$media)
+}
+
+# Archivo .docx a partir del contenido del documento. `comments`: comentarios al
+# margen (WordprocessingML), con los identificadores que usa el contenido.
+docx_package <- function(xml, file, title, media = list(), comments = NULL) {
+  b <- list(xml = xml, media = media)
   ns <- paste0("xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" ",
                "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" ",
                "xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" ",
@@ -439,7 +455,9 @@ export_results_docx <- function(items, file, settings = default_settings(), titl
                  "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
                  "<Relationship Id=\"rIdStyles\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>",
                  "<Relationship Id=\"rIdHeader\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>",
-                 paste(b$media$rels, collapse = ""), "</Relationships>")
+                 paste(b$media$rels, collapse = ""),
+                 if (!is.null(comments)) "<Relationship Id=\"rIdComments\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments\" Target=\"comments.xml\"/>",
+                 "</Relationships>")
   types <- paste0("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>",
                   "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">",
                   "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>",
@@ -448,6 +466,7 @@ export_results_docx <- function(items, file, settings = default_settings(), titl
                   "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>",
                   "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>",
                   "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>",
+                  if (!is.null(comments)) "<Override PartName=\"/word/comments.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml\"/>",
                   "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>",
                   "</Types>")
   root_rels <- paste0("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>",
@@ -475,10 +494,12 @@ export_results_docx <- function(items, file, settings = default_settings(), titl
   w("word/document.xml", document)
   w("word/styles.xml", docx_styles())
   w("word/header1.xml", header)
+  if (!is.null(comments)) w("word/comments.xml", paste0("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:comments ", ns, ">", comments, "</w:comments>"))
   w("word/_rels/document.xml.rels", rels)
   for (nm in names(b$media$files)) writeBin(b$media$files[[nm]], file.path(dir, "word", "media", nm))
   files <- c("[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/document.xml", "word/styles.xml",
-             "word/header1.xml", "word/_rels/document.xml.rels", file.path("word", "media", names(b$media$files)))
+             "word/header1.xml", "word/_rels/document.xml.rels", if (!is.null(comments)) "word/comments.xml",
+             if (length(b$media$files)) file.path("word", "media", names(b$media$files)))
   out <- tempfile(fileext = ".docx")
   zip::zip(out, files = files, root = dir, mode = "mirror")
   file.copy(out, file, overwrite = TRUE)

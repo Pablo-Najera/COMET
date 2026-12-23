@@ -87,12 +87,23 @@ catalog <- function() {
             kw(c("caso unico", "n = 1", "n=1", "n de 1", "ab", "abab", "linea base multiple", "tau-u", "nap", "pnd", "analisis visual", "series temporales"),
                c("single case", "single-case", "n-of-1", "n = 1", "ab", "abab", "multiple baseline", "tau-u", "nap", "pnd", "visual analysis"))),
 
-    # Análisis cualitativo: se abre en su propia ventana (R/app_quali.R)
-    comet_analysis("qualitative", ttl("An\u00e1lisis cualitativo", "Qualitative analysis"), "qualitative", order = 1, status = "window",
-                   keywords = kw(c("cualitativo", "entrevistas", "codificar", "codigos", "categorias", "libro de codigos", "analisis tematico",
+    # Otros módulos previstos
+    planned("mixed", ttl("Modelos mixtos", "Mixed models"), "mixed", order = 1,
+            kw(c("modelos mixtos", "multinivel", "jerarquicos", "hlm", "efectos aleatorios", "lme4"),
+               c("mixed models", "multilevel", "hierarchical linear", "hlm", "random effects", "lme4"))),
+    planned("state_space", ttl("Modelos de estado-espacio", "State-space models"), "state_space", order = 1,
+            kw(c("estado-espacio", "espacio de estados", "kalman", "series temporales", "datos intensivos"),
+               c("state space", "kalman", "time series", "intensive longitudinal"))),
+    planned("meta", ttl("Meta-an\u00e1lisis", "Meta-analysis"), "meta", order = 1,
+            kw(c("metaanalisis", "meta-analisis", "forest plot", "tama\u00f1o del efecto", "heterogeneidad", "sesgo de publicacion"),
+               c("meta-analysis", "forest plot", "effect size", "heterogeneity", "publication bias"))),
+
+    # QUALI, análisis cualitativo: se abre en su propia ventana (R/app_quali.R)
+    comet_analysis("qualitative", ttl("QUALI: an\u00e1lisis cualitativo", "QUALI: qualitative analysis"), "qualitative", order = 1, status = "window",
+                   keywords = kw(c("quali", "cualitativo", "entrevistas", "codificar", "codigos", "categorias", "libro de codigos", "analisis tematico",
                                    "analisis de contenido", "teoria fundamentada", "grupos focales", "transcripciones", "memos", "nube de palabras",
                                    "coocurrencias", "atlas.ti", "nvivo", "maxqda"),
-                                 c("qualitative", "interviews", "coding", "codes", "categories", "codebook", "thematic analysis", "content analysis",
+                                 c("quali", "qualitative", "interviews", "coding", "codes", "categories", "codebook", "thematic analysis", "content analysis",
                                    "grounded theory", "focus groups", "transcripts", "memos", "word cloud", "co-occurrence", "atlas.ti", "nvivo",
                                    "maxqda"))),
 

@@ -17,12 +17,13 @@ quali_hub <- function() {
   # La clave solo la conoce la ventana principal: sin ella no se accede.
   hub$token <- paste(sample(c(letters, 0:9), 40, replace = TRUE), collapse = "")
   hub$q <- shiny::reactiveVal(NULL)
-  hub$rev <- shiny::reactiveVal(0L)
+  hub$rev <- shiny::reactiveVal(0L)            # sube con cada cambio
+  hub$opened <- shiny::reactiveVal(0L)         # sube al abrir otro proyecto
   hub$undo <- list(); hub$redo <- list()
   hub$settings <- shiny::reactiveVal(default_settings())
   hub$dataset <- shiny::reactiveVal(NULL)      # base abierta en COMET (para unir)
   hub$incoming <- shiny::reactiveVal(NULL)     # base que llega de la ventana cualitativa
-  hub$save <- shiny::reactiveVal(NULL)         # petición de guardar
+  hub$saved <- shiny::reactiveVal(NULL)        # último guardado del proyecto
   hub$closed <- shiny::reactiveVal(FALSE)
   .quali_hubs[[hub$token]] <- hub
   hub
@@ -38,6 +39,7 @@ quali_hub_set <- function(hub, q) {
   hub$undo <- list(); hub$redo <- list()
   hub$q(q)
   hub$rev(shiny::isolate(hub$rev()) + 1L)
+  hub$opened(shiny::isolate(hub$opened()) + 1L)
 }
 
 # Cambio con historial. Las opciones de Análisis no pasan por aquí.
@@ -83,7 +85,8 @@ quali_state <- function(q, hub = NULL) {
   list(docs = un(docs), codes = codes, attributes = lapply(seq_len(nrow(q$attributes)), function(i) as.list(q$attributes[i, ])),
        code_links = lapply(as.list(q$code_links), I), version = quali_version(),
        map = lapply(names(q$map), function(k) list(id = k, x = q$map[[k]][1], y = q$map[[k]][2])),
-       segments = lapply(as.list(q$segments[c("id", "doc", "start", "end", "memo")]), I), codings = lapply(as.list(q$codings), I),
+       segments = lapply(as.list(q$segments[c("id", "doc", "start", "end", "memo", "quote")]), I), codings = lapply(as.list(q$codings), I),
+       diary = un(q$diary), summaries = lapply(as.list(q$summaries), I), matrix = I(as.character(q$matrix$codes)),
        types = un(q$link_types), links = lapply(as.list(q$links), I), memo = q$memo,
        undo = length(hub$undo) > 0, redo = length(hub$redo) > 0)
 }
@@ -103,8 +106,8 @@ quali_ui <- function(lang = "es") {
     htmltools::tags$div(
       class = "cm-app cq-app",
       htmltools::tags$header(class = "cm-appbar",
-        htmltools::tags$div(class = "cm-brand", htmltools::tags$img(src = "comet-www/comet-logo-white.svg", alt = "COMET")),
-        htmltools::tags$div(class = "cq-title", id = "cq-title"),
+        htmltools::tags$div(class = "cm-brand cq-brand", htmltools::tags$img(src = "comet-www/comet-logo-white.svg", alt = "COMET"),
+                            cm_icon("chat-text"), htmltools::tags$img(class = "cq-logo", src = "comet-www/quali-logo-white.svg", alt = "QUALI")),
         htmltools::tags$div(class = "cm-tabs", id = "cq-tabs", role = "tablist"),
         htmltools::tags$div(class = "cm-actions", id = "cq-actions")),
       view("docs", active = TRUE, htmltools::tags$div(class = "cm-workspace",
@@ -117,17 +120,26 @@ quali_ui <- function(lang = "es") {
         htmltools::tags$aside(id = "cq-tree-side", class = "cm-pane cq-side cq-side-wide"),
         splitter("#cq-tree-side", "quali-tree", "before", 240, 700),
         htmltools::tags$section(id = "cq-codes-main", class = "cm-pane cq-main cq-scroll"))),
+      view("matrix", htmltools::tags$div(class = "cm-workspace",
+        htmltools::tags$aside(id = "cq-mx-side", class = "cm-pane cq-side cq-side-wide"),
+        splitter("#cq-mx-side", "quali-mx", "before", 240, 700),
+        htmltools::tags$section(id = "cq-mx-main", class = "cm-pane cq-main cq-scroll"))),
+      view("memos", htmltools::tags$div(class = "cm-workspace",
+        htmltools::tags$aside(id = "cq-memo-side", class = "cm-pane cq-side"),
+        splitter("#cq-memo-side", "quali-memo", "before", 220, 560),
+        htmltools::tags$section(id = "cq-memo-main", class = "cm-pane cq-main cq-scroll"))),
       view("analysis", htmltools::tags$div(class = "cm-workspace",
         htmltools::tags$aside(id = "cq-an-side", class = "cm-pane cq-side cq-side-wide"),
         splitter("#cq-an-side", "quali-an", "before", 260, 700),
         htmltools::tags$section(class = "cm-pane cm-results", htmltools::tags$div(class = "cm-document cq-document",
-          htmltools::tags$div(class = "cm-result cq-results", shiny::uiOutput("cq_results")))))),
+          htmltools::tags$div(class = "cm-result cq-results", `data-id` = "quali", shiny::uiOutput("cq_results")))))),
       htmltools::tags$div(class = "cm-statusbar", id = "cq-status"),
       # Subida de documentos y descargas, que maneja quali.js.
       htmltools::tags$div(class = "d-none",
         shiny::fileInput("cq_files", NULL, multiple = TRUE, accept = paste0(".", quali_extensions())),
-        shiny::downloadLink("cq_csv", "csv"), shiny::downloadLink("cq_docx", "docx"),
-        shiny::downloadLink("cq_png", "png"), shiny::downloadLink("cq_key", "key")),
+        shiny::fileInput("cq_book", NULL, accept = ".comet"),
+        shiny::downloadLink("cq_file", "file")),
+      manual_window_ui(),
       htmltools::tags$div(id = "cq-pop", class = "cq-pop", hidden = NA),
       htmltools::tags$div(id = "cq-dialog", class = "cq-dialog-layer", hidden = NA)))
   page
@@ -150,7 +162,7 @@ quali_server <- function(input, output, session, hub) {
   shiny::observe({
     s <- hub$settings()
     session$sendCustomMessage("cq-texts", list(lang = s$lang, texts = translations()[[s$lang]]$quali$js, title = tr("quali.title", s$lang),
-                                               palette = quali_palette(), statuses = quali_statuses()))
+                                               palette = quali_palette(), statuses = quali_statuses(), pdf = !is.null(pdf_browser())))
     session$sendCustomMessage("cm-fonts", list(ui = s$ui_font %||% "plex", res = clean_plot_style(s$plot_style)$font, theme = s$ui_theme %||% "light"))
   }, priority = 10)
   shiny::observe({
@@ -174,11 +186,16 @@ quali_server <- function(input, output, session, hub) {
   shiny::observeEvent(input$cq_op, {
     ops <- input$cq_op$ops
     q <- current(); id <- NULL
-    ok <- tryCatch({ for (op in ops) { r <- quali_apply(q, op); q <- r$q; id <- r$id }; TRUE }, comet_quali = function(e) { fail(e); FALSE })
+    lost <- NULL
+    ok <- tryCatch({ for (op in ops) { r <- quali_apply(q, op); q <- r$q; id <- r$id }; TRUE }, comet_quali = function(e) {
+      # Corregir el texto dejaría segmentos vacíos: la ventana pregunta antes.
+      if (identical(e$key, "quali.err_text_lost")) lost <<- e$n else fail(e)
+      FALSE
+    })
     if (ok && !identical(q, current())) quali_hub_commit(hub, q)
     # Después del estado nuevo (que se envía al actualizarse los observadores).
     call <- input$cq_op$call
-    session$onFlushed(function() session$sendCustomMessage("cq-done", list(ok = ok, id = id, call = call)), once = TRUE)
+    session$onFlushed(function() session$sendCustomMessage("cq-done", list(ok = ok, id = id, call = call, lost = lost)), once = TRUE)
   })
   shiny::observeEvent(input$cq_history, quali_hub_history(hub, input$cq_history$dir))
   shiny::observeEvent(input$cq_files, {
@@ -197,7 +214,66 @@ quali_server <- function(input, output, session, hub) {
   shiny::observeEvent(input$cq_example, {
     if (quali_is_empty(current())) quali_hub_commit(hub, quali_example())
   })
-  shiny::observeEvent(input$cq_save, hub$save(input$cq_save))
+  shiny::observeEvent(hub$saved(), ignoreInit = TRUE, say(tr("project.saved", shiny::isolate(lang()), name = hub$saved()$name), duration = 4))
+  # Buscar en todos los documentos.
+  shiny::observeEvent(input$cq_search, {
+    x <- input$cq_search
+    unit <- if (isTRUE(x$unit %in% c("word", "sentence", "paragraph"))) x$unit else "sentence"
+    d <- quali_search(current(), x$term, unit, skip = quali_line(x$skip))
+    total <- nrow(d); d <- utils::head(d, 500)
+    session$sendCustomMessage("cq-search", list(total = total, rows = lapply(seq_len(nrow(d)), function(i) as.list(d[i, ])), nonce = x$nonce))
+  })
+  # Atributos de los participantes desde la base abierta.
+  shiny::observeEvent(input$cq_attrs, {
+    ds <- shiny::isolate(hub$dataset())
+    if (is.null(ds)) return(say(L("no_dataset"), "warning"))
+    tryCatch({
+      r <- quali_import_attributes(current(), ds, as.character(input$cq_attrs$key), as.character(unlist(input$cq_attrs$vars)))
+      quali_hub_commit(hub, r$q)
+      say(paste(L("attrs_done", n = r$matched), if (length(r$missing)) L("sent_missing", ids = paste(utils::head(r$missing, 10), collapse = ", "))),
+          if (length(r$missing)) "warning" else "message", 8)
+    }, comet_quali = fail)
+  })
+  # Libro de códigos de otro proyecto: primero se ve; después se elige.
+  book <- NULL
+  shiny::observeEvent(input$cq_book, {
+    p <- tryCatch(read_project(input$cq_book$datapath[1]), error = function(e) NULL)
+    book <<- p$quali
+    if (is.null(book) || !length(book$codes)) return(say(L("err_book"), "warning", 7))
+    q <- current(); have <- vapply(names(q$codes), function(i) quali_code_path(q, i), "")
+    t <- quali_tree(book)
+    session$sendCustomMessage("cq-book", list(name = input$cq_book$name[1], types = length(book$link_types), codes = lapply(seq_len(nrow(t)), function(i) {
+      k <- book$codes[[t$id[i]]]
+      list(id = k$id, name = k$name, depth = t$depth[i], parent = k$parent, color = k$color, definition = k$definition, same = quali_code_path(book, k$id) %in% have)
+    })))
+  })
+  shiny::observeEvent(input$cq_book_add, {
+    if (is.null(book)) return()
+    tryCatch({
+      r <- quali_import_codebook(current(), book, as.character(unlist(input$cq_book_add$codes)), isTRUE(input$cq_book_add$types))
+      quali_hub_commit(hub, r$q)
+      say(L("book_done", n = r$codes, t = r$types, s = r$same), duration = 8)
+    }, comet_quali = fail)
+  })
+  # Manual de QUALI (R/manual.R), en la misma ventana flotante que el de COMET.
+  manual_at <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$open_manual, {
+    if (is.null(shiny::isolate(manual_at()))) manual_at(manual_index(shiny::isolate(lang()), "quali")[[1]]$id)
+    session$sendCustomMessage("cm-manual-show", list())
+  })
+  shiny::observeEvent(input$manual_chapter, {
+    ch <- input$manual_chapter$id
+    if (is.character(ch) && ch %in% vapply(manual_index(shiny::isolate(lang()), "quali"), `[[`, "", "id")) manual_at(ch)
+  })
+  output$manual_head <- shiny::renderUI(manual_head_ui(function(key, ...) tr(if (key == "manual.title") "quali.manual" else key, lang(), ...)))
+  output$manual_nav <- shiny::renderUI(manual_nav_ui(manual_at(), lang(), "quali"))
+  output$manual_page <- shiny::renderUI({
+    ch <- manual_at()
+    if (is.null(ch)) return(NULL)
+    session$onFlushed(function() session$sendCustomMessage("cm-manual-top", list(anchor = NULL)), once = TRUE)
+    htmltools::tags$article(class = "cm-man", htmltools::HTML(manual_chapter_html(ch, lang(), book = "quali")))
+  })
+  for (o in c("manual_head", "manual_nav", "manual_page")) shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
 
   # Análisis: las opciones se guardan en el proyecto (sin pasar por Deshacer).
   options_now <- shiny::reactiveVal(NULL)
@@ -208,8 +284,9 @@ quali_server <- function(input, output, session, hub) {
     options_now(o)
   })
   shiny::observe({
-    # Al abrir otro proyecto o recargar, los controles toman lo guardado.
-    hub$rev()
+    # Al abrir otro proyecto o recargar, los controles toman lo guardado. No tras
+    # cada cambio: podría pisar una opción que se acaba de marcar.
+    hub$opened()
     q <- shiny::isolate(hub$q())
     session$sendCustomMessage("cq-analysis", list(options = quali_analysis_options(q$analysis)))
   }, priority = -1)
@@ -220,19 +297,39 @@ quali_server <- function(input, output, session, hub) {
     tryCatch(quali_run(shiny::isolate(hub$q()) %||% quali_project(s$ui_lang), o, s$lang, s),
              error = function(e) results(error_message(conditionMessage(e))))
   })
+  # Tamaño de una figura, arrastrando su esquina: se guarda con las opciones.
+  shiny::observeEvent(input$plot_resize, {
+    r <- input$plot_resize
+    o <- options_now()
+    if (is.null(o) || !nzchar(r$title %||% "")) return()
+    sz <- as.list(o$plots); sz[[r$title]] <- list(w = round(as.numeric(r$width) / 96, 2), h = round(as.numeric(r$height) / 96, 2))
+    o$plots <- quali_clean_sizes(sz)
+    q <- shiny::isolate(hub$q())
+    if (!is.null(q)) { q$analysis <- o; hub$q(q) }
+    options_now(o)
+    session$sendCustomMessage("cq-plots", list(plots = o$plots))
+  })
+  # Resultados que hay ahora, para elegir cuáles se exportan.
+  shiny::observe({
+    it <- Filter(function(i) !is.null(i$title), res()$items)
+    session$sendCustomMessage("cq-items", list(titles = I(unique(vapply(it, function(i) plain_text(localize(i$title, results_settings(hub$settings())$lang)), "")))))
+  })
   output$cq_results <- shiny::renderUI({
     s <- results_settings(hub$settings())
     quali_render(res(), s)
   })
-  dataset_now <- function() {
+  # Para unir con la base abierta, un caso por participante si cada uno tiene un
+  # solo documento: así vale su identificador y no el nombre del documento.
+  dataset_now <- function(merge = FALSE) {
     o <- options_now() %||% quali_analysis_defaults()
     m <- c("presence", "n", "rate", "pct")[c(o$m_presence, o$m_n, o$m_rate, o$m_pct)]
+    if (!quali_multi(current())) { o <- quali_one_unit(o); if (merge) o$unit <- "participant" }
     quali_dataset(current(), o$unit, m, o$codes, o$links, o$subcodes, quali_select_docs(current(), o),
                   results_settings(shiny::isolate(hub$settings()))$lang)
   }
   shiny::observeEvent(input$cq_export, {
     tryCatch({
-      ds <- dataset_now()
+      ds <- dataset_now(identical(input$cq_export$to, "merge"))
       if (identical(input$cq_export$to, "merge")) {
         base <- shiny::isolate(hub$dataset())
         if (is.null(base)) return(say(L("no_dataset"), "warning"))
@@ -246,31 +343,47 @@ quali_server <- function(input, output, session, hub) {
       }
     }, comet_quali = fail)
   })
-  output$cq_csv <- shiny::downloadHandler(
-    filename = function() paste0(L("v_name_doc"), ".csv"),
-    content = function(file) {
-      d <- tryCatch(dataset_now()$data, comet_quali = function(e) data.frame())
-      quali_write_csv(d, file, decimal_of(hub))
-    })
-  output$cq_docx <- shiny::downloadHandler(
-    filename = function() paste0(L("title"), ".docx"),
-    content = function(file) {
-      s <- results_settings(shiny::isolate(hub$settings()))
-      export_results_docx(list(list(id = "q", title = tr("quali.title", s$lang), result = quali_plain_items(shiny::isolate(res()), s$lang))),
-                          file, s, tr("quali.title", s$lang))
-    })
-  # Mapa como imagen, tal como está dibujado.
-  output$cq_png <- shiny::downloadHandler(
-    filename = function() paste0(L("r_map_title"), ".png"),
-    content = function(file) {
-      s <- results_settings(shiny::isolate(hub$settings()))
-      style <- clean_plot_style(s$plot_style)
-      old <- options(comet.plot_style = style); on.exit(options(old))
-      restore <- set_text_defaults(style); on.exit(restore(), add = TRUE)
-      m <- quali_map_plot(current(), !isFALSE(shiny::isolate(input$cq_map_parents)))
-      open_png(file, m$width, m$height, 300)
-      tryCatch(print(m$plot), finally = grDevices::dev.off())
-    })
+  # Archivos: la ventana pide primero dónde guardarlo y dice aquí qué es
+  # (cq_prepare); después recoge el contenido. Una sola descarga para todos.
+  prepared <- NULL
+  shiny::observeEvent(input$cq_prepare, {
+    prepared <<- input$cq_prepare
+    session$sendCustomMessage("cq-ready", list(nonce = input$cq_prepare$nonce))
+  })
+  write_file <- function(x, file) {
+    s <- results_settings(shiny::isolate(hub$settings()))
+    fmt <- if (isTRUE(x$format %in% c("docx", "pdf", "html"))) x$format else "docx"
+    switch(as.character(x$what),
+      csv = quali_write_csv(dataset_now()$data, file, decimal_of(hub)),
+      results = {
+        r <- quali_plain_items(shiny::isolate(res()), s$lang)
+        drop <- as.character(unlist(x$drop))
+        r$items <- Filter(function(i) is.null(i$title) || !plain_text(localize(i$title, s$lang)) %in% drop, r$items)
+        it <- list(list(id = "q", title = tr("quali.long", s$lang), result = r))
+        switch(fmt, pdf = export_results_pdf(it, file, s, "QUALI"),
+               html = writeLines(enc2utf8(export_results_html(it, s, "QUALI")), file, useBytes = TRUE),
+               export_results_docx(it, file, s, "QUALI"))
+      },
+      docs = quali_export_documents(current(), file, fmt, as.character(unlist(x$docs)), isTRUE(x$comments), isTRUE(x$memos), s),
+      # Mapa como imagen, tal como está dibujado.
+      map = {
+        style <- clean_plot_style(s$plot_style)
+        old <- options(comet.plot_style = style); on.exit(options(old))
+        restore <- set_text_defaults(style); on.exit(restore(), add = TRUE)
+        m <- quali_map_plot(current(), !isFALSE(x$parents))
+        open_png(file, m$width, m$height, 300)
+        tryCatch(print(m$plot), finally = grDevices::dev.off())
+      },
+      key = quali_write_csv(if (is.null(key_table)) data.frame() else key_table, file, decimal_of(hub)),
+      stop("?"))
+    invisible(file)
+  }
+  output$cq_file <- shiny::downloadHandler(
+    filename = function() quali_file_name(prepared$name),
+    content = function(file) tryCatch(write_file(prepared, file), error = function(e) {
+      say(paste(L("save_failed"), if (inherits(e, "comet_quali")) tr(e$key, shiny::isolate(lang())) else conditionMessage(e)), "error", 10)
+      stop(e)
+    }))
   # Seudonimizar: propuestas y, al aplicar, la tabla de equivalencias. La tabla
   # solo existe en esta sesión: no se guarda en el proyecto.
   key_table <- NULL
@@ -292,10 +405,12 @@ quali_server <- function(input, output, session, hub) {
     }
     session$onFlushed(function() session$sendCustomMessage("cq-pseudo-done", list(ok = !is.null(r))), once = TRUE)
   })
-  output$cq_key <- shiny::downloadHandler(
-    filename = function() paste0(L("p_file"), ".csv"),
-    content = function(file) quali_write_csv(if (is.null(key_table)) data.frame() else key_table, file, decimal_of(hub)))
-  for (o in c("cq_csv", "cq_docx", "cq_png", "cq_key")) shiny::outputOptions(output, o, suspendWhenHidden = FALSE)
+  shiny::outputOptions(output, "cq_file", suspendWhenHidden = FALSE)
+}
+
+quali_file_name <- function(x) {
+  x <- gsub("[^[:alnum:]_ .-]+", "_", quali_line(x))
+  if (nzchar(x)) x else "QUALI"
 }
 
 # CSV con la marca de UTF-8, para que Excel muestre bien las tildes.

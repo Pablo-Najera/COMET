@@ -73,7 +73,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (isTRUE(x$merge)) commit(x$ds, structural = TRUE) else request_dataset(x$ds)
     shiny::updateTabsetPanel(session, "view", "data")
   })
-  shiny::observeEvent(hub$save(), session$sendCustomMessage("cq-save", list(text = L("quali.save_first"))))
+  # QUALI en uso en este proyecto: su botón queda resaltado en la cinta.
+  shiny::observe({ hub$rev(); session$sendCustomMessage("cq-active", list(on = !quali_is_empty(shiny::isolate(hub$q())))) })
   # Copia de seguridad de una sesión que se cerró sin guardar.
   recover <- quali_recovery_find()
   if (!is.null(recover)) session$onFlushed(function() shiny::isolate(shiny::showModal(shiny::modalDialog(
@@ -1583,6 +1584,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     mark_saved()
     set_project(input$project_saved$name)
     shiny::showNotification(L("project.saved", name = input$project_saved$name), type = "message", duration = 3)
+    hub$saved(list(name = input$project_saved$name, nonce = stats::runif(1)))
   })
   shiny::observeEvent(input$project_save_failed, {
     shiny::showNotification(paste(L("project.save_failed"), input$project_save_failed$message), type = "error", duration = 8)
@@ -1595,6 +1597,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (ok) {
       mark_saved()
       shiny::showNotification(L("project.saved", name = basename(path)), type = "message", duration = 3)
+      hub$saved(list(name = basename(path), nonce = stats::runif(1)))
     }
   })
   ordered_instances <- function() {
@@ -1785,19 +1788,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     all <- list_analyses(area)
     groups <- unique(c(names(menu_groups())[menu_groups() == area], vapply(all, `[[`, "", "menu")))
     groups <- groups[groups %in% vapply(all, `[[`, "", "menu")]
-    menus <- lapply(groups, function(g) {
+    # Módulos previstos enteros: juntos en «Próximamente», en gris.
+    soon <- groups[vapply(groups, function(g) all(vapply(Filter(function(a) a$menu == g, all), function(a) a$status == "planned", TRUE)), TRUE)]
+    menus <- lapply(stats::setNames(setdiff(groups, soon), setdiff(groups, soon)), function(g) {
       members <- Filter(function(a) a$menu == g, all)
       title <- if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang)
         else localize(members[[1]]$menu_title %||% g, lang)
       icon <- cm_icon(menu_icon(g))
-      # Módulo previsto entero: un solo botón en gris, sin desplegable.
-      if (all(vapply(members, function(a) a$status == "planned", TRUE))) {
-        return(htmltools::tags$button(
-          type = "button", class = "cm-rbtn is-planned", `aria-disabled` = "true",
-          title = paste0(paste(vapply(members, function(a) localize(a$title, lang), ""), collapse = "; "),
-                         " (", tr("menu.soon", lang), ")"),
-          icon, htmltools::tags$span(title)))
-      }
       if (length(members) == 1) {
         a <- members[[1]]
         return(htmltools::tags$button(
@@ -1822,8 +1819,20 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         }))
       )
     })
+    soon_menu <- if (length(soon)) htmltools::tags$div(
+      class = "dropdown",
+      htmltools::tags$button(type = "button", class = "cm-rbtn is-planned cm-soon", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+                             cm_icon("clock"), htmltools::tags$span(tr("menu.soon", lang), htmltools::tags$i(class = "bi bi-chevron-down cm-caret"))),
+      htmltools::tags$ul(class = "dropdown-menu", lapply(soon, function(g) {
+        m <- Filter(function(a) a$menu == g, all)
+        htmltools::tags$li(htmltools::tags$button(type = "button", class = "dropdown-item is-planned", disabled = NA, `data-soon` = g,
+          if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang) else localize(m[[1]]$menu_title %||% g, lang)))
+      })))
+    own <- names(menus) == "qualitative"      # QUALI, separado de los demás
     htmltools::tagList(
-      rgroup(menus),
+      rgroup(unname(menus[!own])),
+      if (any(own)) rgroup(unname(menus[own])),
+      if (length(soon)) rgroup(soon_menu),
       if (area == "visual") rgroup(rbtn("signpost", tr("toolbar.assistant", lang), "assistant")),
       if (area == "analysis") rgroup(rbtn("signpost", tr("toolbar.assistant_analysis", lang), "assistant_analysis")),
       htmltools::tags$div(

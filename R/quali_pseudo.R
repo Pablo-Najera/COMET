@@ -132,7 +132,15 @@ quali_pseudonymize <- function(q, pairs) {
   # También los códigos en vivo, los ejemplos y los memos.
   for (k in names(q$codes)) for (f in c("name", "definition", "include", "exclude", "example", "memo")) q$codes[[k]][[f]] <- swap(q$codes[[k]][[f]])
   for (f in c("segments", "links", "code_links")) q[[f]]$memo <- vapply(q[[f]]$memo, swap, "", USE.NAMES = FALSE)
+  for (t in names(q$link_types)) for (f in c("name", quali_card_fields())) q$link_types[[t]][[f]] <- swap(q$link_types[[t]][[f]])
   q$memo <- swap(q$memo)
+  q$diary <- lapply(q$diary, function(n) { n$text <- swap(n$text); n })
+  # Resúmenes: también el caso, que lleva el identificador del participante.
+  s <- q$summaries
+  p <- startsWith(s$case, "p:")
+  s$case[p] <- paste0("p:", vapply(substring(s$case[p], 3), swap, "", USE.NAMES = FALSE))
+  s$text <- vapply(s$text, swap, "", USE.NAMES = FALSE)
+  q$summaries <- quali_join_summaries(s)
   q
 }
 

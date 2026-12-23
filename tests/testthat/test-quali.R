@@ -34,7 +34,6 @@ test_that("los segmentos, c\u00f3digos y niveles se crean, cambian y borran", {
   expect_equal(nrow(q2$segments), 1)
   expect_equal(nrow(do_op(q2, type = "segment_remove_code", id = r$id, code = "c5")$q$segments), 0)
   bad(do_op(q, type = "segment_code", doc = "d1", start = 5, end = 500, code = "c4"), "segment")
-  bad(do_op(q, type = "doc_update", id = "d1", text = "otro"), "locked")
   expect_equal(do_op(q, type = "doc_update", id = "d2", text = "otro")$q$docs$d2$text, "otro")
 })
 
@@ -438,8 +437,144 @@ test_that("al seudonimizar, los segmentos siguen sobre el mismo texto", {
   shiny::testServer(function(input, output, session) quali_server(input, output, session, hub), {
     session$setInputs(cq_find = list(nonce = 1))
     session$setInputs(cq_pseudo = list(pairs = p[1:2], nonce = 1))
-    key <- utils::read.csv2(output$cq_key, fileEncoding = "UTF-8-BOM")
+    key <- utils::read.csv2({ session$setInputs(cq_prepare = list(what = "key", name = "k.csv", nonce = "1")); output$cq_file }, fileEncoding = "UTF-8-BOM")
     expect_equal(key$Original, c("Luc\u00eda", "Marcos"))
     expect_false(grepl("Luc\u00eda", paste(unlist(hub$q()), collapse = " ")))
   })
+})
+
+seg_text <- function(q) stats::setNames(vapply(seq_len(nrow(q$segments)), function(i)
+  substr(q$docs[[q$segments$doc[i]]]$text, q$segments$start[i] + 1, q$segments$end[i]), ""), q$segments$id)
+
+test_that("al corregir un texto codificado, los segmentos siguen en su sitio", {
+  q <- quali_example(); d <- names(q$docs)[1]; old <- seg_text(q); tx <- q$docs[[d]]$text
+  new <- sub("Me acuesto", "Yo me acuesto", sub("fatal", "muy fatal", tx, fixed = TRUE), fixed = TRUE)
+  r <- quali_apply(q, list(type = "doc_update", id = d, text = paste0("L\u00ednea nueva\n", new)))$q
+  now <- seg_text(r)
+  expect_equal(names(now), names(old))
+  expect_equal(unname(now[1]), sub("Me acuesto", "Yo me acuesto", old[[1]])); expect_equal(now[-c(1, 4)], old[-c(1, 4)])
+  expect_match(now[[4]], "est\u00f3mago muy fatal")
+  # Cambios al azar: aplicar las diferencias reconstruye el texto nuevo.
+  set.seed(3)
+  for (k in 1:40) {
+    w <- strsplit(tx, " ")[[1]]; w[sample(length(w), 5)] <- sample(c("X", "", "Y Z", "\u00f1u."), 5, TRUE); b <- quali_clean_text(paste(w, collapse = " "))
+    h <- quali_text_diff(tx, b); out <- ""; at <- 0
+    for (i in seq_len(nrow(h))) { out <- paste0(out, substr(tx, at + 1, h$a0[i]), substr(b, h$b0[i] + 1, h$b1[i])); at <- h$a1[i] }
+    expect_identical(paste0(out, substr(tx, at + 1, nchar(tx))), b)
+  }
+  # Borrar un segmento entero pide confirmaci\u00f3n.
+  gone <- sub(old[[2]], "", tx, fixed = TRUE)
+  e <- tryCatch(quali_apply(q, list(type = "doc_update", id = d, text = gone)), comet_quali = identity)
+  expect_equal(e$key, "quali.err_text_lost"); expect_equal(e$n, 1)
+  expect_equal(nrow(quali_apply(q, list(type = "doc_update", id = d, text = gone, force = TRUE))$q$segments), nrow(q$segments) - 1)
+})
+
+test_that("se busca en todos los documentos y se codifica lo encontrado", {
+  q <- quali_example()
+  s <- quali_search(q, "exam*, beca")
+  expect_true(all(grepl("exam|ex\u00e1m|beca", s$text, ignore.case = TRUE)))
+  for (i in seq_len(nrow(s))) {
+    expect_identical(substr(q$docs[[s$doc[i]]]$text, s$start[i] + 1, s$end[i]), s$text[i])
+    h <- as.integer(strsplit(strsplit(s$hits[i], " ")[[1]][1], "-")[[1]])
+    expect_match(tolower(substr(s$text[i], h[1] + 1, h[2])), "^(ex\u00e1?a?m|beca)")
+  }
+  expect_false(any(grepl("^[A-Z][a-z]*: ", s$text)))
+  expect_gt(nrow(quali_search(q, "exam*", "word")), 3); expect_equal(nrow(quali_search(q, "zzz")), 0)
+  expect_gt(nrow(quali_search(q, "ex\u00e1menes")), nrow(quali_search(q, "ex\u00e1menes", skip = "E")))
+  r <- quali_apply(q, list(type = "segments_code", new_code = "Ex\u00e1menes", items = lapply(seq_len(nrow(s)), function(i) as.list(s[i, ]))))
+  expect_equal(sum(r$q$codings$code == r$id), nrow(s))
+})
+
+test_that("res\u00famenes, diario y citas siguen a sus casos y c\u00f3digos", {
+  q <- quali_example(); d <- names(q$docs); ap <- function(...) q <<- quali_apply(q, list(...))$q
+  top <- quali_tree(q); top <- top$id[top$depth == 0]
+  ap(type = "summary_set", case = "p:P001", code = top[1], text = "Uno"); ap(type = "summary_set", case = "p:P002", code = top[1], text = "Dos")
+  # Los dos documentos pasan a ser de la misma persona: los res\u00famenes se unen.
+  ap(type = "doc_update", id = d[2], participant = "P001")
+  expect_equal(q$summaries$text, "Uno\nDos"); expect_true(quali_multi(q))
+  ap(type = "case_rename", case = "p:P001", participant = "Ana"); expect_equal(q$summaries$case, "p:Ana")
+  expect_equal(unname(vapply(q$docs[1:2], `[[`, "", "participant")), c("Ana", "Ana"))
+  ap(type = "case_attr", case = "p:Ana", name = "Edad", value = "30"); expect_equal(q$docs[[2]]$attrs$Edad, "30")
+  ap(type = "code_merge", id = top[1], to = top[2]); expect_equal(q$summaries$code, top[2])
+  r <- quali_run(q, list(freq = FALSE, matrix = FALSE, segments = FALSE, summary = TRUE)); expect_equal(r$items[[1]]$type, "table")
+  expect_match(r$items[[1]]$data$c1[1], "Uno Dos")
+  z <- quali_pseudonymize(q, list(list(from = "Ana", to = "[P1]"))); expect_equal(z$summaries$case, "p:[P1]"); expect_true(z$summaries$case %in% quali_case_of(z))
+  ap(type = "code_delete", id = top[2]); expect_equal(nrow(q$summaries), 0)
+  ap(type = "diary_add", text = "Primera"); id <- names(q$diary); expect_match(q$diary[[1]]$created, "^20")
+  ap(type = "diary_update", id = id, text = "Cambio"); expect_true(nzchar(q$diary[[1]]$edited))
+  expect_identical(quali_validate(q)$diary, q$diary)
+  ap(type = "diary_delete", id = id); expect_length(q$diary, 0)
+  q <- quali_example(); s <- q$segments$id[2]
+  q <- quali_apply(q, list(type = "segment_quote", id = s, on = TRUE))$q
+  r <- quali_run(q, list(freq = FALSE, matrix = FALSE, segments = FALSE, quotes = TRUE))
+  expect_equal(r$items[[1]]$groups[[1]]$rows$name, "P001, Entrevista 1 (Luc\u00eda)")
+})
+
+test_that("los tipos de relaci\u00f3n tienen ficha, se fusionan y se dividen", {
+  q <- quali_example(); ty <- names(q$link_types); cause <- ty[3]; ease <- ty[4]
+  q <- quali_apply(q, list(type = "link_type_update", id = cause, definition = "A antecede a B", memo = "m1"))$q
+  own <- c(q$links$id[q$links$type == cause], q$code_links$id[q$code_links$type == cause])
+  r <- quali_apply(q, list(type = "link_type_split", id = cause, parts = list(list(name = "Agrava", links = own[c(1, length(own))]))))$q
+  new <- setdiff(names(r$link_types), ty)
+  expect_equal(r$link_types[[new]]$name, "Agrava"); expect_equal(sum(r$links$type == new), 1); expect_equal(sum(r$code_links$type == new), 1)
+  n <- nrow(q$links)
+  m <- quali_apply(q, list(type = "link_type_merge", id = cause, to = ease))$q
+  expect_false(cause %in% names(m$link_types)); expect_equal(nrow(m$links), n); expect_equal(m$link_types[[ease]]$memo, "m1")
+  # Al fusionar no quedan relaciones repetidas.
+  q$links <- rbind(q$links, transform(q$links[1, ], id = "l999", type = ease))
+  expect_equal(nrow(quali_apply(q, list(type = "link_type_merge", id = cause, to = ease))$q$links), n)
+  p <- quali_apply(q, list(type = "link_place", id = q$links$id[1], dx = 30, dy = -12))$q
+  expect_equal(p$links$dx[1], 30); expect_equal(quali_validate(p)$links$dy[1], -12)
+  expect_true(is.na(quali_apply(p, list(type = "link_place", id = q$links$id[1]))$q$links$dx[1]))
+})
+
+test_that("se importa el libro de c\u00f3digos de otro proyecto y los atributos de una base", {
+  q <- quali_example(); r <- quali_import_codebook(quali_project(), q)
+  expect_equal(c(r$codes, r$same), c(length(q$codes), 0)); expect_equal(nrow(r$q$segments), 0)
+  expect_equal(vapply(r$q$codes, function(k) k$name, "", USE.NAMES = FALSE), vapply(quali_tree(q)$id, function(i) q$codes[[i]]$name, "", USE.NAMES = FALSE))
+  r2 <- quali_import_codebook(r$q, q); expect_equal(c(r2$codes, r2$types, r2$same), c(0, 0, length(q$codes)))
+  kid <- Filter(function(k) nzchar(k$parent), q$codes)[[1]]
+  expect_equal(quali_import_codebook(quali_project(), q, kid$id, FALSE)$codes, 2)
+  # Lo que ya est\u00e1 escrito no se cambia.
+  x <- r$q; i <- names(x$codes)[1]; x$codes[[i]]$definition <- "M\u00eda"; expect_equal(quali_import_codebook(x, q)$q$codes[[i]]$definition, "M\u00eda")
+  ds <- example_dataset(); a <- quali_import_attributes(q, ds, "id", c("sexo", "ansiedad_pre"))
+  expect_equal(a$matched, 4); expect_equal(a$q$attributes$type[a$q$attributes$name == "ansiedad_pre"], "number")
+  expect_equal(as.numeric(a$q$docs[[1]]$attrs$ansiedad_pre), ds$data$ansiedad_pre[ds$data$id == "P001"])
+  e <- tryCatch(quali_import_attributes(quali_project(), ds, "id", "sexo"), comet_quali = identity); expect_equal(e$key, "quali.err_no_participants")
+})
+
+test_that("los documentos codificados se exportan con el nombre y el color de cada c\u00f3digo", {
+  q <- quali_example(); q$segments$memo[1] <- "Nota <1> & m\u00e1s"
+  f <- tempfile(fileext = ".html"); quali_export_documents(q, f, "html", memos = TRUE)
+  h <- paste(readLines(f, encoding = "UTF-8"), collapse = "\n")
+  expect_equal(lengths(regmatches(h, gregexpr("<section", h))), 3)
+  expect_equal(lengths(regmatches(h, gregexpr("class=\"qd-tag\"", h))), nrow(q$codings)); expect_match(h, "Intensidad: Alta"); expect_match(h, "Nota &lt;1&gt; &amp; m\u00e1s", fixed = TRUE)
+  for (cm in c(FALSE, TRUE)) {
+    f <- tempfile(fileext = ".docx"); quali_export_documents(q, f, "docx", comments = cm, memos = TRUE)
+    d <- tempfile(); utils::unzip(f, exdir = d)
+    x <- xml2::read_xml(file.path(d, "word", "document.xml"))
+    # Entra todo el texto, sin perder ni repetir nada.
+    all <- gsub("[[:space:]]", "", xml2::xml_text(x))
+    if (cm) {
+      for (i in unique(q$segments$doc)) expect_true(grepl(gsub("[[:space:]]", "", q$docs[[i]]$text), all, fixed = TRUE))
+      k <- xml2::read_xml(file.path(d, "word", "comments.xml"))
+      expect_length(xml2::xml_find_all(k, "//w:comment"), nrow(q$segments))
+      expect_length(xml2::xml_find_all(x, "//w:commentRangeEnd"), nrow(q$segments)); expect_length(xml2::xml_find_all(x, "//w:commentRangeStart"), nrow(q$segments))
+    } else expect_match(all, "[Intensidad:Alta]", fixed = TRUE)
+  }
+})
+
+test_that("las figuras guardan su tama\u00f1o y contar por participantes solo cambia si alguno tiene varios documentos", {
+  q <- quali_example()
+  o <- list(freq = TRUE, matrix = FALSE, segments = FALSE, line = TRUE, map = TRUE, unit = "participant", plots = list("Mapa de c\u00f3digos" = list(w = 9, h = 5)))
+  r <- quali_run(q, o); p <- Filter(function(i) i$type == "plot", r$items)
+  expect_equal(p[[1]]$width, 9); expect_true(p[[1]]$resizable); expect_match(r$items[[1]]$columns[[2]]$title, "Documentos")
+  q$docs[[2]]$participant <- "P001"
+  r <- quali_run(q, o); expect_match(r$items[[1]]$columns[[2]]$title, "Participantes"); expect_equal(quali_run(q, o)$items[[1]]$data$units[[1]][1], 2)
+})
+
+test_that("el manual de QUALI tiene los mismos cap\u00edtulos en los dos idiomas", {
+  es <- manual_index("es", "quali"); en <- manual_index("en", "quali")
+  expect_equal(vapply(es, `[[`, "", "id"), vapply(en, `[[`, "", "id"))
+  for (l in c("es", "en")) for (ch in manual_index(l, "quali")) expect_gt(nchar(manual_chapter_html(ch$id, l, book = "quali")), 400)
 })

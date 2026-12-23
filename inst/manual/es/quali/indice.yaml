@@ -1,0 +1,13 @@
+# Capítulos del manual de QUALI, en orden.
+chapters:
+  - {id: empezar, title: "Primeros pasos", part: "Empezar", file: "quali/01-empezar.md"}
+  - {id: documentos, title: "Documentos y participantes", part: "Preparar", file: "quali/02-documentos.md"}
+  - {id: seudonimizar, title: "Seudonimizar y proteger los datos", part: "Preparar", file: "quali/03-seudonimizar.md"}
+  - {id: codificar, title: "Codificar", part: "Codificar", file: "quali/04-codificar.md"}
+  - {id: codigos, title: "Libro de códigos", part: "Codificar", file: "quali/05-codigos.md"}
+  - {id: relaciones, title: "Relaciones y mapa", part: "Codificar", file: "quali/06-relaciones.md"}
+  - {id: matriz, title: "Matriz de resúmenes", part: "Interpretar", file: "quali/07-matriz.md"}
+  - {id: memos, title: "Memos y diario", part: "Interpretar", file: "quali/08-memos.md"}
+  - {id: analisis, title: "Análisis", part: "Analizar y comunicar", file: "quali/09-analisis.md"}
+  - {id: exportar, title: "Exportar y llevar a COMET", part: "Analizar y comunicar", file: "quali/10-exportar.md"}
+  - {id: atajos, title: "Atajos y preguntas frecuentes", part: "Consulta", file: "quali/11-atajos.md"}

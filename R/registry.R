@@ -116,8 +116,10 @@ list_analyses <- function(area = NULL, available_only = FALSE) {
 #' @export
 menu_groups <- function() {
   c(descriptives = "analysis", ttests = "analysis", anova = "analysis",
-    regression = "analysis", frequencies = "analysis", psychometrics = "analysis", sem = "analysis", irt = "analysis", cdm = "analysis",
-    clustering = "analysis", classification = "analysis", single_case = "analysis", qualitative = "analysis",
+    regression = "analysis", frequencies = "analysis", psychometrics = "analysis", sem = "analysis", qualitative = "analysis",
+    # Previstos: en el desplegable «Próximamente», en este orden.
+    mixed = "analysis", clustering = "analysis", classification = "analysis", irt = "analysis", cdm = "analysis",
+    single_case = "analysis", state_space = "analysis", meta = "analysis",
     distribution = "visual", relation = "visual", comparison = "visual",
     composition = "visual", evolution = "visual")
 }
@@ -127,6 +129,7 @@ menu_icon <- function(group) {
   icons <- c(descriptives = "table", ttests = "scales", anova = "boxplots",
              regression = "regression", frequencies = "grid-four", psychometrics = "ruler", sem = "sem", irt = "irt-curve", cdm = "cdm-bars",
              clustering = "circles-three", classification = "tree-structure", single_case = "user-focus",
+             mixed = "stack", state_space = "wave-sine", meta = "arrows-merge",
              qualitative = "chat-text",
              distribution = "chart-bar", relation = "chart-scatter", comparison = "chart-bar-horizontal",
              composition = "chart-pie-slice", evolution = "chart-line")

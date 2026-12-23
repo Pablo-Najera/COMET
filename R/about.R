@@ -77,9 +77,9 @@ about_issue_url <- function(lang = "es", info = comet_info()) {
 third_party_components <- function() {
   bundled <- data.frame(
     name = c("Bootstrap", "jQuery", "selectize.js", "Tabulator", "Bootstrap Icons", "Phosphor Icons",
-             "IBM Plex Sans", "Source Serif 4", "Source Sans 3", "Atkinson Hyperlegible"),
-    what = c("ui", "ui", "ui", "ui", "icons", "icons", "font", "font", "font", "font"),
-    license = c("MIT", "MIT", "Apache-2.0", "MIT", "MIT", "MIT", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1"),
+             "IBM Plex Sans", "Source Serif 4", "Source Sans 3", "Atkinson Hyperlegible", "Major Mono Display"),
+    what = c("ui", "ui", "ui", "ui", "icons", "icons", "font", "font", "font", "font", "font"),
+    license = c("MIT", "MIT", "Apache-2.0", "MIT", "MIT", "MIT", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1"),
     stringsAsFactors = FALSE)
   imports <- tryCatch(utils::packageDescription("comet")$Imports, error = function(e) NULL)
   pkgs <- if (is.null(imports)) character(0)

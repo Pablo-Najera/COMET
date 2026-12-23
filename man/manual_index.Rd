@@ -4,10 +4,12 @@
 \alias{manual_index}
 \title{Capítulos del manual}
 \usage{
-manual_index(lang = "es")
+manual_index(lang = "es", book = "comet")
 }
 \arguments{
 \item{lang}{Idioma ("es" o "en").}
+
+\item{book}{`"comet"` o `"quali"` (el manual propio de QUALI).}
 }
 \value{
 Lista de capítulos, cada uno con `id`, `title`, `file`, `part` y

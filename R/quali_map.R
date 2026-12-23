@@ -94,7 +94,7 @@ quali_map_bows <- function(l) {
   ifelse(l$from <= l$to, b, -b)
 }
 
-quali_map_plot <- function(q, show_parents = TRUE) {
+quali_map_plot <- function(q, show_parents = TRUE, scale = 1) {
   ids <- names(q$map)
   pos <- do.call(rbind, q$map); rownames(pos) <- ids
   box <- t(vapply(ids, function(i) quali_map_box(q$codes[[i]]$name), c(w = 0, h = 0)))
@@ -130,9 +130,9 @@ quali_map_plot <- function(q, show_parents = TRUE) {
   g <- g +
     ggplot2::geom_rect(ggplot2::aes(xmin = .data$x - .data$w / 2, xmax = .data$x + .data$w / 2, ymin = -.data$y - .data$h / 2, ymax = -.data$y + .data$h / 2),
                        data = nodes, fill = "white", colour = nodes$col, linewidth = .9) +
-    ggplot2::geom_text(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = nodes, size = 3.5 * k, lineheight = .95)
+    ggplot2::geom_text(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = nodes, size = 3.5 * k * scale, lineheight = .95)
   if (!is.null(lab)) {
-    args <- list(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = lab, size = 2.9 * k, label.padding = ggplot2::unit(1.5, "pt"),
+    args <- list(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = lab, size = 2.9 * k * scale, label.padding = ggplot2::unit(1.5, "pt"),
                  fill = "white", colour = "#34414e")
     # Sin borde: el argumento cambia de nombre en ggplot2 3.5.
     args[[if (utils::packageVersion("ggplot2") >= "3.5.0") "linewidth" else "label.size"]] <- 0

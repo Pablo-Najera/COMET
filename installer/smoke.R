@@ -50,6 +50,7 @@ stopifnot(nzchar(comet:::comet_citation()), nrow(comet:::third_party_components(
 # Análisis cualitativo: ejemplo, resultados y lectura de PDF.
 q <- quali_example()
 stopifnot(!"error" %in% vapply(quali_run(q, list(cooc = TRUE, relations = TRUE, line = TRUE, cloud = TRUE))$items, `[[`, "", "type"))
+f <- tempfile(fileext = ".docx"); quali_export_documents(q, f); stopifnot(file.size(f) > 5000, length(manual_index("es", "quali")) > 5)
 fp <- tempfile(fileext = ".pdf")
 grDevices::pdf(fp); graphics::plot.new(); graphics::text(.5, .5, "Texto de prueba para el PDF."); grDevices::dev.off()
 stopifnot(grepl("Texto de prueba", quali_read_document(fp)))

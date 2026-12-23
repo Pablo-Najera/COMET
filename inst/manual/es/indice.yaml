@@ -20,7 +20,7 @@ chapters:
   - {id: sem, title: "Modelos de ecuaciones estructurales (SEM)", part: "Análisis", file: "analisis/sem.md", analyses: [sem]}
   - {id: baremos, title: "Baremos", part: "Análisis", file: "analisis/baremos.md", analyses: [norms]}
   - {id: acuerdo, title: "Acuerdo entre jueces y test-retest", part: "Análisis", file: "analisis/acuerdo.md", analyses: [agreement]}
-  - {id: cualitativo, title: "Análisis cualitativo", part: "Análisis", file: "analisis/cualitativo.md"}
+  - {id: cualitativo, title: "QUALI: análisis cualitativo", part: "Análisis", file: "analisis/cualitativo.md"}
   - {id: visualizacion, title: "Visualización", part: "Visualización", file: "visualizacion/visualizacion.md"}
   - {id: distribucion, title: "Distribución", part: "Visualización", file: "visualizacion/distribucion.md", analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq]}
   - {id: relacion, title: "Relación", part: "Visualización", file: "visualizacion/relacion.md", analyses: [viz_scatter, viz_pairs, viz_corrheat, viz_density2d]}

@@ -631,6 +631,24 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   archivo. Todo cambio pasa por `quali_apply(q, op)`, función pura; añadir una
   operación es añadir un caso y su prueba. Las posiciones de los segmentos
   son en caracteres, desde 0; `quali.js` las convierte si hay emojis.
+- **Textos** (`R/quali_text.R`): corregir un documento codificado recoloca los
+  segmentos (`quali_retext()`, diferencias por palabras con el algoritmo de
+  Myers); buscar en todos los documentos; importar un libro de códigos; traer
+  atributos de la base abierta.
+- **Casos:** `quali_case_of()` (participante o, si no hay, documento). Los usan
+  la matriz de resúmenes (`summaries`) y la tabla de participantes; en
+  `quali.js`, `caseOf()`.
+- **Documentos codificados** (`R/quali_docs.R`): Word (con `docx_package()`,
+  comentarios al margen incluidos), PDF y página web.
+- **Archivos:** todas las descargas pasan por `saveFile()` en `quali.js`: pide
+  dónde guardar, avisa al servidor de lo que se quiere (`cq_prepare`) y recoge
+  el contenido de `cq_file`. El proyecto lo guarda siempre la ventana principal
+  (`CometProject.saveFrom()` en `comet.js`); la primera vez, el acceso al
+  archivo elegido en QUALI se le envía con `postMessage`.
+- **Manual propio:** `inst/manual/<idioma>/quali/`, con su índice
+  (`manual_index(lang, "quali")`). Misma ventana flotante que el de COMET.
+- **Nombre:** el módulo se llama QUALI en los dos idiomas. El logotipo
+  (`quali-logo-white.svg`) es Major Mono Display (OFL) pasada a trazos.
 - **Importar** (`R/quali_import.R`), **resultados** (`R/quali_analysis.R`,
   objetos `results()` con dos elementos propios, `quali_segments` y
   `quali_kwic`; `quali_plain_items()` los pasa a tablas para exportar) y
@@ -644,6 +662,8 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   en la sesión de la ventana, nunca en el proyecto ni en la copia.
 - **Entregas:** ramas `cuali.01`, `cuali.02`…; el nombre, en
   `quali_version()`, se ve en la barra de estado.
+- **Opciones de Análisis:** el servidor las envía solo al abrir un proyecto
+  (`hub$opened`), no tras cada cambio: pisaría lo que se acaba de marcar.
 - **Navegador:** `www/quali.js` y `www/quali.css`. Los textos están en
   `quali.js` dentro de `inst/i18n/*.yaml`.
 - **Archivo `.comet`:** elemento `quali`; `quali_validate()` lo comprueba al
@@ -651,4 +671,4 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **Copia de seguridad:** `quali_recovery_*()`, solo con la opción
   `comet.recovery` (`run_app()` y `run_desktop()`), nunca en un servidor.
 - **Previsto:** varios codificadores y acuerdo, REFI-QDA (`.qdpx`), curva de
-  saturación, atributos desde la hoja de datos.
+  saturación, varios participantes por documento (grupos focales).
