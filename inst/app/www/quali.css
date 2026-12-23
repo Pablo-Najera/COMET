@@ -45,7 +45,7 @@ html[data-bs-theme="dark"] .cq-welcome-logo img { content: url(comet-logo-white.
 html[data-bs-theme="dark"] .cq-welcome-logo img.cq-logo { content: url(quali-logo-white.svg); }
 .cq-welcome-logo { display: flex; align-items: center; justify-content: center; gap: 22px; margin-bottom: 22px; }
 .cq-welcome-logo img { height: 50px; }
-.cq-welcome-logo img.cq-logo { height: 28px; }
+.cq-welcome-logo img.cq-logo { --h: 50px; height: calc(var(--h) * .7575); top: calc(var(--h) * .1044); }
 .cq-welcome-logo .cm-ico { font-size: 2.6rem; line-height: 1; color: var(--cm-hi); display: inline-flex; }
 .cq-empty { margin: auto; text-align: center; color: var(--cm-muted); max-width: 440px; padding: 24px; }
 .cq-empty > .bi { font-size: 2.4rem; }
@@ -299,7 +299,10 @@ html[data-bs-theme="dark"] .cq-welcome-logo img.cq-logo { content: url(quali-log
 /* cuali.04 */
 .cq-brand { gap: 18px; padding-right: 26px; }
 .cq-brand .cm-ico { font-size: 1.4rem; line-height: 1; color: var(--cm-hi); display: inline-flex; }
-.cm-brand img.cq-logo { height: 15px; }
+/* QUALI, con las letras tan altas como «c», «o», «m» y «e» y la misma línea de
+   base: proporciones medidas en los dos SVG (--h es el alto del de COMET). */
+.cq-logo { position: relative; }
+.cm-brand img.cq-logo { --h: 22px; height: calc(var(--h) * .7575); top: calc(var(--h) * .1044); }
 .cq-app .cq-toggle.cq-details-btn { font-weight: 500; }
 .cq-details { position: relative; }
 .cq-details-grid { padding-right: 34px; }
