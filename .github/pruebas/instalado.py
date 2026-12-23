@@ -39,7 +39,7 @@ def cerrar():
     time.sleep(5); (data / "instancia.txt").unlink(missing_ok=True)
 url = espera(); print("abre con su lanzador:", url); assert url
 with sync_playwright() as pw:
-    b = pw.chromium.launch(channel="chrome"); pg = b.new_page(viewport={"width": 1440, "height": 900}); pg.goto(url); pg.wait_for_selector(".cm-status-version"); v = pg.inner_text(".cm-status-version"); print("versión:", v); assert "0.2.1" in v and "cuali" not in v
+    b = pw.chromium.launch(channel="chrome"); pg = b.new_page(viewport={"width": 1440, "height": 900}); pg.goto(url); pg.wait_for_selector(".cm-status-version"); v = pg.inner_text(".cm-status-version"); print("versión:", v); assert "0.2.2" in v and "cuali" not in v
     pg.click(".cm-ribbon-action[data-action=example] >> nth=0"); t0 = time.time(); pg.wait_for_function("document.querySelector('#status_data').innerText.includes('120 casos')", timeout=30000); print("ejemplo cargado en", round(time.time() - t0, 1), "s")
     pg.click(".cm-tab[data-view=analyses]"); pg.wait_for_timeout(800); n = pg.locator(".cm-module[data-module=quali]").count(); print("botón QUALI:", n); assert n == 1
     pg.click("text=SEM >> nth=0"); pg.wait_for_selector(".cm-result"); pg.click(".cm-new-analysis[data-analysis=descriptives]"); pg.wait_for_timeout(3000); print("análisis abiertos:", pg.locator(".cm-result").count()); assert pg.locator(".cm-result").count() == 2
@@ -55,6 +55,22 @@ for nombre, dos in (("sinquali", False), ("conquali", True)):
         if (any(nombre in x for x in v) and (not dos or "QUALI" in v)) if win else len(v) >= 1 + dos: break
     time.sleep(3); v = ventanas(); print("ventanas:", v)
     if not win: subprocess.run(["screencapture", "-x", "/tmp/pantalla.png"])
+    if win and dos:
+        # Icono e identificador de cada ventana, y captura de la barra de tareas.
+        import ctypes, base64, io
+        from ctypes import wintypes
+        from PIL import Image, ImageGrab
+        time.sleep(4); u = ctypes.windll.user32; g = ctypes.windll.gdi32
+        u.SendMessageW.restype = ctypes.c_void_p; u.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p]; u.FindWindowW.restype = wintypes.HWND
+        u.DrawIconEx.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
+        ic = [u.SendMessageW(u.FindWindowW(None, t_), 0x7F, 1, None) for t_ in ("QUALI", nombre + " \u2014 COMET")]; print("iconos:", ic); 
+        u.GetDC.restype = wintypes.HDC; dc = u.GetDC(None)
+        for i_, h_ in enumerate(ic): u.DrawIconEx(dc, 40 + 220 * i_, 40, h_, 192, 192, 0, None, 3)
+        im = ImageGrab.grab().convert("RGB"); print("pantalla", im.size)
+        def manda(n_, x_):
+            b_ = io.BytesIO(); x_.save(b_, "JPEG", quality=80); t = base64.b64encode(b_.getvalue()).decode(); [print(f"@@{n_}@{t[i:i + 4000]}") for i in range(0, len(t), 4000)]
+        manda("iconos", im.crop((20, 20, 480, 250))); w_, h_ = im.size; manda("barra", im.crop((0, h_ - 60, w_, h_))); im.thumbnail((1000, 1000)); manda("windows", im)
+        assert all(ic) and ic[0] != ic[1], "icono de QUALI"
     if win: assert any(nombre in x for x in v), "no se abre el proyecto"; assert ("QUALI" in v) == dos, "ventana de QUALI"
     else:
         if dos: time.sleep(10); v = ventanas(); subprocess.run(["screencapture", "-x", "/tmp/pantalla.png"])

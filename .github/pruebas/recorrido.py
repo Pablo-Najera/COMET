@@ -70,8 +70,8 @@ def save_as(click, name):
 def codes(): return q.locator(".cq-tree .cq-code-name").all_inner_texts()
 
 def abrir_ejemplo():
-    q.click("text=Abrir el ejemplo"); q.wait_for_selector("#cq-text .cq-hl")
-    ok("ejemplo", has("4 documentos · 12 códigos · 16 segmentos · 5 relaciones"), status()); ok("versión", "COMET 0.2.1" in status() and "cuali" not in status())
+    ok("inicio como el de COMET", q.inner_text(".cq-welcome h2") == "Bienvenido a QUALI" and q.locator(".cq-welcome-logo img").count() == 2 and q.locator(".cq-welcome .btn .cm-ico svg").count() == 3); q.screenshot(path=str(OUT / "inicio_quali.png")); q.click(".cq-welcome .btn:has-text('Ejemplo')"); q.wait_for_selector("#cq-text .cq-hl")
+    ok("ejemplo", has("4 documentos · 12 códigos · 16 segmentos · 5 relaciones"), status()); ok("versión", "COMET 0.2.2" in status() and "cuali" not in status())
 def codificar():
     q.click(".cq-doc >> nth=3"); until(lambda: "Diego" in q.inner_text("#cq-text"))
     select("duermo cuatro o cinco horas"); q.keyboard.press("1"); ok("código con la tecla 1", has("17 segmentos"), status())
@@ -190,7 +190,7 @@ def seleccion_mapa():
 def libro():
     q.click("[data-code-view=codes]"); q.set_input_files("#cq_book", str(DOCS / "cuali01.comet")); q.wait_for_selector("#cq-book-go"); same = q.locator(".cq-book-list li", has_text="ya existe").count(); q.screenshot(path=str(OUT / "libro.png")); ok("reconoce los que ya existen", same >= 12, str(same)); q.click("#cq-book-go"); ok("importa el libro", until(lambda: any("Códigos añadidos" in x for x in notes())), str(notes()))
 def matriz():
-    tab("matrix"); q.wait_for_selector(".cq-matrix"); q.click("#cq-mx-0-0"); ok("segmentos de la celda", until(lambda: q.locator("#cq-mx-side .cq-quote").count() >= 3)); q.keyboard.type("Duerme mal y teme suspender."); q.keyboard.press("Tab"); q.wait_for_timeout(500); ok("resumen y paso a la siguiente", q.input_value("#cq-mx-0-0") == "Duerme mal y teme suspender." and q.evaluate("document.activeElement.id") == "cq-mx-0-1", q.evaluate("document.activeElement.id"))
+    tab("matrix"); q.wait_for_selector(".cq-matrix"); b_ = q.locator(".cq-mx-n").first; k_ = int(b_.inner_text().split()[0]); b_.click(); ok("el número muestra los segmentos en la celda", until(lambda: q.locator(".cq-mx-list .cq-quote").count() == k_ and "…" != q.locator(".cq-mx-list .cq-quote p").first.inner_text())); q.screenshot(path=str(OUT / "matriz_segmentos.png")); q.locator(".cq-mx-n").first.click(); ok("y los oculta", until(lambda: q.locator(".cq-mx-list").count() == 0)); q.click("#cq-mx-0-0"); ok("segmentos de la celda", until(lambda: q.locator("#cq-mx-side .cq-quote").count() >= 3)); q.keyboard.type("Duerme mal y teme suspender."); q.keyboard.press("Tab"); q.wait_for_timeout(500); ok("resumen y paso a la siguiente", q.input_value("#cq-mx-0-0") == "Duerme mal y teme suspender." and q.evaluate("document.activeElement.id") == "cq-mx-0-1", q.evaluate("document.activeElement.id"))
     q.locator("#cq-mx-side .cq-star").first.click(); ok("marca una cita", until(lambda: q.locator("#cq-mx-side .cq-star.is-on").count() >= 1)); q.screenshot(path=str(OUT / "matriz.png"))
     tab("analysis"); q.check("[data-an=summary]"); q.check("[data-an=quotes]"); ok("matriz y citas en Análisis", until(lambda: "Duerme mal y teme suspender." in q.inner_text("#cq_results") and "P001, Entrevista 1" in q.inner_text("#cq_results")), str([x for x in q.locator("#cq_results").inner_text().splitlines() if "P00" in x or "Duerme" in x or "cita" in x][:8]))
     q.wait_for_timeout(2500); f = q.locator("#cq_results figure.res-resizable").first; f.locator(".res-resize-handle").scroll_into_view_if_needed(); q.wait_for_timeout(300); g = f.locator("img").bounding_box(); t = f.locator("figcaption").inner_text(); e = f.locator(".res-resize-handle").bounding_box(); drag((e["x"] + e["width"] / 2, e["y"] + e["height"] / 2), (e["x"] + e["width"] / 2 - 160, e["y"] - 90))
@@ -209,7 +209,7 @@ def barra():
     mac = sys.platform == "darwin"; k = ("⌘Z", "⇧⌘Z", "⌘S") if mac else ("Ctrl + Z", "Ctrl + Y", "Ctrl + S")
     def tips(x): return [b_.get_attribute("title") for b_ in x.locator("#header_actions button").all() if b_.is_visible()]
     com = [f"Deshacer ({k[0]})", f"Rehacer ({k[1]})", f"Guardar proyecto ({k[2]})"]
-    ok("botones de COMET", tips(pg) == ["Ir a la ventana de QUALI"] + com + ["Manual de COMET", "Preferencias"], str(tips(pg))); ok("botones de QUALI", tips(q) == ["Ir a la ventana de COMET"] + com + ["Manual de COMET + QUALI", "Preferencias"], str(tips(q)))
+    ok("botones de COMET", tips(pg) == ["Ir a la ventana de QUALI"] + com + ["Manual de COMET", "Preferencias"], str(tips(pg))); ok("botones de QUALI", tips(q) == ["Ir a la ventana de COMET"] + com + ["Manual de QUALI", "Preferencias"], str(tips(q)))
     pg.click("#cm-to-quali"); pg.wait_for_timeout(500); ok("ir a QUALI no abre otra ventana", len(cx.pages) == 2)
     m = "Meta" if mac else "Control"; pg.click(".cm-tab[data-view=analyses]"); pg.click(".cm-new-analysis[data-analysis=descriptives]"); pg.wait_for_selector(".cm-stack-item"); pg.wait_for_timeout(1500); n0 = pg.locator(".cm-stack-item").count()
     pg.keyboard.press(m + "+z"); ok("deshacer en COMET con el teclado", until(lambda: pg.locator(".cm-stack-item").count() == n0 - 1)); pg.keyboard.press(m + ("+Shift+z" if mac else "+y")); ok("rehacer con el teclado", until(lambda: pg.locator(".cm-stack-item").count() == n0)); pg.wait_for_timeout(800)
@@ -269,7 +269,7 @@ try:
         pg.click(".cm-tab[data-view=analyses]")
         step(cinta)
         with cx.expect_page() as pi: pg.click(".cm-module[data-module=quali]")
-        q = pi.value; q.set_viewport_size({"width": 1440, "height": 900}); q.wait_for_selector(".cq-empty")
+        q = pi.value; q.set_viewport_size({"width": 1440, "height": 900}); q.wait_for_selector(".cq-welcome")
         for f in (abrir_ejemplo, codificar, deshacer, relacionar, importar, filtrar, mapa, dividir_fusionar, analizar, llevar, copia_y_guardar, seudonimizar, reabrir, reabrir_guardado, resaltar, etiqueta, corregir, buscar, participantes, tipos, seleccion_mapa, libro, matriz, exportar_documentos, moverse, barra, cerrar_quali, comet_normal, idioma_tema): step(f)
         ok("sin errores de JavaScript", not errs, str(errs[:3]))
         step(recuperar); p = start(); step(abrir_solo); ok("sin errores de JavaScript al abrir proyectos", not errs, str(errs[:3]))
