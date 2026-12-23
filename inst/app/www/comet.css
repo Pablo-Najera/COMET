@@ -121,6 +121,9 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-rbtn:hover:not(:disabled) { background: var(--cm-white); border-color: var(--cm-line); }
 .cm-rbtn:disabled, .cm-rbtn.is-planned { opacity: .4; cursor: default; }
 .cm-rbtn .cm-caret { font-size: .6rem; margin-left: 3px; vertical-align: 1px; color: var(--cm-muted); }
+/* «Próximamente»: en gris, pero se despliega. */
+.cm-rbtn.cm-soon { cursor: pointer; }
+.cm-rbtn.cm-soon[aria-expanded="true"] { opacity: .7; }
 .cm-rbtn[aria-expanded="true"], .cm-toggle-labels.is-on { background: var(--cm-hi-soft); border-color: var(--cm-hi-line); }
 .cm-file-input { display: none; }
 .cm-ribbon .dropdown-menu { font-size: .84rem; padding: 4px; min-width: 260px; border-color: var(--cm-line); box-shadow: 0 6px 18px rgba(31, 35, 40, .12); }

@@ -376,8 +376,9 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
                                                          colour = I(ifelse(.data$name %in% bad_nodes, red, ink))), size = ts(3.7))
   if (nrow(items)) g <- g + ggplot2::geom_text(data = items, ggplot2::aes(.data$x, .data$y, label = .data$name), size = ts(3.2), colour = ink)
   if (!is.null(labs))
-    g <- g + ggplot2::geom_label(data = labs, ggplot2::aes(.data$x, .data$y, label = .data$label, colour = I(.data$colour)),
-                                 size = ts(3.1), fill = "white", label.size = 0, label.padding = grid::unit(.6, "mm"))
+    g <- g + do.call(ggplot2::geom_label, c(
+      list(data = labs, ggplot2::aes(.data$x, .data$y, label = .data$label, colour = I(.data$colour)),
+           size = ts(3.1), fill = "white", label.padding = grid::unit(.6, "mm")), label_no_border()))
   if (!is.null(r2_lab))
     g <- g + ggplot2::geom_text(data = r2_lab, ggplot2::aes(.data$x, .data$y, label = .data$label), size = ts(2.9), colour = grey)
   g <- g + ggplot2::coord_cartesian(xlim = c(xmin, xmax), ylim = c(ymin, ymax), expand = FALSE, clip = "off") +

@@ -54,10 +54,10 @@ app_ui <- function(lang = "es") {
       htmltools::tags$link(rel = "icon", type = "image/png", sizes = "256x256", href = "comet-www/favicon.png"),
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/bootstrap-icons/bootstrap-icons.min.css"),
       htmltools::tags$link(rel = "stylesheet", href = "comet-www/vendor/tabulator/tabulator.min.css"),
-      htmltools::tags$link(rel = "stylesheet", href = "comet-www/comet.css"),
+      htmltools::tags$link(rel = "stylesheet", href = app_asset("comet.css")),
       htmltools::tags$script(src = "comet-www/vendor/tabulator/tabulator.min.js"),
-      htmltools::tags$script(src = "comet-www/comet.js"),
-      htmltools::tags$script(src = "comet-www/varlist.js"),
+      htmltools::tags$script(src = app_asset("comet.js")),
+      htmltools::tags$script(src = app_asset("varlist.js")),
       htmltools::tags$script(src = "comet-www/comet-grid.js")
     ),
     htmltools::tags$div(
@@ -101,6 +101,14 @@ app_ui <- function(lang = "es") {
       manual_window_ui()
     )
   )
+}
+
+# Dirección de un archivo de la interfaz, con una marca de su contenido. Sin
+# ella, tras actualizar COMET el navegador puede seguir usando el archivo de la
+# versión anterior, que tiene guardado, con la página nueva.
+app_asset <- function(file) {
+  path <- system.file("app", "www", file, package = "comet")
+  paste0("comet-www/", file, if (nzchar(path)) paste0("?v=", substr(unname(tools::md5sum(path)), 1, 10)))
 }
 
 # Constructores de controles de opciones --------------------------------------

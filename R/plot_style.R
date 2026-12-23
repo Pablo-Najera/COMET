@@ -185,3 +185,8 @@ style_preview_plot <- function(style, lang = "es") {
     result_plot(p, width = 4.2, height = 2.8)
   })
 }
+
+# Etiquetas de geom_label() sin borde: el argumento cambia de nombre en ggplot2 3.5.
+label_no_border <- function() {
+  stats::setNames(list(0), if (utils::packageVersion("ggplot2") >= "3.5.0") "linewidth" else "label.size")
+}

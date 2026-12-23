@@ -13,7 +13,7 @@ Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el program
 | 3 | **Pestañas** | *Datos*, *Análisis* y *Visualización*. Cada pestaña tiene su cinta. |
 | 4 | **Cinta** | La franja de botones bajo la barra superior. Cambia con la pestaña. |
 | 5 | **Menú** | Botón de la cinta que despliega una lista de análisis de la misma familia (por ejemplo, el menú *Pruebas t*). En la pestaña Visualización, los menús despliegan gráficos. |
-| 6 | **Análisis previsto** | Menú o análisis en gris: estará disponible en próximas versiones. |
+| 6 | **Análisis previsto** | Menú o análisis en gris: estará disponible en próximas versiones. Los módulos previstos están juntos en el desplegable **Próximamente**. |
 | 7 | **Asistente** | *¿Qué análisis hago?* (en Análisis) o *¿Qué gráfico uso?* (en Visualización): propone análisis o gráficos según el objetivo y las variables. |
 | 8 | **Buscador** | Encuentra un análisis o un gráfico por su nombre o por términos relacionados. |
 | 9 | **Manual** | Abre la ventana de este manual. La ventana no bloquea el programa: se puede leer mientras se eligen las opciones, moverla por su barra superior, cambiar su tamaño por los bordes y maximizarla con doble clic en la barra. |

@@ -1737,19 +1737,13 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     all <- list_analyses(area)
     groups <- unique(c(names(menu_groups())[menu_groups() == area], vapply(all, `[[`, "", "menu")))
     groups <- groups[groups %in% vapply(all, `[[`, "", "menu")]
-    menus <- lapply(groups, function(g) {
+    # Módulos previstos enteros: juntos en «Próximamente», en gris.
+    soon <- groups[vapply(groups, function(g) all(vapply(Filter(function(a) a$menu == g, all), function(a) a$status == "planned", TRUE)), TRUE)]
+    menus <- lapply(setdiff(groups, soon), function(g) {
       members <- Filter(function(a) a$menu == g, all)
       title <- if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang)
         else localize(members[[1]]$menu_title %||% g, lang)
       icon <- cm_icon(menu_icon(g))
-      # Módulo previsto entero: un solo botón en gris, sin desplegable.
-      if (all(vapply(members, function(a) a$status != "available", TRUE))) {
-        return(htmltools::tags$button(
-          type = "button", class = "cm-rbtn is-planned", `aria-disabled` = "true",
-          title = paste0(paste(vapply(members, function(a) localize(a$title, lang), ""), collapse = "; "),
-                         " (", tr("menu.soon", lang), ")"),
-          icon, htmltools::tags$span(title)))
-      }
       if (length(members) == 1) {
         a <- members[[1]]
         return(htmltools::tags$button(
@@ -1774,8 +1768,18 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         }))
       )
     })
+    soon_menu <- if (length(soon)) htmltools::tags$div(
+      class = "dropdown",
+      htmltools::tags$button(type = "button", class = "cm-rbtn is-planned cm-soon", `data-bs-toggle` = "dropdown", `aria-expanded` = "false",
+                             cm_icon("clock"), htmltools::tags$span(tr("menu.soon", lang), htmltools::tags$i(class = "bi bi-chevron-down cm-caret"))),
+      htmltools::tags$ul(class = "dropdown-menu", lapply(soon, function(g) {
+        m <- Filter(function(a) a$menu == g, all)
+        htmltools::tags$li(htmltools::tags$button(type = "button", class = "dropdown-item is-planned", disabled = NA, `data-soon` = g,
+          if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang) else localize(m[[1]]$menu_title %||% g, lang)))
+      })))
     htmltools::tagList(
       rgroup(menus),
+      if (length(soon)) rgroup(soon_menu),
       if (area == "visual") rgroup(rbtn("signpost", tr("toolbar.assistant", lang), "assistant")),
       if (area == "analysis") rgroup(rbtn("signpost", tr("toolbar.assistant_analysis", lang), "assistant_analysis")),
       htmltools::tags$div(

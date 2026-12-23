@@ -620,3 +620,13 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - Sin cambios en el programa. Una prueba de SEM («se estima lo que se dibuja»)
   comparaba también la clase que lavaan 0.7 deja en `fitMeasures()`; ahora
   compara solo los valores.
+
+## Versión 0.1.14
+
+- **Actualizar:** los `.js` y `.css` propios se enlazan con `app_asset()`, que
+  añade una marca de su contenido. Sin ella, tras actualizar, el navegador
+  podía usar los archivos guardados de la versión anterior.
+- **«Próximamente»:** los módulos previstos enteros van juntos en un
+  desplegable en gris, con su separador, en el orden de `menu_groups()`. Se
+  añaden Modelos mixtos, Modelos de estado-espacio y Meta-análisis.
+- El diagrama de SEM deja de usar `label.size`, obsoleto en ggplot2 3.5.

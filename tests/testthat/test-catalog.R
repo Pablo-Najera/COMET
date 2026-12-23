@@ -1,7 +1,7 @@
 test_that("el cat\u00e1logo sigue la estructura de men\u00fas acordada", {
   a <- list_analyses("analysis")
   menus <- vapply(a, `[[`, "", "menu")
-  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics", "sem", "irt", "cdm", "clustering", "classification", "single_case"))
+  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics", "sem", "irt", "cdm", "clustering", "classification", "single_case", "mixed", "state_space", "meta"))
   expect_equal(sum(menus == "ttests"), 3)
   expect_equal(sum(menus == "anova"), 2)
   expect_equal(sum(menus == "regression"), 3)  # Path analysis pasa a SEM
@@ -34,12 +34,26 @@ test_that("un an\u00e1lisis previsto devuelve una nota en lugar de fallar", {
   expect_equal(r$items[[1]]$type, "note")
 })
 
-test_that("los m\u00f3dulos previstos enteros son un solo bot\u00f3n en gris, sin desplegable", {
+test_that("los m\u00f3dulos previstos est\u00e1n en \u00abPr\u00f3ximamente\u00bb, en gris y en su orden", {
   shiny::testServer(comet:::app_server, {
     html <- as.character(output$ribbon_analysis$html %||% "")
     if (!nzchar(html)) skip("sin cinta renderizada")
-    for (m in c("TRI", "MDC", "Agrupaci\u00f3n", "Clasificaci\u00f3n", "Caso \u00fanico \\(N = 1\\)"))
-      expect_match(html, paste0('is-planned[^>]*>\\s*<span class="cm-ico"><svg.*?</svg></span>\\s*<span>', m, '</span>'), info = m, perl = TRUE)
-    expect_false(grepl("Modelos de TRI</button>|cm-badge", html))
+    soon <- regmatches(html, gregexpr('data-soon="[a-z_]+">[^<]+<', html))[[1]]
+    expect_equal(sub(".*>([^<]+)<", "\\1", soon), c("Modelos mixtos", "Agrupaci\u00f3n", "Clasificaci\u00f3n", "TRI", "MDC", "Caso \u00fanico (N = 1)",
+                                                    "Modelos de estado-espacio", "Meta-an\u00e1lisis"))
+    expect_match(html, "cm-soon"); expect_false(grepl("Modelos de TRI</button>|cm-badge", html))
+    # Un grupo (con su separador) para cada uno: an\u00e1lisis, Pr\u00f3ximamente y asistente.
+    groups <- strsplit(html, 'class="cm-rgroup"', fixed = TRUE)[[1]][-1]
+    expect_length(groups, 3)
+    expect_match(groups[2], "cm-soon")
   })
+})
+
+test_that("los estilos y programas llevan la marca de su contenido", {
+  # Sin ella, tras actualizar, el navegador mezcla archivos de dos versiones.
+  ui <- app_ui("es")
+  html <- paste(as.character(htmltools::renderTags(ui)$head), as.character(ui))
+  own <- unique(unlist(regmatches(html, gregexpr('comet-www/[a-z]+\\.(js|css)[^"]*', html))))
+  expect_gte(length(own), 3)
+  expect_true(all(grepl("\\?v=[0-9a-f]{10}$", own)), info = paste(own, collapse = " "))
 })
