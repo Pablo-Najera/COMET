@@ -55,7 +55,7 @@ quali_empty_summaries <- function() data.frame(case = character(0), code = chara
 quali_empty_code_links <- function() quali_empty_links()[c("id", "from", "to", "type", "memo")]
 
 # Nombre de la entrega, visible en la barra de estado de la ventana.
-quali_version <- function() "cuali.05"
+quali_version <- function() "cuali.06"
 
 #' Proyecto cualitativo vacío
 #'

@@ -13,7 +13,7 @@ Each part of the COMET window has a name, which is the same in the program and t
 | 3 | **Tabs** | *Data*, *Analyses* and *Visualization*. Each tab has its own ribbon. |
 | 4 | **Ribbon** | The strip of buttons below the top bar. It changes with the tab. |
 | 5 | **Menu** | Ribbon button that opens a list of analyses of the same family (for example, the *T-tests* menu). In the Visualization tab, the menus open plots. |
-| 6 | **Planned analysis** | Menu or analysis in gray: it will be available in future versions. |
+| 6 | **Planned analysis** | Menu or analysis in gray: it will be available in future versions. Planned modules are together in the **Coming soon** menu. |
 | 7 | **Assistant** | *Which analysis?* (in Analyses) or *Which chart should I use?* (in Visualization): suggests analyses or plots according to the goal and the variables. |
 | 8 | **Search box** | Finds an analysis or a plot by its name or by related terms. |
 | 9 | **Manual** | Opens the window of this manual. The window does not block the program: you can read it while choosing the options, move it by its top bar, resize it by its edges and maximize it by double-clicking the bar. |

@@ -132,10 +132,8 @@ quali_map_plot <- function(q, show_parents = TRUE, scale = 1) {
                        data = nodes, fill = "white", colour = nodes$col, linewidth = .9) +
     ggplot2::geom_text(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = nodes, size = 3.5 * k * scale, lineheight = .95)
   if (!is.null(lab)) {
-    args <- list(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = lab, size = 2.9 * k * scale, label.padding = ggplot2::unit(1.5, "pt"),
-                 fill = "white", colour = "#34414e")
-    # Sin borde: el argumento cambia de nombre en ggplot2 3.5.
-    args[[if (utils::packageVersion("ggplot2") >= "3.5.0") "linewidth" else "label.size"]] <- 0
+    args <- c(list(ggplot2::aes(.data$x, -.data$y, label = .data$lab), data = lab, size = 2.9 * k * scale, label.padding = ggplot2::unit(1.5, "pt"),
+                   fill = "white", colour = "#34414e"), label_no_border())
     g <- g + do.call(ggplot2::geom_label, args)
   }
   g <- g + ggplot2::coord_fixed(xlim = xr, ylim = -rev(yr), expand = FALSE) + theme_apa() +
