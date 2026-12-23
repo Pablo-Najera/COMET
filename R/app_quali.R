@@ -1,6 +1,6 @@
 # Análisis cualitativo: ventana propia -------------------------------------------------------
 #
-# El botón «Cualitativo» de la pestaña Análisis abre otra ventana de la misma
+# El botón «QUALI» de la pestaña Análisis abre otra ventana de la misma
 # aplicación (dirección con ?cuali=<clave>), que es otra sesión de Shiny. Las
 # dos comparten un objeto en memoria (quali_hub()): el proyecto cualitativo,
 # su historial (Deshacer y Rehacer) y los avisos entre ventanas. La sesión
@@ -83,7 +83,7 @@ quali_state <- function(q, hub = NULL) {
     k <- q$codes[[tree$id[i]]]; k$depth <- tree$depth[i]; k$levels <- I(as.character(k$levels)); k
   })
   list(docs = un(docs), codes = codes, attributes = lapply(seq_len(nrow(q$attributes)), function(i) as.list(q$attributes[i, ])),
-       code_links = lapply(as.list(q$code_links), I), version = quali_version(),
+       code_links = lapply(as.list(q$code_links), I), version = paste("COMET", comet_info()$version),
        map = lapply(names(q$map), function(k) list(id = k, x = q$map[[k]][1], y = q$map[[k]][2])),
        segments = lapply(as.list(q$segments[c("id", "doc", "start", "end", "memo", "quote")]), I), codings = lapply(as.list(q$codings), I),
        diary = un(q$diary), summaries = lapply(as.list(q$summaries), I), matrix = I(as.character(q$matrix$codes)),

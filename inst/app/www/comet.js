@@ -50,11 +50,17 @@
         var path = it.single ? '' : '<span class="cm-search-path">' + escapeHtml(it.group) + ' <i class="bi bi-chevron-right"></i> </span>';
         var match = h.match && normalize(h.match) !== normalize(it.title) ? '<span class="cm-search-match">' + escapeHtml(h.match) + '</span>' : '';
         var soon = it.available ? '' : '<span class="cm-badge">' + searchTexts.soon + '</span>';
-        return '<button type="button" class="cm-search-hit' + (it.available ? ' cm-new-analysis' : ' is-disabled') +
-          '" data-analysis="' + it.id + '">' + path + '<strong>' + escapeHtml(it.title) + '</strong>' + soon + match + '</button>';
+        return '<button type="button" class="cm-search-hit' + (it.module ? '' : it.available ? ' cm-new-analysis' : ' is-disabled') +
+          '" data-' + (it.module ? 'module' : 'analysis') + '="' + it.id + '">' + path + '<strong>' + escapeHtml(it.title) + '</strong>' + soon + match + '</button>';
       }).join('');
     }
     box.hidden = false;
+  }
+
+  // Tras elegir un resultado del buscador, se vacía.
+  function closeSearch(el) {
+    var box = el.closest('.cm-search');
+    if (box) { box.querySelector('input').value = ''; box.querySelector('.cm-search-results').hidden = true; }
   }
 
   function escapeHtml(s) {
@@ -70,7 +76,7 @@
     if (ev.target.classList.contains('cm-search-input')) {
       if (ev.key === 'Escape') { ev.target.value = ''; runSearch(ev.target); }
       if (ev.key === 'Enter') {
-        var first = ev.target.parentNode.querySelector('.cm-search-hit.cm-new-analysis');
+        var first = ev.target.parentNode.querySelector('.cm-search-hit:not(.is-disabled)');
         if (first) first.click();
       }
     }
@@ -125,8 +131,11 @@
   // Análisis cualitativo (R/app_quali.R): otra ventana de COMET que comparte el
   // proyecto con esta. Si ya está abierta, pasa al frente sin recargarse.
   var qualiToken = null, qualiWin = null;
-  function openQuali() {
-    if (!qualiToken) return;
+  // `auto`: al abrir un proyecto que ya tiene análisis cualitativo. Un navegador
+  // puede impedirlo por no venir de un clic; entonces se abre solo COMET, con el
+  // botón de QUALI resaltado.
+  function openQuali(auto) {
+    if (!qualiToken || (auto && qualiWin && !qualiWin.closed)) return;
     // Con nombre, QUALI puede volver a esta ventana (quali.js, toComet()).
     if (!window.name) window.name = 'comet_' + qualiToken.slice(0, 8);
     if (qualiWin && !qualiWin.closed) { qualiWin.focus(); return; }
@@ -138,6 +147,7 @@
     if (!window.Shiny) return;
     Shiny.addCustomMessageHandler('cq-token', function (msg) { qualiToken = msg.token; });
     // Con análisis cualitativo en el proyecto, su botón queda resaltado.
+    Shiny.addCustomMessageHandler('cq-open', function (msg) { openQuali(true); });
     Shiny.addCustomMessageHandler('cq-active', function (msg) { document.body.classList.toggle('has-quali', !!msg.on); });
   });
 
@@ -188,11 +198,14 @@
       return;
     }
     if ((el = t.closest('.cm-new-analysis'))) {
-      // El análisis cualitativo se abre en su propia ventana.
-      if (el.getAttribute('data-analysis') === 'qualitative') openQuali();
-      else send('new_analysis', { id: el.getAttribute('data-analysis'), nonce: nonce() });
-      var search = el.closest('.cm-search');
-      if (search) { search.querySelector('input').value = ''; search.querySelector('.cm-search-results').hidden = true; }
+      send('new_analysis', { id: el.getAttribute('data-analysis'), nonce: nonce() });
+      closeSearch(el);
+      return;
+    }
+    // Un módulo se abre en su propia ventana.
+    if ((el = t.closest('[data-module]'))) {
+      if (el.getAttribute('data-module') === 'quali') openQuali();
+      closeSearch(el);
       return;
     }
     if ((el = t.closest('.cm-tab'))) {

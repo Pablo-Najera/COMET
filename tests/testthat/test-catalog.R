@@ -1,7 +1,7 @@
 test_that("el cat\u00e1logo sigue la estructura de men\u00fas acordada", {
   a <- list_analyses("analysis")
   menus <- vapply(a, `[[`, "", "menu")
-  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics", "sem", "irt", "cdm", "clustering", "classification", "single_case", "qualitative", "mixed", "state_space", "meta"))
+  expect_setequal(unique(menus), c("descriptives", "ttests", "anova", "regression", "frequencies", "psychometrics", "sem", "irt", "cdm", "clustering", "classification", "single_case", "mixed", "state_space", "meta"))
   expect_equal(sum(menus == "ttests"), 3)
   expect_equal(sum(menus == "anova"), 2)
   expect_equal(sum(menus == "regression"), 3)  # Path analysis pasa a SEM
@@ -34,7 +34,7 @@ test_that("un an\u00e1lisis previsto devuelve una nota en lugar de fallar", {
   expect_equal(r$items[[1]]$type, "note")
 })
 
-test_that("los m\u00f3dulos previstos est\u00e1n en \u00abPr\u00f3ximamente\u00bb, en gris y en su orden, y QUALI va aparte", {
+test_that("los m\u00f3dulos previstos est\u00e1n en \u00abPr\u00f3ximamente\u00bb, en gris y en su orden, y los m\u00f3dulos van aparte", {
   shiny::testServer(comet:::app_server, {
     html <- as.character(output$ribbon_analysis$html %||% "")
     if (!nzchar(html)) skip("sin cinta renderizada")
@@ -42,9 +42,20 @@ test_that("los m\u00f3dulos previstos est\u00e1n en \u00abPr\u00f3ximamente\u00b
     expect_equal(sub(".*>([^<]+)<", "\\1", soon), c("Modelos mixtos", "Agrupaci\u00f3n", "Clasificaci\u00f3n", "TRI", "MDC", "Caso \u00fanico (N = 1)",
                                                     "Modelos de estado-espacio", "Meta-an\u00e1lisis"))
     expect_match(html, "cm-soon"); expect_false(grepl("Modelos de TRI</button>|cm-badge", html))
-    # Un grupo (con su separador) para cada uno: an\u00e1lisis, QUALI, Pr\u00f3ximamente y asistente.
-    groups <- strsplit(html, 'class="cm-rgroup"', fixed = TRUE)[[1]][-1]
-    expect_length(groups, 4)
-    expect_match(groups[2], 'data-analysis="qualitative"'); expect_match(groups[2], "<span>QUALI</span>"); expect_match(groups[3], "cm-soon")
+    # An\u00e1lisis y Pr\u00f3ximamente juntos; asistente; m\u00f3dulos, tras dos rayas.
+    groups <- strsplit(html, 'class="cm-rgroup', fixed = TRUE)[[1]][-1]
+    expect_length(groups, 3)
+    expect_match(groups[1], 'data-analysis="sem".*cm-soon'); expect_match(groups[2], "assistant_analysis")
+    expect_match(groups[3], '^ cm-rgroup-modules.*data-module="quali".*<span>QUALI</span>')
   })
+})
+
+test_that("QUALI es un m\u00f3dulo, no un an\u00e1lisis, y sale en el buscador", {
+  expect_false(any(vapply(list_analyses(), `[[`, "", "id") %in% c("quali", "qualitative")))
+  expect_equal(vapply(list_modules(), `[[`, "", "id"), "quali")
+  for (l in c("es", "en")) {
+    hit <- Filter(function(x) grepl("nvivo", x$terms), search_index(l, "analysis"))
+    expect_equal(vapply(hit, `[[`, "", "id"), "quali"); expect_true(hit[[1]]$module && hit[[1]]$available)
+  }
+  expect_length(Filter(function(x) isTRUE(x$module), search_index("es", "visual")), 0)
 })

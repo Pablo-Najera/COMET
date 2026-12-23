@@ -16,12 +16,13 @@ El orden no es rígido: lo habitual es ir y volver entre los pasos. Con **Abrir 
 
 ## Dos ventanas, un proyecto
 
-QUALI se abre desde la cinta de Análisis de COMET. Las dos ventanas comparten el proyecto:
+QUALI se abre con su botón, al final de la cinta de Análisis de COMET. Las dos ventanas comparten el proyecto:
 
 - **Guardar** (Ctrl + S) en cualquiera de ellas guarda todo en el mismo archivo `.comet`. La primera vez pregunta dónde.
 - El botón con la **O de COMET**, arriba a la derecha, lleva a la ventana de COMET. El botón **QUALI** de COMET trae de vuelta.
 - Si cierras QUALI, COMET sigue abierto y no se pierde nada. Si cierras COMET, se cierra también QUALI, y antes avisa si hay cambios sin guardar.
-- Cuando un proyecto tiene análisis cualitativo, el botón **QUALI** aparece resaltado en amarillo.
+- En cuanto haces algo en QUALI, su botón en COMET queda en amarillo, también si cierras la ventana.
+- Al abrir un proyecto guardado con análisis cualitativo, se abren las dos ventanas. Si el navegador impide la segunda, pulsa el botón amarillo.
 
 COMET guarda además una copia de seguridad mientras trabajas. Si el programa se cierra de forma inesperada, al volver a abrirlo ofrece recuperarla.
 

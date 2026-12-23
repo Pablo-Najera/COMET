@@ -7,23 +7,19 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-; Entrega del análisis cualitativo ("-cuali.03"): solo en el nombre del archivo.
-#ifndef Suffix
-  #define Suffix ""
-#endif
 
 [Setup]
 AppId={{58510749-92F7-4FAC-9AA3-8A11355069E1}
 AppName=COMET
 AppVersion={#AppVersion}
-AppVerName=COMET {#AppVersion}{#Suffix}
+AppVerName=COMET {#AppVersion}
 AppPublisher=Pablo Nájera
 DefaultDirName={localappdata}\Programs\COMET
 DefaultGroupName=COMET
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=COMET-{#AppVersion}{#Suffix}-windows
+OutputBaseFilename=COMET-{#AppVersion}-windows
 SetupIconFile=comet.ico
 UninstallDisplayIcon={app}\comet.ico
 Compression=lzma2/max

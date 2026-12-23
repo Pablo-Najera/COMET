@@ -63,7 +63,7 @@ if [ -n "$browser" ]; then
   export COMET_WINDOW=0
   url="file://${res// /%20}/splash.html?port=$port"
   "$browser" --app="$url" --user-data-dir="$data/ventana" --no-first-run \
-    --no-default-browser-check --start-maximized >/dev/null 2>&1 &
+    --no-default-browser-check --start-maximized --disable-popup-blocking >/dev/null 2>&1 &
   bpid=$!
 else
   export COMET_WINDOW=1

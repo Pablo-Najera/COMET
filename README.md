@@ -12,7 +12,7 @@ en inglés.
 Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 (MECC), Departamento de Psicología, Universidad Pontificia Comillas.
 
-> **Estado:** versión 0.1.14, para pruebas con usuarios.
+> **Estado:** versión 0.2.1, para pruebas con usuarios.
 
 ## Qué incluye
 
@@ -26,11 +26,12 @@ Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
   jueces) y modelos de ecuaciones estructurales (SEM: análisis de rutas,
   mediación y moderación (también por variables categóricas), interacciones latentes y multigrupo, con un
   diagrama interactivo).
-- **QUALI, análisis cualitativo** (en desarrollo, ramas `cuali.*`), en su propia
-  ventana: documentos, codificación, libro y mapa de códigos, seudonimización y análisis,
-  con paso de la información a la hoja de datos.
 - **Visualización:** 20 gráficos por propósito, con un estilo común
   configurable.
+- **Módulo QUALI**, de análisis cualitativo, con su propia ventana y su propio
+  manual: documentos, codificación, libro y mapa de códigos, memos, matriz de
+  resúmenes, seudonimización y resultados, con paso de la información a la hoja
+  de datos.
 - **Resultados:** tablas, figuras, notas y referencias en formato APA (por
   defecto), AMA o Chicago; informe; los paquetes de R usados en cada análisis,
   con su cita; y la sintaxis de R de cada análisis. Se exportan a Word (tablas
@@ -72,7 +73,7 @@ confidenciales.
 ## Cómo citar COMET
 
 Nájera, P. (2026). *COMET: Menu-driven statistical and psychometric analysis
-built on R* (Version 0.1.14) [Computer software].
+built on R* (Version 0.2.1) [Computer software].
 https://github.com/Pablo-Najera/COMET
 
 Cita también los procedimientos y los paquetes de R que uses: con «Mostrar el

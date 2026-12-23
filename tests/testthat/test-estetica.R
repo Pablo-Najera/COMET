@@ -10,7 +10,7 @@ test_that("cada grupo del men\u00fa y cada bot\u00f3n de la cinta tiene su icono
   # Sin repetir icono entre grupos del menú.
   icons <- vapply(names(menu_groups()), menu_icon, "")
   expect_false(anyDuplicated(icons) > 0)
-  # Un grupo desconocido (módulo externo) recibe uno genérico.
+  # Un grupo desconocido (extensión) recibe uno genérico.
   expect_match(as.character(cm_icon("no-existe")), "<svg", fixed = TRUE)
   expect_match(as.character(cm_icon("sigma")), "aria-hidden=\"true\"", fixed = TRUE)
 })

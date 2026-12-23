@@ -1,4 +1,4 @@
-# Análisis del módulo base: los definidos en R/catalog.R.
+# Análisis de COMET: los definidos en R/catalog.R.
 builtin_analyses <- function() catalog()
 
 .onLoad <- function(libname, pkgname) {

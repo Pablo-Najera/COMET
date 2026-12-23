@@ -45,7 +45,7 @@ catalog <- function() {
     # Modelos de ecuaciones estructurales (sustituye a Path analysis)
     analysis_sem(),
 
-    # Teoría de respuesta al ítem (módulo previsto)
+    # Teoría de respuesta al ítem (previsto)
     planned("irt_models", ttl("Modelos de TRI", "IRT models"), "irt", order = 1,
             kw(c("teoria de respuesta al item", "tri", "rasch", "1pl", "2pl", "3pl", "4pl", "respuesta graduada", "samejima",
                  "credito parcial", "escalas de calificacion", "modelo nominal", "multidimensional", "curva caracteristica",
@@ -61,7 +61,7 @@ catalog <- function() {
     planned("irt_cat", ttl("Tests adaptativos (simulaci\u00f3n)", "Computerized adaptive testing (simulation)"), "irt", order = 4,
             kw(c("tai", "cat", "test adaptativo informatizado", "banco de items"), c("cat", "adaptive testing", "item bank"))),
 
-    # Modelos de diagnóstico cognitivo (módulo previsto)
+    # Modelos de diagnóstico cognitivo (previsto)
     planned("cdm_models", ttl("Modelos de diagn\u00f3stico cognitivo", "Cognitive diagnosis models"), "cdm", order = 1,
             kw(c("cdm", "diagnostico cognitivo", "dina", "dino", "g-dina", "lcdm", "matriz q", "atributos", "perfiles",
                  "clases latentes"),
@@ -72,7 +72,7 @@ catalog <- function() {
     planned("cdm_dif", ttl("DIF en modelos de diagn\u00f3stico cognitivo", "DIF in cognitive diagnosis models"), "cdm", order = 3,
             kw(c("dif", "sesgo", "invarianza"), c("dif", "bias", "invariance"))),
 
-    # Agrupación y clasificación (módulos previstos)
+    # Agrupación y clasificación (previstos)
     planned("clustering", ttl("Agrupaci\u00f3n", "Clustering"), "clustering", order = 1,
             kw(c("agrupacion", "conglomerados", "cluster", "perfiles latentes", "lpa", "clases latentes", "lca", "k-medias",
                  "k-means", "dbscan", "jerarquico", "mezclas"),
@@ -82,12 +82,12 @@ catalog <- function() {
             kw(c("clasificacion", "discriminante", "arboles de decision", "prediccion de grupos"),
                c("classification", "discriminant", "decision trees", "group prediction"))),
 
-    # Diseños de caso único (módulo previsto)
+    # Diseños de caso único (previsto)
     planned("single_case", ttl("Dise\u00f1os de caso \u00fanico (N = 1)", "Single-case designs (N = 1)"), "single_case", order = 1,
             kw(c("caso unico", "n = 1", "n=1", "n de 1", "ab", "abab", "linea base multiple", "tau-u", "nap", "pnd", "analisis visual", "series temporales"),
                c("single case", "single-case", "n-of-1", "n = 1", "ab", "abab", "multiple baseline", "tau-u", "nap", "pnd", "visual analysis"))),
 
-    # Otros módulos previstos
+    # Otros análisis previstos
     planned("mixed", ttl("Modelos mixtos", "Mixed models"), "mixed", order = 1,
             kw(c("modelos mixtos", "multinivel", "jerarquicos", "hlm", "efectos aleatorios", "lme4"),
                c("mixed models", "multilevel", "hierarchical linear", "hlm", "random effects", "lme4"))),
@@ -97,15 +97,6 @@ catalog <- function() {
     planned("meta", ttl("Meta-an\u00e1lisis", "Meta-analysis"), "meta", order = 1,
             kw(c("metaanalisis", "meta-analisis", "forest plot", "tama\u00f1o del efecto", "heterogeneidad", "sesgo de publicacion"),
                c("meta-analysis", "forest plot", "effect size", "heterogeneity", "publication bias"))),
-
-    # QUALI, análisis cualitativo: se abre en su propia ventana (R/app_quali.R)
-    comet_analysis("qualitative", ttl("QUALI: an\u00e1lisis cualitativo", "QUALI: qualitative analysis"), "qualitative", order = 1, status = "window",
-                   keywords = kw(c("quali", "cualitativo", "entrevistas", "codificar", "codigos", "categorias", "libro de codigos", "analisis tematico",
-                                   "analisis de contenido", "teoria fundamentada", "grupos focales", "transcripciones", "memos", "nube de palabras",
-                                   "coocurrencias", "atlas.ti", "nvivo", "maxqda"),
-                                 c("quali", "qualitative", "interviews", "coding", "codes", "categories", "codebook", "thematic analysis", "content analysis",
-                                   "grounded theory", "focus groups", "transcripts", "memos", "word cloud", "co-occurrence", "atlas.ti", "nvivo",
-                                   "maxqda"))),
 
     # Visualización: distribución
     viz_entry("viz_hist", ttl("Histograma", "Histogram"), "distribution", area = "visual", order = 1,
@@ -163,14 +154,19 @@ catalog <- function() {
 # Índice para el buscador: una fila por análisis con su ruta en el menú y
 # el texto en el que se busca.
 search_index <- function(lang = "es", area = "analysis") {
-  unname(lapply(list_analyses(area), function(a) {
+  modules <- if (area == "analysis") lapply(list_modules(), function(m) {
+    title <- paste0(m$title, ": ", localize(m$description, lang))
+    list(id = m$id, title = title, group = m$title, available = TRUE, module = TRUE, single = TRUE,
+         terms = paste(c(title, m$keywords[[lang]], if (lang != "es") m$keywords$es), collapse = " | "))
+  })
+  c(modules, unname(lapply(list_analyses(area), function(a) {
     group <- if (a$menu %in% names(menu_groups())) tr(paste0("menu.", a$menu), lang)
       else localize(a$menu_title %||% a$menu, lang)
     words <- unlist(c(a$keywords[[lang]], if (lang != "es") a$keywords$es))
     list(id = a$id, title = localize(a$title, lang), group = group,
-         available = a$status %in% c("available", "window"),
+         available = a$status == "available", module = FALSE,
          single = sum(vapply(list_analyses(area), function(b) b$menu == a$menu, logical(1))) == 1,
          terms = paste(c(localize(a$title, lang), words), collapse = " | "))
-  }))
+  })))
 }
 

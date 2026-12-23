@@ -20,12 +20,12 @@ chapters:
   - {id: sem, title: "Structural equation models (SEM)", part: "Analyses", file: "analisis/sem.md", analyses: [sem]}
   - {id: baremos, title: "Norms", part: "Analyses", file: "analisis/baremos.md", analyses: [norms]}
   - {id: acuerdo, title: "Inter-rater agreement and test-retest reliability", part: "Analyses", file: "analisis/acuerdo.md", analyses: [agreement]}
-  - {id: cualitativo, title: "QUALI: qualitative analysis", part: "Analyses", file: "analisis/cualitativo.md"}
   - {id: visualizacion, title: "Visualization", part: "Visualization", file: "visualizacion/visualizacion.md"}
   - {id: distribucion, title: "Distribution", part: "Visualization", file: "visualizacion/distribucion.md", analyses: [viz_hist, viz_density, viz_box, viz_violin, viz_dots, viz_ridge, viz_qq]}
   - {id: relacion, title: "Relationship", part: "Visualization", file: "visualizacion/relacion.md", analyses: [viz_scatter, viz_pairs, viz_corrheat, viz_density2d]}
   - {id: comparacion, title: "Comparison", part: "Visualization", file: "visualizacion/comparacion.md", analyses: [viz_means, viz_interaction, viz_lollipop, viz_profile]}
   - {id: composicion, title: "Composition", part: "Visualization", file: "visualizacion/composicion.md", analyses: [viz_bars, viz_mosaic, viz_pie]}
   - {id: evolucion, title: "Evolution", part: "Visualization", file: "visualizacion/evolucion.md", analyses: [viz_lines, viz_spaghetti]}
+  - {id: quali, title: "QUALI", part: "Modules", file: "modulos/quali.md"}
   - {id: acerca, title: "About COMET", part: "Appendices", file: "98-acerca.md"}
   - {id: glosario, title: "Glossary", part: "Appendices", file: "99-glosario.md"}

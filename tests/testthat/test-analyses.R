@@ -20,7 +20,7 @@ test_that("sin variables obligatorias se pide completarlas", {
 test_that("los errores de un an\u00e1lisis se muestran como resultado, no rompen la app", {
   register_analysis(comet_analysis(
     "test_error", list(es = "Prueba", en = "Test"), "descriptives",
-    options = list(), run = function(data, options, ctx) stop("fallo"), module = "test"
+    options = list(), run = function(data, options, ctx) stop("fallo"), extension = "test"
   ))
   r <- run_analysis("test_error", example_dataset())
   expect_equal(r$items[[1]]$type, "error")

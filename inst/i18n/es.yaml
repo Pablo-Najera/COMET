@@ -41,7 +41,6 @@ menu:
   irt: "TRI"
   cdm: "MDC"
   clustering: "Agrupación"
-  qualitative: "QUALI"
   mixed: "Modelos mixtos"
   state_space: "Modelos de estado-espacio"
   meta: "Meta-análisis"

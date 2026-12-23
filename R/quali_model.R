@@ -54,9 +54,6 @@ quali_empty_links <- function() data.frame(id = character(0), from = character(0
 quali_empty_summaries <- function() data.frame(case = character(0), code = character(0), text = character(0), stringsAsFactors = FALSE)
 quali_empty_code_links <- function() quali_empty_links()[c("id", "from", "to", "type", "memo")]
 
-# Nombre de la entrega, visible en la barra de estado de la ventana.
-quali_version <- function() "cuali.06"
-
 #' Proyecto cualitativo vacío
 #'
 #' @param lang Idioma de los tipos de relación iniciales.
@@ -801,7 +798,13 @@ quali_validate <- function(q) {
   out
 }
 
-quali_is_empty <- function(q) is.null(q) || (!length(q$docs) && !length(q$codes) && !length(q$diary) && !nzchar(q$memo))
+# ¿No se ha hecho nada todavía? Lo que decide si el proyecto lleva QUALI: si se
+# guarda, si su botón queda resaltado y si se abre solo.
+quali_is_empty <- function(q) {
+  if (is.null(q)) return(TRUE)
+  if (length(q$docs) || length(q$codes) || length(q$diary) || nzchar(q$memo) || nrow(q$attributes)) return(FALSE)
+  any(vapply(c("es", "en"), function(l) identical(q$link_types, quali_project(l)$link_types), TRUE))
+}
 
 # Número de párrafo (desde 1) en el que está una posición del texto: los
 # párrafos son las líneas no vacías, como los numera el visor.

@@ -557,7 +557,6 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     a <- tryCatch(get_analysis(id), error = function(e) NULL)
     shiny::req(a)
     shiny::removeModal()
-    if (a$status == "window") return()  # la abre el navegador (comet.js)
     if (a$status != "available") {
       shiny::showNotification(L("results.planned"), type = "message", duration = 3)
       return()
@@ -1694,6 +1693,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                 reset = TRUE, from_upload = from_upload)
     shiny::showNotification(L("project.loaded", name = name), type = "message", duration = 4)
     if (!p$same_version && length(p$analyses)) shiny::showNotification(L("project.recomputed"), type = "message", duration = 6)
+    # Un proyecto con análisis cualitativo abre también QUALI, si el navegador deja.
+    if (!quali_is_empty(p$quali)) session$onFlushed(function() session$sendCustomMessage("cq-open", list()), once = TRUE)
     if (length(p$unknown)) shiny::showNotification(L("project.unknown", ids = paste(p$unknown, collapse = ", ")), type = "warning", duration = 8)
     invisible(TRUE)
   }
@@ -1788,9 +1789,9 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     all <- list_analyses(area)
     groups <- unique(c(names(menu_groups())[menu_groups() == area], vapply(all, `[[`, "", "menu")))
     groups <- groups[groups %in% vapply(all, `[[`, "", "menu")]
-    # Módulos previstos enteros: juntos en «Próximamente», en gris.
+    # Análisis previstos (familias enteras): juntos en «Próximamente», en gris.
     soon <- groups[vapply(groups, function(g) all(vapply(Filter(function(a) a$menu == g, all), function(a) a$status == "planned", TRUE)), TRUE)]
-    menus <- lapply(stats::setNames(setdiff(groups, soon), setdiff(groups, soon)), function(g) {
+    menus <- lapply(setdiff(groups, soon), function(g) {
       members <- Filter(function(a) a$menu == g, all)
       title <- if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang)
         else localize(members[[1]]$menu_title %||% g, lang)
@@ -1828,13 +1829,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         htmltools::tags$li(htmltools::tags$button(type = "button", class = "dropdown-item is-planned", disabled = NA, `data-soon` = g,
           if (g %in% names(menu_groups())) tr(paste0("menu.", g), lang) else localize(m[[1]]$menu_title %||% g, lang)))
       })))
-    own <- names(menus) == "qualitative"      # QUALI, separado de los demás
     htmltools::tagList(
-      rgroup(unname(menus[!own])),
-      if (any(own)) rgroup(unname(menus[own])),
-      if (length(soon)) rgroup(soon_menu),
+      rgroup(menus, soon_menu),
       if (area == "visual") rgroup(rbtn("signpost", tr("toolbar.assistant", lang), "assistant")),
       if (area == "analysis") rgroup(rbtn("signpost", tr("toolbar.assistant_analysis", lang), "assistant_analysis")),
+      # Los módulos no son análisis: aparte, tras dos rayas.
+      if (area == "analysis") htmltools::tags$div(class = "cm-rgroup cm-rgroup-modules", lapply(list_modules(), function(m)
+        htmltools::tags$button(type = "button", class = "cm-rbtn cm-module", `data-module` = m$id,
+                               title = paste0(m$title, ": ", localize(m$description, lang)), cm_icon(m$icon), htmltools::tags$span(m$title)))),
       htmltools::tags$div(
         class = "cm-search",
         htmltools::tags$i(class = "bi bi-search"),

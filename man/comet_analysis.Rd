@@ -14,7 +14,7 @@ comet_analysis(
   area = "analysis",
   menu_title = NULL,
   order = 100,
-  module = "base",
+  extension = "base",
   status = "available",
   conditions = NULL
 )
@@ -24,8 +24,8 @@ comet_analysis(
 
 \item{title}{Título (por idioma o clave de traducción).}
 
-\item{menu}{Grupo del menú en el que aparece (ver [menu_groups()]). Un
-módulo puede crear grupos nuevos.}
+\item{menu}{Grupo del menú en el que aparece (ver [menu_groups()]). Una
+extensión puede crear grupos nuevos.}
 
 \item{options}{Lista de opciones creadas con `opt_*()`.}
 
@@ -44,11 +44,10 @@ Visualización).}
 
 \item{order}{Orden dentro del grupo.}
 
-\item{module}{Nombre del módulo al que pertenece.}
+\item{extension}{Extensión a la que pertenece (`"base"`: los de COMET).}
 
 \item{status}{"available" o "planned" (aparece en el menú y en el buscador
-como "Próximamente"). "window" es para lo que se abre en su propia ventana
-(el análisis cualitativo): no tiene opciones ni función de cálculo.}
+como "Próximamente").}
 
 \item{conditions}{Condiciones para mostrar opciones, como alternativa a
 escribir `show_if` en cada una: lista con nombres (identificadores de

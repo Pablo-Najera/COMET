@@ -20,7 +20,7 @@ name: instalador-macos
 
 on:
   push:
-    branches: [mac, v019, v0110, v0111, v0112, v0113, v0114, 'cuali.*']
+    branches: [mac, v019, v0110, v0111, v0112, v0113, v0114, v021]
     tags: ['v*']
   workflow_dispatch:
 
@@ -101,9 +101,6 @@ jobs:
         run: |
           ver=$(sed -n 's/^Version: *//p' DESCRIPTION)
           echo "VER=$ver" >> "$GITHUB_ENV"
-          cuali=$(sed -n 's/^quali_version <- function() "\(.*\)"$/\1/p' R/quali_model.R)
-          test -n "$cuali"
-          echo "NAME=$ver-$cuali" >> "$GITHUB_ENV"
           install -m 755 installer/macos/COMET "$APP/Contents/MacOS/COMET"
           sed "s/@VERSION@/$ver/g" installer/macos/Info.plist > "$APP/Contents/Info.plist"
           plutil -lint "$APP/Contents/Info.plist"
@@ -128,10 +125,10 @@ jobs:
           pkgbuild --root "$RUNNER_TEMP/root" --component-plist build/comp.plist --identifier es.comillas.comet \
             --version "$VER" --install-location /Applications build/comet-app.pkg
           mkdir -p build/res dist
-          sed "s/@VERSION@/$NAME/g" installer/macos/bienvenida.html > build/res/bienvenida.html
+          sed "s/@VERSION@/$VER/g" installer/macos/bienvenida.html > build/res/bienvenida.html
           sed "s/@VERSION@/$VER/g" installer/macos/distribution.xml > build/distribution.xml
           productbuild --distribution build/distribution.xml --resources build/res --package-path build \
-            "dist/COMET-$NAME-macos-arm64.pkg"
+            "dist/COMET-$VER-macos-arm64.pkg"
           ls -la dist
           echo "Final size: $(stat -f %z dist/*.pkg)"
 

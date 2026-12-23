@@ -41,7 +41,6 @@ menu:
   irt: "IRT"
   cdm: "CDM"
   clustering: "Clustering"
-  qualitative: "QUALI"
   mixed: "Mixed models"
   state_space: "State-space models"
   meta: "Meta-analysis"

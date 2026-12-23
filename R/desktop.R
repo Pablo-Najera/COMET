@@ -54,14 +54,15 @@ desktop_browser <- function() {
 }
 
 # Abre la dirección en una ventana de aplicación maximizada (o, si no se
-# puede, en el navegador predeterminado). Mismo perfil que COMET.vbs.
+# puede, en el navegador predeterminado). Mismo perfil que COMET.vbs. Es una
+# ventana solo de COMET: puede abrir la de QUALI sin un clic.
 desktop_open <- function(url) {
   browser <- desktop_browser()
   if (is.null(browser)) return(utils::browseURL(url))
   profile <- file.path(desktop_dir(), "ventana")
   dir.create(profile, recursive = TRUE, showWarnings = FALSE)
   system2(browser, c(paste0("--app=", url), paste0("--user-data-dir=", shQuote(profile)), "--no-first-run",
-                     "--no-default-browser-check", "--start-maximized"), wait = FALSE)
+                     "--no-default-browser-check", "--start-maximized", "--disable-popup-blocking"), wait = FALSE)
 }
 
 desktop_session_started <- function() {

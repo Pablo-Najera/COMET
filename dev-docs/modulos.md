@@ -1,6 +1,12 @@
 # Cómo se añade un análisis
 
-Todos los análisis de COMET (los básicos y los de módulos externos) se definen
+> **Términos.** *Análisis*: un procedimiento de un menú (`comet_analysis()`).
+> *Módulo*: una parte de COMET con su propia ventana y su propio manual, como
+> QUALI (`comet_module()`, `list_modules()`); no es un análisis. *Extensión*: un
+> paquete de R que añade análisis (`load_extensions()`). Usar cada palabra solo
+> para lo suyo, también en el programa y en el manual.
+
+Todos los análisis de COMET (los propios y los de extensiones) se definen
 de la misma manera: una **declaración de opciones** y una **función de
 cálculo**. La interfaz se construye sola a partir de la declaración.
 
@@ -116,7 +122,7 @@ Elementos de resultados: `heading()`, `note()`, `error_message()` y
 estilo APA). Los números se guardan sin formatear; el formato (decimales,
 coma decimal) se aplica al mostrarlos.
 
-## 2. Análisis del módulo base
+## 2. Análisis de COMET
 
 La estructura completa de los menús está en `R/catalog.R`. Los análisis aún
 no programados se declaran con `planned()` y aparecen como "Próximamente".
@@ -129,11 +135,11 @@ Para programar uno:
 3. Añadir pruebas en `tests/testthat/` que comparen los resultados con valores
    de referencia (R, Jamovi, SPSS).
 
-## 3. Módulos externos
+## 3. Extensiones
 
-Un módulo es un paquete de R independiente que contiene:
+Una extensión es un paquete de R independiente que añade análisis. Contiene:
 
-- `inst/comet/module.yaml`:
+- `inst/comet/extension.yaml`:
 
   ```yaml
   name: irt
@@ -296,7 +302,7 @@ con un botón para desplegarla; el navegador recuerda si se dejó desplegada
   (estilo duotone, MIT); `boxplots`, `regression`, `irt-curve` y `cdm-bars`
   están dibujados para COMET con el mismo trazo (rejilla de 256, trazo 16,
   relleno al 20 %). El icono de cada grupo del menú está en `menu_icon()`;
-  un grupo sin icono (módulo externo) recibe `puzzle-piece`. Para añadir uno:
+  un grupo sin icono (extensión) recibe `puzzle-piece`. Para añadir uno:
   copiar el SVG (duotone) a `inst/app/icons/`.
 - **Logo:** `comet-logo-white.png` en la barra oscura y `comet-logo.png`
   (letras oscuras) sobre fondo claro.
@@ -631,12 +637,28 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   añaden Modelos mixtos, Modelos de estado-espacio y Meta-análisis.
 - El diagrama de SEM deja de usar `label.size`, obsoleto en ggplot2 3.5.
 
-## Análisis cualitativo (ventana propia)
+## Versión 0.2.1
+
+- **QUALI integrado, como módulo.** Sale del catálogo de análisis:
+  `list_modules()`, con su botón (`data-module`) al final de la cinta y su
+  entrada en el buscador.
+- **Cinta de Análisis:** análisis y «Próximamente», asistente y, tras dos rayas,
+  los módulos. Los botones con desplegable se estiran como los demás: todos los
+  iconos y nombres quedan alineados.
+- **Botón QUALI:** borde permanente; en amarillo si `quali_is_empty()` es falso.
+- **Abrir un proyecto con QUALI** abre las dos ventanas (mensaje `cq-open`). En
+  el programa instalado lo permite `--disable-popup-blocking`, en los dos
+  lanzadores y en `desktop_open()`: esa ventana es solo de COMET. En un
+  navegador puede bloquearse, y entonces se abre solo COMET.
+- La ventana de QUALI se titula «QUALI», sin «COMET»: los lanzadores buscan la
+  de COMET por su título.
+- **Manual:** capítulo básico en `modulos/quali.md`; el completo, en `quali/`.
+
+## Módulo QUALI (análisis cualitativo, ventana propia)
 
 - **Ventanas:** el botón de la cinta abre `?cuali=<clave>`, otra sesión de
   Shiny. Las dos comparten `quali_hub()` (`R/app_quali.R`): proyecto,
-  historial y avisos. En el catálogo tiene `status = "window"`: no es un
-  análisis con opciones ni función de cálculo.
+  historial y avisos.
 - **Modelo** (`R/quali_model.R`): estructura del proyecto al principio del
   archivo. Todo cambio pasa por `quali_apply(q, op)`, función pura; añadir una
   operación es añadir un caso y su prueba. Las posiciones de los segmentos
@@ -670,8 +692,6 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   `quali.js` (`docMatches`, `docIncluded`).
 - **Seudonimizar** (`R/quali_pseudo.R`): la tabla de equivalencias solo está
   en la sesión de la ventana, nunca en el proyecto ni en la copia.
-- **Entregas:** ramas `cuali.01`, `cuali.02`…; el nombre, en
-  `quali_version()`, se ve en la barra de estado.
 - **Opciones de Análisis:** el servidor las envía solo al abrir un proyecto
   (`hub$opened`), no tras cada cambio: pisaría lo que se acaba de marcar.
 - **Archivos de la interfaz:** los `.js` y `.css` propios se enlazan con

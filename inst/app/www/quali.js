@@ -1861,7 +1861,7 @@
     var on = Shiny.addCustomMessageHandler;
     on('cq-texts', function (m) {
       T = m.texts; T._title = m.title; palette = m.palette; statuses = m.statuses; hasPdf = m.pdf;
-      document.documentElement.lang = m.lang; document.title = m.title + ' — COMET';
+      document.documentElement.lang = m.lang; document.title = m.title;
       drawTop(); drawAll();
     });
     on('cq-state', function (m) {

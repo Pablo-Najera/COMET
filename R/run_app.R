@@ -26,7 +26,7 @@ run_app <- function(data = NULL, lang = "es", launch.browser = TRUE, ...) {
 #' @export
 comet_app <- function(data = NULL, lang = "es") {
   stopifnot(lang %in% comet_languages())
-  load_external_modules()
+  load_extensions()
   initial <- NULL
   if (!is.null(data)) {
     initial <- if (inherits(data, "comet_dataset")) data

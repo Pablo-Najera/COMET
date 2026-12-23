@@ -95,8 +95,10 @@ env("COMET_PORT") = port
 env("COMET_PROJECT") = project
 If browser <> "" Then
   url = "file:///" & Replace(dir & "\splash.html", "\", "/") & "?port=" & port
+  ' --disable-popup-blocking: esta ventana es solo de COMET y, al abrir un
+  ' proyecto con análisis cualitativo, se abre también la de QUALI.
   env("COMET_WINDOW") = "0"
-  sh.Run """" & browser & """ --app=""" & url & """ --user-data-dir=""" & appdata & "\ventana"" --no-first-run --no-default-browser-check --start-maximized", 1, False
+  sh.Run """" & browser & """ --app=""" & url & """ --user-data-dir=""" & appdata & "\ventana"" --no-first-run --no-default-browser-check --start-maximized --disable-popup-blocking", 1, False
   ' Icono de COMET (y no el del navegador) en la barra de tareas.
   If fso.FileExists(dir & "\comet-ventana.exe") Then
     sh.Run """" & dir & "\comet-ventana.exe"" """ & dir & "\comet.ico"" """ & dir & "\COMET.vbs""", 0, False

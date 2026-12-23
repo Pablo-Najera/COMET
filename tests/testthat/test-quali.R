@@ -588,3 +588,21 @@ test_that("los estilos y programas de las dos ventanas llevan la marca de su con
     expect_true(all(grepl("\\?v=[0-9a-f]{10}$", own)), info = paste(own, collapse = " "))
   }
 })
+
+test_that("el proyecto lleva QUALI en cuanto se hace algo en \u00e9l, y al abrirlo se abre su ventana", {
+  q <- quali_project("en"); expect_true(quali_is_empty(q)); expect_true(quali_is_empty(NULL))
+  for (op in list(list(type = "attr_add", name = "Edad", kind = "number"), list(type = "diary_add", text = "Nota"), list(type = "memo", memo = "x"),
+                  list(type = "link_type_add", name = "Causa"), list(type = "code_add", name = "K"), list(type = "doc_add", name = "D", text = "Texto"))) {
+    r <- quali_apply(q, op)$q
+    expect_false(quali_is_empty(r), info = op$type)
+    f <- tempfile(fileext = ".comet"); save_project(f, NULL, quali = r); expect_false(quali_is_empty(read_project(f)$quali), info = op$type)
+  }
+  sent <- character(0)
+  shiny::testServer(app_server, {
+    session$sendCustomMessage <- function(type, message) sent <<- c(sent, type)
+    f <- tempfile(fileext = ".comet"); save_project(f, NULL)
+    session$setInputs(project_file = data.frame(name = "a.comet", datapath = f)); expect_false("cq-open" %in% sent)
+    save_project(f, NULL, quali = quali_example())
+    session$setInputs(project_file = data.frame(name = "b.comet", datapath = f)); session$flushReact(); expect_true("cq-open" %in% sent)
+  })
+})

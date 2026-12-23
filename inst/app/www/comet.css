@@ -111,6 +111,9 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-ribbon:not(.cm-ribbon-analysis):not(.cm-ribbon-visual) .cm-rgroup { flex-wrap: nowrap; }
 .cm-rgroup { display: flex; align-items: stretch; gap: 2px; padding: 0 6px; border-right: 1px solid var(--cm-line-soft); flex-wrap: wrap; }
 .cm-rgroup:last-of-type { border-right: 0; }
+/* Los botones con desplegable, tan altos como los demás: si no, su icono y su
+   nombre quedan más arriba. */
+.cm-rgroup > .dropdown { display: flex; align-items: stretch; }
 .cm-rbtn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   min-width: 64px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--cm-radius);
@@ -120,12 +123,17 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-rbtn > .cm-ico { font-size: 1.5rem; color: var(--cm-icon); }
 .cm-rbtn:hover:not(:disabled) { background: var(--cm-white); border-color: var(--cm-line); }
 .cm-rbtn:disabled, .cm-rbtn.is-planned { opacity: .4; cursor: default; }
-.cm-rbtn .cm-caret { font-size: .6rem; margin-left: 3px; vertical-align: 1px; color: var(--cm-muted); }
+.cm-rbtn .cm-caret { font-size: .6rem; margin-left: 3px; line-height: 0; vertical-align: 1px; color: var(--cm-muted); }
 /* «Próximamente»: en gris, pero se despliega. */
 .cm-rbtn.cm-soon { cursor: pointer; }
 .cm-rbtn.cm-soon[aria-expanded="true"] { opacity: .7; }
-/* QUALI en uso en el proyecto abierto. */
-.has-quali .cm-rbtn[data-analysis="qualitative"], .has-quali .cm-rbtn[data-analysis="qualitative"]:hover { background: var(--cm-hi-soft); border-color: var(--cm-hi); box-shadow: 0 0 0 1px var(--cm-hi); }
+/* Módulos (QUALI): aparte de los análisis, tras dos rayas y con un borde
+   permanente. En amarillo, si el proyecto abierto lo usa. */
+.cm-rgroup-modules { border-right: 0; margin-left: 3px; padding-left: 10px; border-left: 1px solid var(--cm-line); }
+.cm-rgroup:has(+ .cm-rgroup-modules) { border-right-color: var(--cm-line); }
+.cm-rbtn.cm-module, .cm-rbtn.cm-module:hover { border: 1.5px solid var(--cm-slate); }
+html[data-bs-theme="dark"] .cm-rbtn.cm-module { border-color: var(--cm-slate-mid); }
+.has-quali .cm-rbtn.cm-module[data-module="quali"], .has-quali .cm-rbtn.cm-module[data-module="quali"]:hover { background: var(--cm-hi-soft); }
 .cm-rbtn[aria-expanded="true"], .cm-toggle-labels.is-on { background: var(--cm-hi-soft); border-color: var(--cm-hi-line); }
 .cm-file-input { display: none; }
 .cm-ribbon .dropdown-menu { font-size: .84rem; padding: 4px; min-width: 260px; border-color: var(--cm-line); box-shadow: 0 6px 18px rgba(31, 35, 40, .12); }
