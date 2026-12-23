@@ -28,7 +28,10 @@ def ventanas():
                 if b.value: out.append(b.value)
             return True
         u.EnumWindows(f, 0); return out
-    r = subprocess.run(["osascript", "-e", 'tell application "Google Chrome" to get title of every window'], capture_output=True, text=True, timeout=60); return [x.strip() for x in (r.stdout or r.stderr).split(",")]
+    # macOS no deja leer los títulos sin permiso: se cuentan las ventanas del navegador.
+    import Quartz
+    w = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, Quartz.kCGNullWindowID)
+    return [str(x.get("kCGWindowName") or "ventana") for x in w if x.get("kCGWindowLayer") == 0 and "Chrome" in str(x.get("kCGWindowOwnerName")) and x["kCGWindowBounds"]["Height"] > 300]
 def cerrar():
     if win:
         for x in ("msedge.exe", "chrome.exe", "Rscript.exe", "Rterm.exe", "comet-ventana.exe"): subprocess.run(["taskkill", "/F", "/T", "/IM", x], capture_output=True)
@@ -49,8 +52,15 @@ for nombre, dos in (("sinquali", False), ("conquali", True)):
     print(nombre, "abre:", espera()); v = []
     for _ in range(40):
         time.sleep(1); v = ventanas()
-        if any(nombre in x for x in v) and (not dos or "QUALI" in v): break
+        if (any(nombre in x for x in v) and (not dos or "QUALI" in v)) if win else len(v) >= 1 + dos: break
     time.sleep(3); v = ventanas(); print("ventanas:", v)
     if not win: subprocess.run(["screencapture", "-x", "/tmp/pantalla.png"])
-    assert any(nombre in x for x in v), "no se abre el proyecto"; assert ("QUALI" in v) == dos, "ventana de QUALI"
+    if win: assert any(nombre in x for x in v), "no se abre el proyecto"; assert ("QUALI" in v) == dos, "ventana de QUALI"
+    else:
+        if dos: time.sleep(10); v = ventanas(); subprocess.run(["screencapture", "-x", "/tmp/pantalla.png"])
+        import base64, io
+        from PIL import Image
+        im = Image.open("/tmp/pantalla.png").convert("RGB"); im.thumbnail((1100, 1100)); b_ = io.BytesIO(); im.save(b_, "JPEG", quality=55); t = base64.b64encode(b_.getvalue()).decode()
+        [print(f"@@pantalla_{nombre}@{t[i:i + 4000]}") for i in range(0, len(t), 4000)]
+        assert len(v) == 1 + dos, "ventanas en Mac"
 cerrar(); print("PROYECTOS BIEN")

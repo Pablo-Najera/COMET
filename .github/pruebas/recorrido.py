@@ -205,9 +205,19 @@ def moverse():
     q.click(".cq-appbar button[data-cm-manual]" if q.locator(".cq-appbar").count() else "button[data-cm-manual]"); ok("manual de QUALI", until(lambda: "QUALI es el módulo" in q.inner_text(".cm-manual-page")) and q.locator(".cm-manual-link").count() == 11); q.screenshot(path=str(OUT / "manual.png")); q.click("[data-win=close]")
     ok("botón de COMET", q.locator("#cq-to-comet img").count() == 1); q.click("#cq-to-comet"); q.wait_for_timeout(500); ok("no abre otra ventana", len(cx.pages) == 2, str(len(cx.pages)))
     ok("QUALI resaltado en COMET", pg.evaluate("document.body.classList.contains('has-quali')")); pg.click(".cm-tab[data-view=analyses]"); pg.click(".cm-soon"); pg.wait_for_timeout(400); ok("Próximamente", pg.locator("[data-soon]").all_inner_texts() == ["Modelos mixtos", "Agrupación", "Clasificación", "TRI", "MDC", "Caso único (N = 1)", "Modelos de estado-espacio", "Meta-análisis"]); pg.screenshot(path=str(OUT / "cinta.png")); pg.keyboard.press("Escape")
+def barra():
+    mac = sys.platform == "darwin"; k = ("⌘Z", "⇧⌘Z", "⌘S") if mac else ("Ctrl + Z", "Ctrl + Y", "Ctrl + S")
+    def tips(x): return [b_.get_attribute("title") for b_ in x.locator("#header_actions button").all() if b_.is_visible()]
+    com = [f"Deshacer ({k[0]})", f"Rehacer ({k[1]})", f"Guardar proyecto ({k[2]})"]
+    ok("botones de COMET", tips(pg) == ["Ir a la ventana de QUALI"] + com + ["Manual de COMET", "Preferencias"], str(tips(pg))); ok("botones de QUALI", tips(q) == ["Ir a la ventana de COMET"] + com + ["Manual de COMET + QUALI", "Preferencias"], str(tips(q)))
+    pg.click("#cm-to-quali"); pg.wait_for_timeout(500); ok("ir a QUALI no abre otra ventana", len(cx.pages) == 2)
+    m = "Meta" if mac else "Control"; pg.click(".cm-tab[data-view=analyses]"); pg.click(".cm-new-analysis[data-analysis=descriptives]"); pg.wait_for_selector(".cm-stack-item"); pg.wait_for_timeout(1500); n0 = pg.locator(".cm-stack-item").count()
+    pg.keyboard.press(m + "+z"); ok("deshacer en COMET con el teclado", until(lambda: pg.locator(".cm-stack-item").count() == n0 - 1)); pg.keyboard.press(m + ("+Shift+z" if mac else "+y")); ok("rehacer con el teclado", until(lambda: pg.locator(".cm-stack-item").count() == n0)); pg.wait_for_timeout(800)
+    pg.click("[data-cm-do=undo]"); ok("deshacer con el botón", until(lambda: pg.locator(".cm-stack-item").count() == n0 - 1)); pg.screenshot(path=str(OUT / "barra_comet.png")); q.screenshot(path=str(OUT / "barra_quali.png"))
+    q.click("[data-cm-drawer-tab]"); q.wait_for_timeout(900); q.screenshot(path=str(OUT / "preferencias_quali.png")); q.click("input[name=set_decimal][value=',']"); ok("preferencias de QUALI en COMET", until(lambda: pg.evaluate("JSON.parse(localStorage['comet.settings']).decimal") == ",")); q.click("input[name=set_decimal][value='.']"); q.wait_for_timeout(1000); q.keyboard.press("Escape"); q.wait_for_timeout(600)
 def cerrar_quali():
     global q
-    q.close(); pg.wait_for_timeout(6500); ok("al cerrar QUALI, COMET sigue", pg.locator(".cm-ribbon").count() > 0 and p.poll() is None)
+    q.close(); pg.wait_for_timeout(6500); ok("sin QUALI, sin botón para ir", not pg.locator("#cm-to-quali").is_visible()); ok("al cerrar QUALI, COMET sigue", pg.locator(".cm-ribbon").count() > 0 and p.poll() is None)
     with cx.expect_page() as pi: pg.click(".cm-module[data-module=quali]")
     q = pi.value; q.set_viewport_size({"width": 1440, "height": 900}); q.wait_for_selector(".cq-doc"); ok("se vuelve a abrir con todo", has("6 documentos"), status())
 def idioma_tema():
@@ -260,7 +270,7 @@ try:
         step(cinta)
         with cx.expect_page() as pi: pg.click(".cm-module[data-module=quali]")
         q = pi.value; q.set_viewport_size({"width": 1440, "height": 900}); q.wait_for_selector(".cq-empty")
-        for f in (abrir_ejemplo, codificar, deshacer, relacionar, importar, filtrar, mapa, dividir_fusionar, analizar, llevar, copia_y_guardar, seudonimizar, reabrir, reabrir_guardado, resaltar, etiqueta, corregir, buscar, participantes, tipos, seleccion_mapa, libro, matriz, exportar_documentos, moverse, cerrar_quali, comet_normal, idioma_tema): step(f)
+        for f in (abrir_ejemplo, codificar, deshacer, relacionar, importar, filtrar, mapa, dividir_fusionar, analizar, llevar, copia_y_guardar, seudonimizar, reabrir, reabrir_guardado, resaltar, etiqueta, corregir, buscar, participantes, tipos, seleccion_mapa, libro, matriz, exportar_documentos, moverse, barra, cerrar_quali, comet_normal, idioma_tema): step(f)
         ok("sin errores de JavaScript", not errs, str(errs[:3]))
         step(recuperar); p = start(); step(abrir_solo); ok("sin errores de JavaScript al abrir proyectos", not errs, str(errs[:3]))
 finally:
