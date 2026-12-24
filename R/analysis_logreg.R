@@ -199,7 +199,9 @@ ordinal_fit <- function(X, y, link) {
   method <- if (link == "probit") "probit" else "logistic"
   f <- tryCatch(suppressWarnings(MASS::polr(y ~ Xp, Hess = TRUE, method = method)), error = function(e) NULL)
   if (is.null(f)) return(NULL)
-  V <- tryCatch(solve(f$Hessian), error = function(e) NULL)
+  # La matriz hessiana de polr es la de sus parámetros internos (el primer umbral
+  # y los logaritmos de las distancias entre umbrales); vcov() la pasa a umbrales.
+  V <- tryCatch(suppressMessages(stats::vcov(f)), error = function(e) NULL)
   if (is.null(V)) return(NULL)
   coefs <- c(f$coefficients, f$zeta)
   names(coefs) <- c(colnames(Xp), names(f$zeta))

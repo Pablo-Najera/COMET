@@ -49,6 +49,10 @@ test_that("ordinal: como MASS::polr; Brant sin diferencias con datos de odds pro
   ct <- vals(r, "Coeficientes")
   expect_equal(ct$B[1:2], unname(coef(fit)), tolerance = 1e-5)
   expect_equal(ct$B[3:4], unname(fit$zeta), tolerance = 1e-5)
+  # Errores típicos, z y p, también de los umbrales (hasta la 0.2.2, mal desde el segundo).
+  ref <- coef(summary(fit))
+  expect_equal(ct$se, unname(ref[, 2]), tolerance = 1e-4)
+  expect_equal(ct$z, unname(ref[, 3]), tolerance = 1e-4)
   ci <- suppressMessages(confint(fit))
   expect_equal(ct$low[1:2], unname(ci[, 1]), tolerance = 2e-3)
   expect_equal(ct$high[1:2], unname(ci[, 2]), tolerance = 2e-3)
