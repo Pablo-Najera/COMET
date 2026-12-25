@@ -149,6 +149,7 @@ jobs:
 
       - name: Extra (temporal)
         if: always()
+        timeout-minutes: 6
         run: |
           spctl --status || true
           spctl --assess --type execute -vv /Applications/COMET.app || true
@@ -158,9 +159,10 @@ jobs:
           cp dist/*.dmg /tmp/desc.dmg
           xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;$(uuidgen)" /tmp/desc.dmg
           open /tmp/desc.dmg; sleep 6; rm -rf /Applications/COMET.app
-          osascript -e "tell application \"Finder\" to duplicate POSIX file \"/Volumes/COMET $VER/COMET.app\" to POSIX file \"/Applications\"" || cp -R "/Volumes/COMET $VER/COMET.app" /Applications/
+          cp -R "/Volumes/COMET $VER/COMET.app" /Applications/
+          xattr -w -r com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;$(uuidgen)" /Applications/COMET.app || true
           xattr -p com.apple.quarantine /Applications/COMET.app || true
-          open /Applications/COMET.app || true; sleep 8; screencapture -x capturas/6-gatekeeper.png
+          (open /Applications/COMET.app &) ; sleep 10; screencapture -x capturas/6-gatekeeper.png
           du -sh "$P/Contents/Resources/R"/* "$P/Contents/Frameworks" | sort -h | tail -5
           du -sh "$P/Contents/Resources/R/library"/* | sort -h | tail -12
           du -ah "$P/Contents/Resources/R/lib" | sort -h | tail -8
