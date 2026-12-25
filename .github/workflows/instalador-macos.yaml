@@ -22,7 +22,7 @@ name: instalador-macos
 
 on:
   push:
-    branches: [v023]
+    branches: [pruebas-v023]
     tags: ['v*']
   workflow_dispatch:
 
@@ -146,6 +146,25 @@ jobs:
           node installer/app/probar.mjs /Applications/COMET.app /Applications/COMET.app/Contents/Resources/R/bin/R capturas
           # Usarlo no cambia la aplicación: la firma sigue siendo válida.
           codesign --verify --deep --strict /Applications/COMET.app
+
+      - name: Extra (temporal)
+        if: always()
+        run: |
+          spctl --status || true
+          spctl --assess --type execute -vv /Applications/COMET.app || true
+          sw_vers
+          open dist/*.dmg; sleep 6; screencapture -x capturas/5-dmg.png; hdiutil detach "/Volumes/COMET $VER" -force || true
+          # Como descargado de internet.
+          cp dist/*.dmg /tmp/desc.dmg
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;$(uuidgen)" /tmp/desc.dmg
+          open /tmp/desc.dmg; sleep 6; rm -rf /Applications/COMET.app
+          osascript -e "tell application \"Finder\" to duplicate POSIX file \"/Volumes/COMET $VER/COMET.app\" to POSIX file \"/Applications\"" || cp -R "/Volumes/COMET $VER/COMET.app" /Applications/
+          xattr -p com.apple.quarantine /Applications/COMET.app || true
+          open /Applications/COMET.app || true; sleep 8; screencapture -x capturas/6-gatekeeper.png
+          du -sh "$P/Contents/Resources/R"/* "$P/Contents/Frameworks" | sort -h | tail -5
+          du -sh "$P/Contents/Resources/R/library"/* | sort -h | tail -12
+          du -ah "$P/Contents/Resources/R/lib" | sort -h | tail -8
+          for f in capturas/*.png; do sips -Z 1000 -s format jpeg -s formatOptions 35 "$f" --out /tmp/c.jpg >/dev/null; echo "@@INI $(basename $f)"; base64 -i /tmp/c.jpg | fold -w 4000 | sed 's/^/@@/'; echo "@@FIN"; done
 
       - uses: actions/upload-artifact@v4
         if: always()

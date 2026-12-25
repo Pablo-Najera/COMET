@@ -16,7 +16,7 @@ name: instalador-windows
 
 on:
   push:
-    branches: [v023]
+    branches: [pruebas-v023]
     tags: ['v*']
   workflow_dispatch:
 
@@ -128,6 +128,16 @@ jobs:
           Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\COMET*"
           node installer/app/probar.mjs "$app\COMET.exe" "$app\resources\R\bin\x64\Rscript.exe" capturas
           if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Extra (temporal)
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem capturas\*.png | ForEach-Object {
+            $i = [System.Drawing.Image]::FromFile($_.FullName); $w = 1000; $h = [int]($i.Height * $w / $i.Width)
+            $b = New-Object System.Drawing.Bitmap $i, $w, $h; $m = New-Object System.IO.MemoryStream; $b.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            "@@INI $($_.Name)"; $t = [Convert]::ToBase64String($m.ToArray()); for ($k = 0; $k -lt $t.Length; $k += 4000) { '@@' + $t.Substring($k, [Math]::Min(4000, $t.Length - $k)) }; "@@FIN" }
 
       - uses: actions/upload-artifact@v4
         if: always()
