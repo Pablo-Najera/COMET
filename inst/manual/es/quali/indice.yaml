@@ -1,4 +1,4 @@
-# Capítulos del manual de QUALI, en orden.
+# Capítulos del manual de QUALIA, en orden.
 chapters:
   - {id: empezar, title: "Primeros pasos", part: "Empezar", file: "quali/01-empezar.md"}
   - {id: documentos, title: "Documentos y participantes", part: "Preparar", file: "quali/02-documentos.md"}

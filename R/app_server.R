@@ -55,7 +55,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 
   # Análisis cualitativo: lo que comparten esta ventana y la suya (R/app_quali.R).
   hub <- quali_hub()
-  # Con la ventana de QUALI abierta, la barra tiene el botón para ir a ella.
+  # Con la ventana de QUALIA abierta, la barra tiene el botón para ir a ella.
   shiny::observe(session$sendCustomMessage("cq-window", list(open = hub$windows() > 0)))
   session$onSessionEnded(function() {
     # Sin cambios pendientes no hace falta la copia de seguridad.
@@ -75,7 +75,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (isTRUE(x$merge)) { hist_note(); commit(x$ds, structural = TRUE) } else request_dataset(x$ds)
     shiny::updateTabsetPanel(session, "view", "data")
   })
-  # QUALI en uso en este proyecto: su botón queda resaltado en la cinta.
+  # QUALIA en uso en este proyecto: su botón queda resaltado en la cinta.
   shiny::observe({ hub$rev(); session$sendCustomMessage("cq-active", list(on = !quali_is_empty(shiny::isolate(hub$q())))) })
   # Copia de seguridad de una sesión que se cerró sin guardar.
   recover <- quali_recovery_find()
@@ -1328,7 +1328,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     set_mode(if (area == "visual") "visual" else "analysis")
   })
 
-  # Preferencias (R/app_settings.R): el mismo panel que en la ventana de QUALI. ---------
+  # Preferencias (R/app_settings.R): el mismo panel que en la ventana de QUALIA. ---------
   redraw_settings <- settings_server(input, output, session, settings, set = function(new) settings(new), L = L, ui_lang = ui_lang)
   shiny::observeEvent(hub$settings_in(), settings(hub$settings_in()$settings))
 
@@ -1414,7 +1414,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   project_key <- function() rlang::hash(list(
     shiny::isolate(ds_key()),
     lapply(ordered_instances(), function(inst) inst[c("analysis", "options", "title")]),
-    # Al abrirse, QUALI completa sus opciones con las de por defecto: no es un cambio.
+    # Al abrirse, QUALIA completa sus opciones con las de por defecto: no es un cambio.
     shiny::isolate(hub$rev()), quali_analysis_options(shiny::isolate(hub$q())$analysis)))
   mark_saved <- function() {
     saved$key <- project_key()
@@ -1464,7 +1464,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Deshacer y Rehacer ------------------------------------------------------------------
   # Un solo historial para todo lo que se hace en esta ventana: los datos, sus
   # variables y los análisis con sus opciones (también el diagrama de SEM). Es
-  # de la sesión y empieza de nuevo con otros datos u otro proyecto. QUALI
+  # de la sesión y empieza de nuevo con otros datos u otro proyecto. QUALIA
   # tiene el suyo. Cada paso guarda el estado entero (R no copia lo que no
   # cambia). hist_note() anota el estado si ha cambiado: se llama cada medio
   # segundo y antes de cada acción, para que no se junten dos en un paso.
@@ -1644,7 +1644,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     hist_reset()
     shiny::showNotification(L("project.loaded", name = name), type = "message", duration = 4)
     if (!p$same_version && length(p$analyses)) shiny::showNotification(L("project.recomputed"), type = "message", duration = 6)
-    # Un proyecto con análisis cualitativo abre también QUALI, si el navegador deja.
+    # Un proyecto con análisis cualitativo abre también QUALIA, si el navegador deja.
     if (!quali_is_empty(p$quali)) session$onFlushed(function() session$sendCustomMessage("cq-open", list()), once = TRUE)
     if (length(p$unknown)) shiny::showNotification(L("project.unknown", ids = paste(p$unknown, collapse = ", ")), type = "warning", duration = 8)
     invisible(TRUE)

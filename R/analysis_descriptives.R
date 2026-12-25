@@ -517,10 +517,10 @@ frequency_tables <- function(d, vars, measure, groups, split, options, s) {
         fq <- freq_of(d[[v]][g$rows])
         valid <- sum(fq$counts)
         tab <- data.frame(value = fq$levels, n = fq$counts, stringsAsFactors = FALSE)
-        tab$n_cum <- if (cumulative) cumsum(tab$n) else NA
-        tab$pct <- if (fq$n) tab$n / fq$n * 100 else NA
-        tab$pct_valid <- if (valid) tab$n / valid * 100 else NA
-        tab$pct_cum <- if (cumulative) cumsum(tab$pct_valid) else NA
+        tab$n_cum <- if (cumulative) cumsum(tab$n) else rep(NA_real_, nrow(tab))
+        tab$pct <- if (fq$n) tab$n / fq$n * 100 else rep(NA_real_, nrow(tab))
+        tab$pct_valid <- if (valid) tab$n / valid * 100 else rep(NA_real_, nrow(tab))
+        tab$pct_cum <- if (cumulative) cumsum(tab$pct_valid) else rep(NA_real_, nrow(tab))
         if (options$freq_missing && fq$missing) {
           tab <- rbind(tab, data.frame(value = T("Perdidos", "Missing"), n = fq$missing, n_cum = NA,
                                        pct = fq$missing / fq$n * 100, pct_valid = NA, pct_cum = NA))
@@ -606,7 +606,7 @@ descriptives_plots <- function(d, vars, measure, split, options, lang) {
   facet <- if (!is.null(group)) ggplot2::facet_wrap(ggplot2::vars(.data$.group)) else NULL
   fill <- style_fill()
   for (v in vars) {
-    df <- data.frame(x = d[[v]], .group = if (is.null(group)) factor("") else group)
+    df <- data.frame(x = d[[v]], .group = if (is.null(group)) factor(rep("", nrow(d))) else group)
     df <- df[!is.na(df$x) & !is.na(df$.group), , drop = FALSE]
     if (!nrow(df)) next
     if (measure[[v]] == "continuous") {

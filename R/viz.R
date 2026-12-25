@@ -89,6 +89,17 @@ viz_run <- function(def, data, options, ctx, title) {
   lang <- ctx$lang
   T <- function(es, en) if (lang == "es") es else en
   style <- viz_style(options, ctx)
+  # Una misma variable no puede ser a la vez la representada y la que forma los grupos.
+  is_num <- vapply(def$variables, function(o) "continuous" %in% o$measures, TRUE)
+  chosen <- function(k) unlist(lapply(def$variables[k], function(o) options[[o$id]]))
+  both <- intersect(chosen(is_num), chosen(!is_num))
+  both <- both[nzchar(both)]
+  if (length(both)) return(results(error_message(T(
+    paste0("La variable ", both[1], " est\u00e1 en dos cajas: elige otra para formar los grupos."),
+    paste0("Variable ", both[1], " is in two boxes: choose another one to form the groups.")))))
+  # Las ordinales de las cajas que piden números, con sus códigos (como en los análisis).
+  for (o in def$variables) if ("continuous" %in% o$measures)
+    for (v in options[[o$id]]) if (is.factor(data[[v]])) data[[v]] <- item_scores(data[[v]], ctx$dataset$vars[[v]])
   out <- tryCatch(with_plot_style(style, def$run(data, options, ctx, T, style)),
                   comet_viz_error = function(e) e)
   if (inherits(out, "comet_viz_error")) return(results(error_message(conditionMessage(out))))

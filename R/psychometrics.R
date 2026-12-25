@@ -28,6 +28,8 @@ item_scores <- function(x, info = NULL) {
   num <- suppressWarnings(as.numeric(lv))
   if (anyNA(num) && !is.null(info) && is.data.frame(info$values) && nrow(info$values)) {
     code <- suppressWarnings(as.numeric(info$values$value[match(lv, info$values$label)]))
+    # Categorías sin etiqueta: su nivel es el propio código.
+    code[is.na(code)] <- num[is.na(code)]
     if (!anyNA(code)) num <- code
   }
   if (anyNA(num)) num <- seq_along(lv)

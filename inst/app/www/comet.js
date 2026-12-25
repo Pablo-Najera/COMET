@@ -133,10 +133,10 @@
   var qualiToken = null, qualiWin = null;
   // `auto`: al abrir un proyecto que ya tiene análisis cualitativo. Un navegador
   // puede impedirlo por no venir de un clic; entonces se abre solo COMET, con el
-  // botón de QUALI resaltado.
+  // botón de QUALIA resaltado.
   function openQuali(auto) {
     if (!qualiToken || (auto && qualiWin && !qualiWin.closed)) return;
-    // Con nombre, QUALI puede volver a esta ventana (quali.js, toComet()).
+    // Con nombre, QUALIA puede volver a esta ventana (quali.js, toComet()).
     if (!window.name) window.name = 'comet_' + qualiToken.slice(0, 8);
     if (qualiWin && !qualiWin.closed) {
       // El programa instalado trae la ventana al frente (installer/app/main.js).
@@ -784,7 +784,7 @@
     var el = document.querySelector('.cm-zoom-value');
     if (el && el.textContent !== zoom + '\u00a0%') show();
   }).observe(document.documentElement, { childList: true, subtree: true });
-  // Zoom cambiado en la otra ventana (COMET o QUALI).
+  // Zoom cambiado en la otra ventana (COMET o QUALIA).
   window.addEventListener('storage', function (ev) {
     var z = ev.key === KEY_ZOOM ? parseInt(ev.newValue, 10) : 0;
     if (z >= 50 && z <= 200 && z !== zoom) { zoom = z; apply(); }
@@ -1797,7 +1797,7 @@ document.addEventListener('click', function (ev) {
       })();
     });
   }
-  // Guardar desde la ventana de QUALI (`win`). La primera vez, el lugar se elige
+  // Guardar desde la ventana de QUALIA (`win`). La primera vez, el lugar se elige
   // allí y el acceso al archivo se envía aquí, donde queda ligado al proyecto.
   // `before()` espera a que llegue al servidor lo último que se ha escrito.
   var adopt = null;
@@ -2663,8 +2663,8 @@ document.addEventListener('click', function (ev) {
 })();
 
 /* Barra superior: ir a la otra ventana, Deshacer, Rehacer y Guardar -----------
- * Los mismos botones en COMET y en QUALI (header_actions_ui()). El servidor de
- * COMET avisa de si hay algo que deshacer (cm-history); en QUALI lo hace
+ * Los mismos botones en COMET y en QUALIA (header_actions_ui()). El servidor de
+ * COMET avisa de si hay algo que deshacer (cm-history); en QUALIA lo hace
  * quali.js. Con el foco en un cuadro de texto escrito, Ctrl + Z es el del cuadro. */
 (function () {
   'use strict';

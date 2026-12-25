@@ -31,3 +31,23 @@ dentro del mismo caso, y se revisó que cada columna fuera la del mismo estadís
 5. `Rscript dev-docs/validacion/comet.R salida.json`
 
 No se han ejecutado las aplicaciones de escritorio, sino el código de R que usan por dentro.
+
+## Otros datos (0.2.4)
+
+La comparación se repitió con otros 12 conjuntos de datos simulados (de 60 a 1000 casos, con 0 a 2
+decimales y distintos perdidos), creados con `datos.R semilla n decimales salida.csv`. Los tres guiones
+leen los datos de la variable de entorno `DATOS`:
+
+    Rscript dev-docs/validacion/datos.R 901 60 1 d1.csv
+    DATOS=d1.csv Rscript dev-docs/validacion/comet.R c1.json
+
+Diferencias que solo aparecen con algunos datos:
+
+- **CCI(C,1) y CCI(C,k).** Si los jueces apenas difieren (*CM* de jueces menor que el de error), JASP fija en 0
+  la varianza de los jueces (modelo mixto con lme4) y COMET no (ANOVA de McGraw y Wong, como `psych::ICC(lmer = FALSE)`).
+- **AFE con un caso Heywood.** jamovi y JASP impiden comunalidades mayores que 1 (unicidad mínima de ,005);
+  COMET muestra la solución y avisa de que es impropia.
+- **Errores típicos de la logística binaria.** Difieren en la cuarta cifra: COMET los recalcula con las
+  probabilidades finales; `glm`, con las de la iteración anterior.
+- **Bowker.** Con pares de casillas simétricas vacías, jamovi y `mcnemar.test` no dan resultado; COMET los omite.
+- **ω² negativos.** jamovi los muestra; COMET y JASP los ponen a 0.

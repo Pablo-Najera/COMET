@@ -30,5 +30,5 @@ Creates a dataset with one row per document or participant, to describe or analy
 Codes with a scale also give the same measures for each level. For each relation type, those starting in the case are counted.
 
 - **Open as new data** puts it in COMET.
-- **Add to the open data** joins by an identifier. People who are not in QUALI get missing values, not zeros. Repeating the join updates the same variables.
+- **Add to the open data** joins by an identifier. People who are not in QUALIA get missing values, not zeros. Repeating the join updates the same variables.
 - **Download CSV** saves it for other programs.

@@ -1,8 +1,10 @@
 # Casos de la validación externa (opciones de COMET equivalentes a las de jamovi, JASP y SPSS).
 # Los usan dev-docs/validacion/comet.R y tests/testthat/test-validacion.R.
 preparar <- function(d) {
+  for (j in 1:9) d[[paste0("o", j)]] <- d[[paste0("i", j)]]  # los ítems, como ordinales
+  for (j in 1:3) d[[paste0("n", j)]] <- d[[paste0("j", j)]]  # los jueces, como nominales
   ds <- comet_dataset(d, "validacion")
-  medida <- list(nominal = c("g2", "g3", "bin", "nom", "dic1", "dic2", "dic3"), ordinal = "ord",
+  medida <- list(nominal = c("g2", "g3", "bin", "nom", "dic1", "dic2", "dic3", paste0("n", 1:3)), ordinal = c("ord", paste0("o", 1:9)),
                  continuous = c("edad", "y1", "y2", "y3", "x1", "x2", "dv", "likert1", "likert2", paste0("t", rep(1:2, each = 3), "k", 1:3), paste0("i", 1:9), "j1", "j2", "j3"))
   for (m in names(medida)) for (v in medida[[m]]) ds <- set_measure(ds, v, m)
   ds
@@ -18,6 +20,7 @@ casos <- list(
   descriptivos_tipo7 = A("descriptives", vars = c("y1", "y3", "edad"), des, quantile_type = "type7"),
   descriptivos_grupo = A("descriptives", vars = c("y1", "y3"), split_by = "g3", des),
   frecuencias = A("descriptives", vars = c("g3", "ord"), freq = TRUE),
+  extremos = A("descriptives", vars = c("y1", "y3"), extremes = TRUE, extremes_n = 5),
   t_una = A("ttest_one", vars = "y1", mu = 50, wilcoxon = TRUE, p_asymptotic = TRUE, es_g = TRUE),
   t_una_y3 = A("ttest_one", vars = "y3", mu = 3, wilcoxon = TRUE, p_asymptotic = TRUE, es_g = TRUE),
   t_ind = A("ttest_ind", vars = c("y1", "y3"), group = "g2", mann_whitney = TRUE, p_asymptotic = TRUE, es_g = TRUE),
@@ -55,6 +58,7 @@ casos <- list(
   independencia2x2 = A("chisq_ind", rows = "g2", cols = "bin", yates = TRUE, lr = TRUE, fisher = TRUE, linear = TRUE, phi = TRUE, cc = TRUE, or = TRUE, rr = TRUE, rd = TRUE, rd_ci = "wald", c_adj = TRUE, c_resid = TRUE),
   mantel = A("chisq_ind", rows = "g2", cols = "bin", layers = "g3", mh = TRUE, or = TRUE),
   mcnemar = A("mcnemar", vars = c("dic1", "dic2"), exact = TRUE, chisq = TRUE, correct = TRUE),
+  bowker = A("mcnemar", vars = c("n1", "n2"), chisq = TRUE),
   cochran = A("mcnemar", vars = c("dic1", "dic2", "dic3")),
   fiabilidad = A("items", items = it, alpha_drop = TRUE, omega_drop = TRUE, lambda2 = TRUE, lambda6 = TRUE, split = TRUE, mean_r = TRUE),
   acuerdo = A("agreement", raters = c("j1", "j2", "j3"), level = "nominal", fleiss = TRUE, kripp = TRUE),
@@ -67,6 +71,8 @@ casos <- list(
   afc = A("factor", items = it, model = "cfa", factors = F3, estimator = "ML", unstd = TRUE, fit_info = TRUE, fit_trad = TRUE, usrmr = FALSE, mod_indices = TRUE, mi_min = 0, load_extra = TRUE),
   afc_mlr = A("factor", items = it, model = "cfa", factors = F3, estimator = "MLR", unstd = TRUE, fit_info = TRUE, fit_trad = TRUE, usrmr = FALSE),
   afc_fiml = A("factor", items = it, model = "cfa", factors = F3, estimator = "ML", missing = "fiml", unstd = TRUE, fit_info = TRUE, fit_trad = TRUE, usrmr = FALSE),
+  afc_wlsmv = A("factor", items = paste0("o", 1:9), model = "cfa", factors = lapply(F3, function(f) { f$items <- sub("i", "o", f$items); f }), estimator = "WLSMV", unstd = TRUE, fit_info = TRUE, fit_trad = TRUE, usrmr = FALSE),
+  afc_orden2 = A("factor", items = it, model = "cfa", structure = "higher", factors = F3, estimator = "ML", unstd = TRUE, fit_info = TRUE, fit_trad = TRUE, usrmr = FALSE, load_extra = TRUE, rel_omega = TRUE),
   afc_invarianza = A("factor", items = it, model = "cfa", factors = F3, estimator = "ML", inv_type = "groups", inv_group = "g2", fit_trad = TRUE, fit_info = TRUE, usrmr = FALSE))
 for (m in c("oneway", "random", "mixed")) for (u in c("single", "average"))
   casos[[paste0("cci_", m, "_", u)]] <- A("agreement", raters = c("j1", "j2", "j3"), pct = FALSE, cohen = FALSE, icc = TRUE, icc_model = m, icc_unit = u, icc_type = if (m == "mixed") "consistency" else "agreement")

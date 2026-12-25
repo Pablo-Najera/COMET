@@ -273,7 +273,10 @@ viz_def_box <- function(kind) {
       figs <- list()
       if (!grp) {
         d <- data[vars]
-        long <- do.call(rbind, lapply(vars, function(v) data.frame(x = v, y = d[[v]][!is.na(d[[v]])])))
+        long <- do.call(rbind, lapply(vars, function(v) {
+          y <- d[[v]][!is.na(d[[v]])]
+          data.frame(x = rep(v, length(y)), y = y)
+        }))
         if (is.null(long) || !nrow(long)) viz_stop(T("No hay datos suficientes.", "There are not enough data."))
         long$x <- factor(long$x, levels = vars)
         f <- build(long, if (length(vars) == 1) NULL else T("Variable", "Variable"),
@@ -552,7 +555,10 @@ viz_def_corrheat <- function() list(
     lang <- T("es", "en")
     X <- data[vars]
     R <- suppressWarnings(stats::cor(X, use = "pairwise.complete.obs", method = options$method))
-    ord <- if (options$order == "cluster" && length(vars) > 2) stats::hclust(stats::as.dist(1 - abs(R)))$order else seq_along(vars)
+    ord <- if (options$order == "cluster" && length(vars) > 2) {
+      D <- 1 - abs(R); D[is.na(D)] <- 1  # sin correlación calculable: distancia máxima
+      stats::hclust(stats::as.dist(D))$order
+    } else seq_along(vars)
     vo <- vars[ord]
     R <- R[vo, vo]
     df <- expand.grid(i = seq_along(vo), j = seq_along(vo))
@@ -601,11 +607,14 @@ viz_def_density2d <- function() list(
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$x, y = .data$y))
     if (isTRUE(options$points)) p <- p + ggplot2::geom_point(size = .6, alpha = .35)
     hi <- if (style$palette %in% c("grey")) "#1a1a1a" else "#08306b"
+    # Ancho de banda de MASS::kde2d; si la mitad central de los datos coincide, con la DT.
+    h <- vapply(df, function(z) { b <- MASS::bandwidth.nrd(z); if (b > 0) b else 4 * 1.06 * stats::sd(z) * length(z)^(-1 / 5) }, 0)
+    if (options$type != "bins" && any(h <= 0)) viz_stop(T("Alguna de las dos variables no var\u00eda.", "One of the two variables does not vary."))
     p <- p + switch(options$type,
       bins = list(ggplot2::geom_bin_2d(bins = options$bins), ggplot2::scale_fill_gradient(low = "#deebf7", high = hi, name = T("Casos", "Cases"))),
-      filled = list(ggplot2::geom_density_2d_filled(alpha = .85), ggplot2::scale_fill_manual(values = grDevices::colorRampPalette(c("#f7fbff", hi))(30),
+      filled = list(ggplot2::geom_density_2d_filled(alpha = .85, h = unname(h)), ggplot2::scale_fill_manual(values = grDevices::colorRampPalette(c("#f7fbff", hi))(30),
                                                                                              guide = "none")),
-      contours = ggplot2::geom_density_2d(colour = style_accent(style), linewidth = .5))
+      contours = ggplot2::geom_density_2d(colour = style_accent(style), linewidth = .5, h = unname(h)))
     p <- p + num_scale("x", T("es", "en")) + num_scale("y", T("es", "en"))
     list(list(plot = p, x = options$x, y = options$y, title = paste0(T("Densidad 2D de ", "2D density of "), options$y, T(" y ", " and "), options$x),
               theme = ggplot2::theme(legend.position = "right"),

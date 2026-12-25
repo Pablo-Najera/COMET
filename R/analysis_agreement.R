@@ -208,6 +208,32 @@ kendall_w <- function(X) {
 
 # Ejecución --------------------------------------------------------------------------------
 
+# Categorías de los jueces, en su orden aunque alguno no use todas: por sus
+# códigos si son numéricos; si no, cada una detrás de la que la precede en la
+# lista completa de categorías de cada juez.
+rater_categories <- function(R, ds = NULL) {
+  used <- unique(unlist(lapply(R, function(x) as.character(unique(x[!is.na(x)])))))
+  codes <- unlist(lapply(names(R), function(v) {
+    x <- R[[v]]
+    lv <- if (is.factor(x)) levels(x) else as.character(sort(unique(x)))
+    f <- if (is.factor(x)) factor(lv, levels = lv) else as.numeric(lv)
+    info <- if (!is.null(ds)) ds$vars[[v]]
+    num <- suppressWarnings(as.numeric(lv))
+    if (anyNA(num) && !(is.data.frame(info$values) && nrow(info$values) &&
+                        !anyNA(suppressWarnings(as.numeric(info$values$value))))) return(stats::setNames(rep(NA_real_, length(lv)), lv))
+    stats::setNames(item_scores(f, info), lv)
+  }))
+  codes <- codes[!duplicated(names(codes))]
+  if (!anyNA(codes[used])) return(used[order(codes[used])])
+  out <- character(0)
+  for (x in R) {
+    lv <- if (is.factor(x)) levels(x) else as.character(sort(unique(x)))
+    for (k in seq_along(lv)) if (!lv[k] %in% out)
+      out <- append(out, lv[k], after = if (k == 1) 0 else match(lv[k - 1], out))
+  }
+  out[out %in% used]
+}
+
 run_agreement <- function(data, options, ctx) {
   lang <- ctx$lang; s <- ctx$settings
   T <- function(es, en) if (lang == "es") es else en
@@ -222,7 +248,7 @@ run_agreement <- function(data, options, ctx) {
   is_nominal <- any(vapply(R, function(x) is.factor(x) && !is.ordered(x), TRUE))
   # Categorías comunes a todos los jueces (en su orden).
   cats <- if (all(vapply(R, is.numeric, TRUE))) as.character(sort(unique(unlist(R))))
-          else unique(unlist(lapply(R, function(x) if (is.factor(x)) levels(droplevels(x)) else as.character(sort(unique(x))))))
+          else rater_categories(R, ctx$dataset)
   Rc <- as.data.frame(lapply(R, as.character), stringsAsFactors = FALSE)
   cc <- stats::complete.cases(Rc)
   nc <- sum(cc)

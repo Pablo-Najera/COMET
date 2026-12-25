@@ -86,10 +86,10 @@ test_that("los mismos botones, en el mismo orden, en las dos ventanas", {
     expect_equal(sub("data-cm-", "", keys(a)), c('do="window"', 'do="undo"', 'do="redo"', 'do="save"', "manual", "drawer-tab"))
   }
   expect_match(as.character(comet:::header_actions_ui("es")), "Guardar proyecto (Ctrl + S)", fixed = TRUE)
-  expect_match(as.character(comet:::header_actions_ui("es", TRUE)), "Manual de QUALI", fixed = TRUE)
+  expect_match(as.character(comet:::header_actions_ui("es", TRUE)), "Manual de QUALIA", fixed = TRUE)
 })
 
-test_that("las preferencias cambiadas en QUALI llegan a COMET y al rev\u00e9s", {
+test_that("las preferencias cambiadas en QUALIA llegan a COMET y al rev\u00e9s", {
   shiny::testServer(comet:::app_server, {
     session$setInputs(stored_settings = list())
     expect_equal(hub$windows(), 0)

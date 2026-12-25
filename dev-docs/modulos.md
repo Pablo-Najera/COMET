@@ -2,7 +2,7 @@
 
 > **Términos.** *Análisis*: un procedimiento de un menú (`comet_analysis()`).
 > *Módulo*: una parte de COMET con su propia ventana y su propio manual, como
-> QUALI (`comet_module()`, `list_modules()`); no es un análisis. *Extensión*: un
+> QUALIA (`comet_module()`, `list_modules()`); no es un análisis. *Extensión*: un
 > paquete de R que añade análisis (`load_extensions()`). Usar cada palabra solo
 > para lo suyo, también en el programa y en el manual.
 
@@ -519,7 +519,7 @@ COMET no usa (documentación, ayuda, pruebas, cabeceras y Tcl/Tk).
   - Al cerrar la última ventana, espera a que R termine (hasta 8 s).
   - PDF: `export_print_pdf()` llama al propio programa (`COMET_APP`) con
     `--comet-pdf` y `--comet-html`.
-  - De QUALI a COMET y al revés: `comet:principal` y `comet:quali`.
+  - De QUALIA a COMET y al revés: `comet:principal` y `comet:quali`.
 - **Construcción:** `installer/app/construir.mjs` (con @electron/packager; aquí
   está la versión de Electron, que conviene actualizar en cada versión de COMET).
   Windows: `comet.iss`. macOS: `installer/macos/dmg.py` (dmgbuild).
@@ -647,23 +647,23 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 
 ## Versión 0.2.1
 
-- **QUALI integrado, como módulo.** Sale del catálogo de análisis:
+- **QUALIA integrado, como módulo.** Sale del catálogo de análisis:
   `list_modules()`, con su botón (`data-module`) al final de la cinta y su
   entrada en el buscador.
 - **Cinta de Análisis:** análisis y «Próximamente», asistente y, tras dos rayas,
   los módulos. Los botones con desplegable se estiran como los demás: todos los
   iconos y nombres quedan alineados.
-- **Botón QUALI:** borde permanente; en amarillo si `quali_is_empty()` es falso.
-- **Abrir un proyecto con QUALI** abre las dos ventanas (mensaje `cq-open`). En
+- **Botón QUALIA:** borde permanente; en amarillo si `quali_is_empty()` es falso.
+- **Abrir un proyecto con QUALIA** abre las dos ventanas (mensaje `cq-open`). En
   el programa instalado lo permite `--disable-popup-blocking`, en los dos
   lanzadores y en `desktop_open()`: esa ventana es solo de COMET. En un
   navegador puede bloquearse, y entonces se abre solo COMET.
-- La ventana de QUALI se titula «QUALI», sin «COMET»: los lanzadores buscan la
+- La ventana de QUALIA se titula «QUALIA», sin «COMET»: los lanzadores buscan la
   de COMET por su título.
 - **Manual:** capítulo básico en `modulos/quali.md`; el completo, en `quali/`.
 - **Barra superior, igual en las dos ventanas** (`header_actions_ui()`): ir a la
   otra ventana, Deshacer, Rehacer, Guardar, manual y preferencias. El botón de
-  ir a QUALI solo se ve si está abierta (`hub$windows`). En un Mac, `comet.js`
+  ir a QUALIA solo se ve si está abierta (`hub$windows`). En un Mac, `comet.js`
   cambia los atajos de los textos por los suyos (⌘Z, ⇧⌘Z, ⌘S).
 - **Deshacer y Rehacer en COMET:** un solo historial con el estado de los datos y
   de los análisis (`hist_note()`, `hist_restore()` en `app_server.R`). Una acción
@@ -672,13 +672,13 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   (guardar variables con los resultados) usa `hist_absorb()`. Los botones del
   diagrama de SEM usan este mismo historial.
 - **Preferencias** en las dos ventanas: `settings_server()`
-  (`R/app_settings.R`). QUALI las envía a COMET (`hub$settings_in`).
+  (`R/app_settings.R`). QUALIA las envía a COMET (`hub$settings_in`).
 
 ## Versión 0.2.2
 
-- **Inicio de QUALI** con las clases y los iconos del de COMET (`welcome()` en
+- **Inicio de QUALIA** con las clases y los iconos del de COMET (`welcome()` en
   `quali.js`) y el logotipo conjunto.
-- **Icono de QUALI:** lo crea `dev-docs/icono-quali.py` (SVG, PNG y
+- **Icono de QUALIA:** lo crea `dev-docs/icono-quali.py` (SVG, PNG y
   `installer/quali.ico`). En Windows, `comet-ventana.exe` se lo pone a su
   ventana, con su propio identificador en la barra de tareas.
 - **Matriz:** el número de segmentos de cada celda los muestra u oculta en ella.
@@ -686,7 +686,7 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   los papeles de `Authors@R` en DESCRIPTION (`cre`; `aut` sin `cre`; `ctb`). Sin
   nadie, una raya. La cita sigue sin autores (`comet_show_authors`).
 
-## Módulo QUALI (análisis cualitativo, ventana propia)
+## Módulo QUALIA (análisis cualitativo, ventana propia)
 
 - **Ventanas:** el botón de la cinta abre `?cuali=<clave>`, otra sesión de
   Shiny. Las dos comparten `quali_hub()` (`R/app_quali.R`): proyecto,
@@ -708,10 +708,10 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   dónde guardar, avisa al servidor de lo que se quiere (`cq_prepare`) y recoge
   el contenido de `cq_file`. El proyecto lo guarda siempre la ventana principal
   (`CometProject.saveFrom()` en `comet.js`); la primera vez, el acceso al
-  archivo elegido en QUALI se le envía con `postMessage`.
+  archivo elegido en QUALIA se le envía con `postMessage`.
 - **Manual propio:** `inst/manual/<idioma>/quali/`, con su índice
   (`manual_index(lang, "quali")`). Misma ventana flotante que el de COMET.
-- **Nombre:** el módulo se llama QUALI en los dos idiomas. El logotipo
+- **Nombre:** el módulo se llama QUALIA en los dos idiomas. El logotipo
   (`quali-logo-white.svg`) es Major Mono Display (OFL) pasada a trazos.
 - **Importar** (`R/quali_import.R`), **resultados** (`R/quali_analysis.R`,
   objetos `results()` con dos elementos propios, `quali_segments` y
@@ -728,7 +728,7 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   (`hub$opened`), no tras cada cambio: pisaría lo que se acaba de marcar.
 - **Archivos de la interfaz:** los `.js` y `.css` propios se enlazan con
   `app_asset()`, que añade una marca de su contenido; si no, tras actualizar, el
-  navegador puede usar los de la versión anterior (QUALI salía en blanco).
+  navegador puede usar los de la versión anterior (QUALIA salía en blanco).
 - **Navegador:** `www/quali.js` y `www/quali.css`. Los textos están en
   `quali.js` dentro de `inst/i18n/*.yaml`.
 - **Archivo `.comet`:** elemento `quali`; `quali_validate()` lo comprueba al

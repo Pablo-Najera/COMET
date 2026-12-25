@@ -489,12 +489,19 @@ run_mcnemar <- function(data, options, ctx) {
                     if (isTRUE(options$or)) T("OR = cociente de los pares discordantes; IC exacto (binomial).", "OR = ratio of discordant pairs; exact (binomial) CI.")))
       }
     } else {
-      bw <- suppressWarnings(stats::mcnemar.test(tab))
+      # Los pares de casillas simétricas vacías no aportan información (0/0): se
+      # omiten y no cuentan en los grados de libertad.
+      up <- upper.tri(tab); n1 <- tab[up]; n2 <- t(tab)[up]; use <- n1 + n2 > 0
+      x2 <- sum((n1[use] - n2[use])^2 / (n1[use] + n2[use]))
+      bw <- list(statistic = if (any(use)) x2 else NA_real_, parameter = sum(use),
+                 p.value = if (any(use)) stats::pchisq(x2, sum(use), lower.tail = FALSE) else NA_real_)
       tt <- data.frame(test = T("Simetr\u00eda de Bowker", "Bowker symmetry"), stat = unname(bw$statistic), df = unname(bw$parameter), p = bw$p.value)
       attr(tt, "values") <- bw
       items[[length(items) + 1]] <- result_table(tt, list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", "\u03c7\u00b2"),
         res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")), title = T("Prueba de simetr\u00eda", "Symmetry test"),
-        notes = c(pre, T("Bowker: generalizaci\u00f3n de McNemar a k categor\u00edas.", "Bowker: generalization of McNemar to k categories.")))
+        notes = c(pre, T("Bowker: generalizaci\u00f3n de McNemar a k categor\u00edas.", "Bowker: generalization of McNemar to k categories."),
+                  if (any(!use)) T(sprintf("Se omiten %d pares de casillas sim\u00e9tricas sin casos, que no cuentan en los *gl*.", sum(!use)),
+                                   sprintf("%d pairs of symmetric cells with no cases are omitted and do not count in the *df*.", sum(!use)))))
       report <- paste0("\u03c7\u00b2(", bw$parameter, ", *N* = ", sum(tab), ") = ", fnum(bw$statistic), ", *p* ", p_text(bw$p.value, s))
     }
     if (length(report)) items[[length(items) + 1]] <- apa_report(paste0(vars[1], T(" y ", " and "), vars[2], ": ", report, "."))

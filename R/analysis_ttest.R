@@ -344,6 +344,20 @@ run_ttest <- function(data, options, ctx, design) {
     sprintf("Sin casos suficientes para: %s.", paste(vapply(comps[too_small], `[[`, "", "label"), collapse = ", ")),
     sprintf("Not enough cases for: %s.", paste(vapply(comps[too_small], `[[`, "", "label"), collapse = ", "))))
   comps <- comps[!too_small]
+  # Sin variación no hay error típico (mismo criterio que stats::t.test()).
+  flat <- vapply(comps, function(cp) {
+    if (design == "ind") {
+      se <- sqrt(stats::var(cp$x) / length(cp$x) + stats::var(cp$y) / length(cp$y))
+      se <= 10 * .Machine$double.eps * max(abs(mean(cp$x)), abs(mean(cp$y)))
+    } else {
+      z <- if (design == "paired") cp$x - cp$y else cp$x
+      stats::sd(z) / sqrt(length(z)) <= 10 * .Machine$double.eps * abs(mean(if (design == "paired") cp$x else z))
+    }
+  }, TRUE)
+  if (any(flat)) pre_notes <- c(pre_notes, T(
+    sprintf("Sin variaci\u00f3n en los datos (no se puede hacer la prueba): %s.", paste(vapply(comps[flat], `[[`, "", "label"), collapse = ", ")),
+    sprintf("No variation in the data (the test cannot be computed): %s.", paste(vapply(comps[flat], `[[`, "", "label"), collapse = ", "))))
+  comps <- comps[!flat]
   if (!length(comps)) return(results(error_message(paste(pre_notes, collapse = " "))))
 
   items <- list()

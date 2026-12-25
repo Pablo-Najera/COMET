@@ -199,7 +199,7 @@ function start() {
   function prepare(w) {
     const wc = w.webContents, local = () => 'http://127.0.0.1:' + port + '/';
     const outside = u => { if (/^(https?|mailto):/i.test(u)) shell.openExternal(u); };
-    // Ventanas nuevas: la de QUALI, dentro; los enlaces, en el navegador.
+    // Ventanas nuevas: la de QUALIA, dentro; los enlaces, en el navegador.
     wc.setWindowOpenHandler(({ url }) => {
       // Pasar de una ventana a la otra (openQuali() y toComet()).
       if (url === 'comet:principal') { show(); return { action: 'deny' }; }
@@ -208,13 +208,13 @@ function start() {
       if (!url.startsWith(local())) { outside(url); return { action: 'deny' }; }
       if (!/[?&]cuali=/.test(url)) { wc.downloadURL(url); return { action: 'deny' }; }
       return { action: 'allow', overrideBrowserWindowOptions: {
-        title: 'QUALI', icon: MAC ? undefined : res('quali.ico'), backgroundColor: '#ffffff', minWidth: 720, minHeight: 480,
+        title: 'QUALIA', icon: MAC ? undefined : res('quali.ico'), backgroundColor: '#ffffff', minWidth: 720, minHeight: 480,
         webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } } };
     });
     wc.on('did-create-window', c => {
       quali = c;
       c.setMenuBarVisibility(false);
-      if (WIN) c.setAppDetails({ appId: APP_ID + '.QUALI', appIconPath: res('quali.ico'), relaunchCommand: '"' + process.execPath + '"', relaunchDisplayName: 'COMET' });
+      if (WIN) c.setAppDetails({ appId: APP_ID + '.QUALIA', appIconPath: res('quali.ico'), relaunchCommand: '"' + process.execPath + '"', relaunchDisplayName: 'COMET' });
       prepare(c);
       c.on('closed', () => { quali = null; });
     });

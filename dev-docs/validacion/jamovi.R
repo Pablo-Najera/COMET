@@ -3,7 +3,7 @@
 # Uso: Rscript dev-docs/validacion/jamovi.R salida.json
 library(jmv)
 out <- commandArgs(TRUE)[1]
-d <- utils::read.csv("dev-docs/validacion/datos/validacion.csv")
+d <- utils::read.csv(Sys.getenv("DATOS", "dev-docs/validacion/datos/validacion.csv"))
 nom <- function(x) factor(x); ord <- function(x) factor(x, ordered = TRUE)
 for (v in c("g2", "g3", "bin", "nom", "dic1", "dic2", "dic3")) d[[v]] <- nom(d[[v]])
 for (v in c("ord")) d[[v]] <- ord(d[[v]])
@@ -49,6 +49,9 @@ casos <- list(
     modelTest = TRUE, dev = TRUE, aic = TRUE, bic = TRUE, pseudoR2 = c("r2mf", "r2cs", "r2n", "r2t"), omni = TRUE, ci = TRUE, OR = TRUE, ciOR = TRUE, class = TRUE, acc = TRUE, spec = TRUE, sens = TRUE, auc = TRUE, collin = TRUE)),
   log_ord = quote(logRegOrd(d, dep = ord, covs = vars(x1), factors = vars(g2), blocks = list(list("x1", "g2")), refLevels = list(list(var = "g2", ref = "1")), modelTest = TRUE, bic = TRUE, pseudoR2 = c("r2mf", "r2cs", "r2n"), omni = TRUE, thres = TRUE, ci = TRUE, OR = TRUE, ciOR = TRUE)),
   log_multi = quote(logRegMulti(d, dep = nom, covs = vars(x1), factors = vars(g2), blocks = list(list("x1", "g2")), refLevels = list(list(var = "nom", ref = "1"), list(var = "g2", ref = "1")), modelTest = TRUE, bic = TRUE, pseudoR2 = c("r2mf", "r2cs", "r2n"), omni = TRUE, ci = TRUE, OR = TRUE, ciOR = TRUE)),
+  frecuencias = quote(descriptives(d, vars = vars(g3, ord), freq = TRUE, n = FALSE, missing = FALSE, mean = FALSE, median = FALSE, sd = FALSE, min = FALSE, max = FALSE)),
+  extremos = quote(descriptives(d, vars = vars(y1, y3), extreme = TRUE, extremeN = 5)),
+  bowker = quote(contTablesPaired(d, rows = j1, cols = j2, chiSq = TRUE)),
   binomial = quote(propTest2(d, vars = vars(g3, bin), testValue = .4, ci = TRUE)),
   bondad = quote(propTestN(d, var = g3, expected = TRUE, ratio = c(1, 2, 2))),
   independencia = quote(contTables(d, rows = g3, cols = ord, chiSq = TRUE, likeRat = TRUE, fisher = TRUE, contCoef = TRUE, phiCra = TRUE, gamma = TRUE, taub = TRUE, mh = TRUE, exp = TRUE, pcRow = TRUE, pcCol = TRUE, pcTot = TRUE, resP = TRUE, resS = TRUE, resA = TRUE)),
@@ -57,6 +60,7 @@ casos <- list(
   fiabilidad = quote(reliability(d, vars = vars(i1, i2, i3, i4, i5, i6, i7, i8, i9), alphaScale = TRUE, omegaScale = TRUE, meanScale = TRUE, sdScale = TRUE, alphaItems = TRUE, omegaItems = TRUE, meanItems = TRUE, sdItems = TRUE, itemRestCor = TRUE)),
   afe_ml = quote(efa(d, vars = vars(i1, i2, i3, i4, i5, i6, i7, i8, i9), nFactorMethod = "fixed", nFactors = 3, extraction = "ml", rotation = "oblimin", hideLoadings = 0, factorCor = TRUE, factorSummary = TRUE, modelFit = TRUE, kmo = TRUE, bartlett = TRUE, eigen = TRUE)),
   afe_varimax = quote(efa(d, vars = vars(i1, i2, i3, i4, i5, i6, i7, i8, i9), nFactorMethod = "fixed", nFactors = 3, extraction = "ml", rotation = "varimax", hideLoadings = 0, factorSummary = TRUE, modelFit = TRUE)),
+  afe_promax = quote(efa(d, vars = vars(i1, i2, i3, i4, i5, i6, i7, i8, i9), nFactorMethod = "fixed", nFactors = 3, extraction = "ml", rotation = "promax", hideLoadings = 0, factorCor = TRUE, factorSummary = TRUE)),
   afe_minres = quote(efa(d, vars = vars(i1, i2, i3, i4, i5, i6, i7, i8, i9), nFactorMethod = "fixed", nFactors = 3, extraction = "minres", rotation = "oblimin", hideLoadings = 0, factorCor = TRUE, factorSummary = TRUE, modelFit = TRUE)),
   afc = quote(cfa(stats::na.omit(d[it]), factors = list(list(label = "F1", vars = c("i1", "i2", "i3")), list(label = "F2", vars = c("i4", "i5", "i6")), list(label = "F3", vars = c("i7", "i8", "i9"))), resCov = NULL, ci = TRUE, stdEst = TRUE, fitMeasures = c("cfi", "tli", "rmsea", "srmr", "aic", "bic"), mi = TRUE, corRes = TRUE, resCovEst = TRUE)),
   afc_fiml = quote(cfa(d, factors = list(list(label = "F1", vars = c("i1", "i2", "i3")), list(label = "F2", vars = c("i4", "i5", "i6")), list(label = "F3", vars = c("i7", "i8", "i9"))), resCov = NULL, ci = TRUE, stdEst = TRUE, miss = "fiml", fitMeasures = c("cfi", "tli", "rmsea", "srmr", "aic", "bic"))))

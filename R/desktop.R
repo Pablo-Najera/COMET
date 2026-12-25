@@ -55,7 +55,7 @@ desktop_browser <- function() {
 
 # Abre la dirección en una ventana de aplicación maximizada (o, si no se
 # puede, en el navegador predeterminado). Con un perfil aparte. Es una
-# ventana solo de COMET: puede abrir la de QUALI sin un clic.
+# ventana solo de COMET: puede abrir la de QUALIA sin un clic.
 desktop_open <- function(url) {
   browser <- desktop_browser()
   if (is.null(browser)) return(utils::browseURL(url))

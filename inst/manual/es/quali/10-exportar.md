@@ -30,5 +30,5 @@ Crea una base con una fila por documento o por participante, para describirla o 
 Los códigos con escala dan además las mismas medidas de cada nivel. De cada tipo de relación se cuentan las que parten del caso.
 
 - **Abrir como base nueva** la pone en COMET.
-- **Añadir a la base abierta** une por un identificador. Quien no está en QUALI queda con valores perdidos, no ceros. Al repetir la unión se actualizan las mismas variables.
+- **Añadir a la base abierta** une por un identificador. Quien no está en QUALIA queda con valores perdidos, no ceros. Al repetir la unión se actualizan las mismas variables.
 - **Descargar CSV** la guarda para otros programas.

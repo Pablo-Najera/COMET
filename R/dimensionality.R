@@ -205,7 +205,13 @@ comparison_data <- function(X, max_f, n_pop = 10000, n_samples = 500, alpha = .3
     if (!is.null(progress)) progress(f, max_f)
     pop <- cd_gen_data(X, f, n_pop)
     rmsr[, f] <- vapply(seq_len(n_samples), function(j) {
-      e <- eigen(stats::cor(pop[sample.int(n_pop, n, replace = TRUE), ]), symmetric = TRUE, only.values = TRUE)$values
+      # Con pocos casos, alguna muestra puede salir sin variación en un ítem: se repite.
+      for (tr in 1:50) {
+        Rs <- suppressWarnings(stats::cor(pop[sample.int(n_pop, n, replace = TRUE), ]))
+        if (!anyNA(Rs)) break
+      }
+      if (anyNA(Rs)) return(NA_real_)
+      e <- eigen(Rs, symmetric = TRUE, only.values = TRUE)$values
       sqrt(sum((e - eig)^2) / k)
     }, 0)
     if (f > 1) {

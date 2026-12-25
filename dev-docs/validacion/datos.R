@@ -2,9 +2,11 @@
 # lo que necesitan los análisis: grupos de tamaño desigual, perdidos, empates,
 # medidas repetidas, categorías, ítems con tres factores y jueces.
 # Uso: Rscript dev-docs/validacion/datos.R   (crea datos/validacion.csv y .sav)
-set.seed(20261224)
-n <- 150
-r2 <- function(x) round(x, 2)
+#      Rscript dev-docs/validacion/datos.R semilla n decimales salida.csv   (otros datos)
+arg <- commandArgs(TRUE); otro <- length(arg) == 4
+set.seed(if (otro) as.integer(arg[1]) else 20261224)
+n <- if (otro) as.integer(arg[2]) else 150
+r2 <- function(x) round(x, if (otro) as.integer(arg[3]) else 2)
 d <- data.frame(id = seq_len(n))
 d$g2 <- sample(1:2, n, TRUE, c(.45, .55))              # dos grupos
 d$g3 <- sample(1:3, n, TRUE, c(.25, .35, .40))         # tres grupos
@@ -30,6 +32,11 @@ for (j in 1:9) d[[paste0("i", j)]] <- pmin(5, pmax(1, round(3 + .85 * f[, (j - 1
 v <- sample(1:4, n, TRUE, c(.3, .3, .25, .15))         # tres jueces, cuatro categorías ordenadas
 for (j in 1:3) d[[paste0("j", j)]] <- pmin(4, pmax(1, v + sample(-1:1, n, TRUE, c(.12, .74, .14))))
 # Perdidos
+if (otro) {
+  for (v in c("y1", "y2", "t2k3", "dv", "i4", "likert1", "ord")) d[[v]][sample(n, sample(0:max(2, n %/% 25), 1))] <- NA
+  utils::write.csv(d, arg[4], row.names = FALSE, na = "")
+  quit("no")
+}
 d$y1[c(7, 60, 101)] <- NA; d$y2[c(12, 60)] <- NA; d$t2k3[c(5, 88)] <- NA; d$dv[c(33, 34)] <- NA
 d$i4[c(20, 21)] <- NA; d$likert1[c(9, 90)] <- NA; d$ord[40] <- NA
 utils::write.csv(d, "dev-docs/validacion/datos/validacion.csv", row.names = FALSE, na = "")

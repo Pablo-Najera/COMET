@@ -23,6 +23,6 @@ En Mac, usa ⌘ (Cmd) en lugar de Ctrl; Rehacer es ⇧⌘Z.
 
 **He borrado algo sin querer.** Ctrl + Z deshace hasta 100 cambios, también los de seudonimizar o importar. Al cerrar el proyecto, ese historial se pierde.
 
-**¿Pueden codificar dos personas a la vez?** No en el mismo archivo. Cada una puede trabajar en su copia, pero QUALI todavía no une copias ni calcula el acuerdo.
+**¿Pueden codificar dos personas a la vez?** No en el mismo archivo. Cada una puede trabajar en su copia, pero QUALIA todavía no une copias ni calcula el acuerdo.
 
-**¿Qué enfoque sigue QUALI?** Ninguno en particular. Sirve para análisis temático, de contenido, por matrices o de teoría fundamentada. La elección, y lo que conviene presentar, dependen de tu pregunta.
+**¿Qué enfoque sigue QUALIA?** Ninguno en particular. Sirve para análisis temático, de contenido, por matrices o de teoría fundamentada. La elección, y lo que conviene presentar, dependen de tu pregunta.

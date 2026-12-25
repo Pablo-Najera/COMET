@@ -23,6 +23,6 @@ On a Mac, use ⌘ (Cmd) instead of Ctrl; Redo is ⇧⌘Z.
 
 **I deleted something by mistake.** Ctrl + Z undoes up to 100 changes, including pseudonymizing and importing. That history is lost when you close the project.
 
-**Can two people code at the same time?** Not in the same file. Each can work on a copy, but QUALI does not yet merge copies or compute agreement.
+**Can two people code at the same time?** Not in the same file. Each can work on a copy, but QUALIA does not yet merge copies or compute agreement.
 
-**Which approach does QUALI follow?** None in particular. It works for thematic, content, framework or grounded theory analysis. The choice, and what to report, depend on your question.
+**Which approach does QUALIA follow?** None in particular. It works for thematic, content, framework or grounded theory analysis. The choice, and what to report, depend on your question.

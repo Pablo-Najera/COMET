@@ -1,6 +1,6 @@
 # Relaciones y mapa
 
-QUALI distingue dos planos:
+QUALIA distingue dos planos:
 
 - Las **relaciones entre segmentos** son la evidencia: en el texto, algo provoca, alivia o contradice otra cosa.
 - Las **relaciones entre códigos** son tu interpretación, y se dibujan en el mapa.

@@ -71,12 +71,12 @@ await sleep(3000); shot('2-proyecto');
 ok('ventana de guardar disponible', await js(await main(), "typeof window.showSaveFilePicker === 'function'"));
 await js(await main(), "localStorage.setItem('prueba', 'x')");
 
-// 2. Doble clic en otro proyecto con COMET abierto: lo pregunta y lo abre, con QUALI.
+// 2. Doble clic en otro proyecto con COMET abierto: lo pregunta y lo abre, con QUALIA.
 doubleClick(two);
 ok('doble clic con COMET abierto', await until(async () => js(await main(), "!!document.getElementById('confirm_open_project')"), 30));
 await js(await main(), "document.getElementById('confirm_open_project').click()");
 ok('abre el segundo proyecto', await until(async () => /Estudio dos/.test((await main()).title), 30));
-ok('QUALI en su ventana', await until(async () => (await pages()).some(p => /cuali=/.test(p.url)), 30));
+ok('QUALIA en su ventana', await until(async () => (await pages()).some(p => /cuali=/.test(p.url)), 30));
 await sleep(3000); shot('3-quali');
 
 // 3. Cerrar: no queda nada en marcha.

@@ -47,7 +47,7 @@ Each analysis produces a **result** with tables, notes and, if requested, plots,
 
 In the **File** menu:
 
-- A **project** is a `.comet` file with the data (with the information about the variables), the analyses with their options and their results and, if there is one, the qualitative analysis of the [QUALI](#cap-quali) module. **Open project…** restores it as it was; in the installed program, it also opens by double-clicking the file.
+- A **project** is a `.comet` file with the data (with the information about the variables), the analyses with their options and their results and, if there is one, the qualitative analysis of the [QUALIA](#cap-quali) module. **Open project…** restores it as it was; in the installed program, it also opens by double-clicking the file.
 - **Save as…** asks where to save the project and under what name.
 - **Save** (or **Ctrl + S**) saves the changes to the project file without asking; if the project does not have a file yet, it does the same as *Save as…*. The project name appears in the window title.
 - When COMET is used from R, in a browser other than Edge or Chrome, the project is downloaded to the downloads folder.

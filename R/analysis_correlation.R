@@ -246,8 +246,8 @@ run_correlation <- function(data, options, ctx) {
   if (length(bad)) return(results(error_message(T(
     paste0("Las variables nominales deben ser dicot\u00f3micas (dos categor\u00edas): ", paste(bad, collapse = ", "), "."),
     paste0("Nominal variables must be dichotomous (two categories): ", paste(bad, collapse = ", "), ".")))))
-  # Ordinales con sus códigos de orden (1, 2, ...).
-  num <- as.data.frame(lapply(data[c(vars, partial)], function(x) if (is.factor(x)) as.numeric(x) else x))
+  # Categóricas, con sus códigos si son números (como SPSS, jamovi o JASP); si no, 1, 2...
+  num <- as.data.frame(lapply(c(vars, partial), function(v) item_scores(data[[v]], ds$vars[[v]])))
   names(num) <- c(vars, partial)
   notes_pre <- character(0)
   if (options$missing == "listwise") {
@@ -277,17 +277,19 @@ run_correlation <- function(data, options, ctx) {
     for (v in vars) { w <- shapiro_safe(stats::na.omit(num[[v]])); arows[[length(arows) + 1]] <- assumption_row(chk, v, w[["W"]], w[["p"]]) }
   }
   if (isTRUE(options$mardia)) {
-    X <- stats::na.omit(num[vars])
+    X <- stats::na.omit(num[vars]); md <- NULL
     if (nrow(X) > length(vars) + 1) {
-      md <- mardia_test(X)
-      arows[[length(arows) + 1]] <- assumption_row(T("Normalidad multivariante: asimetr\u00eda de Mardia (\u03c7\u00b2)", "Multivariate normality: Mardia's skewness (\u03c7\u00b2)"),
+      # Con una variable constante o redundante no se puede calcular.
+      md <- tryCatch(mardia_test(X), error = function(e) NULL)
+      if (!is.null(md)) arows[[length(arows) + 1]] <- assumption_row(T("Normalidad multivariante: asimetr\u00eda de Mardia (\u03c7\u00b2)", "Multivariate normality: Mardia's skewness (\u03c7\u00b2)"),
                                                    T("Todas", "All"), md$skew, md$p_skew, df = format_number(md$df, 0, lang))
-      arows[[length(arows) + 1]] <- assumption_row(T("Normalidad multivariante: curtosis de Mardia (*z*)", "Multivariate normality: Mardia's kurtosis (*z*)"),
+      if (!is.null(md)) arows[[length(arows) + 1]] <- assumption_row(T("Normalidad multivariante: curtosis de Mardia (*z*)", "Multivariate normality: Mardia's kurtosis (*z*)"),
                                                    T("Todas", "All"), md$kurt, md$p_kurt)
     }
   }
   if (length(arows)) items[[length(items) + 1]] <- assumption_table(arows, lang,
-    notes = if (isTRUE(options$mardia)) T("Mardia, con los casos completos en todas las variables.", "Mardia, with complete cases in all variables."))
+    notes = if (isTRUE(options$mardia)) if (is.null(md)) T("La prueba de Mardia no se puede calcular: faltan casos, o alguna variable es constante o redundante.", "Mardia's test cannot be computed: too few cases, or some variable is constant or redundant.")
+      else T("Mardia, con los casos completos en todas las variables.", "Mardia, with complete cases in all variables."))
 
   # Coeficientes
   pairs <- utils::combn(length(vars), 2)

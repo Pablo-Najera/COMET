@@ -47,7 +47,7 @@ Cada análisis produce un **resultado** con tablas, notas y, si se piden, gráfi
 
 En el menú **Archivo**:
 
-- Un **proyecto** es un archivo `.comet` con los datos (con la información de las variables), los análisis con sus opciones y sus resultados y, si lo hay, el análisis cualitativo del módulo [QUALI](#cap-quali). **Abrir proyecto…** lo recupera tal cual; en el programa instalado, también se abre con doble clic en el archivo.
+- Un **proyecto** es un archivo `.comet` con los datos (con la información de las variables), los análisis con sus opciones y sus resultados y, si lo hay, el análisis cualitativo del módulo [QUALIA](#cap-quali). **Abrir proyecto…** lo recupera tal cual; en el programa instalado, también se abre con doble clic en el archivo.
 - **Guardar como…** pregunta dónde guardar el proyecto y con qué nombre.
 - **Guardar** (o **Ctrl + S**) guarda los cambios en el archivo del proyecto sin preguntar; si el proyecto todavía no tiene archivo, hace lo mismo que *Guardar como…*. El nombre del proyecto aparece en el título de la ventana.
 - Al usar COMET desde R, en un navegador distinto de Edge o Chrome, el proyecto se descarga en la carpeta de descargas.

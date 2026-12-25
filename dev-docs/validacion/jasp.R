@@ -6,9 +6,10 @@ suppressMessages(library(jaspTools))
 arg <- commandArgs(TRUE); src <- if (length(arg) > 1) arg[2] else "/tmp/src"
 mods <- c("jaspTTests", "jaspAnova", "jaspRegression", "jaspFrequencies", "jaspFactor", "jaspReliability", "jaspDescriptives")
 setPkgOption("module.dirs", file.path(src, mods)); setPkgOption("reinstall.modules", FALSE)
-d <- utils::read.csv("dev-docs/validacion/datos/validacion.csv")
+d <- utils::read.csv(Sys.getenv("DATOS", "dev-docs/validacion/datos/validacion.csv"))
 for (v in c("g2", "g3", "bin", "nom", "dic1", "dic2", "dic3")) d[[v]] <- factor(d[[v]])
 d$ord <- factor(d$ord, ordered = TRUE)
+for (j in 1:9) d[[paste0("o", j)]] <- factor(d[[paste0("i", j)]], ordered = TRUE)  # los ítems, como ordinales
 # Opciones por defecto: las del formulario y las que comparten varios análisis.
 comunes <- function(mod) {
   f <- list.files(file.path(src, mod, "inst/qml/common"), "qml$", full.names = TRUE, recursive = TRUE)
@@ -38,10 +39,12 @@ casos <- list(
   descriptivos = A("Descriptives", "jaspDescriptives", variables = c("y1", "y3", "edad"), variables.types = rep("scale", 3), paretoAddCountVariable = "", des),
   descriptivos_tipo6 = A("Descriptives", "jaspDescriptives", variables = c("y1", "y3", "edad"), variables.types = rep("scale", 3), paretoAddCountVariable = "", des, quantilesType = 6),
   descriptivos_grupo = A("Descriptives", "jaspDescriptives", variables = c("y1", "y3"), variables.types = rep("scale", 2), paretoAddCountVariable = "", splitBy = "g3", des),
+  frecuencias = A("Descriptives", "jaspDescriptives", variables = c("g3", "ord"), variables.types = c("nominal", "ordinal"), paretoAddCountVariable = "", frequencyTables = TRUE, frequencyTablesMaximumDistinctValues = 10),
   t_una = A("TTestOneSample", "jaspTTests", dependent = c("y1"), testValue = 50, wilcoxon = TRUE, meanDifference = TRUE, meanDifferenceCi = TRUE, effectSize = TRUE, effectSizeCi = TRUE, normalityTest = TRUE, descriptives = TRUE),
   t_una_y3 = A("TTestOneSample", "jaspTTests", dependent = c("y3"), testValue = 3, wilcoxon = TRUE, meanDifference = TRUE, meanDifferenceCi = TRUE, effectSize = TRUE, effectSizeCi = TRUE),
   t_ind = A("TTestIndependentSamples", "jaspTTests", dependent = c("y1", "y3"), group = "g2", welch = TRUE, mannWhitneyU = TRUE, meanDifference = TRUE, meanDifferenceCi = TRUE, effectSize = TRUE, effectSizeCi = TRUE, normalityTest = TRUE, equalityOfVariancesTest = TRUE, descriptives = TRUE),
   t_ind_g = A("TTestIndependentSamples", "jaspTTests", dependent = c("y1", "y3"), group = "g2", effectSize = TRUE, effectSizeCi = TRUE, effectSizeType = "hedges", equalityOfVariancesTest = TRUE, equalityOfVariancesTestType = "levene"),
+  t_ind_mediana = A("TTestIndependentSamples", "jaspTTests", dependent = c("y1", "y3"), group = "g2", equalityOfVariancesTest = TRUE, equalityOfVariancesTestType = "brownForsythe"),
   t_ind_mayor = A("TTestIndependentSamples", "jaspTTests", dependent = c("y1"), group = "g2", welch = TRUE, mannWhitneyU = TRUE, meanDifference = TRUE, meanDifferenceCi = TRUE, alternative = "less"),
   t_rel = A("TTestPairedSamples", "jaspTTests", pairs = list(c("t1k1", "t2k1"), c("likert1", "likert2")), wilcoxon = TRUE, meanDifference = TRUE, meanDifferenceCi = TRUE, effectSize = TRUE, effectSizeCi = TRUE, normalityTest = TRUE, descriptives = TRUE),
   anova_uno = A("Anova", "jaspAnova", dependent = "y1", fixedFactors = "g3", modelTerms = mt("g3"), es, ph, homogeneityTests = TRUE, homogeneityCorrectionBrown = TRUE, homogeneityCorrectionWelch = TRUE, postHocTerms = list("g3"), postHocTypeGames = TRUE, kruskalWallisFactors = "g3", kruskalEffectSizeEstimates = TRUE, kruskalEpsilon = TRUE, kruskalEta = TRUE, postHocTypeDunn = TRUE),
@@ -58,6 +61,7 @@ casos <- list(
   correlacion_mayor = A("Correlation", "jaspRegression", variables = c("y1", "y2", "y3"), spearman = TRUE, kendallsTauB = TRUE, ci = TRUE, alternative = "greater"),
   parcial = A("Correlation", "jaspRegression", variables = c("y1", "y2", "y3"), partialOutVariables = c("edad", "x1"), spearman = TRUE, kendallsTauB = TRUE, ci = TRUE, sampleSize = TRUE),
   lineal = A("RegressionLinear", "jaspRegression", dependent = "dv", covariates = c("x1", "x2", "edad"), factors = "g2", modelTerms = bloques(c("x1", "x2"), c("x1", "x2", "edad", "g2")), rSquaredChange = TRUE, fChange = TRUE, modelAICBIC = TRUE, residualDurbinWatson = TRUE, coefficientCi = TRUE, collinearityStatistic = TRUE, partAndPartialCorrelation = TRUE, residualCasewiseDiagnostic = FALSE),
+  lineal_cook = A("RegressionLinear", "jaspRegression", dependent = "dv", covariates = c("x1", "x2", "edad"), factors = "g2", modelTerms = bloques(c("x1", "x2"), c("x1", "x2", "edad", "g2")), residualCasewiseDiagnostic = TRUE, residualCasewiseDiagnosticType = "allCases", residualStatistic = TRUE),
   log_bin = A("RegressionLogistic", "jaspRegression", dependent = "bin", covariates = c("x1", "edad"), factors = "g2", modelTerms = bloques(c("x1"), c("x1", "edad", "g2")), oddsRatio = TRUE, coefficientCi = TRUE, coefficientCiAsOddsRatio = FALSE, multicollinearity = TRUE, confusionMatrix = TRUE, accuracy = TRUE, auc = TRUE, sensitivity = TRUE, specificity = TRUE, residualCasewiseDiagnostic = FALSE),
   log_ord = A("GeneralizedLinearModel", "jaspRegression", dependent = "ord", covariates = "x1", factors = "g2", modelTerms = list(list(components = "x1", isNuisance = FALSE), list(components = "g2", isNuisance = FALSE)), family = "other", otherGlmModel = "ordinalLogistic", link = "logit", coefficientCi = TRUE),
   log_multi = A("GeneralizedLinearModel", "jaspRegression", dependent = "nom", covariates = "x1", factors = "g2", modelTerms = list(list(components = "x1", isNuisance = FALSE), list(components = "g2", isNuisance = FALSE)), family = "other", otherGlmModel = "multinomialLogistic", link = "logit", coefficientCi = TRUE),
@@ -76,6 +80,9 @@ casos <- list(
   afe_varimax = A("exploratoryFactorAnalysis", "jaspFactor", variables = it, factorCountMethod = "manual", manualNumberOfFactors = 3, factoringMethod = "maximumLikelihood", rotationMethod = "orthogonal", orthogonalSelector = "varimax", factorCorrelations = FALSE, fitIndices = TRUE, naAction = "listwise", baseDecompositionOn = "correlationMatrix", orderLoadingsBy = "variables"),
   afe_promax = A("exploratoryFactorAnalysis", "jaspFactor", variables = it, factorCountMethod = "manual", manualNumberOfFactors = 3, factoringMethod = "maximumLikelihood", rotationMethod = "oblique", obliqueSelector = "promax", factorCorrelations = TRUE, naAction = "listwise", baseDecompositionOn = "correlationMatrix", orderLoadingsBy = "variables"),
   afc = A("confirmatoryFactorAnalysis", "jaspFactor", factors = F3, group = "", estimator = "ml", naAction = "listwise", modelIdentification = "factorVariance", standardized = "all", fitMeasures = TRUE, reliability = TRUE, ave = TRUE, rSquared = TRUE, modificationIndices = TRUE),
+  afc_fiml = A("confirmatoryFactorAnalysis", "jaspFactor", factors = F3, group = "", estimator = "ml", naAction = "fiml", modelIdentification = "factorVariance", standardized = "all", fitMeasures = TRUE),
+  afc_wlsmv = A("confirmatoryFactorAnalysis", "jaspFactor", factors = lapply(F3, function(f) { f$types <- rep("ordinal", 3); f$indicators <- as.list(sub("i", "o", unlist(f$indicators))); f }), group = "", estimator = "wlsmv", naAction = "listwise", modelIdentification = "factorVariance", standardized = "all", fitMeasures = TRUE),
+  afc_orden2 = A("confirmatoryFactorAnalysis", "jaspFactor", factors = F3, secondOrder = as.list(paste("Factor", 1:3)), group = "", estimator = "ml", naAction = "listwise", modelIdentification = "factorVariance", standardized = "all", fitMeasures = TRUE, reliability = TRUE),
   afc_mlr = A("confirmatoryFactorAnalysis", "jaspFactor", factors = F3, group = "", estimator = "mlr", naAction = "listwise", modelIdentification = "factorVariance", standardized = "all", fitMeasures = TRUE),
   afc_invarianza = A("confirmatoryFactorAnalysis", "jaspFactor", factors = F3, group = "g2", invarianceTesting = "scalar", estimator = "ml", naAction = "listwise", modelIdentification = "factorVariance", standardized = "all", fitMeasures = TRUE, meanStructure = TRUE))
 for (k in c("icc1", "icc2", "icc3")) for (m in c(FALSE, TRUE))

@@ -573,7 +573,7 @@ test_that("las figuras guardan su tama\u00f1o y contar por participantes solo ca
   r <- quali_run(q, o); expect_match(r$items[[1]]$columns[[2]]$title, "Participantes"); expect_equal(quali_run(q, o)$items[[1]]$data$units[[1]][1], 2)
 })
 
-test_that("el manual de QUALI tiene los mismos cap\u00edtulos en los dos idiomas", {
+test_that("el manual de QUALIA tiene los mismos cap\u00edtulos en los dos idiomas", {
   es <- manual_index("es", "quali"); en <- manual_index("en", "quali")
   expect_equal(vapply(es, `[[`, "", "id"), vapply(en, `[[`, "", "id"))
   for (l in c("es", "en")) for (ch in manual_index(l, "quali")) expect_gt(nchar(manual_chapter_html(ch$id, l, book = "quali")), 400)
@@ -589,7 +589,7 @@ test_that("los estilos y programas de las dos ventanas llevan la marca de su con
   }
 })
 
-test_that("el proyecto lleva QUALI en cuanto se hace algo en \u00e9l, y al abrirlo se abre su ventana", {
+test_that("el proyecto lleva QUALIA en cuanto se hace algo en \u00e9l, y al abrirlo se abre su ventana", {
   q <- quali_project("en"); expect_true(quali_is_empty(q)); expect_true(quali_is_empty(NULL))
   for (op in list(list(type = "attr_add", name = "Edad", kind = "number"), list(type = "diary_add", text = "Nota"), list(type = "memo", memo = "x"),
                   list(type = "link_type_add", name = "Causa"), list(type = "code_add", name = "K"), list(type = "doc_add", name = "D", text = "Texto"))) {

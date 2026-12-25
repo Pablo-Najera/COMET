@@ -4,7 +4,7 @@
 
 **Import** accepts Word (`.docx`), OpenDocument (`.odt`), PDF, text (`.txt`) and Markdown (`.md`). You can also drop files on the window or use **Paste text**.
 
-Only the text is taken, paragraph by paragraph. In a PDF, QUALI joins the lines of each paragraph; check the result. A scanned PDF has no text and needs optical character recognition (OCR) first.
+Only the text is taken, paragraph by paragraph. In a PDF, QUALIA joins the lines of each paragraph; check the result. A scanned PDF has no text and needs optical character recognition (OCR) first.
 
 ## Status
 
@@ -21,7 +21,7 @@ The **Document details** button opens the name, participant, attributes and memo
 **Edit text** lets you fix errors at any time, even in a coded document: when you save, segments are repositioned.
 
 - What you type inside a segment stays inside; what you add right before or after it stays outside.
-- If the change removes all the text of a segment, QUALI warns you before deleting it.
+- If the change removes all the text of a segment, QUALIA warns you before deleting it.
 - If the new text is very different, segments cannot be repositioned: import it as another document.
 
 ## Participants

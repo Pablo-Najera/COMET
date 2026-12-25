@@ -1,6 +1,6 @@
 # Relations and map
 
-QUALI separates two levels:
+QUALIA separates two levels:
 
 - **Relations between segments** are the evidence: in the text, something causes, relieves or contradicts something else.
 - **Relations between codes** are your interpretation, and you draw them on the map.

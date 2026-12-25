@@ -3,7 +3,7 @@
 suppressMessages(library(comet))
 out <- commandArgs(TRUE)[1]
 options(comet.background = FALSE)
-d <- utils::read.csv("dev-docs/validacion/datos/validacion.csv")
+d <- utils::read.csv(Sys.getenv("DATOS", "dev-docs/validacion/datos/validacion.csv"))
 source("tests/testthat/validacion/casos.R", encoding = "UTF-8")
 ds <- preparar(d)
 st <- utils::modifyList(default_settings(), list(decimals = 10, p_decimals = 10))

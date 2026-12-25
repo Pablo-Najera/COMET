@@ -130,7 +130,7 @@ logit_binary_fit <- function(X, y01) {
   f <- suppressWarnings(stats::glm.fit(X, y01, family = stats::binomial()))
   if (!f$converged || f$rank < ncol(X)) return(NULL)
   p <- f$fitted.values
-  V <- tryCatch(solve(crossprod(X * (p * (1 - p)), X)), error = function(e) NULL)
+  V <- tryCatch(xtx_inv(X * sqrt(p * (1 - p))), error = function(e) NULL)
   if (is.null(V)) return(NULL)
   ll <- sum(y01 * log(p) + (1 - y01) * log(1 - p))
   list(B = stats::setNames(f$coefficients, colnames(X)), V = V, ll = ll, k = ncol(X) - 1, npar = ncol(X),
@@ -198,7 +198,8 @@ ordinal_fit <- function(X, y, link) {
   Xp <- X[, -1, drop = FALSE]
   method <- if (link == "probit") "probit" else "logistic"
   f <- tryCatch(suppressWarnings(MASS::polr(y ~ Xp, Hess = TRUE, method = method)), error = function(e) NULL)
-  if (is.null(f)) return(NULL)
+  # polr() quita los predictores redundantes: el modelo no es el pedido.
+  if (is.null(f) || length(f$coefficients) != ncol(Xp)) return(NULL)
   # La matriz hessiana de polr es la de sus parámetros internos (el primer umbral
   # y los logaritmos de las distancias entre umbrales); vcov() la pasa a umbrales.
   V <- tryCatch(suppressMessages(stats::vcov(f)), error = function(e) NULL)
@@ -306,7 +307,7 @@ firth_fit <- function(X, y01, fix = NULL, start = NULL, maxit = 100, tol = 1e-9)
     if (max(abs(lam * step)) < tol && abs(cur$pll - old$pll) < tol) break
   }
   w <- cur$p * (1 - cur$p)
-  V <- tryCatch(solve(crossprod(X * w, X)), error = function(e) NULL)
+  V <- tryCatch(xtx_inv(X * sqrt(w)), error = function(e) NULL)
   if (is.null(V) || any(!is.finite(b))) return(NULL)
   list(B = stats::setNames(b, colnames(X)), V = V, ll = cur$pll, ll_unpen = cur$ll, k = k - 1, npar = k,
        prob = cur$p, n = length(y01), separation = FALSE, firth = TRUE)
@@ -355,7 +356,7 @@ brant_test <- function(X, y) {
     list(b = f$coefficients, p = f$fitted.values)
   })
   p <- ncol(X); K <- J - 1
-  info <- lapply(fits, function(f) solve(crossprod(X * (f$p * (1 - f$p)), X)))
+  info <- lapply(fits, function(f) xtx_inv(X * sqrt(f$p * (1 - f$p))))
   # Varianza conjunta de los coeficientes (Brant, 1990).
   Vall <- matrix(0, p * K, p * K)
   for (a in seq_len(K)) for (b in seq_len(K)) {
@@ -432,6 +433,9 @@ run_logreg <- function(data, options, ctx) {
   lev <- levels(y)
   if (length(lev) < 2) return(results(error_message(T("La VD necesita al menos dos categor\u00edas con datos.",
                                                       "The DV needs at least two categories with data."))))
+  one <- preds[vapply(preds, function(v) length(unique(d[[v]])) < 2, TRUE)]
+  if (length(one)) return(results(error_message(T(sprintf("El predictor %s tiene un solo valor en los casos analizados.", one[1]),
+                                                  sprintf("Predictor %s has a single value in the analyzed cases.", one[1])))))
   is_ordinal <- ctx$dataset$vars[[dv]]$measure == "ordinal"
   type <- if (length(lev) == 2) "binary" else if (is_ordinal) "ordinal" else "multinomial"
   ref <- if (options$dv_reference == "last") lev[length(lev)] else lev[1]
@@ -462,8 +466,8 @@ run_logreg <- function(data, options, ctx) {
   final <- fits[[nb]]
   n <- nrow(d)
   items <- list()
-  type_txt <- switch(type, binary = T("binaria", "binary"), ordinal = T(paste0("ordinal (odds proporcionales, ", options$link, ")"),
-                                                                        paste0("ordinal (proportional odds, ", options$link, ")")),
+  type_txt <- switch(type, binary = T("binaria", "binary"), ordinal = T(if (options$link == "probit") "ordinal (l\u00edneas paralelas, probit)" else "ordinal (odds proporcionales, logit)",
+                                                                        if (options$link == "probit") "ordinal (parallel lines, probit)" else "ordinal (proportional odds, logit)"),
                      multinomial = T("multinomial", "multinomial"))
   dv_note <- switch(type,
     binary = T(sprintf("Regresi\u00f3n %s: se modela la probabilidad de %s = %s (referencia: %s).", type_txt, dv, event, ref),
@@ -471,7 +475,7 @@ run_logreg <- function(data, options, ctx) {
     multinomial = T(sprintf("Regresi\u00f3n %s: cada categor\u00eda de %s frente a %s.", type_txt, dv, ref),
                     sprintf("Multinomial regression: each category of %s vs. %s.", dv, ref)),
     ordinal = T(sprintf("Regresi\u00f3n %s de %s (%s).", type_txt, dv, paste(lev, collapse = " < ")),
-                sprintf("Ordinal regression (proportional odds, %s) of %s (%s).", options$link, dv, paste(lev, collapse = " < "))))
+                sprintf("Ordinal regression (%s) of %s (%s).", if (options$link == "probit") "parallel lines, probit" else "proportional odds, logit", dv, paste(lev, collapse = " < "))))
   refs <- designs[[nb]]$refs
   ref_note <- if (length(refs)) paste0(T("Categor\u00edas de referencia de los predictores: ", "Reference categories of predictors: "),
                                        paste(sprintf("%s = %s", names(refs), unlist(refs)), collapse = "; "), ".")
@@ -581,9 +585,9 @@ run_logreg <- function(data, options, ctx) {
                                               "Some profile likelihood limit could not be computed: the Wald one is used instead."),
               if (type == "multinomial") T(sprintf("Cada bloque de filas compara esa categor\u00eda de %s con %s.", dv, ref),
                                            sprintf("Each block of rows compares that category of %s with %s.", dv, ref)),
-              if (type == "ordinal") T("Modelo logit(*P*(*Y* \u2264 *j*)) = umbral~*j*~ \u2212 *XB*: un *B* positivo indica categor\u00edas m\u00e1s altas.",
-                                       "Model logit(*P*(*Y* \u2264 *j*)) = threshold~*j*~ \u2212 *XB*: a positive *B* indicates higher categories."),
-              if (isTRUE(options$or)) T("OR = exp(*B*).", "OR = exp(*B*)."), ref_note))
+              if (type == "ordinal") T(paste0("Modelo ", options$link, "(*P*(*Y* \u2264 *j*)) = umbral~*j*~ \u2212 *XB*: un *B* positivo indica categor\u00edas m\u00e1s altas."),
+                                       paste0("Model ", options$link, "(*P*(*Y* \u2264 *j*)) = threshold~*j*~ \u2212 *XB*: a positive *B* indicates higher categories.")),
+              if (isTRUE(options$or) && !(type == "ordinal" && options$link == "probit")) T("OR = exp(*B*).", "OR = exp(*B*)."), ref_note))
 
   # Pruebas de razón de verosimilitudes de cada predictor (modelo final)
   if (isTRUE(options$lrt)) {

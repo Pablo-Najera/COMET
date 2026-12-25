@@ -1,6 +1,6 @@
 # Cobertura de la validación
 
-Versión 0.2.2 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.csv`. SPSS: «Preparado» = está en `spss/validacion.sps`, sin resultados todavía.
+Versión 0.2.4 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.csv`. SPSS: «Preparado» = está en `spss/validacion.sps`, sin resultados todavía.
 
 |Análisis|Resultado|jamovi|JASP|SPSS|R o fórmula|Nota|
 |---|---|---|---|---|---|---|
@@ -11,8 +11,8 @@ Versión 0.2.2 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Descriptivos|Kolmogorov-Smirnov con corrección de Lilliefors|No lo da|No lo da|Preparado|nortest||
 |Descriptivos|Coeficiente de variación|No lo da|Coincide|No incluido|A mano|COMET lo da en %.|
 |Descriptivos|Media recortada (5 %)|No lo da|No lo da|Preparado|R base|SPSS puede dar un valor algo distinto: recorta con pesos fraccionarios.|
-|Descriptivos|Frecuencias y porcentajes|Sin comparar|Sin comparar|Preparado|A mano||
-|Descriptivos|Casos extremos|Sin comparar|Sin comparar|No incluido|A mano||
+|Descriptivos|Frecuencias y porcentajes|Coincide|Coincide|Preparado|A mano||
+|Descriptivos|Casos extremos|Coincide|No lo da|No incluido|A mano||
 |Prueba t para una muestra|t de Student, diferencia de medias e IC|Coincide|Coincide|Preparado|stats||
 |Prueba t para una muestra|W de Wilcoxon y p asintótico|Coincide|Coincide|Preparado|stats, coin||
 |Prueba t para una muestra|p exacto o de Monte Carlo|No lo da|No lo da|No incluido|coin||
@@ -22,7 +22,7 @@ Versión 0.2.2 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Prueba t para muestras independientes|t de Student y de Welch, diferencia e IC|Coincide|Coincide|Preparado (PSPP coincide)|stats||
 |Prueba t para muestras independientes|U de Mann-Whitney y p asintótico|Coincide|Coincide|Preparado (PSPP coincide)|stats, coin|JASP y COMET dan la U del primer grupo; jamovi y SPSS, la menor de las dos.|
 |Prueba t para muestras independientes|Levene con la media|Coincide|Coincide|Preparado (PSPP coincide)|car||
-|Prueba t para muestras independientes|Levene con la mediana (por defecto)|No lo da|Sin comparar|No incluido|car||
+|Prueba t para muestras independientes|Levene con la mediana (por defecto)|No lo da|Coincide|No incluido|car||
 |Prueba t para muestras independientes|d de Cohen|Coincide|Coincide|Preparado|effectsize|El IC de d de JASP usa el ET de Welch en su fila de Welch.|
 |Prueba t para muestras independientes|g de Hedges|No lo da|Coincide|Preparado|effectsize|El IC de g de JASP difiere en la tercera cifra (otra fórmula).|
 |Prueba t para muestras independientes|Correlación biserial por rangos|Coincide|Coincide|No incluido|effectsize||
@@ -43,10 +43,10 @@ Versión 0.2.2 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |ANOVA y ANCOVA|Kruskal-Wallis|Coincide|Coincide|Preparado (PSPP coincide)|stats, coin|ε² coincide.|
 |ANOVA y ANCOVA|Levene en el ANOVA|Coincide|Coincide|Preparado (PSPP coincide)|car||
 |ANOVA y ANCOVA|Levene en el ANCOVA|Difiere (nota)|Difiere (nota)|Preparado|car|COMET lo calcula con la VD; jamovi y JASP, con los residuos. Decisión pendiente; con SPSS se verá qué hace.|
-|ANOVA y ANCOVA|Shapiro-Wilk de los residuos|Coincide|Sin comparar|No incluido|stats|En un factor, jamovi usa residuos tipificados (cambia la quinta cifra).|
+|ANOVA y ANCOVA|Shapiro-Wilk de los residuos|Coincide|No lo da|No incluido|stats|En un factor, jamovi usa residuos tipificados (cambia la quinta cifra).|
 |ANOVA y ANCOVA|Homogeneidad de pendientes|No lo da|No lo da|No incluido|stats||
 |ANOVA y ANCOVA|Post hoc de Tukey, Scheffé, Bonferroni y Holm|Coincide|Coincide|Preparado (PSPP coincide)|emmeans|Holm no está en SPSS ni en PSPP.|
-|ANOVA y ANCOVA|IC de la diferencia (Tukey)|Sin comparar|Coincide|Preparado (PSPP coincide)|emmeans||
+|ANOVA y ANCOVA|IC de la diferencia (Tukey)|No lo da|Coincide|Preparado (PSPP coincide)|emmeans||
 |ANOVA y ANCOVA|Games-Howell|Coincide|Coincide|Preparado (PSPP coincide)|emmeans, fórmula||
 |ANOVA y ANCOVA|Dunn|Difiere (nota)|Coincide|Preparado|Fórmula|jamovi da otro z cuando hay valores perdidos (los mete en los rangos); sin perdidos coincide.|
 |ANOVA y ANCOVA|Post hoc BH y BY|No lo da|No lo da|No incluido|stats::p.adjust||
@@ -86,27 +86,27 @@ Versión 0.2.2 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Regresión lineal|Correlación parcial y semiparcial|No lo da|Coincide|Preparado|Fórmula||
 |Regresión lineal|Tolerancia y VIF|Coincide|Coincide|Preparado (PSPP coincide)|performance|En modelos de varios bloques, el VIF es el del modelo final.|
 |Regresión lineal|Durbin-Watson|Coincide|Coincide|Preparado|lmtest|El p de jamovi y JASP es bootstrap y cambia cada vez.|
-|Regresión lineal|Shapiro-Wilk de los residuos|Coincide|Sin comparar|No incluido|stats||
-|Regresión lineal|Breusch-Pagan|Sin comparar|No lo da|No incluido|lmtest||
+|Regresión lineal|Shapiro-Wilk de los residuos|Coincide|No lo da|No incluido|stats||
+|Regresión lineal|Breusch-Pagan|No lo da|No lo da|No incluido|lmtest||
 |Regresión lineal|Errores típicos HC3|No lo da|No lo da|No incluido|sandwich||
-|Regresión lineal|Distancia de Cook|Coincide|Sin comparar|No incluido|stats|Solo se ha comparado el máximo.|
+|Regresión lineal|Distancia de Cook|Coincide|Coincide|No incluido|stats|jamovi solo da el resumen; con JASP, caso a caso.|
 |Regresión logística|Binaria: B, ET, z, p, IC y OR|Coincide|Coincide|Preparado (PSPP coincide)|stats||
 |Regresión logística|Binaria: −2LL, χ², AIC y BIC|Coincide|Coincide|Preparado (PSPP coincide)|stats||
 |Regresión logística|Binaria: pseudo-R²|Coincide|Coincide|Preparado (PSPP coincide)|performance|JASP da los de Nagelkerke y Cox-Snell del segundo bloque respecto al primero.|
 |Regresión logística|Tabla de clasificación|Coincide|Coincide|Preparado (PSPP coincide)|A mano||
-|Regresión logística|Hosmer-Lemeshow|No lo da|Sin comparar|Preparado|performance||
+|Regresión logística|Hosmer-Lemeshow|No lo da|No lo da|Preparado|performance||
 |Regresión logística|le Cessie-van Houwelingen|No lo da|No lo da|No incluido|rms||
-|Regresión logística|Área bajo la curva (DeLong)|Sin comparar|Coincide|No incluido|Fórmula|COMET la da con tres decimales.|
+|Regresión logística|Área bajo la curva (DeLong)|Coincide|Coincide|No incluido|Fórmula|COMET la da con tres decimales.|
 |Regresión logística|Tolerancia y VIF|Difiere (nota)|Difiere (nota)|No incluido|performance|COMET no pondera (como SPSS en regresión lineal); jamovi y JASP ponderan por el modelo (1,000 frente a 1,004).|
-|Regresión logística|IC por verosimilitud perfilada|Sin comparar|Sin comparar|Preparado|stats, MASS||
-|Regresión logística|Probit (solo en la ordinal)|Sin comparar|Sin comparar|Preparado|MASS||
+|Regresión logística|IC por verosimilitud perfilada|No lo da|No lo da|Preparado|stats, MASS||
+|Regresión logística|Probit (solo en la ordinal)|No lo da|No lo da|Preparado|MASS|JASP ofrece el enlace, pero en la ordinal da siempre el logit.|
 |Regresión logística|Firth|No lo da|Coincide|No incluido|brglm2|B, IC y χ² coinciden. El ET y el p de JASP son otros (varianza y χ² penalizadas de logistf).|
 |Regresión logística|Ordinal: B, ET, p e IC|Coincide|Coincide|Preparado|MASS|ERROR ENCONTRADO: el ET y el p de los umbrales, desde el segundo, estaban mal. Corregido en la rama validacion. JASP ajusta con otro programa (VGAM): B coincide y el ET cambia un 1 %.|
 |Regresión logística|Ordinal: ajuste|Coincide|Coincide|Preparado|MASS, performance|El Cox-Snell y el Nagelkerke de jamovi están mal: dividen por n × categorías.|
 |Regresión logística|Prueba de Brant|No lo da|No lo da|No incluido|Simulación|SPSS da otra prueba de líneas paralelas.|
 |Regresión logística|Multinomial: B, ET, p e IC|Coincide|Coincide|Preparado|nnet||
 |Regresión logística|Multinomial: ajuste|Coincide|Coincide|Preparado|nnet, performance|Mismo problema de jamovi con Cox-Snell y Nagelkerke.|
-|Regresión logística|Prueba de razón de verosimilitudes de cada predictor|Coincide|Sin comparar|Preparado|stats||
+|Regresión logística|Prueba de razón de verosimilitudes de cada predictor|Coincide|No lo da|Preparado|stats||
 |Una proporción|Binomial exacta|Coincide|Coincide|Preparado (PSPP coincide)|stats|SPSS y PSPP dan el p unilateral.|
 |Una proporción|IC de Clopper-Pearson|Coincide|Coincide|No incluido|stats||
 |Una proporción|IC de Wilson|No lo da|No lo da|No incluido|stats||
@@ -124,13 +124,13 @@ Versión 0.2.2 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Tablas de contingencia|V corregida|No lo da|No lo da|No incluido|Fórmula (Bergsma)||
 |Tablas de contingencia|Gamma y su IC|Coincide|Coincide|Preparado (PSPP coincide)|Fórmula||
 |Tablas de contingencia|Tau-b|Coincide|Coincide|Preparado (PSPP coincide)|Fórmula|El valor coincide; el p de jamovi y JASP usa otro ET (,471 y ,478). El de COMET es el de PSPP.|
-|Tablas de contingencia|Tau-c y d de Somers|No lo da|Sin comparar|Preparado (PSPP coincide)|Fórmula||
+|Tablas de contingencia|Tau-c y d de Somers|No lo da|No lo da|Preparado (PSPP coincide)|Fórmula||
 |Tablas de contingencia|OR, RR y diferencia de riesgos, con IC|Coincide|Coincide|Preparado (PSPP coincide)|Fórmula|JASP, solo OR. PSPP, OR y RR.|
-|Tablas de contingencia|Mantel-Haenszel|No lo da|Sin comparar|Preparado|stats||
+|Tablas de contingencia|Mantel-Haenszel|No lo da|No lo da|Preparado|stats||
 |Tablas de contingencia|IC de Newcombe|No lo da|No lo da|No incluido|Fórmula||
-|McNemar y Cochran|McNemar, con y sin corrección, y exacta|Coincide|Sin comparar|Preparado|stats||
+|McNemar y Cochran|McNemar, con y sin corrección, y exacta|Coincide|No lo da|Preparado|stats||
 |McNemar y Cochran|McNemar mid-p|No lo da|No lo da|No incluido|Fórmula||
-|McNemar y Cochran|Bowker|Sin comparar|No lo da|No incluido|stats||
+|McNemar y Cochran|Bowker|Difiere (nota)|No lo da|No incluido|stats|Con casillas simétricas vacías, jamovi y R no dan resultado; COMET las omite y resta sus *gl*.|
 |McNemar y Cochran|Q de Cochran|No lo da|No lo da|Preparado (PSPP coincide)|Fórmula||
 |Fiabilidad y análisis de ítems|α, α sin el ítem e ítem-resto|Coincide|Coincide|Preparado (PSPP coincide)|psych||
 |Fiabilidad y análisis de ítems|IC de α (Feldt)|No lo da|Difiere (nota)|Preparado|psych|JASP usa el IC asintótico (,665-,796 frente a ,661-,791).|
@@ -147,8 +147,8 @@ Versión 0.2.2 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Análisis factorial exploratorio|KMO y esfericidad de Bartlett|Coincide|Coincide|Preparado|psych||
 |Análisis factorial exploratorio|Cargas (ML, oblimin)|Coincide|Coincide|Preparado|lavaan, psych|COMET usa lavaan: diferencias en la quinta cifra.|
 |Análisis factorial exploratorio|Cargas (varimax)|Difiere (nota)|Difiere (nota)|Preparado|lavaan|Diferencias en la tercera cifra. jamovi y JASP paran de rotar antes; COMET coincide con R al exigir más precisión.|
-|Análisis factorial exploratorio|Cargas (promax)|Sin comparar|Difiere (nota)|Preparado|stats|JASP difiere en la segunda o tercera cifra; COMET coincide con R.|
-|Análisis factorial exploratorio|Cargas (ULS)|Difiere (nota)|Sin comparar|Preparado|lavaan||
+|Análisis factorial exploratorio|Cargas (promax)|Difiere (nota)|Difiere (nota)|Preparado|stats|jamovi y JASP difieren en la segunda o tercera cifra; COMET coincide con R.|
+|Análisis factorial exploratorio|Cargas (ULS)|Difiere (nota)|Sin comparar (es minres)|Preparado|lavaan||
 |Análisis factorial exploratorio|χ², CFI, TLI y RMSEA|Difiere (nota)|Difiere (nota)|Preparado|lavaan|jamovi, JASP y SPSS aplican la corrección de Bartlett (13,26 frente a 13,90).|
 |Análisis factorial exploratorio|Bifactor, target, geomín|No lo da|No lo da|No incluido|psych, GPArotation||
 |Análisis factorial exploratorio|Varianza explicada|Coincide|Coincide|Preparado|lavaan||
@@ -157,12 +157,12 @@ Versión 0.2.2 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Análisis factorial confirmatorio|AIC, BIC y SRMR|Difiere (nota)|Difiere (nota)|No incluido|lavaan|jamovi y JASP modelan también las medias; con FIML, que las modela en COMET, coinciden.|
 |Análisis factorial confirmatorio|Cargas, covarianzas y comunalidades|Coincide|Coincide|No incluido|lavaan|Con la escala fijada de otra forma; la solución estandarizada es la misma.|
 |Análisis factorial confirmatorio|Índices de modificación|Coincide|Coincide|No incluido|lavaan||
-|Análisis factorial confirmatorio|MLR|Sin comparar|Coincide|No incluido|lavaan|CFI y RMSEA cambian en la quinta cifra.|
-|Análisis factorial confirmatorio|FIML|Coincide|Sin comparar|No incluido|lavaan||
-|Análisis factorial confirmatorio|Ítems ordinales (WLSMV, ULSMV)|No lo da|Sin comparar|No incluido|lavaan||
+|Análisis factorial confirmatorio|MLR|No lo da|Coincide|No incluido|lavaan|CFI y RMSEA cambian en la quinta cifra.|
+|Análisis factorial confirmatorio|FIML|Coincide|Coincide|No incluido|lavaan||
+|Análisis factorial confirmatorio|Ítems ordinales (WLSMV, ULSMV)|No lo da|Coincide|No incluido|lavaan|χ², *p*, SRMR y correlaciones, iguales. CFI, TLI y RMSEA: COMET da los robustos y JASP los escalados.|
 |Análisis factorial confirmatorio|Invarianza|No lo da|Coincide|No incluido|lavaan|Comparado el modelo escalar.|
-|Análisis factorial confirmatorio|ω de cada factor|Sin comparar|Difiere (nota)|No incluido|semTools|JASP divide por la varianza observada y COMET por la del modelo.|
-|Análisis factorial confirmatorio|H, FDI, bifactor y segundo orden|No lo da|Sin comparar|No incluido|semTools, fórmulas||
+|Análisis factorial confirmatorio|ω de cada factor|No lo da|Difiere (nota)|No incluido|semTools|JASP divide por la varianza observada y COMET por la del modelo.|
+|Análisis factorial confirmatorio|H, FDI, bifactor y segundo orden|No lo da|Coincide (segundo orden)|No incluido|semTools, fórmulas|JASP no da H, FDI ni los índices bifactor.|
 |Dimensionalidad|Análisis paralelo|Sin comparar|Sin comparar|No incluido|EFAtools||
 |Dimensionalidad|MAP, EKC, Hull, CD, EGA|No lo da|No lo da|No incluido|psych, EFAtools, EGAnet||
 |SEM|Regresiones, efectos indirectos, multigrupo, moderación|No lo da|Sin comparar|No incluido|lavaan, semTools|JASP tiene módulo de SEM, también con lavaan.|

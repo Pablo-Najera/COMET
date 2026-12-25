@@ -576,7 +576,7 @@ run_factor <- function(data, options, ctx) {
       Le <- fe$L; colnames(Le) <- factor_names; rownames(Le) <- fe$items
       pe <- fe$pe[fe$pe$op == "=~", ]
       P <- matrix(NA_real_, length(items), k)
-      P[cbind(match(pe$rhs, alias), as.integer(sub("^F", "", pe$lhs)))] <- pe$pvalue
+      P[cbind(match(pe$rhs, alias), as.integer(sub("^F", "", pe$lhs)))] <- pe$pvalue %||% rep(NA_real_, nrow(pe))
       rule <- options$ecfa_rule
       fit_q <- function(Q) {
         grp <- ecfa_groups(Q, Le)
@@ -1152,7 +1152,7 @@ run_factor <- function(data, options, ctx) {
     } else {
       pe <- fx$pe[fx$pe$op == "~~" & fx$pe$lhs != fx$pe$rhs & fx$pe$lhs %in% fx$ov, ]
       if (nrow(pe)) {
-        et <- data.frame(pair = paste(unname(inames[pe$lhs]), unname(inames[pe$rhs]), sep = " \u2013 "), r = pe$std.all, p = pe$pvalue)
+        et <- data.frame(pair = paste(unname(inames[pe$lhs]), unname(inames[pe$rhs]), sep = " \u2013 "), r = pe$std.all, p = pe$pvalue %||% rep(NA_real_, nrow(pe)))
         attr(et, "values") <- et
         out[[length(out) + 1]] <- result_table(et, list(res_col("pair", T("Errores", "Errors"), "text"), res_col("r", "*r*", "number_nolead"),
                                                         res_col("p", "*p*", "p")),
@@ -1336,6 +1336,15 @@ run_factor <- function(data, options, ctx) {
     }
   }
   if (isTRUE(options$plot_path) && model == "reg") out[[length(out) + 1]] <- reg_path_plot(path, idx, factor_names, items, lang)
+  # Caso Heywood: aviso claro, al principio.
+  neg <- which(diag(fx$Theta) < -1e-6)
+  if (length(neg)) {
+    who <- rownames(fx$L)[neg]; k_ <- match(who, alias); who[!is.na(k_)] <- items[k_[!is.na(k_)]]
+    out <- c(list(note(T(
+      sprintf("**Soluci\u00f3n impropia (caso Heywood).** La varianza residual de %s es negativa (comunalidad mayor que 1): no conviene interpretar esta soluci\u00f3n. Suele deberse a pocos casos, a demasiados factores o a factores con pocos \u00edtems.", paste(who, collapse = ", ")),
+      sprintf("**Improper solution (Heywood case).** The residual variance of %s is negative (communality greater than 1): this solution should not be interpreted. Common causes are few cases, too many factors or factors with few items.", paste(who, collapse = ", "))))), out)
+    fa_warnings <- fa_warnings[!grepl("ov variances are negative", fa_warnings)]
+  }
   if (length(fa_warnings)) out[[length(out) + 1]] <- note(paste(T("Avisos de lavaan:", "lavaan warnings:"), paste(unique(fa_warnings), collapse = " ")))
   out[[length(out) + 1]] <- apa_report(report)
 

@@ -87,7 +87,7 @@ settings_drawer_ui <- function() {
 
 # Botones de la derecha de la barra superior, los mismos y en el mismo orden en
 # las dos ventanas: ir a la otra, Deshacer, Rehacer, Guardar, manual y
-# preferencias. El de ir a QUALI solo se ve con su ventana abierta. Los atajos
+# preferencias. El de ir a QUALIA solo se ve con su ventana abierta. Los atajos
 # se escriben con Ctrl; en un Mac, el navegador pone los suyos (comet.js).
 header_actions_ui <- function(lang, quali = FALSE) {
   btn <- function(title, icon, ..., class = NULL) htmltools::tags$button(

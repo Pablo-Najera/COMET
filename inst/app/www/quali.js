@@ -344,7 +344,7 @@
     function svg(n) { var x = h('span'); x.innerHTML = icons[n] || ''; return x.firstChild || x; }
     function b(label, ic, fn, cls) { return h('button', { type: 'button', class: 'btn ' + (cls || 'btn-outline-secondary'), onclick: fn }, svg(ic), ' ', label); }
     return h('div', { class: 'cm-welcome cq-welcome' },
-      h('div', { class: 'cq-welcome-logo' }, h('img', { src: 'comet-www/comet-logo.svg', alt: 'COMET' }), svg('logo'), h('img', { class: 'cq-logo', src: 'comet-www/quali-logo.svg', alt: 'QUALI' })),
+      h('div', { class: 'cq-welcome-logo' }, h('img', { src: 'comet-www/comet-logo.svg', alt: 'COMET' }), svg('logo'), h('img', { class: 'cq-logo', src: 'comet-www/quali-logo.svg', alt: 'QUALIA' })),
       h('h2', null, t('empty_title')), h('p', null, t('empty_text')),
       h('div', { class: 'cm-welcome-actions' }, b(t('import'), 'import', pickFiles, 'btn-primary'), b(t('paste'), 'paste', function () { pasteDialog(); }),
         S.codes.length ? null : b(t('example'), 'example', function () { goAfter = 'first'; send('cq_example', { nonce: Math.random() }); })));
@@ -1138,7 +1138,7 @@
       items.length ? [h('div', { class: 'cq-all' }, btn(t('all'), null, function () { exDrop = {}; drawAnalysis(); }, 'btn-link'), btn(t('none'), null, function () { items.forEach(function (x) { exDrop[x] = 1; }); drawAnalysis(); }, 'btn-link')),
         h('ul', { class: 'cq-checks', id: 'cq-ex-list' }, items.map(function (x) {
           return h('li', null, h('label', null, h('input', { type: 'checkbox', checked: !exDrop[x], 'data-ex': x, onchange: function (e) { if (e.target.checked) delete exDrop[x]; else exDrop[x] = 1; drawAnalysis(); } }), ' ', x)); }))] : h('p', { class: 'cq-hint' }, t('an_results_none')),
-      h('button', { type: 'button', class: 'btn btn-sm btn-primary', id: 'cq-ex-go', disabled: !on.length, onclick: function () { flushAn(); saveFile('results', 'QUALI', exFormat, { format: exFormat, drop: Object.keys(exDrop) }); } }, icon('file-earmark-arrow-down'), ' ', t('export'))];
+      h('button', { type: 'button', class: 'btn btn-sm btn-primary', id: 'cq-ex-go', disabled: !on.length, onclick: function () { flushAn(); saveFile('results', 'QUALIA', exFormat, { format: exFormat, drop: Object.keys(exDrop) }); } }, icon('file-earmark-arrow-down'), ' ', t('export'))];
   }
   function docsDialog() {
     var pick = {}, fmt = 'docx', memos = false, comments = false, body = h('div', { class: 'cq-dialog-grid' });
@@ -1432,7 +1432,7 @@
           dsVars.length ? h('div', { class: 'cq-merge-box' }, h('select', { class: 'form-select form-select-sm', id: 'cq-key', 'aria-label': t('an_key'), onchange: function (e) { ui.key = e.target.value; } },
             h('option', { value: '' }, t('an_key') + '…'), dsVars.map(function (v) { return h('option', { value: v, selected: v === ui.key }, v); })),
             btn(t('an_to_merge'), 'node-plus', function () { flushAn(); send('cq_export', { to: 'merge', key: $('cq-key').value, nonce: Math.random() }); })) : null,
-          btn(t('an_csv'), 'filetype-csv', function () { flushAn(); saveFile('csv', 'QUALI', 'csv'); })]),
+          btn(t('an_csv'), 'filetype-csv', function () { flushAn(); saveFile('csv', 'QUALIA', 'csv'); })]),
         section('an_results', false, resultsExport())
       ];
     });

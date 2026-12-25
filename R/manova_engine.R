@@ -175,7 +175,7 @@ manova_slopes <- function(frame, between, covariates, Y) {
            vapply(covariates, function(cv) paste0(bq(cv), ":(", paste(bq(between), collapse = " * "), ")"), ""))
   tt <- stats::terms(stats::as.formula(paste("~", paste(rhs, collapse = " + "))))
   X <- stats::model.matrix(tt, frame, contrasts.arg = stats::setNames(rep(list("contr.sum"), length(between)), between))
-  XtXi <- if (qr(X)$rank < ncol(X) || nrow(X) <= ncol(X) + ncol(Y)) NULL else tryCatch(solve(crossprod(X)), error = function(e) NULL)
+  XtXi <- if (qr(X)$rank < ncol(X) || nrow(X) <= ncol(X) + ncol(Y)) NULL else tryCatch(xtx_inv(X), error = function(e) NULL)
   if (is.null(XtXi)) return(NULL)
   m <- list(X = X, assign = attr(X, "assign"), labels = attr(tt, "term.labels"), factors = attr(tt, "factors"), XtXi = XtXi)
   sc <- term_sscp(m, Y, 3)

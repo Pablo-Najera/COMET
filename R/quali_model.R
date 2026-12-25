@@ -798,7 +798,7 @@ quali_validate <- function(q) {
   out
 }
 
-# ¿No se ha hecho nada todavía? Lo que decide si el proyecto lleva QUALI: si se
+# ¿No se ha hecho nada todavía? Lo que decide si el proyecto lleva QUALIA: si se
 # guarda, si su botón queda resaltado y si se abre solo.
 quali_is_empty <- function(q) {
   if (is.null(q)) return(TRUE)

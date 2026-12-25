@@ -111,6 +111,21 @@ jamovi,afc_fiml,Fit Measures: tli,afc_fiml,Ajuste del modelo,valores,tli,1,1,1.0
 jamovi,afc_fiml,Factor Covariances: est,afc_fiml,Correlaciones entre factores,datos,c1,2,1,0.2925235393919394
 jamovi,afc_fiml,Factor Covariances: est,afc_fiml,Correlaciones entre factores,datos,c1,3,1,0.437488894944473
 jamovi,afc_fiml,Factor Covariances: est,afc_fiml,Correlaciones entre factores,datos,c2,3,1,0.4931824390612001
+jasp,afc_fiml,Information criteria: value,afc_fiml,Ajuste del modelo,valores,aic,1,1,3695.753729443172
+jasp,afc_fiml,Information criteria: value,afc_fiml,Ajuste del modelo,valores,bic,1,1,3786.0727882660594
+jasp,afc_fiml,Information criteria: value,afc_fiml,Ajuste del modelo,datos,bic2,1,1,3691.1285301581215
+jasp,afc_fiml,Chi-square test: chisq,afc_fiml,Ajuste del modelo,valores,chisq,1,1,23.50172368541901
+jasp,afc_fiml,Fit indices: value,afc_fiml,Ajuste del modelo,datos,ifi,1,1,1.001824880934625
+jasp,afc_fiml,Fit indices: value,afc_fiml,Ajuste del modelo,datos,nfi,1,1,0.9208818529489593
+jasp,afc_fiml,Chi-square test: pvalue,afc_fiml,Ajuste del modelo,valores,p,1,1,0.4903654914080063
+jasp,afc_fiml,Fit indices: value,afc_fiml,Ajuste del modelo,datos,pnfi,1,1,0.6139212352993062
+jasp,afc_fiml,Fit indices: value,afc_fiml,Ajuste del modelo,datos,rfi,1,1,0.881322779423439
+jasp,afc_fiml,Other fit measures: value,afc_fiml,Ajuste del modelo,datos,rmsea,1,3,0.0646126116624979
+jasp,afc_fiml,Other fit measures: value,afc_fiml,Ajuste del modelo,valores,srmr,1,1,0.03831103498565163
+jasp,afc_fiml,Fit indices: value,afc_fiml,Ajuste del modelo,valores,tli,1,1,1.002863153115309
+jasp,afc_fiml,Factor Covariances: est,afc_fiml,Correlaciones entre factores,datos,c1,2,1,0.2925235393919394
+jasp,afc_fiml,Factor Covariances: est,afc_fiml,Correlaciones entre factores,datos,c1,3,1,0.437488894944473
+jasp,afc_fiml,Factor Covariances: est,afc_fiml,Correlaciones entre factores,datos,c2,3,1,0.4931824390612001
 jasp,afc_invarianza,Fit indices: value,afc_invarianza,Invarianza de medida entre grupos,valores,cfi,3,1,0.9442394957366672
 jasp,afc_invarianza,Chi-square test: chisq,afc_invarianza,Invarianza de medida entre grupos,valores,chisq,3,1,74.84373343234095
 jasp,afc_invarianza,Other fit measures: value,afc_invarianza,Invarianza de medida entre grupos,valores,rmsea,3,1,0.05782026639061945
@@ -126,18 +141,46 @@ jasp,afc_mlr,Fit indices: value,afc_mlr,Ajuste del modelo,datos,rfi,1,1,0.877790
 jasp,afc_mlr,Factor Covariances: est,afc_mlr,Correlaciones entre factores,datos,c1,2,1,0.287016200086446
 jasp,afc_mlr,Factor Covariances: est,afc_mlr,Correlaciones entre factores,datos,c1,3,1,0.4181713888738983
 jasp,afc_mlr,Factor Covariances: est,afc_mlr,Correlaciones entre factores,datos,c2,3,1,0.4893398534236922
+jasp,afc_orden2,Fit indices: value,afc_orden2,Ajuste del modelo,valores,cfi,1,1,0.9984543443586877
+jasp,afc_orden2,Chi-square test: chisq,afc_orden2,Ajuste del modelo,valores,chisq,1,1,24.392094811192457
+jasp,afc_orden2,Fit indices: value,afc_orden2,Ajuste del modelo,datos,ifi,1,1,0.9985241583790323
+jasp,afc_orden2,Fit indices: value,afc_orden2,Ajuste del modelo,datos,nfi,1,1,0.9157950764421305
+jasp,afc_orden2,Chi-square test: pvalue,afc_orden2,Ajuste del modelo,valores,p,1,1,0.4393687057406213
+jasp,afc_orden2,Fit indices: value,afc_orden2,Ajuste del modelo,datos,pnfi,1,1,0.6105300509614203
+jasp,afc_orden2,Fit indices: value,afc_orden2,Ajuste del modelo,datos,rfi,1,1,0.8736926146631958
+jasp,afc_orden2,Other fit measures: value,afc_orden2,Ajuste del modelo,valores,rmsea,1,1,0.01050652429210436
+jasp,afc_orden2,Other fit measures: value,afc_orden2,Ajuste del modelo,datos,rmsea,1,3,0.06776127857723502
+jasp,afc_orden2,Fit indices: value,afc_orden2,Ajuste del modelo,valores,tli,1,1,0.9976815165380316
+jasp,afc_orden2,Second-order factor loadings: est,afc_orden2,Cargas de segundo orden,valores,h1,1,1,0.4952505755035624
+jasp,afc_orden2,Second-order factor loadings: est,afc_orden2,Cargas de segundo orden,valores,h1,2,1,0.5795369373046568
+jasp,afc_orden2,Second-order factor loadings: est,afc_orden2,Cargas de segundo orden,valores,h1,3,1,0.8443636875044542
+jasp,afc_orden2,Factor variances: est,afc_orden2,Cargas de segundo orden,valores,res,1,1,0.75472686746339
+jasp,afc_orden2,Factor variances: est,afc_orden2,Cargas de segundo orden,valores,res,2,1,0.6641369382995383
+jasp,afc_orden2,Factor variances: est,afc_orden2,Cargas de segundo orden,valores,res,3,1,0.2870499632238802
+jasp,afc_orden2,Reliability: alpha,afc_orden2,Fiabilidad y calidad de las puntuaciones,valores,alpha,1,1,0.7123127614329448
+jasp,afc_orden2,Reliability: alpha,afc_orden2,Fiabilidad y calidad de las puntuaciones,valores,alpha,2,1,0.7148981238652412
+jasp,afc_orden2,Reliability: alpha,afc_orden2,Fiabilidad y calidad de las puntuaciones,valores,alpha,3,1,0.6316525465310261
+jasp,afc_wlsmv,Chi-square test: chisq,afc_wlsmv,Ajuste del modelo,valores,chisq,1,1,19.79287380827178
+jasp,afc_wlsmv,Fit indices: value,afc_wlsmv,Ajuste del modelo,datos,ifi,1,1,1.012237349754434
+jasp,afc_wlsmv,Fit indices: value,afc_wlsmv,Ajuste del modelo,datos,nfi,1,1,0.9461848773600845
+jasp,afc_wlsmv,Chi-square test: pvalue,afc_wlsmv,Ajuste del modelo,valores,p,1,1,0.7084919469387254
+jasp,afc_wlsmv,Fit indices: value,afc_wlsmv,Ajuste del modelo,datos,rfi,1,1,0.9192773160401267
+jasp,afc_wlsmv,Other fit measures: value,afc_wlsmv,Ajuste del modelo,valores,srmr,1,1,0.04565532685491863
+jasp,afc_wlsmv,Factor Covariances: est,afc_wlsmv,Correlaciones entre factores,datos,c1,2,1,0.3022686807544385
+jasp,afc_wlsmv,Factor Covariances: est,afc_wlsmv,Correlaciones entre factores,datos,c1,3,1,0.4179030345738404
+jasp,afc_wlsmv,Factor Covariances: est,afc_wlsmv,Correlaciones entre factores,datos,c2,3,1,0.4730812149818887
 jamovi,afe_ml,Bartlett's Test of Sphericity: p,afe_ml,Adecuación de los datos,valores,p,2,1,1.401220132553623e-39
 jamovi,afe_ml,KMO Measure of Sampling Adequacy: msa,afe_ml,Adecuación de los datos,valores,value,1,1,0.7092594987894975
 jamovi,afe_ml,Bartlett's Test of Sphericity: chi,afe_ml,Adecuación de los datos,valores,value,2,1,280.2152787785566
-jamovi,afe_ml,Factor Loadings: pc2,afe_ml,Cargas factoriales,valores,f1,1,1,0.7981196583898431
-jamovi,afe_ml,Factor Loadings: pc2,afe_ml,Cargas factoriales,valores,f1,2,1,0.6523423063883907
-jamovi,afe_ml,Factor Loadings: pc2,afe_ml,Cargas factoriales,valores,f1,3,1,0.5686081482670002
-jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,2,1,0.01720129315160382
-jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,3,1,0.05796028114949399
-jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,4,1,0.7452153614539087
-jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,5,1,0.765323243925124
-jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,6,1,0.4946497557556856
-jamovi,afe_ml,Factor Loadings: pc3,afe_ml,Cargas factoriales,valores,f3,8,1,0.7366541817568597
+jamovi,afe_ml,Factor Loadings: pc2,afe_ml,Cargas factoriales,valores,f1,1,1,0.7981183303113373
+jamovi,afe_ml,Factor Loadings: pc2,afe_ml,Cargas factoriales,valores,f1,2,1,0.6523412507971399
+jamovi,afe_ml,Factor Loadings: pc2,afe_ml,Cargas factoriales,valores,f1,3,1,0.5686073014059967
+jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,3,1,0.05795930710556654
+jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,4,1,0.7452149287125653
+jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,5,1,0.7653225484237389
+jamovi,afe_ml,Factor Loadings: pc1,afe_ml,Cargas factoriales,valores,f2,6,1,0.4946492695172472
+jamovi,afe_ml,Factor Loadings: pc3,afe_ml,Cargas factoriales,valores,f3,8,1,0.7366537191350466
+jamovi,afe_ml,Inter-Factor Correlations: pc3,afe_ml,Correlaciones entre factores,datos,c1,3,1,0.376419985403162
 jamovi,afe_ml,KMO Measure of Sampling Adequacy: msa,afe_ml,KMO de cada ítem,valores,msa,1,1,0.6789095706438963
 jamovi,afe_ml,KMO Measure of Sampling Adequacy: msa,afe_ml,KMO de cada ítem,valores,msa,2,1,0.6807619232971227
 jamovi,afe_ml,KMO Measure of Sampling Adequacy: msa,afe_ml,KMO de cada ítem,valores,msa,3,1,0.7437096739754211
@@ -147,12 +190,12 @@ jamovi,afe_ml,KMO Measure of Sampling Adequacy: msa,afe_ml,KMO de cada ítem,val
 jamovi,afe_ml,KMO Measure of Sampling Adequacy: msa,afe_ml,KMO de cada ítem,valores,msa,7,1,0.7718642283107953
 jamovi,afe_ml,KMO Measure of Sampling Adequacy: msa,afe_ml,KMO de cada ítem,valores,msa,8,1,0.687219515801188
 jamovi,afe_ml,KMO Measure of Sampling Adequacy: msa,afe_ml,KMO de cada ítem,valores,msa,9,1,0.7710167367319505
-jamovi,afe_ml,Summary: varCum,afe_ml,Varianza explicada,valores,cum,2,1,32.38382797682849
-jamovi,afe_ml,Summary: varCum,afe_ml,Varianza explicada,valores,cum,3,1,44.975856124736524
-jamovi,afe_ml,Summary: varProp,afe_ml,Varianza explicada,valores,pct,1,1,15.820249441609025
-jamovi,afe_ml,Summary: varProp,afe_ml,Varianza explicada,valores,pct,2,1,16.56357853521947
-jamovi,afe_ml,Summary: loadings,afe_ml,Varianza explicada,valores,ss,1,1,1.423822449744812
-jamovi,afe_ml,Summary: loadings,afe_ml,Varianza explicada,valores,ss,2,1,1.490722068169752
+jamovi,afe_ml,Summary: varCum,afe_ml,Varianza explicada,valores,cum,2,1,32.38379409561623
+jamovi,afe_ml,Summary: varCum,afe_ml,Varianza explicada,valores,cum,3,1,44.97585612473652
+jamovi,afe_ml,Summary: varProp,afe_ml,Varianza explicada,valores,pct,1,1,15.820233469029738
+jamovi,afe_ml,Summary: varProp,afe_ml,Varianza explicada,valores,pct,2,1,16.563560626586494
+jamovi,afe_ml,Summary: loadings,afe_ml,Varianza explicada,valores,ss,1,1,1.423821012212676
+jamovi,afe_ml,Summary: loadings,afe_ml,Varianza explicada,valores,ss,2,1,1.490720456392784
 jasp,afe_ml,Bartlett's Test: pval,afe_ml,Adecuación de los datos,valores,p,2,1,1.401220132553623e-39
 jasp,afe_ml,Kaiser-Meyer-Olkin Test: val,afe_ml,Adecuación de los datos,valores,value,1,1,0.7092594987894975
 jasp,afe_ml,Bartlett's Test: chisq,afe_ml,Adecuación de los datos,valores,value,2,1,280.2152787785566
@@ -160,7 +203,6 @@ jasp,afe_ml,Additional fit indices: SRMR,afe_ml,Ajuste del modelo,valores,srmr,1
 jasp,afe_ml,Factor Loadings: c2,afe_ml,Cargas factoriales,valores,f1,1,1,0.7981195424646329
 jasp,afe_ml,Factor Loadings: c2,afe_ml,Cargas factoriales,valores,f1,2,1,0.6523422026734141
 jasp,afe_ml,Factor Loadings: c2,afe_ml,Cargas factoriales,valores,f1,3,1,0.5686080908431025
-jasp,afe_ml,Factor Loadings: c1,afe_ml,Cargas factoriales,valores,f1,8,1,0.0171993060612229
 jasp,afe_ml,Factor Loadings: c1,afe_ml,Cargas factoriales,valores,f2,4,1,0.7452150484026074
 jasp,afe_ml,Factor Loadings: c1,afe_ml,Cargas factoriales,valores,f2,5,1,0.7653233083550777
 jasp,afe_ml,Factor Loadings: c1,afe_ml,Cargas factoriales,valores,f2,6,1,0.4946493329340658
@@ -177,7 +219,10 @@ jasp,afe_ml,Kaiser-Meyer-Olkin Test: val,afe_ml,KMO de cada ítem,valores,msa,9,
 jasp,afe_ml,Factor Characteristics: cumpR,afe_ml,Varianza explicada,valores,cum,2,1,32.38380951333002
 jasp,afe_ml,Factor Characteristics: cumpR,afe_ml,Varianza explicada,valores,cum,3,1,44.97585612473652
 jasp,afe_ml,Factor Characteristics: propR,afe_ml,Varianza explicada,valores,pct,1,1,15.820254196729499
+jasp,afe_ml,Factor Characteristics: cumpR,afe_ml,Varianza explicada,valores,pct,2,1,16.56355531660052
 jasp,afe_ml,Factor Characteristics: sslR,afe_ml,Varianza explicada,valores,ss,1,1,1.423822877705655
+jasp,afe_ml,Factor Characteristics: sslR,afe_ml,Varianza explicada,valores,ss,2,1,1.490719978494047
+jamovi,afe_promax,Summary: varCum,afe_promax,Varianza explicada,valores,cum,3,1,44.975856124736524
 jasp,afe_promax,Factor Characteristics: cumpR,afe_promax,Varianza explicada,valores,cum,3,1,44.97585612473652
 jamovi,afe_varimax,Summary: varCum,afe_varimax,Varianza explicada,valores,cum,3,1,44.97585612473654
 jasp,afe_varimax,Additional fit indices: SRMR,afe_varimax,Ajuste del modelo,valores,srmr,1,1,0.02538190945115429
@@ -1845,6 +1890,29 @@ jasp,descriptivos,Descriptive Statistics: Shapiro-Wilk,descriptivos_tipo7,Estad�
 jasp,descriptivos,Descriptive Statistics: Variance,descriptivos_tipo7,Estadísticos descriptivos,datos,variance,1,1,72.28466878203336
 jasp,descriptivos,Descriptive Statistics: Variance,descriptivos_tipo7,Estadísticos descriptivos,datos,variance,2,1,3.382309355704698
 jasp,descriptivos,Descriptive Statistics: Variance,descriptivos_tipo7,Estadísticos descriptivos,datos,variance,3,1,79.95834451901565
+jamovi,extremos,Extreme values of y1: value,extremos,Casos extremos,datos,value,2,1,75.72
+jamovi,extremos,Extreme values of y1: value,extremos,Casos extremos,datos,value,3,1,74.78
+jamovi,extremos,Extreme values of y1: value,extremos,Casos extremos,datos,value,4,1,71.65
+jamovi,extremos,Extreme values of y1: value,extremos,Casos extremos,datos,value,5,1,71.49
+jamovi,extremos,Extreme values of y1: value,extremos,Casos extremos,datos,value,7,1,34.51
+jamovi,extremos,Extreme values of y1: value,extremos,Casos extremos,datos,value,8,1,34.74
+jamovi,extremos,Extreme values of y1: value,extremos,Casos extremos,datos,value,10,1,38.5
+jamovi,extremos,Extreme values of y3: value,extremos,Casos extremos,datos,value,12,1,9.5
+jamovi,extremos,Extreme values of y3: value,extremos,Casos extremos,datos,value,13,1,8.95
+jamovi,extremos,Extreme values of y3: value,extremos,Casos extremos,datos,value,14,1,8.72
+jamovi,extremos,Extreme values of y3: value,extremos,Casos extremos,datos,value,15,1,7.74
+jamovi,extremos,Extreme values of y3: value,extremos,Casos extremos,datos,value,17,1,0.85
+jamovi,extremos,Extreme values of y3: value,extremos,Casos extremos,datos,value,18,1,0.87
+jamovi,extremos,Extreme values of y3: value,extremos,Casos extremos,datos,value,20,1,0.89
+jamovi,extremos,Descriptives: y3[max],extremos,Estadísticos descriptivos,datos,max,2,1,11.91
+jamovi,extremos,Descriptives: y1[mean],extremos,Estadísticos descriptivos,datos,mean,1,1,53.69374149659864
+jamovi,extremos,Descriptives: y3[mean],extremos,Estadísticos descriptivos,datos,mean,2,1,3.1202
+jamovi,extremos,Descriptives: y1[median],extremos,Estadísticos descriptivos,datos,median,1,1,54.04
+jamovi,extremos,Descriptives: y3[median],extremos,Estadísticos descriptivos,datos,median,2,1,2.715
+jamovi,extremos,Descriptives: y1[min],extremos,Estadísticos descriptivos,datos,min,1,1,28.7
+jamovi,extremos,Descriptives: y3[min],extremos,Estadísticos descriptivos,datos,min,2,1,0.76
+jamovi,extremos,Descriptives: y1[sd],extremos,Estadísticos descriptivos,datos,sd,1,1,8.502039095536633
+jamovi,extremos,Descriptives: y3[sd],extremos,Estadísticos descriptivos,datos,sd,2,1,1.839105585795633
 jamovi,fiabilidad,Scale Reliability Statistics: alpha,fiabilidad,Estadísticos de la escala,valores,alpha,1,1,0.73070254905709
 jamovi,fiabilidad,Scale Reliability Statistics: omega,fiabilidad,Estadísticos de la escala,valores,omega,1,1,0.7307718495269555
 jamovi,fiabilidad,Item Reliability Statistics: alpha,fiabilidad,Estadísticos de los ítems,valores,adrop,1,1,0.7028949124666571
@@ -1930,6 +1998,22 @@ jasp,fiabilidad,Frequentist Individual Item Reliability Statistics: pointEstimat
 jasp,fiabilidad,Frequentist Individual Item Reliability Statistics: pointEstimate8,fiabilidad,Estadísticos de los ítems,valores,sd,7,1,1.096384604990056
 jasp,fiabilidad,Frequentist Individual Item Reliability Statistics: pointEstimate8,fiabilidad,Estadísticos de los ítems,valores,sd,8,1,1.096279791112109
 jasp,fiabilidad,Frequentist Individual Item Reliability Statistics: pointEstimate8,fiabilidad,Estadísticos de los ítems,valores,sd,9,1,0.9219145606124866
+jamovi,frecuencias,Frequencies of g3: pc,frecuencias,Frecuencias de g3,datos,pct,1,1,29.33333333333333
+jamovi,frecuencias,Frequencies of g3: pc,frecuencias,Frecuencias de g3,datos,pct,2,1,35.33333333333333
+jamovi,frecuencias,Frequencies of ord: cumpc,frecuencias,Frecuencias de ord,datos,pct_cum,2,1,55.70469798657718
+jamovi,frecuencias,Frequencies of ord: cumpc,frecuencias,Frecuencias de ord,datos,pct_cum,3,1,79.86577181208052
+jamovi,frecuencias,Frequencies of ord: pc,frecuencias,Frecuencias de ord,datos,pct_valid,1,1,24.161073825503358
+jamovi,frecuencias,Frequencies of ord: pc,frecuencias,Frecuencias de ord,datos,pct_valid,2,1,31.54362416107382
+jamovi,frecuencias,Frequencies of ord: pc,frecuencias,Frecuencias de ord,datos,pct_valid,4,1,20.134228187919458
+jasp,frecuencias,Frequencies for g3: Cumulative Percent,frecuencias,Frecuencias de g3,datos,pct,1,1,29.333333333333332
+jasp,frecuencias,Frequencies for g3: Percent,frecuencias,Frecuencias de g3,datos,pct,2,1,35.333333333333336
+jasp,frecuencias,Frequencies for ord: Percent,frecuencias,Frecuencias de ord,datos,pct,2,1,31.333333333333336
+jasp,frecuencias,Frequencies for ord: Percent,frecuencias,Frecuencias de ord,datos,pct,5,1,0.6666666666666667
+jasp,frecuencias,Frequencies for ord: Cumulative Percent,frecuencias,Frecuencias de ord,datos,pct_cum,2,1,55.70469798657718
+jasp,frecuencias,Frequencies for ord: Cumulative Percent,frecuencias,Frecuencias de ord,datos,pct_cum,3,1,79.86577181208054
+jasp,frecuencias,Frequencies for ord: Cumulative Percent,frecuencias,Frecuencias de ord,datos,pct_valid,1,1,24.161073825503358
+jasp,frecuencias,Frequencies for ord: Valid Percent,frecuencias,Frecuencias de ord,datos,pct_valid,2,1,31.543624161073826
+jasp,frecuencias,Frequencies for ord: Valid Percent,frecuencias,Frecuencias de ord,datos,pct_valid,4,1,20.13422818791946
 jamovi,friedman,Pairwise Comparisons (Durbin-Conover): p,friedman,Durbin-Conover: tarea,datos,p_asym,1,1,0.003144379205247461
 jamovi,friedman,Pairwise Comparisons (Durbin-Conover): p,friedman,Durbin-Conover: tarea,datos,p_asym,2,1,8.702655475811838e-06
 jamovi,friedman,Pairwise Comparisons (Durbin-Conover): p,friedman,Durbin-Conover: tarea,datos,p_asym,3,1,0.1226079491197321
@@ -2150,6 +2234,22 @@ jasp,lineal,ANOVA: MS,lineal,ANOVA del modelo,datos,ms,4,1,150.7589200559582
 jasp,lineal,ANOVA: MS,lineal,ANOVA del modelo,datos,ms,5,1,6.393139355834093
 jasp,lineal,ANOVA: SS,lineal,ANOVA del modelo,datos,ss,1,1,538.1967675174454
 jasp,lineal,ANOVA: SS,lineal,ANOVA del modelo,datos,ss,4,1,603.0356802238329
+jasp,lineal_cook,Influential Cases: cooksDistance,lineal,Casos atípicos e influyentes,datos,cook,1,1,0.03052632811613239
+jasp,lineal_cook,Influential Cases: cooksDistance,lineal,Casos atípicos e influyentes,datos,cook,2,1,0.04097793810656
+jasp,lineal_cook,Influential Cases: cooksDistance,lineal,Casos atípicos e influyentes,datos,cook,3,1,0.07014906759153325
+jasp,lineal_cook,Influential Cases: cooksDistance,lineal,Casos atípicos e influyentes,datos,cook,4,1,0.03610835594490311
+jasp,lineal_cook,Influential Cases: cooksDistance,lineal,Casos atípicos e influyentes,datos,cook,5,1,0.03296139647040834
+jasp,lineal_cook,Influential Cases: cooksDistance,lineal,Casos atípicos e influyentes,datos,cook,6,1,0.03183533235973106
+jasp,lineal_cook,Influential Cases: cooksDistance,lineal,Casos atípicos e influyentes,datos,cook,7,1,0.04144454132029637
+jasp,lineal_cook,Influential Cases: cooksDistance,lineal,Casos atípicos e influyentes,datos,cook,8,1,0.06641676328708644
+jasp,lineal_cook,Influential Cases: stdResidual,lineal,Casos atípicos e influyentes,datos,zres,1,1,1.815090994885684
+jasp,lineal_cook,Influential Cases: stdResidual,lineal,Casos atípicos e influyentes,datos,zres,2,1,2.051774803410812
+jasp,lineal_cook,Influential Cases: stdResidual,lineal,Casos atípicos e influyentes,datos,zres,3,1,1.990501675877862
+jasp,lineal_cook,Influential Cases: stdResidual,lineal,Casos atípicos e influyentes,datos,zres,4,1,1.413773396963872
+jasp,lineal_cook,Influential Cases: stdResidual,lineal,Casos atípicos e influyentes,datos,zres,5,1,1.9323115676523
+jasp,lineal_cook,Influential Cases: stdResidual,lineal,Casos atípicos e influyentes,datos,zres,6,1,2.218861191406055
+jasp,lineal_cook,Influential Cases: stdResidual,lineal,Casos atípicos e influyentes,datos,zres,7,1,2.050649989044198
+jasp,lineal_cook,Influential Cases: stdResidual,lineal,Casos atípicos e influyentes,datos,zres,8,1,2.720368098887187
 jasp,lineal,Coefficients: standCoeff,lineal,Coeficientes,valores,beta,2,1,0.6656386420845848
 jasp,lineal,Coefficients: standCoeff,lineal,Coeficientes,valores,beta,3,1,0.3119043000417554
 jasp,lineal,Coefficients: standCoeff,lineal,Coeficientes,valores,beta,5,1,0.6680692176246543

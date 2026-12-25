@@ -97,7 +97,7 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-actions .cm-iconbtn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 .cm-actions .cm-iconbtn .cm-ico { display: inline-flex; }
 .cm-actions .cm-iconbtn:disabled { opacity: .35; border-color: transparent; color: #fff; }
-/* Ir a la otra ventana: con recuadro. En COMET, solo con QUALI abierto. */
+/* Ir a la otra ventana: con recuadro. En COMET, solo con QUALIA abierto. */
 .cm-actions .cm-to-window { border-color: rgba(255, 255, 255, .55); border-radius: 6px; margin-right: 8px; }
 .cm-actions .cm-to-window:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .55); }
 .cm-to-window img { width: 19px; height: 19px; }
@@ -135,7 +135,7 @@ body:not(.quali-open) #cm-to-quali { display: none; }
 /* «Próximamente»: en gris, pero se despliega. */
 .cm-rbtn.cm-soon { cursor: pointer; }
 .cm-rbtn.cm-soon[aria-expanded="true"] { opacity: .7; }
-/* Módulos (QUALI): aparte de los análisis, tras dos rayas y con un borde
+/* Módulos (QUALIA): aparte de los análisis, tras dos rayas y con un borde
    permanente. En amarillo, si el proyecto abierto lo usa. */
 .cm-rgroup-modules { border-right: 0; margin-left: 3px; padding-left: 10px; border-left: 1px solid var(--cm-line); }
 .cm-rgroup:has(+ .cm-rgroup-modules) { border-right-color: var(--cm-line); }

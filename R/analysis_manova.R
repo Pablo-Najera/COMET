@@ -236,6 +236,13 @@ run_manova <- function(data, options, ctx) {
   if (any(duplicated(c(between, wnames))))
     return(err("Los factores intra no pueden llamarse como un factor entre-sujetos.",
                "Within factors cannot share a name with a between-subjects factor."))
+  if (!length(c(between, wnames, covariates)))
+    return(err("Elige al menos un factor o una covariable.", "Choose at least one factor or covariate."))
+  options <- match_factor_options(options, c(between, wnames), T("Medida", "Measure"))
+  both <- intersect(cols, covariates)
+  if (length(both)) return(err(
+    paste0("Hay variables que est\u00e1n a la vez como dependientes y como covariables: ", paste(both, collapse = ", "), "."),
+    paste0("Some variables are both dependent variables and covariates: ", paste(both, collapse = ", "), ".")))
   col_of <- lapply(seq_len(p), function(v) ((v - 1) * k + 1):(v * k))
   used <- c(cols, between, covariates)
   cc <- stats::complete.cases(data[used])
@@ -401,8 +408,8 @@ run_manova <- function(data, options, ctx) {
     format_est_ci(v, ci[1], ci[2], s$decimals, lang, leading_zero = FALSE)
   }
   tab <- data.frame(effect = mt$effect, test = unname(tname[mt$test]), value = mt$value, F = mt$F,
-                    df1 = vapply(mt$df1, function(x) if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x), ""),
-                    df2 = vapply(mt$df2, function(x) if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x), ""),
+                    df1 = vapply(mt$df1, function(x) if (is.na(x)) "" else if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x), ""),
+                    df2 = vapply(mt$df2, function(x) if (is.na(x)) "" else if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x), ""),
                     p = mt$p, stringsAsFactors = FALSE)
   for (e in es_sel) tab[[e]] <- lapply(seq_len(nrow(mt)), function(i) es_cell(e, mt$F[i], mt$df1[i], mt$df2[i]))
   tab$effect[c(FALSE, tab$effect[-1] == tab$effect[-nrow(tab)])] <- ""
@@ -427,7 +434,7 @@ run_manova <- function(data, options, ctx) {
   first <- mt[mt$test == tests[1], , drop = FALSE]
   report <- vapply(seq_len(nrow(first)), function(i) {
     r <- first[i, ]
-    fd <- function(x) if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x)
+    fd <- function(x) if (is.na(x)) "" else if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x)
     txt <- paste0(r$effect, ": ", tsym[[tests[1]]], " = ", format_number(r$value, s$decimals, lang, leading_zero = tests[1] %in% c("hotelling", "roy")),
                   ", *F*(", fd(r$df1), list_sep(), fd(r$df2), ") = ", fnum(r$F), ", *p* ", p_text(r$p, s))
     if (length(es_sel)) {

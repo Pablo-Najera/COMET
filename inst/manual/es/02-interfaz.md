@@ -15,9 +15,9 @@ Cada parte de la ventana de COMET tiene un nombre, que es el mismo en el program
 | 5 | **Menú** | Botón de la cinta que despliega una lista de análisis de la misma familia (por ejemplo, el menú *Pruebas t*). En la pestaña Visualización, los menús despliegan gráficos. |
 | 6 | **Próximamente** | Menú en gris con los análisis previstos, que estarán disponibles en próximas versiones. |
 | 7 | **Asistente** | *¿Qué análisis hago?* (en Análisis) o *¿Qué gráfico uso?* (en Visualización): propone análisis o gráficos según el objetivo y las variables. |
-| 8 | **Módulo** | Una parte de COMET con su propia ventana y su propio manual, separada de los análisis por dos rayas: **QUALI**, para el análisis cualitativo. El botón está en amarillo si el proyecto abierto lo usa. |
+| 8 | **Módulo** | Una parte de COMET con su propia ventana y su propio manual, separada de los análisis por dos rayas: **QUALIA**, para el análisis cualitativo. El botón está en amarillo si el proyecto abierto lo usa. |
 | 9 | **Buscador** | Encuentra un análisis o un gráfico por su nombre o por términos relacionados. |
-| 10 | **Deshacer, Rehacer y Guardar** | Deshacen o repiten lo último hecho en COMET (Ctrl + Z y Ctrl + Y) y guardan el proyecto (Ctrl + S). A su izquierda, con la ventana de QUALI abierta, está el botón para ir a ella. |
+| 10 | **Deshacer, Rehacer y Guardar** | Deshacen o repiten lo último hecho en COMET (Ctrl + Z y Ctrl + Y) y guardan el proyecto (Ctrl + S). A su izquierda, con la ventana de QUALIA abierta, está el botón para ir a ella. |
 | 11 | **Manual** | Abre la ventana de este manual. La ventana no bloquea el programa: se puede leer mientras se eligen las opciones, moverla por su barra superior, cambiar su tamaño por los bordes y maximizarla con doble clic en la barra. |
 | 12 | **Preferencias** | Opciones generales del programa: idioma, decimales, letras, tema, estilo de los gráficos… |
 | 13 | **Panel de opciones** | A la izquierda: los análisis abiertos, uno debajo de otro, con sus opciones. |
@@ -51,7 +51,7 @@ Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana
 
 ## Deshacer y rehacer {#deshacer}
 
-**Deshacer** quita el último cambio hecho en COMET y **Rehacer** lo repite: celdas y variables, casos, filtros, análisis añadidos o eliminados, su orden, sus opciones y lo hecho en el diagrama de SEM. Guarda hasta 100 pasos. El historial empieza de nuevo al abrir otros datos u otro proyecto, y se pierde al cerrar COMET. QUALI tiene su propio historial, en su ventana.
+**Deshacer** quita el último cambio hecho en COMET y **Rehacer** lo repite: celdas y variables, casos, filtros, análisis añadidos o eliminados, su orden, sus opciones y lo hecho en el diagrama de SEM. Guarda hasta 100 pasos. El historial empieza de nuevo al abrir otros datos u otro proyecto, y se pierde al cerrar COMET. QUALIA tiene su propio historial, en su ventana.
 
 Con el cursor en un cuadro de texto escrito, Ctrl + Z deshace solo lo escrito en ese cuadro.
 
@@ -65,7 +65,7 @@ Con el cursor en un cuadro de texto escrito, Ctrl + Z deshace solo lo escrito en
 
 En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los análisis previstos están en el menú **Próximamente**, en gris: Modelos mixtos, Agrupación, Clasificación, TRI, MDC (modelos de diagnóstico cognitivo), Caso único, Modelos de estado-espacio y Meta-análisis.
 
-Al final de la cinta, tras dos rayas, está **QUALI**. No es un análisis más, sino un **módulo**: se abre en su propia ventana y tiene su propio manual (véase el capítulo [QUALI](#cap-quali)).
+Al final de la cinta, tras dos rayas, está **QUALIA**. No es un análisis más, sino un **módulo**: se abre en su propia ventana y tiene su propio manual (véase el capítulo [QUALIA](#cap-quali)).
 
 El buscador encuentra los análisis por su nombre y por términos relacionados: por ejemplo, «Brown-Forsythe» lleva a la prueba t para muestras independientes y al ANOVA, y «omega» al análisis de ítems y escalas y al análisis factorial.
 
