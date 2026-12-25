@@ -98,8 +98,8 @@ Versión 0.2.4 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Regresión logística|le Cessie-van Houwelingen|No lo da|No lo da|No incluido|rms||
 |Regresión logística|Área bajo la curva (DeLong)|Coincide|Coincide|No incluido|Fórmula|COMET la da con tres decimales.|
 |Regresión logística|Tolerancia y VIF|Difiere (nota)|Difiere (nota)|No incluido|performance|COMET no pondera (como SPSS en regresión lineal); jamovi y JASP ponderan por el modelo (1,000 frente a 1,004).|
-|Regresión logística|IC por verosimilitud perfilada|No lo da|No lo da|Preparado|stats, MASS||
-|Regresión logística|Probit (solo en la ordinal)|No lo da|No lo da|Preparado|MASS|JASP ofrece el enlace, pero en la ordinal da siempre el logit.|
+|Regresión logística|IC por verosimilitud perfilada|No lo da|Coincide|Preparado|stats, MASS|JASP, en la binaria: cambia la quinta o sexta cifra.
+|Regresión logística|Probit (solo en la ordinal)|No lo da|No lo da|Preparado|MASS|JASP solo ofrece el probit en la regresión binaria.|
 |Regresión logística|Firth|No lo da|Coincide|No incluido|brglm2|B, IC y χ² coinciden. El ET y el p de JASP son otros (varianza y χ² penalizadas de logistf).|
 |Regresión logística|Ordinal: B, ET, p e IC|Coincide|Coincide|Preparado|MASS|ERROR ENCONTRADO: el ET y el p de los umbrales, desde el segundo, estaban mal. Corregido en la rama validacion. JASP ajusta con otro programa (VGAM): B coincide y el ET cambia un 1 %.|
 |Regresión logística|Ordinal: ajuste|Coincide|Coincide|Preparado|MASS, performance|El Cox-Snell y el Nagelkerke de jamovi están mal: dividen por n × categorías.|
