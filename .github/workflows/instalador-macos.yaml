@@ -162,7 +162,7 @@ jobs:
           cp -R "/Volumes/COMET $VER/COMET.app" /Applications/
           xattr -w -r com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;$(uuidgen)" /Applications/COMET.app || true
           xattr -p com.apple.quarantine /Applications/COMET.app || true
-          (open /Applications/COMET.app &) ; sleep 10; screencapture -x capturas/6-gatekeeper.png
+          (open /Applications/COMET.app &) ; sleep 60; screencapture -x capturas/6-gatekeeper.png
           du -sh "$P/Contents/Resources/R"/* "$P/Contents/Frameworks" | sort -h | tail -5
           du -sh "$P/Contents/Resources/R/library"/* | sort -h | tail -12
           du -ah "$P/Contents/Resources/R/lib" | sort -h | tail -8
