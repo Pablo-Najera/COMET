@@ -172,14 +172,15 @@ function start() {
     if (reopen) app.relaunch({ args: project ? [project] : [] });
     app.exit(0);
   }
-  app.on('window-all-closed', () => {
+  function closeAll() {
     if (quitting) return;
     quitting = true;
     if (!r) return finish();
     setTimeout(() => { killR(); setTimeout(finish, 1000); }, ready ? 8000 : 0);
-  });
-  // Al apagar el ordenador o cerrar la sesión no se espera.
-  app.on('will-quit', killR);
+  }
+  app.on('window-all-closed', closeAll);
+  // «Salir» (Cmd + Q) no pasa por window-all-closed: se termina igual.
+  app.on('will-quit', e => { e.preventDefault(); closeAll(); });
 
   // Ventanas -----------------------------------------------------------------------
   function createWindow() {

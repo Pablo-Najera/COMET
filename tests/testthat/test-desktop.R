@@ -37,7 +37,8 @@ test_that("el instalador incluye la pantalla de carga y asocia los proyectos .co
 test_that("el programa instalado indica su carpeta y crea los PDF", {
   old <- Sys.getenv(c("COMET_DATA", "COMET_APP"), names = TRUE)
   on.exit(do.call(Sys.setenv, as.list(old)))
-  Sys.setenv(COMET_DATA = tempdir(), COMET_APP = file.path(R.home("bin"), "R"))
+  exe <- tempfile("COMET"); file.create(exe)
+  Sys.setenv(COMET_DATA = tempdir(), COMET_APP = exe)
   expect_equal(desktop_dir(), tempdir())
-  expect_equal(pdf_browser(), Sys.getenv("COMET_APP"))
+  expect_equal(pdf_browser(), exe)
 })

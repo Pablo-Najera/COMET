@@ -37,6 +37,11 @@ const up = async () => (await fetch('http://127.0.0.1:47620/comet-www/favicon-32
 const down = async () => { try { await up(); return false; } catch (e) { return true; } };
 const doubleClick = f => MAC ? sh('open', [f]) : WIN ? sh('cmd', ['/c', 'start', '', f]) : spawn(exe, [...extra, f], { stdio: 'ignore', detached: true }).unref();
 const running = () => WIN ? /COMET\.exe/i.test(sh('tasklist', ['/FI', 'IMAGENAME eq COMET.exe']).stdout) : sh('pgrep', ['-x', 'COMET']).stdout.trim() !== '';
+// Si no se cierra, una captura de lo que se ve; en Windows, la orden cierra solo una ventana cada vez.
+async function closes() {
+  for (let k = 0; k < (WIN ? 3 : 1); k++) { const x = quit(); if (await until(() => !running(), WIN ? 12 : 25)) return true; console.log(x.stdout, x.stderr); }
+  shot('no-se-cierra-' + Date.now()); return false;
+}
 const quit = () => MAC ? sh('osascript', ['-e', 'tell application "COMET" to quit']) : WIN ? sh('taskkill', ['/IM', 'COMET.exe']) : sh('pkill', ['-o', '-x', 'COMET']);
 
 // Proyectos de prueba, uno con análisis cualitativo.
@@ -75,18 +80,17 @@ ok('QUALI en su ventana', await until(async () => (await pages()).some(p => /cua
 await sleep(3000); shot('3-quali');
 
 // 3. Cerrar: no queda nada en marcha.
-quit();
-ok('se cierra', await until(() => !running(), 25)); ok('R también se cierra', await until(down, 10));
+ok('se cierra', await closes()); ok('R también se cierra', await until(down, 10));
 
 // 4. Doble clic en un proyecto con COMET cerrado.
 doubleClick(one);
 ok('doble clic con COMET cerrado', await until(up));
 await sleep(6000); shot('4-doble-clic');
-quit(); ok('se cierra otra vez', await until(() => !running(), 25));
+ok('se cierra otra vez', await closes());
 
 // 5. Las preferencias se conservan.
 if (MAC) sh('open', ['-a', app, '--args', `--remote-debugging-port=${PORT}`]); else spawn(exe, [...extra, `--remote-debugging-port=${PORT}`], { stdio: 'ignore', detached: true }).unref();
 ok('las preferencias se conservan', await until(async () => (await js(await main(), "localStorage.getItem('prueba')")) === 'x'));
-quit(); ok('se cierra al final', await until(() => !running(), 25));
+ok('se cierra al final', await closes());
 console.log('Registro:\n' + fs.readFileSync(path.join(data, 'comet.log'), 'utf8').slice(-800));
 console.log(fails ? fails + ' fallos' : 'Todo bien'); process.exit(fails ? 1 : 0);
