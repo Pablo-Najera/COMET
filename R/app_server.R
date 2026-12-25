@@ -1414,7 +1414,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   project_key <- function() rlang::hash(list(
     shiny::isolate(ds_key()),
     lapply(ordered_instances(), function(inst) inst[c("analysis", "options", "title")]),
-    shiny::isolate(hub$rev()), shiny::isolate(hub$q())$analysis))
+    # Al abrirse, QUALI completa sus opciones con las de por defecto: no es un cambio.
+    shiny::isolate(hub$rev()), quali_analysis_options(shiny::isolate(hub$q())$analysis)))
   mark_saved <- function() {
     saved$key <- project_key()
     quali_saved_rev(shiny::isolate(hub$rev()))
