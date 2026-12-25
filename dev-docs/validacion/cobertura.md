@@ -98,7 +98,7 @@ Versión 0.2.4 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Regresión logística|le Cessie-van Houwelingen|No lo da|No lo da|No incluido|rms||
 |Regresión logística|Área bajo la curva (DeLong)|Coincide|Coincide|No incluido|Fórmula|COMET la da con tres decimales.|
 |Regresión logística|Tolerancia y VIF|Difiere (nota)|Difiere (nota)|No incluido|performance|COMET no pondera (como SPSS en regresión lineal); jamovi y JASP ponderan por el modelo (1,000 frente a 1,004).|
-|Regresión logística|IC por verosimilitud perfilada|No lo da|Coincide|Preparado|stats, MASS|JASP, en la binaria: cambia la quinta o sexta cifra.
+|Regresión logística|IC por verosimilitud perfilada|No lo da|Coincide|Preparado|stats, MASS|JASP, en la binaria: cambia la quinta o sexta cifra.|
 |Regresión logística|Probit (solo en la ordinal)|No lo da|No lo da|Preparado|MASS|JASP solo ofrece el probit en la regresión binaria.|
 |Regresión logística|Firth|No lo da|Coincide|No incluido|brglm2|B, IC y χ² coinciden. El ET y el p de JASP son otros (varianza y χ² penalizadas de logistf).|
 |Regresión logística|Ordinal: B, ET, p e IC|Coincide|Coincide|Preparado|MASS|ERROR ENCONTRADO: el ET y el p de los umbrales, desde el segundo, estaban mal. Corregido en la rama validacion. JASP ajusta con otro programa (VGAM): B coincide y el ET cambia un 1 %.|
@@ -142,7 +142,7 @@ Versión 0.2.4 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Acuerdo entre jueces|Kappa de Cohen y ponderada, con IC|No lo da|Coincide|Preparado (PSPP coincide)|psych, irr|PSPP, sin ponderar.|
 |Acuerdo entre jueces|Kappa de Fleiss|No lo da|Coincide|No incluido|irr y Fleiss (1971)|El IC de COMET es bootstrap y el de JASP, asintótico. SPSS lo da en sus menús.|
 |Acuerdo entre jueces|α de Krippendorff|No lo da|Difiere (nota)|No incluido|Krippendorff (2011), irr|COMET ,5697 y JASP ,5692: COMET aplica la fórmula de Krippendorff completa.|
-|Acuerdo entre jueces|CCI de una medida y promedio, tres modelos|No lo da|Coincide|Preparado|psych, irr|El IC de CCI(A,k) de psych e irr no es el mismo; COMET coincide con JASP.|
+|Acuerdo entre jueces|CCI de una medida y promedio, tres modelos|No lo da|Coincide|Preparado|psych, irr|El IC de CCI(A,k) de psych e irr no es el mismo; COMET coincide con JASP. Si los jueces apenas difieren, el CCI de consistencia cambia (,883 y ,884): JASP fija en 0 la varianza de los jueces.|
 |Acuerdo entre jueces|W de Kendall|No lo da|No lo da|Preparado|irr||
 |Análisis factorial exploratorio|KMO y esfericidad de Bartlett|Coincide|Coincide|Preparado|psych||
 |Análisis factorial exploratorio|Cargas (ML, oblimin)|Coincide|Coincide|Preparado|lavaan, psych|COMET usa lavaan: diferencias en la quinta cifra.|
