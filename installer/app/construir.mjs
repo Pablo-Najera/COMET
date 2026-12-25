@@ -55,5 +55,6 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
 // cp de Node cambiaría los enlaces simbólicos de los marcos de macOS.
 if (mac) execSync(`ditto "${dir}" "${path.resolve(out)}"`); else fs.cpSync(dir, out, { recursive: true });
-fs.rmSync(tmp, { recursive: true, force: true });
+// En Windows, un módulo en uso no se puede borrar todavía: da igual, es temporal.
+try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* queda en la carpeta temporal */ }
 console.log('Electron', ELECTRON, '- COMET', version, '->', out);
