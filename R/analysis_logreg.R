@@ -120,6 +120,7 @@ analysis_logreg <- function() {
     conditions = list(
       block3 = function(v) length(v$block2) > 0 || length(v$block3) > 0,
       cutoff = function(v) isTRUE(v$classification),
+      brant = function(v) !identical(v$link, "probit"),
       all_models = function(v) length(v$block2) > 0)
   )
 }
@@ -647,7 +648,9 @@ run_logreg <- function(data, options, ctx) {
     arows[[length(arows) + 1]] <- assumption_row(T("Ajuste (*z* de le Cessie-van Houwelingen)", "Fit (le Cessie-van Houwelingen *z*)"),
       T("Modelo", "Model"), lc[["z"]], lc[["p"]])
   }
-  if (isTRUE(options$brant) && type == "ordinal") {
+  # Brant contrasta las odds proporcionales: solo tiene sentido con el enlace logit.
+  use_brant <- isTRUE(options$brant) && type == "ordinal" && options$link == "logit"
+  if (use_brant) {
     br <- tryCatch(brant_test(designs[[nb]]$X, factor(y, ordered = TRUE)), error = function(e) NULL)
     if (!is.null(br)) {
       chk <- T("Odds proporcionales (\u03c7\u00b2 de Brant)", "Proportional odds (Brant \u03c7\u00b2)")
@@ -661,7 +664,7 @@ run_logreg <- function(data, options, ctx) {
     notes = c(if (type == "binary" && isTRUE(options$hosmer)) T("Hosmer-Lemeshow con deciles de probabilidad pronosticada.", "Hosmer-Lemeshow with deciles of predicted probability."),
               if (type == "binary" && isTRUE(options$lecessie)) T("le Cessie-van Houwelingen: suma de cuadrados de los residuos sin agrupar (Hosmer et al., 1997).",
                                                                   "le Cessie-van Houwelingen: unweighted sum of squared residuals (Hosmer et al., 1997)."),
-              if (type == "ordinal" && isTRUE(options$brant)) T("Brant: compara las pendientes de los logits binarios acumulados.", "Brant: compares the slopes of the cumulative binary logits.")))
+              if (use_brant) T("Brant: compara las pendientes de los logits binarios acumulados.", "Brant: compares the slopes of the cumulative binary logits.")))
   if (isTRUE(options$collinearity) && ncol(designs[[nb]]$X) > 2) {
     Xp <- designs[[nb]]$X[, -1, drop = FALSE]
     vif <- vapply(seq_len(ncol(Xp)), function(j) 1 / (1 - linreg_fit(cbind(1, Xp[, -j, drop = FALSE]), Xp[, j])$r2), 0)
