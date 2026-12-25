@@ -501,25 +501,33 @@ desplazamiento, el foco y lo que está abierto quedan donde los dejó el usuario
   convertir una página completa en texto (era la causa de que la exportación
   anterior perdiera los estilos).
 
-## Instalador de Windows
+## Programa instalado (Windows y macOS)
 
-`installer/` y `.github/workflows/instalador-windows.yaml` (se ejecuta al
-empujar a las ramas `instalador*`, con etiquetas `v*` o a mano). El
-instalador (Inno Setup) lleva un R propio con todos los paquetes, sin lo que
+`installer/` y `.github/workflows/instalador-windows.yaml` e
+`instalador-macos.yaml` (se ejecutan al empujar a la rama de la versión, con
+etiquetas `v*` o a mano). Los instaladores llevan un R propio con todos los paquetes, sin lo que
 COMET no usa (documentación, ayuda, pruebas, cabeceras y Tcl/Tk).
 
-- `COMET.vbs` (lanzador, sin consola):
-  - Si COMET ya está abierto o abriéndose, según el bloqueo
-    `%LOCALAPPDATA%\COMET\instancia.txt`, trae su ventana al frente y no abre
-    otro.
-  - Si no, abre al instante la pantalla de carga (`splash.html` con
-    `splash.gif`) en una ventana de Edge o Chrome en modo aplicación,
-    maximizada, y arranca R con `launch.R` en el puerto elegido.
-  - La pantalla de carga pasa a COMET en cuanto R responde (prueba ese puerto
-    y los cuatro siguientes).
-- Proyectos `.comet`: el instalador asocia la extensión, con su icono
-  (`comet-proyecto.ico`).
-  - Con doble clic, el proyecto llega como argumento al arrancar.
+- **Programa** (`installer/app/main.js`, Electron, desde la 0.2.3; el mismo en
+  Windows y macOS): ventana propia, sin depender de Edge, Chrome ni Safari.
+  - Abre al instante la pantalla de carga (`splash.html` con `splash.gif`) y
+    arranca con `launch.R` el R de `resources/R`. Siempre el mismo puerto
+    (47620, si está libre): las preferencias se guardan por dirección.
+  - Una sola instancia: si COMET ya está abierto, su ventana pasa al frente.
+  - Al cerrar con cambios (`will-prevent-unload`), pregunta Guardar, No guardar
+    o Cancelar; «Guardar» llama a `CometProject.saveAndTell()`.
+  - Al cerrar la última ventana, espera a que R termine (hasta 8 s).
+  - PDF: `export_print_pdf()` llama al propio programa (`COMET_APP`) con
+    `--comet-pdf` y `--comet-html`.
+  - De QUALI a COMET y al revés: `comet:principal` y `comet:quali`.
+- **Construcción:** `installer/app/construir.mjs` (con @electron/packager; aquí
+  está la versión de Electron, que conviene actualizar en cada versión de COMET).
+  Windows: `comet.iss`. macOS: `installer/macos/dmg.py` (dmgbuild).
+- **Prueba:** `installer/app/probar.mjs` instala y usa el programa en las máquinas
+  de GitHub, y deja capturas.
+- **Sin firmar.** Windows y macOS avisan la primera vez.
+- Proyectos `.comet`: los instaladores asocian la extensión, con su icono.
+  - Con doble clic, el proyecto llega al arrancar (`COMET_PROJECT`).
   - Si COMET ya está abierto, el proyecto llega por `abrir.txt`, que la sesión
     lee cada segundo (`desktop_inbox_read()`). Si hay trabajo abierto, COMET
     pregunta antes de abrirlo.
@@ -584,7 +592,7 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **Software utilizado:** `credits_item()` empieza por COMET; el informe APA solo lleva las referencias de los procedimientos.
 - **Inglés:** ortografía estadounidense en la interfaz, los resultados y el manual; notación de los diseños en inglés CR y RM (en español, CA y MR).
 - **Barrido** (`dev-docs/ci/barrido.R`): cada análisis y gráfico con las opciones por defecto, todas las casillas y cada valor de cada elección, en tres combinaciones de idioma, separador y formato, con dibujo y exportación a Word y HTML.
-- **Instalador de macOS** (`.github/workflows/instalador-macos.yaml`, `installer/macos/`): R oficial de CRAN reubicado dentro de `COMET.app` (`reubicar.py`: rutas, rpath, bibliotecas universales y enlaces), `.pkg` para Aplicaciones; macOS 14 o posterior.
+- **Instalador de macOS** (`.github/workflows/instalador-macos.yaml`, `installer/macos/`): R oficial de CRAN reubicado dentro de `COMET.app` (`reubicar.py`: rutas, rpath, bibliotecas universales y enlaces), `.pkg` para Aplicaciones (`.dmg` desde la 0.2.3); macOS 14 o posterior.
 
 ## Versión 0.1.10
 

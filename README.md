@@ -12,7 +12,7 @@ en inglés.
 Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 (MECC), Departamento de Psicología, Universidad Pontificia Comillas.
 
-> **Estado:** versión 0.2.2, para pruebas con usuarios.
+> **Estado:** versión 0.2.3, para pruebas con usuarios.
 
 ## Qué incluye
 
@@ -45,9 +45,11 @@ Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 Instaladores con R y todos los paquetes incluidos, sin tocar el R que ya se
 tenga:
 
-- **Windows** (10 u 11): `COMET-<versión>-setup.exe`.
+- **Windows** (10 u 11): `COMET-<versión>-windows.exe`. No está firmado: si
+  Windows avisa, «Más información» → «Ejecutar de todas formas».
 - **macOS** con Apple Silicon (M1 o posterior) y macOS 14 (Sonoma) o posterior:
-  `COMET-<versión>-macos-arm64.pkg`. No está firmado por Apple: la primera vez,
+  `COMET-<versión>-macos-arm64.dmg`; se abre y se arrastra COMET a
+  Aplicaciones. No está firmado por Apple: la primera vez,
   Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente».
 
 Como paquete de R (R ≥ 4.2):
@@ -73,7 +75,7 @@ confidenciales.
 ## Cómo citar COMET
 
 Nájera, P. (2026). *COMET: Menu-driven statistical and psychometric analysis
-built on R* (Version 0.2.2) [Computer software].
+built on R* (Version 0.2.3) [Computer software].
 https://github.com/Pablo-Najera/COMET
 
 Cita también los procedimientos y los paquetes de R que uses: con «Mostrar el
@@ -83,7 +85,7 @@ informe APA», cada análisis da sus referencias.
 
 El código se ha desarrollado con la ayuda de Claude (Anthropic), un asistente
 de IA, bajo la dirección y supervisión de los autores. Los resultados se
-validan frente a R, SPSS y jamovi (`tests/testthat/`).
+validan frente a R, jamovi y JASP (`tests/testthat/`).
 
 ## Licencia
 
@@ -94,6 +96,7 @@ Pontificia Comillas.
 Incluye componentes de terceros con sus propias licencias (en
 `inst/app/www/vendor/` y en la ventana «Acerca de COMET»): Tabulator,
 Bootstrap Icons y Phosphor Icons (MIT), y las letras IBM Plex Sans, Source
-Serif 4, Source Sans 3 y Atkinson Hyperlegible (SIL OFL 1.1). El método
+Serif 4, Source Sans 3 y Atkinson Hyperlegible (SIL OFL 1.1). El programa instalado
+usa Electron (MIT), con Chromium y Node.js. El método
 *comparison data* es una adaptación del código publicado por Ruscio y Roche
 (2012).

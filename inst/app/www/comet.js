@@ -139,6 +139,8 @@
     // Con nombre, QUALI puede volver a esta ventana (quali.js, toComet()).
     if (!window.name) window.name = 'comet_' + qualiToken.slice(0, 8);
     if (qualiWin && !qualiWin.closed) {
+      // El programa instalado trae la ventana al frente (installer/app/main.js).
+      if (/ Electron\//.test(navigator.userAgent)) { window.open('comet:quali'); return; }
       // Según el navegador, hace falta una u otra forma.
       try { qualiWin.focus(); window.open('', qualiWin.name); } catch (e) { /* sin permiso para cambiar de ventana */ }
       return;
@@ -1766,17 +1768,33 @@ document.addEventListener('click', function (ev) {
     });
   }
   function save(asNew) {
-    if (!picker) { var a = document.getElementById('save_project'); if (a) a.click(); return; }
+    if (!picker) { var a = document.getElementById('save_project'); if (a) a.click(); return Promise.resolve(true); }
     var p;
     if (!asNew && handle) {
       p = fetchBlob(href('save_project')).then(function (b) { return writeTo(handle, b); })
         .then(function () { send('project_saved', { name: handle.name, nonce: Date.now() }); });
     } else if (!asNew && serverPath) {
-      send('save_in_place', Date.now()); return;
+      send('save_in_place', Date.now()); return Promise.resolve(true);
     } else p = saveAs();
-    p.catch(function (e) {
-      if (e && e.name === 'AbortError') return;          // se canceló la ventana
+    return p.then(function () { return true; }, function (e) {
+      if (e && e.name === 'AbortError') return false;    // se canceló la ventana
       send('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() });
+      return false;
+    });
+  }
+  // Guarda y dice si se ha guardado: el servidor confirma que ya no hay cambios
+  // pendientes. Lo usa el programa instalado al cerrar (installer/app/main.js).
+  function saveAndTell() {
+    var el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) el.blur();
+    function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+    return wait(400).then(function () { return save(false); }).then(function (ok) {
+      if (!ok) return false;
+      var t0 = Date.now();
+      return (function again() {
+        if (!window.CometDirty()) return true;
+        return Date.now() - t0 > 60000 ? false : wait(200).then(again);
+      })();
     });
   }
   // Guardar desde la ventana de QUALI (`win`). La primera vez, el lugar se elige
@@ -1853,7 +1871,7 @@ document.addEventListener('click', function (ev) {
   });
   // ¿Se puede guardar sin preguntar dónde?
   function canSave() { return !!(handle || serverPath || (!picker && name)); }
-  window.CometProject = { save: save, saveFrom: saveFrom, open: open, canSave: canSave };
+  window.CometProject = { save: save, saveAndTell: saveAndTell, saveFrom: saveFrom, open: open, canSave: canSave };
 })();
 
 /* Exportar resultados: con Edge o Chrome, se pregunta dónde guardar el
@@ -1883,9 +1901,9 @@ document.addEventListener('click', function (ev) {
 }, true);
 
 /* Cambios sin guardar: al cerrar la ventana (o recargarla) con cambios desde el
- * último guardado, el navegador pregunta antes de salir. El servidor avisa de
- * si hay cambios (mensaje cm-dirty). Los navegadores solo permiten su propio
- * mensaje, con «Salir» y «Cancelar»: con «Cancelar» se puede guardar (Ctrl + S). */
+ * último guardado, se pregunta antes de salir: el programa instalado, con su propio
+ * mensaje (Guardar, No guardar, Cancelar); los navegadores, con el suyo. El servidor avisa de
+ * si hay cambios (mensaje cm-dirty). */
 (function () {
   'use strict';
   var dirty = false;

@@ -1,6 +1,6 @@
 # Export and send to COMET
 
-Whenever you export something, the program asks where to save it and under what name, and tells you when it is done. PDF requires Chrome or Edge (Edge comes with Windows).
+Whenever you export something, the program asks where to save it and under what name, and tells you when it is done. When COMET is used from R, PDF requires Chrome or Edge; the installed program does not.
 
 ## Export results
 

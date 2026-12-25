@@ -26,8 +26,8 @@ el lanzador (con la pantalla de carga).}
 cerrar R (si se cerró la pantalla de carga).}
 }
 \description{
-Lo usan los instaladores de Windows y macOS: sirve la aplicación en un
-puerto local y la muestra en una ventana propia (Edge o Chrome en modo
-aplicación; en macOS sin ellos, el navegador predeterminado). Al cerrar la
-ventana, se cierra R.
+Lo usa el programa instalado en Windows y macOS, que tiene su propia ventana.
+Desde R, sirve la aplicación en un puerto local y la muestra en una ventana de
+Edge o Chrome en modo aplicación (sin ellos, en el navegador predeterminado).
+Al cerrar la ventana, se cierra la aplicación.
 }

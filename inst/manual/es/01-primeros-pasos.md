@@ -50,11 +50,11 @@ En el menú **Archivo**:
 - Un **proyecto** es un archivo `.comet` con los datos (con la información de las variables), los análisis con sus opciones y sus resultados y, si lo hay, el análisis cualitativo del módulo [QUALI](#cap-quali). **Abrir proyecto…** lo recupera tal cual; en el programa instalado, también se abre con doble clic en el archivo.
 - **Guardar como…** pregunta dónde guardar el proyecto y con qué nombre.
 - **Guardar** (o **Ctrl + S**) guarda los cambios en el archivo del proyecto sin preguntar; si el proyecto todavía no tiene archivo, hace lo mismo que *Guardar como…*. El nombre del proyecto aparece en el título de la ventana.
-- Al usar COMET desde un navegador distinto de Edge o Chrome, el proyecto se descarga en la carpeta de descargas.
-- Si se cierra la ventana con cambios sin guardar, COMET avisa antes de salir. Con **Cancelar** se vuelve al programa para guardar; con **Salir** se cierra sin guardar. Importar datos no cuenta como cambio, porque ya están en su archivo; sí cuentan los análisis, las opciones y los cambios en los datos.
+- Al usar COMET desde R, en un navegador distinto de Edge o Chrome, el proyecto se descarga en la carpeta de descargas.
+- Si se cierra la ventana con cambios sin guardar, COMET pregunta antes: **Guardar** guarda el proyecto y cierra, **No guardar** cierra sin guardar y **Cancelar** vuelve al programa. Importar datos no cuenta como cambio, porque ya están en su archivo; sí cuentan los análisis, las opciones y los cambios en los datos.
 - **Exportar resultados…** guarda los resultados en un documento. Se elige el formato y qué análisis y gráficos se exportan (todos, por defecto):
   - **Word (.docx):** tablas APA editables, con su número, título y nota; figuras con su número, título y nota; informes APA y referencias. Cada análisis empieza en una página nueva.
-  - **PDF:** lo mismo, maquetado en A4 con números de página. Para crearlo, COMET usa Google Chrome o Microsoft Edge (Edge viene con Windows).
+  - **PDF:** lo mismo, maquetado en A4 con números de página. El programa instalado lo crea por sí solo; si se usa COMET desde R, hace falta Google Chrome o Microsoft Edge.
   - **Página web (.html):** un único archivo que se abre en cualquier navegador, con los botones de copiar de cada tabla, figura e informe.
 
 Un proyecto guardado con otra versión de COMET se abre recalculando los análisis, para que los resultados correspondan a la versión instalada.

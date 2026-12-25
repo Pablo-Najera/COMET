@@ -171,6 +171,7 @@
   function toComet() {
     var w = window.opener;
     if (!w || w.closed) return;
+    if (/ Electron\//.test(navigator.userAgent)) { window.open('comet:principal'); return; }
     try { w.focus(); if (w.name) window.open('', w.name); } catch (e) { /* sin permiso para cambiar de ventana */ }
   }
   // Espera a que el servidor haya recibido todo lo anterior (p. ej., un memo

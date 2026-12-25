@@ -1,19 +1,17 @@
 # Programa de escritorio -----------------------------------------------------------------
 #
-# El instalador de Windows (installer/) abre COMET así (el de macOS,
-# installer/macos/, igual, con el lanzador COMET en lugar de COMET.vbs):
-# 1. COMET.vbs muestra al instante la pantalla de carga (installer/splash.html)
-#    en una ventana propia (Microsoft Edge o Google Chrome en modo aplicación,
-#    sin barra de direcciones, con un perfil aparte) y arranca R en segundo
-#    plano con launch.R. Si COMET ya está abierto (o abriéndose), no abre otro:
-#    trae la ventana al frente.
+# El programa instalado (installer/) es una aplicación de Electron con su propia
+# ventana, igual en Windows y en macOS (installer/app/main.js):
+# 1. Muestra al instante la pantalla de carga (installer/splash.html) y arranca
+#    con launch.R el R incluido. Si COMET ya está abierto, trae su ventana al
+#    frente en vez de abrir otro.
 # 2. launch.R llama a run_desktop(): la aplicación se sirve en el puerto que ha
-#    elegido COMET.vbs, y la pantalla de carga pasa a ella en cuanto responde.
+#    elegido el programa, y la pantalla de carga pasa a ella en cuanto responde.
 # 3. Al cerrar la ventana termina la sesión y, si no se abre otra en unos
 #    segundos (p. ej., al recargar), se cierra R. Si nadie llega a abrir la
 #    aplicación (se cerró la pantalla de carga), R se cierra solo.
-# Los proyectos .comet abiertos con doble clic llegan como argumento al
-# arrancar o, con COMET ya abierto, por un archivo de avisos (abrir.txt).
+# Los proyectos .comet abiertos con doble clic llegan al arrancar
+# (COMET_PROJECT) o, con COMET ya abierto, por un archivo de avisos (abrir.txt).
 
 desktop_state <- new.env(parent = emptyenv())
 desktop_state$sessions <- 0L
@@ -21,10 +19,11 @@ desktop_state$ever <- FALSE
 desktop_state$project <- NULL
 desktop_state$inbox <- NULL
 
-# Carpeta de COMET en el perfil del usuario (bloqueo, avisos y registro). En
-# macOS, ~/Library/Application Support/COMET (la misma que usa el lanzador de
-# installer/macos/COMET).
+# Carpeta de COMET en el perfil del usuario (avisos, registro y copias de
+# seguridad). En macOS, ~/Library/Application Support/COMET. El programa
+# instalado indica la suya en COMET_DATA.
 desktop_dir <- function() {
+  if (nzchar(Sys.getenv("COMET_DATA"))) return(Sys.getenv("COMET_DATA"))
   base <- Sys.getenv("LOCALAPPDATA")
   if (!nzchar(base) && Sys.info()[["sysname"]] == "Darwin")
     base <- file.path(path.expand("~"), "Library", "Application Support")
@@ -32,7 +31,8 @@ desktop_dir <- function() {
   file.path(base, "COMET")
 }
 
-# Navegador para la ventana de la aplicación. Windows: Edge viene con Windows
+# Navegador para la ventana de la aplicación con run_desktop() desde R (sin el
+# programa instalado). Windows: Edge viene con Windows
 # 10 y 11; si no, Chrome. macOS: Chrome o Edge si están instalados (Safari no
 # tiene modo aplicación; sin ellos se usa el navegador predeterminado). NULL si
 # no hay ninguno.
@@ -54,7 +54,7 @@ desktop_browser <- function() {
 }
 
 # Abre la dirección en una ventana de aplicación maximizada (o, si no se
-# puede, en el navegador predeterminado). Mismo perfil que COMET.vbs. Es una
+# puede, en el navegador predeterminado). Con un perfil aparte. Es una
 # ventana solo de COMET: puede abrir la de QUALI sin un clic.
 desktop_open <- function(url) {
   browser <- desktop_browser()
@@ -74,7 +74,8 @@ desktop_session_started <- function() {
 desktop_session_ended <- function() {
   if (!isTRUE(getOption("comet.desktop"))) return(invisible())
   desktop_state$sessions <- desktop_state$sessions - 1L
-  later::later(function() if (desktop_state$sessions <= 0L) shiny::stopApp(), 5)
+  later::later(function() if (desktop_state$sessions <= 0L) shiny::stopApp(),
+               if (nzchar(Sys.getenv("COMET_APP"))) 1 else 5)
 }
 
 # Proyecto con el que se abrió COMET (solo lo recoge la primera sesión).
@@ -84,7 +85,7 @@ desktop_take_project <- function() {
   p
 }
 
-# Proyecto pedido con COMET ya abierto (doble clic en otro .comet): COMET.vbs
+# Proyecto pedido con COMET ya abierto (doble clic en otro .comet): el programa
 # lo escribe en el archivo de avisos y la sesión lo recoge.
 desktop_inbox_read <- function() {
   f <- desktop_state$inbox
@@ -98,10 +99,10 @@ desktop_inbox_read <- function() {
 
 #' Abre COMET como programa de escritorio
 #'
-#' Lo usan los instaladores de Windows y macOS: sirve la aplicación en un
-#' puerto local y la muestra en una ventana propia (Edge o Chrome en modo
-#' aplicación; en macOS sin ellos, el navegador predeterminado). Al cerrar la
-#' ventana, se cierra R.
+#' Lo usa el programa instalado en Windows y macOS, que tiene su propia ventana.
+#' Desde R, sirve la aplicación en un puerto local y la muestra en una ventana de
+#' Edge o Chrome en modo aplicación (sin ellos, en el navegador predeterminado).
+#' Al cerrar la ventana, se cierra la aplicación.
 #'
 #' @inheritParams run_app
 #' @param port Puerto; por defecto, uno libre al azar.
@@ -115,7 +116,7 @@ run_desktop <- function(lang = "es", port = NULL, open_window = TRUE, project = 
   old <- options(comet.desktop = TRUE, comet.recovery = TRUE)
   on.exit(options(old), add = TRUE)
   desktop_state$project <- if (!is.null(project) && nzchar(project) && file.exists(project)) project
-  # El archivo de avisos lo vacía COMET.vbs al abrir una instancia nueva (así
+  # El archivo de avisos lo vacía el programa al abrir una instancia nueva (así
   # no se pierde un proyecto pedido mientras R arranca).
   desktop_state$inbox <- file.path(desktop_dir(), "abrir.txt")
   later::later(function() if (!desktop_state$ever) shiny::stopApp(), timeout)

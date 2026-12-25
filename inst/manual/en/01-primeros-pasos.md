@@ -50,11 +50,11 @@ In the **File** menu:
 - A **project** is a `.comet` file with the data (with the information about the variables), the analyses with their options and their results and, if there is one, the qualitative analysis of the [QUALI](#cap-quali) module. **Open project…** restores it as it was; in the installed program, it also opens by double-clicking the file.
 - **Save as…** asks where to save the project and under what name.
 - **Save** (or **Ctrl + S**) saves the changes to the project file without asking; if the project does not have a file yet, it does the same as *Save as…*. The project name appears in the window title.
-- When COMET is used from a browser other than Edge or Chrome, the project is downloaded to the downloads folder.
-- If the window is closed with unsaved changes, COMET warns before leaving. **Cancel** goes back to the program to save; **Leave** closes without saving. Importing data does not count as a change, because the data are already in their file; analyses, options and changes to the data do.
+- When COMET is used from R, in a browser other than Edge or Chrome, the project is downloaded to the downloads folder.
+- If the window is closed with unsaved changes, COMET asks first: **Save** saves the project and closes, **Don't save** closes without saving, and **Cancel** goes back to the program. Importing data does not count as a change, because the data are already in their file; analyses, options and changes to the data do.
 - **Export results…** saves the results in a document. You choose the format and which analyses and plots are exported (all of them, by default):
   - **Word (.docx):** editable APA tables, with their number, title and note; figures with their number, title and note; APA reports and references. Each analysis starts on a new page.
-  - **PDF:** the same, laid out on A4 with page numbers. To create it, COMET uses Google Chrome or Microsoft Edge (Edge comes with Windows).
+  - **PDF:** the same, laid out on A4 with page numbers. The installed program creates it on its own; when COMET is used from R, Google Chrome or Microsoft Edge is needed.
   - **Web page (.html):** a single file that opens in any browser, with the copy buttons of each table, figure and report.
 
 A project saved with another version of COMET is opened by recomputing the analyses, so that the results correspond to the installed version.

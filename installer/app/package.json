@@ -1,0 +1,9 @@
+{
+  "name": "comet",
+  "productName": "COMET",
+  "version": "0.0.0",
+  "description": "COMET: análisis estadístico y psicométrico",
+  "author": "Pablo Nájera",
+  "license": "AGPL-3.0-or-later",
+  "main": "main.js"
+}

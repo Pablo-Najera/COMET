@@ -9,9 +9,11 @@
 # 3. Instala en ese R las dependencias de COMET (binarios de CRAN) y compila
 #    COMET; quita lo que COMET no usa; comprueba COMET y el arranque con el R
 #    del sistema apartado y desde una carpeta con espacios.
-# 4. Añade el lanzador (installer/macos/COMET), la pantalla de carga y el
-#    icono, y crea el instalador .pkg, que pone COMET.app en Aplicaciones.
-# El resultado (COMET-<versión>-macos-arm64.pkg) queda como artefacto de la
+# 4. Construye COMET.app (Electron, installer/app), con ese R dentro, y la
+#    imagen .dmg para arrastrarla a Aplicaciones (installer/macos/dmg.py).
+# 5. La instala y prueba el programa: ventana, proyectos con doble clic, PDF y
+#    cierre (installer/app/probar.mjs).
+# El resultado (COMET-<versión>-macos-arm64.dmg) queda como artefacto de la
 # ejecución, para descargarlo desde la pestaña Actions de GitHub. No está
 # firmado por Apple: la primera vez hay que abrirlo desde Ajustes del Sistema
 # > Privacidad y seguridad > «Abrir igualmente».
@@ -20,7 +22,7 @@ name: instalador-macos
 
 on:
   push:
-    branches: [mac, v019, v0110, v0111, v0112, v0113, v0114, v021, v022]
+    branches: [v023]
     tags: ['v*']
   workflow_dispatch:
 
@@ -97,52 +99,64 @@ jobs:
           kill %1 || true
           test "$code" = "200"
 
-      - name: COMET.app (lanzador, pantalla de carga e icono)
-        run: |
-          ver=$(sed -n 's/^Version: *//p' DESCRIPTION)
-          echo "VER=$ver" >> "$GITHUB_ENV"
-          install -m 755 installer/macos/COMET "$APP/Contents/MacOS/COMET"
-          sed "s/@VERSION@/$ver/g" installer/macos/Info.plist > "$APP/Contents/Info.plist"
-          plutil -lint "$APP/Contents/Info.plist"
-          cp installer/launch.R installer/splash.gif installer/favicon.png installer/favicon.svg "$APP/Contents/Resources/"
-          perl -pe 's/%LOCALAPPDATA%\\COMET\\comet\.log/~\/Library\/Application Support\/COMET\/comet.log/' \
-            installer/splash.html > "$APP/Contents/Resources/splash.html"
-          grep -c "Application Support" "$APP/Contents/Resources/splash.html"
-          ic="$RUNNER_TEMP/comet.iconset"; mkdir -p "$ic"
-          for s in 16 32 128 256 512; do
-            sips -z $s $s installer/macos/icono.png --out "$ic/icon_${s}x${s}.png" >/dev/null
-            sips -z $((2*s)) $((2*s)) installer/macos/icono.png --out "$ic/icon_${s}x${s}@2x.png" >/dev/null
-          done
-          iconutil -c icns "$ic" -o "$APP/Contents/Resources/comet.icns"
-          bash -n "$APP/Contents/MacOS/COMET"
-          echo "Tamaño de COMET.app: $(du -sh "$APP" | cut -f1)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Instalador (.pkg)
+      - name: COMET.app (Electron) con R dentro
         run: |
+          VER=$(sed -n 's/^Version: *//p' DESCRIPTION); echo "VER=$VER" >> "$GITHUB_ENV"
+          icns() {   # icns <imagen> <resultado>
+            ic="$RUNNER_TEMP/$(basename "$2" .icns).iconset"; mkdir -p "$ic"
+            for s in 16 32 128 256 512; do
+              sips -z $s $s "$1" --out "$ic/icon_${s}x${s}.png" >/dev/null
+              sips -z $((2*s)) $((2*s)) "$1" --out "$ic/icon_${s}x${s}@2x.png" >/dev/null
+            done
+            iconutil -c icns "$ic" -o "$2"
+          }
           mkdir -p build
-          pkgbuild --analyze --root "$RUNNER_TEMP/root" build/comp.plist
-          plutil -replace 0.BundleIsRelocatable -bool NO build/comp.plist
-          pkgbuild --root "$RUNNER_TEMP/root" --component-plist build/comp.plist --identifier es.comillas.comet \
-            --version "$VER" --install-location /Applications build/comet-app.pkg
-          mkdir -p build/res dist
-          sed "s/@VERSION@/$VER/g" installer/macos/bienvenida.html > build/res/bienvenida.html
-          sed "s/@VERSION@/$VER/g" installer/macos/distribution.xml > build/distribution.xml
-          productbuild --distribution build/distribution.xml --resources build/res --package-path build \
-            "dist/COMET-$VER-macos-arm64.pkg"
-          ls -la dist
-          echo "Final size: $(stat -f %z dist/*.pkg)"
+          icns installer/macos/icono.png build/comet.icns
+          icns installer/macos/icono-proyecto.png build/comet-proyecto.icns
+          node installer/app/construir.mjs darwin arm64 build/programa
+          P="$PWD/build/programa/COMET.app"
+          ditto "$RH" "$P/Contents/Resources/R"
+          echo "P=$P" >> "$GITHUB_ENV"
+          plutil -lint "$P/Contents/Info.plist"
+          # Firma local (sin cuenta de Apple): sin ella, macOS da la aplicación por dañada.
+          codesign --force --deep --sign - "$P"
+          codesign --verify --deep --strict --verbose=1 "$P"
+          echo "Tamaño de COMET.app: $(du -sh "$P" | cut -f1); R: $(du -sh "$P/Contents/Resources/R" | cut -f1)"
 
-      - name: Probar el instalador
+      - name: Imagen de disco (.dmg)
         run: |
-          sudo installer -pkg dist/*.pkg -target /
-          ls /Applications/COMET.app/Contents
-          echo "Instalado: $(du -sh /Applications/COMET.app | cut -f1)"
-          /Applications/COMET.app/Contents/Resources/R/bin/R --vanilla --no-echo \
-            -e 'cat("COMET", as.character(packageVersion("comet", lib.loc = .Library)), "instalado en", R.home(), "\n")'
+          pip3 install --break-system-packages dmgbuild==1.6.7 || pip3 install --break-system-packages dmgbuild
+          mkdir -p dist
+          python3 -m dmgbuild -s installer/macos/dmg.py -D app="$P" -D dir="$PWD/installer/macos" -D icono="$PWD/build/comet.icns" \
+            "COMET $VER" "dist/COMET-$VER-macos-arm64.dmg"
+          hdiutil verify "dist/COMET-$VER-macos-arm64.dmg"
+          ls -la dist
+
+      - name: Instalar y probar el programa
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint "$RUNNER_TEMP/imagen" -nobrowse
+          ls -la "$RUNNER_TEMP/imagen"
+          ditto "$RUNNER_TEMP/imagen/COMET.app" /Applications/COMET.app
+          hdiutil detach "$RUNNER_TEMP/imagen"
+          codesign --verify --deep --strict /Applications/COMET.app
+          node installer/app/probar.mjs /Applications/COMET.app /Applications/COMET.app/Contents/Resources/R/bin/R capturas
+          # Usarlo no cambia la aplicación: la firma sigue siendo válida.
+          codesign --verify --deep --strict /Applications/COMET.app
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-macos
+          path: capturas
+          retention-days: 7
 
       - uses: actions/upload-artifact@v4
         with:
           name: COMET-macos-arm64
-          path: dist/*.pkg
+          path: dist/*.dmg
           retention-days: 30
           compression-level: 0
