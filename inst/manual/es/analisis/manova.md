@@ -15,7 +15,7 @@ Comparte con el [ANOVA](#cap-anova) la notación de los diseños, las medias mar
 
 - **Modelo:** el mismo modelo lineal multivariante del ANOVA, con una matriz de hipótesis por efecto. En el diseño doblemente multivariado, los efectos entre-sujetos usan la media de las celdas de cada variable dependiente y los efectos intra, los contrastes de cada una.
 - **Contrastes multivariados:** traza de Pillai y lambda de Wilks (por defecto), traza de Hotelling-Lawley y raíz mayor de Roy, con las aproximaciones *F* de `summary.manova()` de R. Pillai es la más robusta ante la falta de homogeneidad de las matrices de covarianzas (Olson, 1974).
-- **Tamaños del efecto:** η²~p~ multivariado (por defecto) y ω²~p~, a partir de la *F* aproximada de cada contraste, con IC por la *F* no centrada.
+- **Tamaños del efecto:** ω²~p~ multivariado (por defecto) y η²~p~, a partir de la *F* aproximada de cada contraste, con IC por la *F* no centrada. η² sobrestima el efecto, y más cuantas más variables dependientes y menos casos haya; ω² lo corrige (Kim y Olejnik, 2005).
 - **Supuestos:** *M* de Box (igualdad de las matrices de covarianzas), Levene de cada variable dependiente, normalidad multivariante de los residuos (Mardia), Shapiro-Wilk de cada variable dependiente, correlaciones entre las variables dependientes y homogeneidad de pendientes con covariables.
 - **Análisis de seguimiento:** el ANOVA de cada variable dependiente, con sus *p* corregidos (Holm por defecto), y el análisis discriminante descriptivo de cada efecto: autovalores, correlaciones canónicas, reducción de dimensiones de Bartlett, coeficientes estandarizados, de estructura y centroides (Huberty y Morris, 1989).
 - **Comparaciones post hoc:** multivariadas por parejas (*T*² de Hotelling sobre las medias marginales, con *F* exacta y corrección de Holm) y, en cada variable dependiente, las comparaciones del ANOVA.
@@ -39,6 +39,8 @@ Primero se leen los contrastes multivariados; si el efecto es claro, los ANOVA d
 Box, G. E. P. (1949). A general distribution theory for a class of likelihood criteria. *Biometrika, 36*(3–4), 317–346.
 
 Huberty, C. J. y Morris, J. D. (1989). Multivariate analysis versus multiple univariate analyses. *Psychological Bulletin, 105*(2), 302–308.
+
+Kim, S. y Olejnik, S. (2005). Bias and precision of measures of association for a fixed-effect multivariate analysis of variance model. *Multivariate Behavioral Research, 40*(4), 401–421.
 
 Mardia, K. V. (1970). Measures of multivariate skewness and kurtosis with applications. *Biometrika, 57*(3), 519–530.
 

@@ -166,7 +166,7 @@ analysis_sem <- function() {
       opt_section("custom", label = L("Resultados", "Results"),
         opt_group(L("Ajuste", "Fit"),
           opt_checkbox("fit", L("\u00cdndices de ajuste (\u03c7\u00b2, CFI, TLI, RMSEA, SRMR)", "Fit indices (\u03c7\u00b2, CFI, TLI, RMSEA, SRMR)"), TRUE),
-          opt_checkbox("usrmr", L("SRMR insesgado (con IC)", "Unbiased SRMR (with CI)"), FALSE),
+          opt_checkbox("usrmr", L("SRMR insesgado (con IC)", "Unbiased SRMR (with CI)"), TRUE),
           opt_checkbox("fit_trad", L("\u00cdndices tradicionales (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)", "Traditional indices (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)"), FALSE),
           opt_checkbox("fit_info", L("AIC y BIC", "AIC and BIC"), FALSE),
           opt_checkbox("mod_indices", L("\u00cdndices de modificaci\u00f3n", "Modification indices"), FALSE),
@@ -661,7 +661,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
   gcol <- if (G > 1) list(res_col("group", T("Grupo", "Group"), "text")) else list()
   est_cols <- function(first) c(gcol, list(
     res_col("label", first, "text"), res_col("b", "*B*", "number"), res_col("se", T("*ET*", "*SE*"), "number"),
-    res_col("ci", ci_col, "ci"), res_col("z", "*z*", "number"), res_col("p", "*p*", "p"), res_col("beta", "\u03b2", "number")))
+    res_col("ci", ci_col, "ci"), res_col("z", "*z*", "number"), res_col("p", "*p*", "p"), res_col("beta", "\u03b2", "number_nolead")))
   as_df <- function(rows) do.call(rbind, lapply(rows, function(r) as.data.frame(r, stringsAsFactors = FALSE)))
   # Modelo de medida.
   lat_in <- names(al$lv)
@@ -671,7 +671,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
     tab <- as_df(rows)
     # (Sin grupos, x[-integer(0)] dejaría la tabla sin columnas.)
     cols <- c(gcol, list(res_col("factor", T("Variable latente", "Latent variable"), "text")), est_cols(T("Indicador", "Indicator"))[setdiff(seq_len(length(gcol) + 7), seq_along(gcol))])
-    cols[[length(cols)]]$title <- "\u03bb"; cols[[length(cols)]]$format <- "number_nolead"
+    cols[[length(cols)]]$title <- "\u03bb"
     out <- c(out, list(result_table(tab, cols, title = T("Modelo de medida", "Measurement model"),
                                     notes = c(T("\u03bb: carga estandarizada.", "\u03bb: standardized loading."), ci_note))))
   }
@@ -841,7 +841,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
   it_al <- al$ov[intersect(unique(unlist(spec$latents)), names(al$ov))]
   err_rows <- which(pe$op == "~~" & pe$lhs != pe$rhs & pe$lhs %in% it_al & pe$rhs %in% it_al)
   if (length(err_rows)) {
-    cols <- est_cols(T("Errores", "Errors")); cols[[length(cols)]]$title <- "*r*"; cols[[length(cols)]]$format <- "number_nolead"
+    cols <- est_cols(T("Errores", "Errors")); cols[[length(cols)]]$title <- "*r*"
     out <- c(out, list(result_table(as_df(lapply(err_rows, function(r) est_row(r, paste(nm(pe$lhs[r]), nm(pe$rhs[r]), sep = " \u2013 ")))), cols,
                                     title = T("Correlaciones entre errores", "Error correlations"),
                                     notes = c(T("*B*: covarianza entre los errores; *r*: su correlaci\u00f3n.",

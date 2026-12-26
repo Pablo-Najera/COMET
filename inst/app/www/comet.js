@@ -2893,3 +2893,30 @@ document.addEventListener('click', function (ev) {
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ATTRS });
   });
 })();
+
+// Capturas del manual (COMET y QUALIA): al pulsarlas, o con Intro, se ven a
+// pantalla completa; se cierran con otro clic o con Esc.
+(function () {
+  'use strict';
+  var box = null, last = null;
+  function pic(el) { return el && el.closest ? el.closest('.cm-manual-page p > img') : null; }
+  function close() { if (box) { box.remove(); box = null; if (last) last.focus(); } }
+  function open(img) {
+    last = img; box = document.createElement('div');
+    box.className = 'cm-man-zoom'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', img.alt); box.tabIndex = -1;
+    var big = document.createElement('img'); big.src = img.src; big.alt = img.alt; box.appendChild(big);
+    document.body.appendChild(box); box.focus();
+  }
+  // Con el teclado se llega a ellas.
+  new MutationObserver(function () {
+    document.querySelectorAll('.cm-manual-page p > img:not([tabindex])').forEach(function (i) { i.tabIndex = 0; });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', function (ev) {
+    if (box) { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+    var p = pic(ev.target); if (p) open(p);
+  }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (box) { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopImmediatePropagation(); close(); } return; }
+    if (ev.key === 'Enter') { var p = pic(ev.target); if (p) { ev.preventDefault(); ev.stopImmediatePropagation(); open(p); } }
+  }, true);
+})();

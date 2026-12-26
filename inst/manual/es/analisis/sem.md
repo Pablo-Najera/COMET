@@ -89,7 +89,7 @@ Cada grupo tiene su diagrama, y las tablas llevan la columna Grupo.
 ## Resultados
 
 - **Diagrama del modelo:** con los coeficientes estandarizados (o sin estandarizar) y asteriscos de significación, y la *R*² de las mediadoras y endógenas.
-- **Ajuste:** χ², gl, *p*, CFI, TLI, RMSEA [IC 90 %] y SRMR (corregidos con estimadores robustos); opcionales, el SRMR insesgado, los índices tradicionales, AIC y BIC.
+- **Ajuste:** χ², gl, *p*, CFI, TLI, RMSEA [IC 90 %] y SRMR (corregidos con estimadores robustos) y SRMR insesgado con IC (Maydeu-Olivares, 2017); opcionales, los índices tradicionales, AIC y BIC.
 - **Modelo de medida:** cargas (*B*, *ET*, IC, *z*, *p* y λ estandarizada; la carga fijada en 1 no tiene *ET* ni IC) y fiabilidad (ω) de cada latente, con la varianza implicada por el modelo (incluye las correlaciones entre errores) y la varianza total de la latente.
 - **Efectos directos**, **varianza explicada** (*R*²) y **efectos indirectos y totales**. Los efectos igualados llevan su letra («(a)») y, en multigrupo, los iguales en los grupos llevan «[=]».
 - Con variables categóricas: **pruebas conjuntas** de sus efectos (con tres o más categorías).

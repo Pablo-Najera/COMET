@@ -4,7 +4,14 @@
 \alias{res_col}
 \title{Columna de una tabla de resultados}
 \usage{
-res_col(name, title = name, format = "number", heat = FALSE, markup = FALSE)
+res_col(
+  name,
+  title = name,
+  format = "number",
+  heat = FALSE,
+  markup = FALSE,
+  nolead = NULL
+)
 }
 \arguments{
 \item{name}{Nombre de la columna en el data.frame.}
@@ -34,6 +41,10 @@ a 1, rojo; p. ej., cargas factoriales).}
 \item{markup}{Aplicar el formato de texto (`**negrita**`, `*cursiva*`) también
 en una columna numérica: las celdas que son texto (p. ej., un valor ya
 formateado con asteriscos) lo admiten.}
+
+\item{nolead}{Sin cero inicial en "number" y "ci" (como "number_nolead"):
+`TRUE` o un vector lógico, una posición por fila, si solo algunas filas
+son valores que no pueden pasar de 1.}
 }
 \description{
 Columna de una tabla de resultados

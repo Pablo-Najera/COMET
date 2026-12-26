@@ -42,7 +42,7 @@ test_that("los cap\u00edtulos se convierten en HTML, con sus tablas de opciones 
   expect_false(grepl("<del>", h, fixed = TRUE))
   expect_match(h, "cm-man-result", fixed = TRUE)
   # Los valores del ejemplo que cita el texto coinciden con el resultado.
-  for (v in c("104.55", "2.46", ".015", "0.46 [0.09, 0.82]", ".466", ".354", ".165"))
+  for (v in c("104.55", "2.46", ".015", "0.45 [0.09, 0.82]", ".466", ".354", ".165"))
     expect_match(h, v, fixed = TRUE, info = v)
 })
 
@@ -101,7 +101,7 @@ test_that("los capítulos en inglés se convierten en HTML, con texto e imágene
   }
   h <- manual_chapter_html("pruebas-t", "en")
   expect_match(h, "Zero differences in Wilcoxon", fixed = TRUE)
-  for (v in c("104.55", "2.46", ".015", "0.46 [0.09, 0.82]")) expect_match(h, v, fixed = TRUE, info = v)
+  for (v in c("104.55", "2.46", ".015", "0.45 [0.09, 0.82]")) expect_match(h, v, fixed = TRUE, info = v)
   h <- manual_chapter_html("visualizacion", "en")
   expect_match(h, "Titles and axes", fixed = TRUE)
 })

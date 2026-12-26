@@ -14,6 +14,39 @@ QUALIA es el módulo de análisis cualitativo de COMET. Sirve para codificar ent
 
 El orden no es rígido: lo habitual es ir y volver entre los pasos. Con **Ejemplo**, en un proyecto vacío, se cargan cuatro entrevistas ficticias para probarlo todo.
 
+## Las partes de la ventana
+
+Pulsa cualquier captura de este manual para verla ampliada.
+
+![Partes de la ventana de QUALIA en la pestaña Documentos](img/quali-partes.png)
+
+| N.º | Parte | Para qué sirve |
+|---|---|---|
+| 1 | Pestañas | Documentos, Códigos, Matriz, Memos y Análisis |
+| 2 | Panel de documentos | Importar, buscar y elegir documentos; al final, buscar en los textos, participantes, seudonimizar y exportar |
+| 3 | Estado | En qué punto está el documento abierto |
+| 4 | Modo | **Codificar** (elegir texto y ponerle códigos) o **Relacionar** (unir segmentos) |
+| 5 | Segmento | Texto codificado, con el color de sus códigos y sus nombres detrás |
+| 6 | Relación | Flecha entre dos segmentos, con su tipo |
+| 7 | Panel de códigos | El libro de códigos: cuántos segmentos tiene cada uno en este documento y su número de atajo |
+| 8 | Barra de estado | Totales del proyecto |
+| 9 | Botón de COMET | Lleva a la ventana de COMET |
+
+**Etiquetas** y **Relaciones**, junto al modo, muestran u ocultan los nombres de los códigos y las flechas. Al ocultarlos, el texto se lee más limpio. Los paneles laterales se ensanchan arrastrando su borde.
+
+## Practica con el ejemplo
+
+Diez minutos con las entrevistas de ejemplo, sobre la ansiedad ante los exámenes, bastan para ver el proceso completo:
+
+1. Abre QUALIA y pulsa **Ejemplo**. Hay tres entrevistas codificadas; la cuarta, la de Diego, está por hacer.
+2. Abre **Entrevista 4 (Diego)** y selecciona con el ratón «duermo cuatro o cinco horas».
+3. Escribe `fís` y pulsa **Intro**: el fragmento queda codificado como *Físicas*.
+4. En la misma ventana, añade el código *Intensidad* y elige el nivel *Alta*. Cierra con **Esc**.
+5. Codifica lo que dice Diego de su pareja como *Apoyo social*.
+6. Cambia el estado del documento a **Codificado**.
+7. Ve a **Análisis**: la tabla de frecuencias cuenta ya cuatro documentos.
+8. Pulsa **Ctrl + Z** varias veces si quieres dejarlo como estaba.
+
 ## Dos ventanas, un proyecto
 
 QUALIA se abre con su botón, al final de la cinta de Análisis de COMET. Las dos ventanas comparten el proyecto:

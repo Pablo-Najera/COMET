@@ -748,3 +748,9 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   saturación, varios participantes por documento (grupos focales).
 
 **Coherencia entre análisis (0.2.6).** Niveles de confianza en porcentaje (`ci_level`, 95) y escritos con `level_text()`; nota de los asteriscos con `stars_note()`; valores escritos a mano en notas y criterios, con punto y dentro de `dec_text()` (respeta la coma decimal de los ajustes); símbolos estadísticos en cursiva (*gl*, *DT*, *ET*, *t*…); tablas de coeficientes en el orden *B*, *ET*, IC, estadístico, *gl*, *p*, tamaño o coeficiente estandarizado.
+
+**Valores por defecto y ceros iniciales (0.2.7).** Tamaños del efecto por defecto: los menos sesgados y más comparables (*g* de Hedges, ω²~p~, también en MANOVA, y η²~G~ con factores intra); todas las comprobaciones de supuestos, activadas. El cero inicial depende del formato (`format_number()`): APA y Chicago lo quitan en lo que no puede pasar de 1 (y, por costumbre, en β y las cargas); AMA, solo en las probabilidades (`p = TRUE`). En las tablas, `"number_nolead"` o, si solo afecta a algunas filas o a un intervalo, `res_col(..., nolead = )`. Lo que puede pasar de 1 (*B*, *d*, *w*, dMACS) lleva `"number"`.
+
+**Cita de COMET.** Los autores salen de `DESCRIPTION` (papel «aut»), también en `inst/CITATION`: para añadir coautores basta con ponerlos ahí (y en README.md).
+
+**Capturas del manual de QUALIA.** `dev-docs/manual/capturas_quali.py inst/manual/img es` e `inst/manual/img/en en`, con el programa en marcha y sin proyecto abierto; usa el proyecto de ejemplo.

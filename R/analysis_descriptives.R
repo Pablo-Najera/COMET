@@ -102,7 +102,7 @@ analysis_descriptives <- function() {
       ),
       opt_section("assumptions",
         opt_group(L("Normalidad", "Normality"), columns = 1,
-          opt_checkbox("shapiro", L("Shapiro-Wilk", "Shapiro-Wilk"), FALSE),
+          opt_checkbox("shapiro", L("Shapiro-Wilk", "Shapiro-Wilk"), TRUE),
           opt_checkbox("lilliefors", L("Kolmogorov-Smirnov (correcci\u00f3n de Lilliefors)",
                                        "Kolmogorov-Smirnov (Lilliefors correction)"), FALSE)
         )
@@ -281,8 +281,8 @@ run_descriptives <- function(data, options, ctx) {
     if (options$shape_se) { add_def("kurt_se", T("*ET* curtosis", "*SE* kurtosis")); add_def("kurt_z", T("*z* curtosis", "Kurtosis *z*")) }
   }
   if (options$sum) add_def("sum", T("Suma", "Sum"))
-  if (options$shapiro) { add_def("sw_w", "Shapiro-Wilk *W*"); add_def("sw_p", "Shapiro-Wilk *p*", "p") }
-  if (options$lilliefors) { add_def("ks_d", "Kolmogorov-Smirnov *D*"); add_def("ks_p", "Kolmogorov-Smirnov *p*", "p") }
+  if (options$shapiro) { add_def("sw_w", "Shapiro-Wilk *W*", "number_nolead"); add_def("sw_p", "Shapiro-Wilk *p*", "p") }
+  if (options$lilliefors) { add_def("ks_d", "Kolmogorov-Smirnov *D*", "number_nolead"); add_def("ks_p", "Kolmogorov-Smirnov *p*", "p") }
 
   compute_stats <- function(x, m) {
     out <- list()
@@ -444,7 +444,7 @@ descriptives_report <- function(combos, options, s) {
       if (options$skew && !is.na(st$skew)) parts <- c(parts, paste0(T("asimetr\u00eda = ", "skewness = "), f(st$skew)))
       if (options$kurt && !is.na(st$kurt)) parts <- c(parts, paste0(T("curtosis = ", "kurtosis = "), f(st$kurt)))
       if (options$shapiro && !is.null(st$sw_w)) parts <- c(parts, paste0(
-        "Shapiro-Wilk *W* = ", format_number(st$sw_w, 3, lang), ", *p* ", p_text(st$sw_p, s)))
+        "Shapiro-Wilk *W* = ", format_number(st$sw_w, 3, lang, leading_zero = FALSE), ", *p* ", p_text(st$sw_p, s)))
     } else {
       if (!is.null(st$median) && options$median) parts <- c(parts, paste0("*Mdn* = ", st$median))
       if (!is.null(st$mode) && !is.na(st$mode)) parts <- c(parts, paste0(T("moda = ", "mode = "), st$mode))

@@ -83,8 +83,8 @@ ttest_options <- function(design) {
     opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test center"),
                list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean")))))
   effect <- list(
-    opt_checkbox("es_d", L("*d* de Cohen", "Cohen's *d*"), TRUE),
-    opt_checkbox("es_g", L("*g* de Hedges", "Hedges' *g*"), FALSE),
+    opt_checkbox("es_d", L("*d* de Cohen", "Cohen's *d*"), FALSE),
+    opt_checkbox("es_g", L("*g* de Hedges", "Hedges' *g*"), TRUE),
     opt_checkbox("es_rb", L("Correlaci\u00f3n biserial de rangos (pruebas no param\u00e9tricas)",
                             "Rank-biserial correlation (non-parametric tests)"), TRUE),
     opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE))
@@ -565,9 +565,9 @@ run_ttest <- function(data, options, ctx, design) {
 ttest_sentence <- function(t, r, es, options, s) {
   lang <- s$lang
   T <- function(es_, en) if (lang == "es") es_ else en
-  f <- function(x) format_number(x, s$decimals, lang)
+  f <- function(x, lead = TRUE) format_number(x, s$decimals, lang, leading_zero = lead)
   lvl <- level_text(options$ci_level, lang)
-  ci_txt <- function(lo, hi) paste0(T(paste0("IC ", lvl, " % "), paste0(lvl, "% CI ")), format_ci(lo, hi, s$decimals, lang))
+  ci_txt <- function(lo, hi, lead = TRUE) paste0(T(paste0("IC ", lvl, " % "), paste0(lvl, "% CI ")), format_ci(lo, hi, s$decimals, lang, leading_zero = lead))
   stat <- switch(t,
     student = paste0("*t*(", format_number(r$df, 0, lang), ") = ", f(r$stat)),
     welch = paste0("*t*(", f(r$df), ") = ", f(r$stat)),
@@ -576,9 +576,11 @@ ttest_sentence <- function(t, r, es, options, s) {
     sign = paste0(T("signos: ", "sign test: "), format_number(r$stat, 0, lang), T(" diferencias positivas", " positive differences")))
   parts <- c(stat, paste0("*p* ", p_text(r$p, s)))
   for (e in es) {
-    parts <- c(parts, paste0(e$measure, " = ", f(e$value["value"]),
+    # La correlación biserial de rangos no puede pasar de 1.
+    lead <- !grepl("rb", e$measure, fixed = TRUE)
+    parts <- c(parts, paste0(e$measure, " = ", f(e$value["value"], lead),
                              if (isTRUE(options$es_ci) && all(is.finite(e$value[c("low", "high")])))
-                               paste0(", ", ci_txt(e$value["low"], e$value["high"]))))
+                               paste0(", ", ci_txt(e$value["low"], e$value["high"], lead))))
   }
   paste(parts, collapse = ", ")
 }

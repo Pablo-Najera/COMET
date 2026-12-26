@@ -14,6 +14,39 @@ QUALIA is COMET's qualitative analysis module. Use it to code interviews, diarie
 
 The order is not strict: moving back and forth is normal. In an empty project, **Example** loads four fictional interviews (in Spanish) so you can try everything.
 
+## Parts of the window
+
+Click any screenshot in this manual to enlarge it.
+
+![Parts of the QUALIA window in the Documents tab](img/en/quali-partes.png)
+
+| No. | Part | What it is for |
+|---|---|---|
+| 1 | Tabs | Documents, Codes, Matrix, Memos and Analysis |
+| 2 | Documents panel | Import, search and choose documents; at the bottom, search the texts, participants, pseudonymize and export |
+| 3 | Status | How far along the open document is |
+| 4 | Mode | **Code** (select text and give it codes) or **Relate** (join segments) |
+| 5 | Segment | Coded text, in the color of its codes and with their names after it |
+| 6 | Relation | Arrow between two segments, with its type |
+| 7 | Codes panel | The codebook: how many segments each code has in this document, and its shortcut number |
+| 8 | Status bar | Project totals |
+| 9 | COMET button | Takes you to the COMET window |
+
+**Labels** and **Relations**, next to the mode, show or hide the code names and the arrows. Hiding them makes the text easier to read. Drag the edge of the side panels to make them wider.
+
+## Practice with the example
+
+Ten minutes with the example interviews, about exam anxiety, are enough to see the whole process. The interviews are in Spanish, also when the program is in English:
+
+1. Open QUALIA and press **Example**. Three interviews are coded; the fourth, Diego's, is still to be done.
+2. Open **Entrevista 4 (Diego)** and select "duermo cuatro o cinco horas" (I sleep four or five hours) with the mouse.
+3. Type `fís` and press **Enter**: the passage is coded as *Físicas* (physical).
+4. In the same box, add the code *Intensidad* (intensity) and choose the level *Alta* (high). Close with **Esc**.
+5. Code what Diego says about his partner as *Apoyo social* (social support).
+6. Change the document's status to **Coded**.
+7. Go to **Analysis**: the frequency table now counts four documents.
+8. Press **Ctrl + Z** several times to leave it as it was.
+
 ## Two windows, one project
 
 QUALIA opens with its button, at the end of COMET's Analyses ribbon. Both windows share the project:

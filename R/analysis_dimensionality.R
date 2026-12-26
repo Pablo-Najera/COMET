@@ -224,7 +224,7 @@ run_dimensionality <- function(data, options, ctx) {
       set.seed(options$seed)
       comparison_data(X, max_m, progress = make_progress(T("comparison data, factores", "comparison data, factors"), of))
     })
-    add("Comparison data", cd$n, dec_text(T("Ruscio y Roche (2012); \u03b1 = .30", "Ruscio and Roche (2012); \u03b1 = .30")))
+    add("Comparison data", cd$n, dec_text(T("Ruscio y Roche (2012); \u03b1 = .30", "Ruscio and Roche (2012); \u03b1 = .30"), p = TRUE))
     if (isTRUE(options$details)) {
       tb <- cd$table
       attr(tb, "values") <- tb

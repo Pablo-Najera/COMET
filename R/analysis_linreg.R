@@ -64,7 +64,7 @@ analysis_linreg <- function() {
         opt_group(L("Comprobaci\u00f3n", "Checks"),
           opt_checkbox("normality", L("Normalidad de los residuos (Shapiro-Wilk)", "Normality of residuals (Shapiro-Wilk)"), TRUE),
           opt_checkbox("homosced", L("Homocedasticidad (Breusch-Pagan)", "Homoscedasticity (Breusch-Pagan)"), TRUE),
-          opt_checkbox("dw", L("Independencia (Durbin-Watson; solo con datos ordenados en el tiempo)", "Independence (Durbin-Watson; only with time-ordered data)"), FALSE),
+          opt_checkbox("dw", L("Independencia (Durbin-Watson; solo con datos ordenados en el tiempo)", "Independence (Durbin-Watson; only with time-ordered data)"), TRUE),
           opt_checkbox("collinearity", L("Colinealidad (tolerancia y VIF)", "Collinearity (tolerance and VIF)"), TRUE)
         ),
         opt_group(L("Alternativas", "Alternatives"),

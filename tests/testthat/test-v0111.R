@@ -77,7 +77,7 @@ test_that("E2 dimensionalidad: referencia autom\u00e1tica = media con polic\u00f
 
 test_that("E3 t relacionadas: d_av por defecto (diferencia / media de las DT; Lakens, 2013); d_z como opci\u00f3n", {
   set.seed(1); d <- data.frame(a = rnorm(25, 10, 2), b = rnorm(25, 11, 3))
-  es <- function(o) { v <- v11_tab(run_analysis("ttest_paired", comet_dataset(d), utils::modifyList(list(vars1 = "a", vars2 = "b"), o)),
+  es <- function(o) { v <- v11_tab(run_analysis("ttest_paired", comet_dataset(d), utils::modifyList(list(vars1 = "a", vars2 = "b", es_d = TRUE, es_g = FALSE), o)),
                                    "muestras relacionadas"); v$value[1] }
   expect_equal(es(list()), (mean(d$a) - mean(d$b)) / ((sd(d$a) + sd(d$b)) / 2), tolerance = 1e-10)
   expect_equal(es(list(es_standardizer = "dz")), mean(d$a - d$b) / sd(d$a - d$b), tolerance = 1e-10)

@@ -84,10 +84,13 @@ apa_report <- function(text) {
 #'   formateado con asteriscos) lo admiten.
 #' @param heat Colorear el fondo de las celdas según el valor (de −1, azul,
 #'   a 1, rojo; p. ej., cargas factoriales).
+#' @param nolead Sin cero inicial en "number" y "ci" (como "number_nolead"):
+#'   `TRUE` o un vector lógico, una posición por fila, si solo algunas filas
+#'   son valores que no pueden pasar de 1.
 #' @export
-res_col <- function(name, title = name, format = "number", heat = FALSE, markup = FALSE) {
+res_col <- function(name, title = name, format = "number", heat = FALSE, markup = FALSE, nolead = NULL) {
   stopifnot(format %in% c("text", "integer", "number", "p", "number_nolead", "percent", "n_pct", "ci"))
-  list(name = name, title = title, format = format, heat = heat, markup = markup)
+  c(list(name = name, title = title, format = format, heat = heat, markup = markup), if (any(nolead)) list(nolead = nolead))
 }
 
 # Color de fondo de una celda según su valor entre −1 (azul), 0 (blanco) y 1
@@ -189,7 +192,7 @@ base64_file <- function(path) {
 
 # Formato de valores ------------------------------------------------------------
 
-format_cell <- function(v, format, settings) {
+format_cell <- function(v, format, settings, nolead = FALSE) {
   lang <- settings$lang
   if (is.null(v) || length(v) == 0 || (length(v) == 1 && is.na(v))) return("\u2014")
   if (is.character(v)) return(v[1])
@@ -201,8 +204,21 @@ format_cell <- function(v, format, settings) {
     p = format_p(v[1], settings$p_decimals, lang),
     percent = paste0(format_number(v[1], 1, lang), "\u00a0%"),
     n_pct = paste0(format_number(v[1], 0, lang), " (", format_number(v[2], 1, lang), "\u00a0%)"),
-    ci = if (all(is.na(v))) "\u2014" else format_ci(v[1], v[2], settings$decimals, lang)
+    ci = if (all(is.na(v))) "\u2014" else format_ci(v[1], v[2], settings$decimals, lang, leading_zero = !nolead)
   )
+}
+
+# Columna de una tabla, con su formato (y las filas sin cero inicial, `nolead`).
+format_res_col <- function(cl, data, settings) {
+  x <- data[[cl$name]]
+  out <- format_column(x, cl$format, settings)
+  nl <- cl$nolead
+  if (any(nl) && cl$format %in% c("number", "ci")) {
+    i <- which(rep_len(nl, length(out)))
+    fmt <- if (cl$format == "number") "number_nolead" else "ci"
+    out[i] <- vapply(i, function(k) format_cell(x[[k]], fmt, settings, nolead = TRUE), "")
+  }
+  out
 }
 
 format_column <- function(x, format, settings) {
@@ -329,7 +345,7 @@ render_table <- function(it, settings) {
   header <- htmltools::tags$tr(lapply(cols, function(cl) {
     htmltools::tags$th(class = align(cl), markup(localize(cl$title, lang)))
   }))
-  formatted <- lapply(cols, function(cl) format_column(it$data[[cl$name]], cl$format, settings))
+  formatted <- lapply(cols, function(cl) format_res_col(cl, it$data, settings))
   body <- lapply(seq_len(nrow(it$data)), function(i) {
     htmltools::tags$tr(lapply(seq_along(cols), function(j) {
       v <- formatted[[j]][i]
@@ -375,7 +391,7 @@ print.comet_results <- function(x, ...) {
   for (it in x$items) {
     if (it$type == "table") {
       if (!is.null(it$title)) cat("\n", plain(localize(it$title)), "\n", sep = "")
-      shown <- as.data.frame(lapply(it$columns, function(cl) format_column(it$data[[cl$name]], cl$format, s)),
+      shown <- as.data.frame(lapply(it$columns, function(cl) format_res_col(cl, it$data, s)),
                              stringsAsFactors = FALSE)
       names(shown) <- vapply(it$columns, function(cl) plain(localize(cl$title)), "")
       print(shown, row.names = FALSE, right = TRUE)

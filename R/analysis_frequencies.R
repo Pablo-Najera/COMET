@@ -164,14 +164,14 @@ run_binomial <- function(data, options, ctx) {
   cols <- c(list(res_col("variable", T("Variable", "Variable"), "text"), res_col("level", T("Categor\u00eda", "Category"), "text"),
                  res_col("k", "*n*", "integer"), res_col("n", T("Total", "Total"), "integer"),
                  res_col("prop", T("Proporci\u00f3n", "Proportion"), "number_nolead"),
-                 res_col("ci", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "ci"),
+                 res_col("ci", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "ci", nolead = TRUE),
                  res_col("p", "*p*", "p")),
             if (isTRUE(options$h)) list(res_col("h_txt", "*h*", "number")))
   shown$ci <- Map(c, shown$low, shown$high)
   shown$ci <- lapply(shown$ci, function(v) v)
   notes <- c(sprintf(T("Proporci\u00f3n de prueba: %s. Hip\u00f3tesis alternativa: proporci\u00f3n %s %s.",
                        "Test proportion: %s. Alternative hypothesis: proportion %s %s."),
-                     format_number(p0, 2, lang), c(two.sided = "\u2260", greater = ">", less = "<")[[alt]], format_number(p0, 2, lang)),
+                     format_number(p0, 2, lang, FALSE), c(two.sided = "\u2260", greater = ">", less = "<")[[alt]], format_number(p0, 2, lang, FALSE)),
              T(paste("*p* exacto (binomial).", if (options$ci_method == "wilson") "IC de Wilson." else "IC de Clopper-Pearson."),
                paste("Exact *p* (binomial).", if (options$ci_method == "wilson") "Wilson CI." else "Clopper-Pearson CI.")),
              if (alt != "two.sided") T("IC unilaterales.", "One-sided CIs."),
@@ -281,7 +281,7 @@ run_chisq_gof <- function(data, options, ctx) {
     ex <- exact_multinomial(obs, p)
     tt <- rbind(tt, data.frame(test = T("Exacta multinomial", "Exact multinomial"), stat = NA, df = NA, p = ex$p))
   }
-  tt$w <- c(list(format_est_ci(wv, wci[1], wci[2], s$decimals, lang, leading_zero = FALSE)), rep(list(NA), nrow(tt) - 1))
+  tt$w <- c(list(format_est_ci(wv, wci[1], wci[2], s$decimals, lang)), rep(list(NA), nrow(tt) - 1))
   cols <- c(list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", T("Estad\u00edstico", "Statistic")),
                  res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")),
             if (isTRUE(options$w)) list(res_col("w", "*w*", "number")))
@@ -296,7 +296,7 @@ run_chisq_gof <- function(data, options, ctx) {
               if (isTRUE(options$w) && isTRUE(options$es_ci)) T(sprintf("*w* = \u221a(\u03c7\u00b2/*n*); entre corchetes, IC %s %% por la \u03c7\u00b2 no centrada.", lvl_txt),
                                                                   sprintf("*w* = \u221a(\u03c7\u00b2/*n*); in brackets, %s%% CI from the noncentral \u03c7\u00b2.", lvl_txt))))
   items[[3]] <- apa_report(paste0(v, ": \u03c7\u00b2(", k - 1, ", *N* = ", n, ") = ", fnum(ct$statistic), ", *p* ", p_text(ct$p.value, s),
-    if (isTRUE(options$w)) paste0(", *w* = ", format_number(wv, s$decimals, lang, leading_zero = FALSE)), "."))
+    if (isTRUE(options$w)) paste0(", *w* = ", format_number(wv, s$decimals, lang)), "."))
   if (isTRUE(options$plot)) {
     df <- data.frame(level = factor(rep(lv, 2), levels = lv), n = c(obs, E),
                      type = factor(rep(c(T("Observada", "Observed"), T("Esperada", "Expected")), each = k),

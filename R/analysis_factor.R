@@ -1321,7 +1321,7 @@ run_factor <- function(data, options, ctx) {
       attr(ft, "values") <- ft
       out[[length(out) + 1]] <- result_table(ft, list(res_col("index", T("\u00cdndice", "Index"), "text"),
         res_col("med", T("Mediana", "Median"), "number_nolead"), res_col("lo", paste0("P", format_number(2.5, 1, lang)), "number_nolead"),
-        res_col("hi", T("P97,5", "P97.5"), "number_nolead"),
+        res_col("hi", paste0("P", format_number(97.5, 1, lang)), "number_nolead"),
         res_col("full", T("Muestra completa", "Whole sample"), "number_nolead")),
         title = T("Ajuste del AFC en las r\u00e9plicas", "CFA fit across replications"),
         notes = c(T(sprintf("AFC estimado en la parte de la muestra que no se us\u00f3 para el AFE (%d r\u00e9plicas completas). P2.5 y P97.5: percentiles 2.5 y 97.5.", sp$ok),

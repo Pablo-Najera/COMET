@@ -16,7 +16,11 @@ At the bottom of the left panel in Documents. Each document comes with its segme
 
 Where several colors overlap, PDF and web pages show a stripe of each. Word cannot do this: the background belongs to the shortest segment and the underline to the next one.
 
+![Options for exporting the coded documents](img/en/quali-exportar.png)
+
 ## Send to COMET
+
+![Send to COMET section, in the Analysis tab](img/en/quali-llevar.png)
 
 Creates a dataset with one row per document or participant, to describe or analyze in COMET. It includes the attributes, the number of words and the measures you select for each code:
 
@@ -32,3 +36,17 @@ Codes with a scale also give the same measures for each level. For each relation
 - **Open as new data** puts it in COMET.
 - **Add to the open data** joins by an identifier. People who are not in QUALIA get missing values, not zeros. Repeating the join updates the same variables.
 - **Download CSV** saves it for other programs.
+
+### An example
+
+With the three coded interviews of the example, the data set has three rows. Each variable is named after its code, with an ending that shows the measure:
+
+| participante | curso | edad | físicas_p | físicas_n |
+|---|---|---|---|---|
+| P001 | Primero | 18 | 1 | 2 |
+| P002 | Tercero | 21 | 0 | 0 |
+| P003 | Tercero | 22 | 1 | 1 |
+
+`_p` shows whether it appears (1) or not (0), and `_n`, how many segments there are. With more participants, you could check in COMET whether physical signs appear equally in both years, with a contingency table, or add them to a data set with questionnaires from the same people.
+
+> A 0 means that it was not coded, not that the person does not experience it: perhaps they were not asked.

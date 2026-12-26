@@ -82,7 +82,7 @@ test_that("McNemar mid-p, Fisher mid-p y Newcombe", {
   d <- data.frame(f = rep(c("a", "b"), c(70, 80)), y = c(rep(c("s", "n"), c(56, 14)), rep(c("s", "n"), c(48, 32))))
   ds <- comet_dataset(d, "nw")
   for (v in names(d)) ds <- set_measure(ds, v, "nominal")
-  r <- run_analysis("chisq_ind", ds, list(rows = "f", cols = "y", rd = TRUE))
+  r <- run_analysis("chisq_ind", ds, list(rows = "f", cols = "y", or = FALSE, rd = TRUE))
   rk <- attr(tab_of(r, "Estimaci\u00f3n del riesgo"), "values")
   expect_equal(c(rk$low, rk$high), newcombe_ci(14, 70, 32, 80, qnorm(.975)))
 })

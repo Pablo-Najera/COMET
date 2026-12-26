@@ -61,13 +61,19 @@ comet_authors <- function() {
   list(full = full, apa = apa_all)
 }
 
+# Los mismos autores como pares (apellido, iniciales), para AMA y Chicago.
+comet_author_pairs <- function() {
+  a <- strsplit(sub(", & ", ", ", comet_authors()$apa, fixed = TRUE), "(?<=\\.), ", perl = TRUE)[[1]]
+  strsplit(a, ", ", fixed = TRUE)
+}
+
 # Cita de COMET en formato APA (7.ª ed.), con *cursiva* para el título.
 # Los autores (rol "aut" en DESCRIPTION) salen en la cita desde la 0.2.3 (Pablo,
 # 23-12). Sin ellos, `comet_show_authors <- FALSE`.
 comet_show_authors <- TRUE
 comet_citation <- function(info = comet_info()) {
   year <- if (is.na(info$date)) format(Sys.Date(), "%Y") else format(info$date, "%Y")
-  title <- "*COMET: Menu-driven statistical and psychometric analysis built on R* "
+  title <- "*COMET* "
   if (comet_show_authors)
     paste0(comet_authors()$apa, " (", year, "). ", title, "(Version ", info$version, ") [Computer software]. ", comet_repo_url())
   else paste0(title, "(Version ", info$version, ") [Computer software]. (", year, "). ", comet_repo_url())

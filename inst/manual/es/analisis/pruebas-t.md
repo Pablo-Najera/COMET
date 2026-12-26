@@ -39,7 +39,7 @@ Ambas pruebas aparecen en una sola tabla. Su *p* indica si hay evidencia contra 
   - Una muestra: (*M* − valor de prueba) / *DT*.
   - Independientes con *t* de Student: la *DT* combinada. Con *t* de Welch: la raíz de la media de las dos varianzas, que no supone varianzas iguales.
   - Relacionadas: la media de las dos *DT* (*d*~av~, por defecto), comparable con la *d* de un diseño entre grupos y en metaanálisis, o la *DT* de las diferencias (*d*~z~), que crece con la correlación entre las medidas (Lakens, 2013).
-- ***g* de Hedges:** *d* con la corrección exacta del sesgo, *J*(*gl*) = Γ(*gl*/2) / (√(*gl*/2) · Γ((*gl* − 1)/2)), en lugar de la aproximación habitual.
+- ***g* de Hedges** (por defecto): *d*, que sobrestima el efecto en muestras pequeñas, con la corrección exacta del sesgo, *J*(*gl*) = Γ(*gl*/2) / (√(*gl*/2) · Γ((*gl* − 1)/2)), en lugar de la aproximación habitual.
 - **Correlación biserial de rangos** (*r*~rb~), con las pruebas no paramétricas: la proporción de pares favorables menos la de desfavorables (Kerby, 2014). Las diferencias nulas se descartan, como en Wilcoxon.
 
 Los intervalos de confianza de *d* y *g* se obtienen por la distribución *t* no centrada; el de *d*~av~, por bootstrap BCa con 5000 réplicas y semilla fija (Efron, 1987); el de *r*~rb~, por la transformación de Fisher.
@@ -64,9 +64,9 @@ Cómo se leen las tablas:
 
 1. **Descriptivos por grupo:** *n*, media, *DT*, error típico e intervalo de confianza de la media de cada grupo. Los *n* no suman 120 porque hay tres valores perdidos en `ansiedad_post`.
 2. **Comprobación de supuestos:** ni Shapiro-Wilk ni Levene dan evidencia contra los supuestos, pero, como Welch no los necesita, el resultado no depende de ellos.
-3. **Prueba t:** cada fila es una prueba. La *diferencia* es la media del grupo 1 menos la del grupo 2, con su error típico y su intervalo de confianza. La *d* de cada fila usa el estandarizador de su prueba (por eso pueden diferir ligeramente).
+3. **Prueba t:** cada fila es una prueba. La *diferencia* es la media del grupo 1 menos la del grupo 2, con su error típico y su intervalo de confianza. La *g* de cada fila usa el estandarizador de su prueba (por eso pueden diferir ligeramente).
 
-Una forma de informarlo: «La ansiedad tras la intervención fue menor en el grupo de tratamiento que en el grupo control, *t* de Welch(104.55) = 2.46, *p* = .015, *d* = 0.46, IC 95 % [0.09, 0.82]». La opción *Mostrar el informe APA* redacta un párrafo así con las referencias.
+Una forma de informarlo: «La ansiedad tras la intervención fue menor en el grupo de tratamiento que en el grupo control, *t* de Welch(104.55) = 2.46, *p* = .015, *g* = 0.45, IC 95 % [0.09, 0.82]». La opción *Mostrar el informe APA* redacta un párrafo así con las referencias.
 
 ### Ejemplo: muestras relacionadas
 

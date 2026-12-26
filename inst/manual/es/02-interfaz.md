@@ -134,7 +134,7 @@ La rueda dentada de la barra superior abre las preferencias. Se aplican al momen
 |---|---|
 | Idioma del programa | Español o inglés. El manual se muestra en el idioma del programa. |
 | Idioma de los resultados y gráficos | Puede ser distinto del idioma del programa. |
-| Formato de publicación | APA 7 (por defecto; psicología, educación y ciencias sociales), AMA 11 (medicina y ciencias de la salud) o Chicago autor-fecha (sociología, economía, humanidades). Cambia los números (APA quita el cero inicial de los valores que no pasan de 1, como *p* o *r*; AMA solo en los valores *P*, que escribe con mayúscula; Chicago nunca), las tablas (AMA y Chicago: «Tabla 1. Título»), las figuras (AMA y Chicago: el título debajo), las notas y las referencias (AMA: numeradas, al estilo Vancouver; Chicago: autor-fecha). |
+| Formato de publicación | APA 7 (por defecto; psicología, educación y ciencias sociales), AMA 11 (medicina y ciencias de la salud) o Chicago autor-fecha (sociología, economía, humanidades). Cambia los números (APA y Chicago quitan el cero inicial de los valores que no pasan de 1, como *p* o *r*; AMA, solo en las probabilidades, y escribe *P* con mayúscula), las tablas (AMA y Chicago: «Tabla 1. Título»), las figuras (AMA y Chicago: el título debajo), las notas y las referencias (AMA: numeradas, al estilo Vancouver; Chicago: autor-fecha). |
 | Separador decimal | Punto (APA) o coma. |
 | Decimales y decimales de los valores *p* | Decimales con que se muestran los estadísticos (2 por defecto) y los *p* (3 por defecto). |
 | Tema | Claro u oscuro. En el tema oscuro, los gráficos se muestran sobre fondo blanco, como se exportan. |

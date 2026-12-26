@@ -236,7 +236,7 @@ docx_par <- function(content, style = NULL, keep_next = FALSE, align = NULL, aft
 docx_table <- function(it, settings) {
   lang <- settings$lang
   cols <- it$columns
-  formatted <- lapply(cols, function(cl) format_column(it$data[[cl$name]], cl$format, settings))
+  formatted <- lapply(cols, function(cl) format_res_col(cl, it$data, settings))
   num <- vapply(cols, function(cl) cl$format != "text", TRUE)
   border <- function(side, sz) sprintf("<w:%s w:val=\"single\" w:sz=\"%d\" w:space=\"0\" w:color=\"000000\"/>", side, sz)
   cell <- function(content, j, top = NULL, bottom = NULL, fill = NULL, color = NULL) {

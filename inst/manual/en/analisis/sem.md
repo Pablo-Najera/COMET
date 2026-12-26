@@ -89,7 +89,7 @@ Each group has its diagram, and the tables have the Group column.
 ## Results
 
 - **Model diagram:** with the standardized (or unstandardized) coefficients and significance asterisks, and the *R*² of the mediators and endogenous variables.
-- **Fit:** χ², df, *p*, CFI, TLI, RMSEA [90 % CI] and SRMR (corrected with robust estimators); optionally, the unbiased SRMR, the traditional indices, AIC and BIC.
+- **Fit:** χ², df, *p*, CFI, TLI, RMSEA [90 % CI] and SRMR (corrected with robust estimators) and the unbiased SRMR with CI (Maydeu-Olivares, 2017); optionally, the traditional indices, AIC and BIC.
 - **Measurement model:** loadings (*B*, *SE*, CI, *z*, *p* and standardized λ; the loading fixed to 1 has no *SE* or CI) and reliability (ω) of each latent variable, with the model-implied variance (it includes the error correlations) and the total variance of the latent variable.
 - **Direct effects**, **explained variance** (*R*²) and **indirect and total effects**. Equal effects carry their letter ("(a)") and, in multigroup, those equal across groups carry "[=]".
 - With categorical variables: **joint tests** of their effects (with three or more categories).

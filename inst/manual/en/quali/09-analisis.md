@@ -1,5 +1,9 @@
 # Analysis
 
+![Analysis tab: options on the left and results on the right](img/en/quali-analisis.png)
+
+The options are on the left, in sections that open when you click them, and the results change at once.
+
 ## What is included
 
 **Documents included** decides what enters the results and the dataset sent to COMET. By default, *Coded* documents. You can filter by status and attributes, and add or remove single documents.
@@ -24,6 +28,20 @@
 | Words | Which words are used, and in what context? |
 
 Press a segment or a word in context to go to its place in the text. Resize figures by **dragging their corner**; the size is kept in the project and when exporting.
+
+## Reading the tables
+
+**Code frequencies.** In the example, *Físicas* (physical) appears in 2 of 3 documents (66.7 %), with 3 segments that take up 7.9 % of the text. These are three different questions: in how many cases it is, how many times and how much space it takes. A category includes the segments of the codes it contains, and counts only once those they share: *Manifestaciones* (signs) has 6, although *Físicas* has 3 and *Cognitivas* 4.
+
+**Cross table.** Choose what goes in the rows and in the columns: codes, levels of a code with a scale or values of an attribute.
+
+![Cross table of the signs of anxiety by their intensity](img/en/quali-cruzada.png)
+
+Here, of the 3 segments of *Físicas*, 2 were coded with high intensity (66.7 %) and 1 with medium. The 4 of *Cognitivas* have one at each level; the fourth has no intensity, which is why the row does not add up to the total. With so few segments you cannot conclude that physical signs are more intense, but the table shows where to read again.
+
+**Co-occurrences.** *In the same segment (or overlapping)* finds topics that go together in what people say; *In the same document*, topics that a person shares even if they mention them at different times.
+
+**Retrieved segments.** *Where all coincide* returns only the passages with all the selected codes: for example, the physical signs of high intensity.
 
 ## How it is computed
 

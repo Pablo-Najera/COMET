@@ -123,7 +123,7 @@ analysis_chisq_ind <- function() {
           opt_checkbox("tauc", L("Tau-c de Kendall", "Kendall's tau-c"), FALSE),
           opt_checkbox("somers", L("*d* de Somers", "Somers' *d*"), FALSE)),
         opt_group(L("Riesgo (2 \u00d7 2)", "Risk (2 \u00d7 2)"),
-          opt_checkbox("or", L("Raz\u00f3n de ventajas (OR)", "Odds ratio (OR)"), FALSE),
+          opt_checkbox("or", L("Raz\u00f3n de ventajas (OR)", "Odds ratio (OR)"), TRUE),
           opt_checkbox("rr", L("Riesgo relativo (RR)", "Relative risk (RR)"), FALSE),
           opt_checkbox("rd", L("Diferencia de riesgos", "Risk difference"), FALSE),
           opt_choice("rd_ci", L("IC de la diferencia de riesgos", "Risk difference CI"),
@@ -285,8 +285,8 @@ run_chisq_ind <- function(data, options, ctx) {
         } else newcombe_ci(a[1, 1], n1, a[2, 1], n2, zq)
         add_risk(T("Diferencia de riesgos", "Risk difference"), p1 - p2, ci[1], ci[2])
       }
-      if (zero) notes_low <- c(notes_low, T("Con alguna casilla en 0, OR y RR se calculan sumando 0,5 a cada casilla.",
-                                            "With a zero cell, OR and RR add 0.5 to each cell."))
+      if (zero) notes_low <- c(notes_low, dec_text(T("Con alguna casilla en 0, OR y RR se calculan sumando 0.5 a cada casilla.",
+                                            "With a zero cell, OR and RR add 0.5 to each cell.")))
     }
   }
   has_layer <- length(lyr) > 0
@@ -329,10 +329,11 @@ run_chisq_ind <- function(data, options, ctx) {
   }
   if (length(risk_rows)) {
     rt <- do.call(rbind, risk_rows)
+    is_rd <- rt$measure %in% c("Diferencia de riesgos", "Risk difference")
     attr(rt, "values") <- rt
     if (has_layer) rt$layer[c(FALSE, rt$layer[-1] == rt$layer[-nrow(rt)])] <- ""
     items[[length(items) + 1]] <- result_table(rt, c(layer_col, list(res_col("measure", T("Medida", "Measure"), "text"),
-      res_col("est", T("Valor", "Value")), res_col("ci", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "ci"))),
+      res_col("est", T("Valor", "Value"), nolead = is_rd), res_col("ci", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "ci", nolead = is_rd))),
       title = T("Estimaci\u00f3n del riesgo", "Risk estimate"),
       notes = T(sprintf("Riesgo: proporci\u00f3n de %s = %s en cada fila; %s = %s frente a la otra categor\u00eda. IC de OR (Woolf) y RR en escala logar\u00edtmica; diferencia de riesgos, %s.",
                         cv, ev_lab, rv, gr_lab, if (identical(options$rd_ci, "wald")) "de Wald" else "de Newcombe (h\u00edbrido de Wilson)"),

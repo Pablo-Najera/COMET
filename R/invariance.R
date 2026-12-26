@@ -306,7 +306,7 @@ fa_invariance_output <- function(syntax, Xf, data, keep, items, alias, inames, l
     res_col("step", T("Modelo", "Model"), "text"), res_col("chisq", "\u03c7\u00b2", "number"), res_col("df", T("*gl*", "*df*"), "integer"),
     res_col("cfi", "CFI", "number_nolead"), res_col("rmsea", "RMSEA", "number_nolead"), res_col("srmr", "SRMR", "number_nolead"),
     res_col("dchisq", "\u0394\u03c7\u00b2", "number"), res_col("ddf", T("\u0394*gl*", "\u0394*df*"), "integer"), res_col("p", "*p*", "p"),
-    res_col("dcfi", "\u0394CFI", "number"), res_col("drmsea", "\u0394RMSEA", "number"), res_col("dsrmr", "\u0394SRMR", "number"),
+    res_col("dcfi", "\u0394CFI", "number_nolead"), res_col("drmsea", "\u0394RMSEA", "number_nolead"), res_col("dsrmr", "\u0394SRMR", "number_nolead"),
     res_col("holds", T("Se mantiene", "Holds"), "text")),
     title = if (type == "groups") T("Invarianza de medida entre grupos", "Measurement invariance across groups")
             else T("Invarianza de medida longitudinal", "Longitudinal measurement invariance"),
@@ -407,7 +407,7 @@ fa_invariance_output <- function(syntax, Xf, data, keep, items, alias, inames, l
         dm <- data.frame(item = unname(inames[dm$alias]), group = dm$group, dmacs = dm$dmacs, stringsAsFactors = FALSE)
         attr(dm, "values") <- dm
         out[[length(out) + 1]] <- result_table(dm, list(res_col("item", T("\u00cdtem", "Item"), "text"), res_col("group", T("Grupo", "Group"), "text"),
-                                                        res_col("dmacs", "dMACS", "number_nolead")),
+                                                        res_col("dmacs", "dMACS", "number")),
           title = T("Tama\u00f1o del efecto de la no invarianza (dMACS)", "Effect size of non-invariance (dMACS)"),
           notes = T(sprintf(paste("dMACS (Nye y Drasgow, 2011): diferencia media esperada en el \u00edtem entre el grupo y el de referencia (%s) para",
                                   "un mismo nivel del factor, en unidades de la desviaci\u00f3n t\u00edpica combinada del \u00edtem. Con el modelo configural."), ref_label),
