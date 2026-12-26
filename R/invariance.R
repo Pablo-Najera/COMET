@@ -13,8 +13,8 @@
 #
 # Comparación con el paso anterior: Δχ² (lavaan::lavTestLRT; escalado con
 # estimadores robustos), ΔCFI, ΔRMSEA y ΔSRMR. Criterios: Chen (2007),
-# ΔCFI ≥ −,010, ΔRMSEA ≤ ,015 y ΔSRMR ≤ ,030 (métrica) o ,010 (después);
-# Cheung y Rensvold (2002), ΔCFI ≥ −,010.
+# ΔCFI ≥ −.010, ΔRMSEA ≤ .015 y ΔSRMR ≤ .030 (métrica) o .010 (después);
+# Cheung y Rensvold (2002), ΔCFI ≥ −.010.
 #
 # Invarianza parcial: parámetros liberados (group.partial o long.partial) y
 # pruebas de puntuación univariadas (lavaan::lavTestScore) de las igualdades
@@ -299,13 +299,13 @@ fa_invariance_output <- function(syntax, Xf, data, keep, items, alias, inames, l
   last_ok <- 1
   for (i in seq_along(fits)[-1]) if (isTRUE(holds[i])) last_ok <- i else break
   crit_txt <- if (identical(options$inv_criteria, "cheung"))
-    T("Se mantiene si \u0394CFI \u2265 \u2212,010 (Cheung y Rensvold, 2002).", "It holds if \u0394CFI \u2265 \u2212.010 (Cheung and Rensvold, 2002).")
-  else T("Se mantiene si \u0394CFI \u2265 \u2212,010, \u0394RMSEA \u2264 ,015 y \u0394SRMR \u2264 ,030 en la m\u00e9trica (,010 en las siguientes) (Chen, 2007).",
-         "It holds if \u0394CFI \u2265 \u2212.010, \u0394RMSEA \u2264 .015 and \u0394SRMR \u2264 .030 for metric (.010 for the following) (Chen, 2007).")
+    dec_text(T("Se mantiene si \u0394CFI \u2265 \u2212.010 (Cheung y Rensvold, 2002).", "It holds if \u0394CFI \u2265 \u2212.010 (Cheung and Rensvold, 2002)."))
+  else dec_text(T("Se mantiene si \u0394CFI \u2265 \u2212.010, \u0394RMSEA \u2264 .015 y \u0394SRMR \u2264 .030 en la m\u00e9trica (.010 en las siguientes) (Chen, 2007).",
+         "It holds if \u0394CFI \u2265 \u2212.010, \u0394RMSEA \u2264 .015 and \u0394SRMR \u2264 .030 for metric (.010 for the following) (Chen, 2007)."))
   out[[length(out) + 1]] <- result_table(tab, list(
-    res_col("step", T("Modelo", "Model"), "text"), res_col("chisq", "\u03c7\u00b2", "number"), res_col("df", T("gl", "df"), "integer"),
+    res_col("step", T("Modelo", "Model"), "text"), res_col("chisq", "\u03c7\u00b2", "number"), res_col("df", T("*gl*", "*df*"), "integer"),
     res_col("cfi", "CFI", "number_nolead"), res_col("rmsea", "RMSEA", "number_nolead"), res_col("srmr", "SRMR", "number_nolead"),
-    res_col("dchisq", "\u0394\u03c7\u00b2", "number"), res_col("ddf", T("\u0394gl", "\u0394df"), "integer"), res_col("p", "*p*", "p"),
+    res_col("dchisq", "\u0394\u03c7\u00b2", "number"), res_col("ddf", T("\u0394*gl*", "\u0394*df*"), "integer"), res_col("p", "*p*", "p"),
     res_col("dcfi", "\u0394CFI", "number"), res_col("drmsea", "\u0394RMSEA", "number"), res_col("dsrmr", "\u0394SRMR", "number"),
     res_col("holds", T("Se mantiene", "Holds"), "text")),
     title = if (type == "groups") T("Invarianza de medida entre grupos", "Measurement invariance across groups")
@@ -356,7 +356,7 @@ fa_invariance_output <- function(syntax, Xf, data, keep, items, alias, inames, l
     if (!is.null(sc) && nrow(sc)) {
       sc <- utils::head(sc, 10); attr(sc, "values") <- sc
       out[[length(out) + 1]] <- result_table(sc, list(res_col("param", T("Par\u00e1metro", "Parameter"), "text"), res_col("x2", "\u03c7\u00b2", "number"),
-                                                      res_col("df", T("gl", "df"), "integer"), res_col("p", "*p*", "p")),
+                                                      res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")),
         title = T("Igualdades que m\u00e1s empeoran el ajuste", "Equalities that most worsen fit"),
         notes = c(T(sprintf(paste("Prueba de puntuaci\u00f3n (multiplicador de Lagrange) de cada igualdad del modelo %s: cu\u00e1nto bajar\u00eda el \u03c7\u00b2",
                                   "al liberar el par\u00e1metro en ese %s. Las 10 mayores. \u03bb: carga; \u03bd: intercepto; \u03c4: umbral; \u03b8: varianza residual."),

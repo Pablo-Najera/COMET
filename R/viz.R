@@ -197,7 +197,7 @@ viz_frame <- function(data, cols, groups = character(0)) {
 opt_var1 <- function(id, label, measures, required = TRUE, help = NULL)
   opt_variables(id, label, measures = measures, multiple = FALSE, required = required, help = help)
 
-group_var <- function(id = "group", label = L2("Grupos (color)", "Groups (colour)"), required = FALSE, help = NULL)
+group_var <- function(id = "group", label = L2("Grupos (color)", "Groups (color)"), required = FALSE, help = NULL)
   opt_var1(id, label, c("nominal", "ordinal"), required = required, help = help)
 
 # Escala del eje con el separador decimal en uso.

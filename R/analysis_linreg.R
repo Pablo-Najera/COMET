@@ -189,7 +189,7 @@ run_linreg <- function(data, options, ctx) {
   T <- function(es, en) if (lang == "es") es else en
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   ci_title <- T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt))
   dv <- options$dv
   blocks <- Filter(length, list(options$block1, setdiff(options$block2, options$block1),
@@ -257,7 +257,7 @@ run_linreg <- function(data, options, ctx) {
             list(res_col("R", "*R*", "number_nolead"),
                  res_col("r2_txt", if (isTRUE(options$es_ci)) paste0("*R*\u00b2 [", ci_title, "]") else "*R*\u00b2", "number"),
                  res_col("adj", T("*R*\u00b2 corregido", "Adjusted *R*\u00b2"), "number_nolead"),
-                 res_col("sigma", T("ET de la estimaci\u00f3n", "SE of estimate"))),
+                 res_col("sigma", T("*ET* de la estimaci\u00f3n", "*SE* of estimate"))),
             if (nb > 1) list(res_col("dr2", "\u0394*R*\u00b2", "number_nolead"), res_col("Fc", "*F* \u0394", "number"),
                              res_col("df1", T("*gl*~1~", "*df*~1~"), "integer"), res_col("df2", T("*gl*~2~", "*df*~2~"), "integer"),
                              res_col("pc", "*p* \u0394", "p")),
@@ -358,7 +358,7 @@ run_linreg <- function(data, options, ctx) {
       T("Residuos", "Residuals"), bp, stats::pchisq(bp, final$k, lower.tail = FALSE), df = format_number(final$k, 0, lang))
   }
   if (length(arows)) items[[length(items) + 1]] <- assumption_table(arows, lang,
-    notes = if (isTRUE(options$homosced)) T("Breusch-Pagan studentizado (Koenker).", "Studentized Breusch-Pagan (Koenker)."))
+    notes = if (isTRUE(options$homosced)) T("Breusch-Pagan estudentizado (Koenker).", "Studentized Breusch-Pagan (Koenker)."))
   if (isTRUE(options$dw)) {
     dw <- sum(diff(e)^2) / sum(e^2)
     items[[length(items) + 1]] <- note(T(

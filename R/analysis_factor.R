@@ -153,12 +153,12 @@ analysis_factor <- function() {
           opt_checkbox("fit_info", L("AIC y BIC", "AIC and BIC"), FALSE),
           opt_checkbox("residuals", L("Correlaciones residuales", "Residual correlations"), FALSE),
           opt_number("resid_cut", L("Resaltar las correlaciones residuales mayores que", "Highlight residual correlations larger than"), .10,
-                     min = 0, max = 1, step = .01, help = L("En valor absoluto (Kline, 2016: ,10).", "In absolute value (Kline, 2016: .10)."),
+                     min = 0, max = 1, step = .01, help = L("En valor absoluto (Kline, 2016: .10).", "In absolute value (Kline, 2016: .10)."),
                      show_if = function(v) isTRUE(v$residuals)),
           opt_checkbox("mod_indices", L("\u00cdndices de modificaci\u00f3n", "Modification indices"), FALSE,
                        show_if = function(v) v$model != "reg"),
           opt_number("mi_min", L("Mostrar los \u00edndices de modificaci\u00f3n mayores o iguales que", "Show modification indices greater than or equal to"), 10.83,
-                     min = 0, step = .01, help = L("10,83: \u03c7\u00b2 con 1 gl para *p* = ,001.", "10.83: \u03c7\u00b2 with 1 df for *p* = .001."),
+                     min = 0, step = .01, help = L("10.83: \u03c7\u00b2 con 1 *gl* para *p* = .001.", "10.83: \u03c7\u00b2 with 1 *df* for *p* = .001."),
                      show_if = function(v) v$model != "reg" && isTRUE(v$mod_indices))),
         opt_group(L("Soluci\u00f3n", "Solution"),
           opt_checkbox("reg_table", L("Resumen de la trayectoria", "Path summary"), TRUE, show_if = model_in("reg")),
@@ -278,7 +278,7 @@ analysis_factor <- function() {
                      show_if = function(v) isTRUE(v$ecfa_split)),
           opt_number("ecfa_split_prop", L("Proporci\u00f3n de la muestra para el AFE", "Proportion of the sample for the EFA"), .5, min = .2, max = .8, step = .05,
                      show_if = function(v) isTRUE(v$ecfa_split)),
-          opt_number("ecfa_seed", L("Semilla", "Seed"), 1234, min = 1, max = 99999999, step = 1,
+          opt_number("ecfa_seed", L("Semilla", "Seed"), 1234, min = 1, max = 1e9, step = 1,
                      show_if = function(v) isTRUE(v$ecfa_split)))),
       opt_section("plots",
         opt_checkbox("plot_path", L("Trayectoria de las cargas cruzadas", "Cross-loading path"), FALSE, show_if = model_in("reg")),
@@ -720,7 +720,7 @@ run_factor <- function(data, options, ctx) {
           attr(models_tab, "values") <- models_tab
           pre_out[[length(pre_out) + 1]] <- result_table(models_tab, list(
             res_col("phi", "\u03c6", "text"), res_col("free", T("Cargas", "Loadings"), "integer"),
-            res_col("cross", T("Cargas cruzadas", "Cross-loadings"), "integer"), res_col("df", T("gl", "df"), "integer"),
+            res_col("cross", T("Cargas cruzadas", "Cross-loadings"), "integer"), res_col("df", T("*gl*", "*df*"), "integer"),
             res_col("bic", "BIC", "number"), res_col("chosen", T("Elegido", "Chosen"), "text")),
             title = T("AFEC: modelos evaluados", "ECFA: models evaluated"),
             notes = if (!categorical && estimator %in% c("ML", "MLR")) NULL
@@ -906,12 +906,12 @@ run_factor <- function(data, options, ctx) {
       pre_out[[length(pre_out) + 1]] <- result_table(pt, list(
         res_col("pos", T("Posici\u00f3n", "Position"), "integer"), res_col("lambda", "\u03bb", "text"),
         res_col("cross", T("Cargas cruzadas", "Cross-loadings"), "integer"), res_col("chisq", "\u03c7\u00b2", "number"),
-        res_col("df", T("gl", "df"), "integer"), res_col("bic", "BIC", "number"), res_col("chosen", T("Elegida", "Chosen"), "text")),
+        res_col("df", T("*gl*", "*df*"), "integer"), res_col("bic", "BIC", "number"), res_col("chosen", T("Elegida", "Chosen"), "text")),
         title = T("Trayectoria de la penalizaci\u00f3n", "Penalty path"),
         notes = T(sprintf(paste("Una fila por cada cambio en el n\u00famero de cargas cruzadas distintas de 0 (de %d valores de \u03bb).",
-                                "Posici\u00f3n: 0, la menor penalizaci\u00f3n (cerca del AFE); 100, el AFC. Los gl y el BIC cuentan las cargas distintas de 0 (Huang et al., 2017)."), nl),
+                                "Posici\u00f3n: 0, la menor penalizaci\u00f3n (cerca del AFE); 100, el AFC. Los *gl* y el BIC cuentan las cargas distintas de 0 (Huang et al., 2017)."), nl),
                   sprintf(paste("One row per change in the number of nonzero cross-loadings (out of %d \u03bb values).",
-                                "Position: 0, the smallest penalty (close to EFA); 100, CFA. The df and BIC count the nonzero loadings (Huang et al., 2017)."), nl)))
+                                "Position: 0, the smallest penalty (close to EFA); 100, CFA. The *df* and BIC count the nonzero loadings (Huang et al., 2017)."), nl)))
     }
   }
 
@@ -953,7 +953,7 @@ run_factor <- function(data, options, ctx) {
       ad <- do.call(rbind, rows); attr(ad, "values") <- ad
       ad$value <- lapply(seq_len(nrow(ad)), function(i) if (grepl("KMO", ad$test[i])) fnum(ad$value[i], lead = FALSE) else ad$value[i])
       out[[length(out) + 1]] <- result_table(ad, list(res_col("test", T("Prueba", "Test"), "text"), res_col("value", T("Valor", "Value"), "number"),
-                                                      res_col("df", T("gl", "df"), "integer"), res_col("p", "*p*", "p")),
+                                                      res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")),
         title = T("Adecuaci\u00f3n de los datos", "Data adequacy"),
         notes = c(if (categorical) T("Con la matriz de correlaciones polic\u00f3ricas.", "With the polychoric correlation matrix."),
                   T("Bartlett: la hip\u00f3tesis nula es que la matriz de correlaciones es la identidad.", "Bartlett: the null hypothesis is that the correlation matrix is the identity.")))
@@ -1088,14 +1088,14 @@ run_factor <- function(data, options, ctx) {
               if (any_fixed && model %in% c("cfa", "ecfa")) T("0: carga fijada en 0 por el modelo.", "0: loading fixed at 0 by the model."),
               if (any_fixed && model == "ecfa") T("Cargas retenidas por el AFEC; las dem\u00e1s, fijadas en 0.", "Loadings retained by the ECFA; the others are fixed at 0."),
               if (model == "reg") T("0: carga cruzada anulada por la penalizaci\u00f3n.", "0: cross-loading set to zero by the penalty."),
-              if (extra) T("\\* *p* < ,05; \\*\\* *p* < ,01; \\*\\*\\* *p* < ,001.", "\\* *p* < .05; \\*\\* *p* < .01; \\*\\*\\* *p* < .001."),
+              if (extra) stars_note(lang),
               if (extra && model %in% c("cfa", "ecfa")) T("La primera carga de cada factor se fija en 1 (sin *p*).", "The first loading of each factor is fixed at 1 (no *p*)."),
               if (isTRUE(options$load_extra) && model == "reg") T("Sin significaci\u00f3n: tras la regularizaci\u00f3n no hay errores t\u00edpicos.", "No significance: there are no standard errors after regularization."),
               if (model == "reg" && isTRUE(sol$target))
                 T(paste("Posici\u00f3n 0: AFE con rotaci\u00f3n target parcialmente especificada hacia el modelo (cargas cruzadas con objetivo 0;",
-                        "Browne, 2001). Tiene el ajuste del AFE; los gl son los del AFE."),
+                        "Browne, 2001). Tiene el ajuste del AFE; los *gl* son los del AFE."),
                   paste("Position 0: EFA with partially specified target rotation towards the model (cross-loadings with target 0;",
-                        "Browne, 2001). It has the EFA fit; the df are those of the EFA.")),
+                        "Browne, 2001). It has the EFA fit; the *df* are those of the EFA.")),
               if (model == "reg" && smooth)
                 T(paste("Transici\u00f3n suave (experimental): red el\u00e1stica con \u03b1 = posici\u00f3n / 100. Cerca del AFC domina el lazo (ceros exactos);",
                         "cerca del AFE, la penalizaci\u00f3n cuadr\u00e1tica, cuyo criterio de rotaci\u00f3n es el de la target parcialmente especificada."),
@@ -1251,8 +1251,8 @@ run_factor <- function(data, options, ctx) {
   if (isTRUE(options$mod_indices) && !is.null(fit)) {
     mi <- tryCatch(lavaan::modindices(fit, sort. = TRUE), error = function(e) NULL)
     mi_p <- stats::pchisq(options$mi_min, 1, lower.tail = FALSE)
-    mi_txt <- T(sprintf("\u00cdndices mayores o iguales que %s (\u03c7\u00b2 con 1 gl: *p* %s), de mayor a menor.", fnum(options$mi_min, 2), p_text(mi_p, s)),
-                sprintf("Indices greater than or equal to %s (\u03c7\u00b2 with 1 df: *p* %s), from largest to smallest.", fnum(options$mi_min, 2), p_text(mi_p, s)))
+    mi_txt <- T(sprintf("\u00cdndices mayores o iguales que %s (\u03c7\u00b2 con 1 *gl*: *p* %s), de mayor a menor.", fnum(options$mi_min, 2), p_text(mi_p, s)),
+                sprintf("Indices greater than or equal to %s (\u03c7\u00b2 with 1 *df*: *p* %s), from largest to smallest.", fnum(options$mi_min, 2), p_text(mi_p, s)))
     if (!is.null(mi)) mi <- mi[mi$op %in% c("=~", "~~") & mi$lhs != mi$rhs & mi$mi >= options$mi_min, ]
     if (!is.null(mi) && nrow(mi)) {
       mi <- mi[mi$op %in% c("=~", "~~") & mi$lhs != mi$rhs & mi$mi >= options$mi_min, ]
@@ -1320,11 +1320,11 @@ run_factor <- function(data, options, ctx) {
       ft$full <- vapply(names(idx_names), full_val, 0)
       attr(ft, "values") <- ft
       out[[length(out) + 1]] <- result_table(ft, list(res_col("index", T("\u00cdndice", "Index"), "text"),
-        res_col("med", T("Mediana", "Median"), "number_nolead"), res_col("lo", T("P2,5", "P2.5"), "number_nolead"),
+        res_col("med", T("Mediana", "Median"), "number_nolead"), res_col("lo", paste0("P", format_number(2.5, 1, lang)), "number_nolead"),
         res_col("hi", T("P97,5", "P97.5"), "number_nolead"),
         res_col("full", T("Muestra completa", "Whole sample"), "number_nolead")),
         title = T("Ajuste del AFC en las r\u00e9plicas", "CFA fit across replications"),
-        notes = c(T(sprintf("AFC estimado en la parte de la muestra que no se us\u00f3 para el AFE (%d r\u00e9plicas completas). P2,5 y P97,5: percentiles 2,5 y 97,5.", sp$ok),
+        notes = c(T(sprintf("AFC estimado en la parte de la muestra que no se us\u00f3 para el AFE (%d r\u00e9plicas completas). P2.5 y P97.5: percentiles 2.5 y 97.5.", sp$ok),
                     sprintf("CFA fitted to the part of the sample not used for the EFA (%d complete replications). P2.5 and P97.5: 2.5th and 97.5th percentiles.", sp$ok)),
                   T("Muestra completa: el AFC del AFEC con todos los casos (ajuste optimista, porque usa los mismos datos que el AFE).",
                     "Whole sample: the ECFA CFA with all cases (optimistic fit, because it uses the same data as the EFA).")))
@@ -1439,7 +1439,7 @@ fa_fit_table <- function(fit_rows, options, robust, model, fit, s, lang) {
     rows[[r]] <- row; raw[[r]] <- rv
   }
   if (isTRUE(options$fit)) {
-    add_col("chisq", if (robust) T("\u03c7\u00b2 (escalado)", "\u03c7\u00b2 (scaled)") else "\u03c7\u00b2"); add_col("df", T("gl", "df")); add_col("p", "*p*")
+    add_col("chisq", if (robust) T("\u03c7\u00b2 (escalado)", "\u03c7\u00b2 (scaled)") else "\u03c7\u00b2"); add_col("df", T("*gl*", "*df*")); add_col("p", "*p*")
     add_col("cfi", "CFI"); add_col("tli", "TLI"); add_col("rmsea", T("RMSEA [IC 90 %]", "RMSEA [90% CI]")); add_col("srmr", "SRMR")
   }
   if (isTRUE(options$usrmr) && model != "reg") add_col("usrmr", T("SRMR insesgado [IC 90 %]", "Unbiased SRMR [90% CI]"))
@@ -1472,9 +1472,9 @@ fa_fit_table <- function(fit_rows, options, robust, model, fit, s, lang) {
                                                    "o escalada y desplazada (ULSMV, WLSMV); la soluci\u00f3n se eligi\u00f3 con los mismos datos."),
                                              paste("Robust correction of the chosen solution: Yuan-Bentler or Satorra-Bentler (MLR), Satorra-Bentler (ULSM, WLSM)",
                                                    "or scaled and shifted (ULSMV, WLSMV); the solution was chosen with the same data.")),
-             if (model == "reg") T(paste("Ajuste de la soluci\u00f3n penalizada (\u03c7\u00b2 = *N* \u00d7 funci\u00f3n de ajuste; con ULS y DWLS, sin corregir no sigue una \u03c7\u00b2); los gl cuentan solo las cargas cruzadas distintas de 0.",
+             if (model == "reg") T(paste("Ajuste de la soluci\u00f3n penalizada (\u03c7\u00b2 = *N* \u00d7 funci\u00f3n de ajuste; con ULS y DWLS, sin corregir no sigue una \u03c7\u00b2); los *gl* cuentan solo las cargas cruzadas distintas de 0.",
                                          "AIC = \u03c7\u00b2 + 2*q* y BIC = \u03c7\u00b2 + *q* ln *N* (difieren de los de lavaan en una constante)."),
-                                   paste("Fit of the penalized solution (\u03c7\u00b2 = *N* \u00d7 fit function; with ULS and DWLS, uncorrected, it does not follow a \u03c7\u00b2); the df count only the nonzero cross-loadings.",
+                                   paste("Fit of the penalized solution (\u03c7\u00b2 = *N* \u00d7 fit function; with ULS and DWLS, uncorrected, it does not follow a \u03c7\u00b2); the *df* count only the nonzero cross-loadings.",
                                          "AIC = \u03c7\u00b2 + 2*q* and BIC = \u03c7\u00b2 + *q* ln *N* (they differ from lavaan's by a constant).")))
   list(table = result_table(tab, cols, title = T("Ajuste del modelo", "Model fit"), notes = notes), report = report)
 }

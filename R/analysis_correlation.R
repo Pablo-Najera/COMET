@@ -237,7 +237,7 @@ run_correlation <- function(data, options, ctx) {
   partial <- setdiff(options$partial, vars)
   if (length(vars) < 2) return(results(error_message(T("Elige al menos dos variables.", "Choose at least two variables."))))
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   alt <- options$alternative
   ds <- ctx$dataset
   # Las nominales solo se admiten si son dicotómicas.
@@ -323,8 +323,7 @@ run_correlation <- function(data, options, ctx) {
     if (isTRUE(options$flag) && !is.na(v[["r"]])) x <- paste0(x, stars(v[["p"]]))
     x
   }
-  flag_note <- if (isTRUE(options$flag)) "\\* *p* < ,05. \\*\\* *p* < ,01. \\*\\*\\* *p* < ,001."
-  if (lang == "en" && !is.null(flag_note)) flag_note <- "\\* *p* < .05. \\*\\* *p* < .01. \\*\\*\\* *p* < .001."
+  flag_note <- if (isTRUE(options$flag)) stars_note(lang)
   # p de permutación de Spearman y Kendall (sin variables controladas).
   pc <- perm_control(options)
   show_asym <- function(mt) mt != "pearson" && !length(partial) && isTRUE(options$p_asymptotic)
@@ -342,9 +341,9 @@ run_correlation <- function(data, options, ctx) {
                            "Asymptotic *p*: that of cor.test (*t* for Spearman, normal for Kendall)."))
   }
   ci_note <- if (isTRUE(options$es_ci)) T(sprintf("IC %s %% por la transformaci\u00f3n de Fisher%s.", lvl_txt,
-                                                  if (any(methods != "pearson")) " (Spearman y Kendall, con los ET de Bonett y Wright, 2000)" else ""),
+                                                  if (any(methods != "pearson")) " (Spearman y Kendall, con los *ET* de Bonett y Wright, 2000)" else ""),
                                           sprintf("%s%% CIs via Fisher's transformation%s.", lvl_txt,
-                                                  if (any(methods != "pearson")) " (Spearman and Kendall, with Bonett and Wright's 2000 SEs)" else ""))
+                                                  if (any(methods != "pearson")) " (Spearman and Kendall, with Bonett and Wright's 2000 *SE*s)" else ""))
   alt_note <- if (alt != "two.sided") T(sprintf("Hip\u00f3tesis alternativa: correlaci\u00f3n %s; *p* e IC unilaterales.", if (alt == "greater") "positiva" else "negativa"),
                                         sprintf("Alternative hypothesis: %s correlation; one-sided *p* and CIs.", if (alt == "greater") "positive" else "negative"))
   miss_note <- if (options$missing == "pairwise") T("Casos excluidos pareja a pareja.", "Cases excluded pair by pair.")

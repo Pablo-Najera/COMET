@@ -90,12 +90,13 @@ Cada grupo tiene su diagrama, y las tablas llevan la columna Grupo.
 
 - **Diagrama del modelo:** con los coeficientes estandarizados (o sin estandarizar) y asteriscos de significación, y la *R*² de las mediadoras y endógenas.
 - **Ajuste:** χ², gl, *p*, CFI, TLI, RMSEA [IC 90 %] y SRMR (corregidos con estimadores robustos); opcionales, el SRMR insesgado, los índices tradicionales, AIC y BIC.
-- **Modelo de medida:** cargas (*B*, *ET*, *z*, *p*, IC y λ estandarizada; la carga fijada en 1 no tiene *ET* ni IC) y fiabilidad (ω) de cada latente, con la varianza implicada por el modelo (incluye las correlaciones entre errores) y la varianza total de la latente.
+- **Modelo de medida:** cargas (*B*, *ET*, IC, *z*, *p* y λ estandarizada; la carga fijada en 1 no tiene *ET* ni IC) y fiabilidad (ω) de cada latente, con la varianza implicada por el modelo (incluye las correlaciones entre errores) y la varianza total de la latente.
 - **Efectos directos**, **varianza explicada** (*R*²) y **efectos indirectos y totales**. Los efectos igualados llevan su letra («(a)») y, en multigrupo, los iguales en los grupos llevan «[=]».
 - Con variables categóricas: **pruebas conjuntas** de sus efectos (con tres o más categorías).
 - Con interacciones: **efectos condicionados** en −1 DT, la media y +1 DT de la moderadora (o en cada categoría, si es categórica), efectos indirectos condicionados e índice de mediación moderada, y el gráfico de pendientes simples (opcional).
 - En multigrupo: todas las tablas por grupo, la **invarianza de medida** (si se pide) y la **comparación de los efectos** entre grupos.
 - **Informe APA** (opcional): un párrafo con el ajuste y los efectos principales, como en los demás análisis.
+- **Correlaciones entre errores:** siempre que las haya, con *B* (la covarianza), *ET*, IC, *z*, *p* y *r* (la correlación). En el diagrama, con los indicadores a la vista, su valor va junto a la flecha.
 - Opcionales: covarianzas y varianzas residuales, índices de modificación (los que superan el mínimo, de mayor a menor) y la sintaxis de lavaan.
 
 ### Ejemplo

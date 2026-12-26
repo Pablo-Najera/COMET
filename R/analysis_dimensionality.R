@@ -212,7 +212,7 @@ run_dimensionality <- function(data, options, ctx) {
       tb <- hl$table
       attr(tb, "values") <- tb
       details[[length(details) + 1]] <- result_table(tb, list(
-        res_col("m", T("Factores", "Factors"), "integer"), res_col("f", fit_lab, "number_nolead"), res_col("df", T("gl", "df"), "integer"),
+        res_col("m", T("Factores", "Factors"), "integer"), res_col("f", fit_lab, "number_nolead"), res_col("df", T("*gl*", "*df*"), "integer"),
         res_col("st", "*st*", "number")),
         title = "Hull",
         notes = T(paste0("Hasta ", up, " factores (los del an\u00e1lisis paralelo con factores m\u00e1s uno). *st*: cociente entre pendientes, solo en la frontera convexa."),
@@ -224,7 +224,7 @@ run_dimensionality <- function(data, options, ctx) {
       set.seed(options$seed)
       comparison_data(X, max_m, progress = make_progress(T("comparison data, factores", "comparison data, factors"), of))
     })
-    add("Comparison data", cd$n, T("Ruscio y Roche (2012); \u03b1 = ,30", "Ruscio and Roche (2012); \u03b1 = .30"))
+    add("Comparison data", cd$n, dec_text(T("Ruscio y Roche (2012); \u03b1 = .30", "Ruscio and Roche (2012); \u03b1 = .30")))
     if (isTRUE(options$details)) {
       tb <- cd$table
       attr(tb, "values") <- tb
@@ -313,7 +313,7 @@ run_dimensionality <- function(data, options, ctx) {
       res_col("dims", T("Dimensiones", "Dimensions"), "text"), res_col("freq", T("Frecuencia", "Frequency"), "integer"),
       res_col("pct", "%", "percent")),
       title = T("Dimensiones en las r\u00e9plicas de bootEGA", "Dimensions across bootEGA replications"),
-      notes = T(sprintf("%d r\u00e9plicas; mediana = %s; percentiles 2,5 y 97,5: %s y %s.", bt$reps, fnum(stats::median(bt$dims), 0), fnum(q[1], 0), fnum(q[2], 0)),
+      notes = T(sprintf("%d r\u00e9plicas; mediana = %s; percentiles 2.5 y 97.5: %s y %s.", bt$reps, fnum(stats::median(bt$dims), 0), fnum(q[1], 0), fnum(q[2], 0)),
                 sprintf("%d replications; median = %s; 2.5th and 97.5th percentiles: %s and %s.", bt$reps, fnum(stats::median(bt$dims), 0), fnum(q[1], 0), fnum(q[2], 0))))
   }
   out <- c(out, details)

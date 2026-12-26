@@ -25,7 +25,7 @@ The **diagram** is drawn in the viewer while the model is being specified, witho
 - **Correlate:** dragging between two exogenous variables removes (or puts back) their covariance; between two endogenous variables, it adds or removes the correlation of their residuals; between two **indicators**, the correlation of their errors.
 - **Remove:** a click on an arrow (effect, covariance or correlation) selects it; with Ctrl several are selected, and **Delete** removes them.
 - **Move:** dragging places the variable or the indicator where it is dropped; with several selected, they all move at once. The indicators go with their latent variable. Each arc (covariance or correlation between errors) has a dot at its center: dragging it moves the arc farther away or closer, for example so that the values do not overlap. The positions and arcs are saved with the project; **Reset layout** returns them to their automatic shape.
-- **Faint covariances** (on by default): draws the covariances among the exogenous variables in grey. The arcs always go behind the variables. In the options they can also be left undrawn. None of this changes the model.
+- **Faint covariances** (on by default): draws the covariances among the exogenous variables in gray. The arcs always go behind the variables. In the options they can also be left undrawn. None of this changes the model.
 
 With "Show the indicators in the diagram" turned off, only the latent variables are drawn (useful with many items). Like all plots, it can be resized by dragging its bottom right corner. The degrees of freedom are shown below. Variables with a role but without any effect do not enter the model (a note says so).
 
@@ -90,12 +90,13 @@ Each group has its diagram, and the tables have the Group column.
 
 - **Model diagram:** with the standardized (or unstandardized) coefficients and significance asterisks, and the *R*² of the mediators and endogenous variables.
 - **Fit:** χ², df, *p*, CFI, TLI, RMSEA [90 % CI] and SRMR (corrected with robust estimators); optionally, the unbiased SRMR, the traditional indices, AIC and BIC.
-- **Measurement model:** loadings (*B*, *SE*, *z*, *p*, CI and standardized λ; the loading fixed to 1 has no *SE* or CI) and reliability (ω) of each latent variable, with the model-implied variance (it includes the error correlations) and the total variance of the latent variable.
+- **Measurement model:** loadings (*B*, *SE*, CI, *z*, *p* and standardized λ; the loading fixed to 1 has no *SE* or CI) and reliability (ω) of each latent variable, with the model-implied variance (it includes the error correlations) and the total variance of the latent variable.
 - **Direct effects**, **explained variance** (*R*²) and **indirect and total effects**. Equal effects carry their letter ("(a)") and, in multigroup, those equal across groups carry "[=]".
 - With categorical variables: **joint tests** of their effects (with three or more categories).
 - With interactions: **conditional effects** at −1 SD, the mean and +1 SD of the moderator (or in each category, if it is categorical), conditional indirect effects and index of moderated mediation, and the simple slopes plot (optional).
 - In multigroup: all the tables by group, the **measurement invariance** (if requested) and the **comparison of the effects** between groups.
 - **APA report** (optional): a paragraph with the fit and the main effects, as in the other analyses.
+- **Error correlations:** whenever there are any, with *B* (the covariance), *SE*, CI, *z*, *p* and *r* (the correlation). In the diagram, when the indicators are shown, their value is next to the arrow.
 - Optional: covariances and residual variances, modification indices (those above the minimum, from largest to smallest) and the lavaan syntax.
 
 ### Example

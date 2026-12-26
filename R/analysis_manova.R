@@ -201,7 +201,7 @@ run_manova <- function(data, options, ctx) {
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   err <- function(es, en) results(error_message(T(es, en)))
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   ci_title <- function(side) if (side == "ci") T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)) else
     T(sprintf("IC %s %% (%s)", lvl_txt, if (side == "low") "inf." else "sup."),
       sprintf("%s%% CI (%s)", lvl_txt, if (side == "low") "lower" else "upper"))
@@ -376,7 +376,7 @@ run_manova <- function(data, options, ctx) {
   }
   if (length(arows)) {
     an <- c(if (isTRUE(options$box_m) && length(between)) T(
-              "*M* de Box: con muestras grandes es muy sensible; suele valorarse con \u03b1 = ,001 (Tabachnick y Fidell).",
+              "*M* de Box: con muestras grandes es muy sensible; suele valorarse con \u03b1 = .001 (Tabachnick y Fidell).",
               "Box's *M*: very sensitive with large samples; it is usually evaluated at \u03b1 = .001 (Tabachnick & Fidell)."),
             box_note,
             if (isTRUE(options$dv_corr)) T(

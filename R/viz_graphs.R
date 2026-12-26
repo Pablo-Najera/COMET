@@ -90,8 +90,8 @@ viz_def_hist <- function() list(
       p <- p + num_scale("x", T("es", "en")) + num_scale("y", T("es", "en"), expand = ggplot2::expansion(mult = c(0, .05)))
       note <- c(T(sprintf("%d intervalos de amplitud %s.", bins, format_number(bw, 3, T("es", "en"))),
                   sprintf("%d bins of width %s.", bins, format_number(bw, 3, "en"))),
-                if (isTRUE(options$curve_normal)) T("En l\u00ednea discontinua, la curva normal con la media y la DT observadas.",
-                                                   "Dashed line: normal curve with the observed mean and SD."))
+                if (isTRUE(options$curve_normal)) T("En l\u00ednea discontinua, la curva normal con la media y la *DT* observadas.",
+                                                   "Dashed line: normal curve with the observed mean and *SD*."))
       figs[[length(figs) + 1]] <- list(plot = p, x = v, y = switch(options$y_scale, density = T("Densidad", "Density"),
         percent = T("Porcentaje", "Percentage"), T("Frecuencia", "Count")), legend = if (grp) options$group,
         title = paste0(T("Histograma de ", "Histogram of "), v), suffix = v, note = note)
@@ -103,7 +103,7 @@ viz_def_hist <- function() list(
 viz_def_density <- function() list(
   variables = list(cont_vars(), group_var()),
   plot = list(
-    opt_slider("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.2, max = 3, step = 0.1,
+    opt_slider("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.1, max = 5, step = 0.1,
                left = L2("M\u00e1s detalle", "More detail"), right = L2("M\u00e1s suave", "Smoother"),
                help = L2("Multiplica el ancho de banda de Silverman: menos de 1 da curvas m\u00e1s detalladas; m\u00e1s de 1, m\u00e1s suaves.",
                          "Multiplies Silverman's bandwidth: below 1 gives more detailed curves; above 1, smoother ones.")),
@@ -159,9 +159,10 @@ viz_def_box <- function(kind) {
       opt_choice("inner", L2("Interior", "Inside"), list(box = L2("Diagrama de caja", "Box plot"), quartiles = L2("Cuartiles", "Quartiles"),
                                                        none = L2("Nada", "Nothing"))),
       opt_checkbox("mean_point", L2("Marcar la media", "Mark the mean"), FALSE),
-      opt_checkbox("show_points", L2("Mostrar los casos", "Show cases"), FALSE),
+      opt_checkbox("show_points", L2("Mostrar los casos", "Show the cases"), FALSE),
       opt_checkbox("trim", L2("Recortar en los valores extremos", "Trim at the extreme values"), TRUE),
-      opt_number("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.1, max = 5, step = 0.1)),
+      opt_slider("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.1, max = 5, step = 0.1,
+                 left = L2("M\u00e1s detalle", "More detail"), right = L2("M\u00e1s suave", "Smoother"))),
     dots = list(
       opt_choice("dots_style", L2("Tipo", "Type"), list(raincloud = L2("Nube de lluvia (densidad, caja y casos)", "Raincloud (density, box and cases)"),
                                                      strip = L2("Puntos dispersos", "Jittered points"),
@@ -304,7 +305,8 @@ viz_def_ridge <- function() list(
     opt_number("overlap", L2("Solapamiento", "Overlap"), 1.6, min = 0.5, max = 4, step = 0.1,
                help = L2("Altura de cada cresta respecto a la separaci\u00f3n entre grupos: m\u00e1s de 1, las crestas se solapan.",
                          "Height of each ridge relative to the spacing between groups: above 1, ridges overlap.")),
-    opt_number("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.1, max = 5, step = 0.1),
+    opt_slider("adjust", L2("Ancho de banda (multiplicador)", "Bandwidth (multiplier)"), 1, min = 0.1, max = 5, step = 0.1,
+                 left = L2("M\u00e1s detalle", "More detail"), right = L2("M\u00e1s suave", "Smoother")),
     opt_checkbox("by_group", L2("Un color por grupo", "One color per group"), TRUE),
     opt_checkbox("median_line", L2("Marcar la mediana", "Mark the median"), TRUE)),
   y0 = FALSE, xlim = TRUE, ylim = FALSE, height = 12,
@@ -395,12 +397,12 @@ viz_def_qq <- function() list(
         y = if (isTRUE(options$detrended)) T("Desviaci\u00f3n de la recta", "Deviation from the line") else v,
         title = paste0(T("Gr\u00e1fico Q-Q de ", "Q-Q plot of "), v), suffix = v,
         note = c(T("Recta por los cuartiles.", "Line through the quartiles."),
-                 if (isTRUE(options$band) && !simult) T(sprintf("Banda de confianza puntual del %s %% (estad\u00edsticos de orden).", format_number(options$band_level, 0, "es")),
-                                                        sprintf("%s%% pointwise confidence band (order statistics).", format_number(options$band_level, 0, "en"))),
+                 if (isTRUE(options$band) && !simult) T(sprintf("Banda de confianza puntual del %s %% (estad\u00edsticos de orden).", level_text(options$band_level, "es")),
+                                                        sprintf("%s%% pointwise confidence band (order statistics).", level_text(options$band_level, "en"))),
                  if (isTRUE(options$band) && simult) T(sprintf("Banda de confianza simult\u00e1nea del %s %%, sensible a las colas (Aldor-Noiman et al., 2013).",
-                                                               format_number(options$band_level, 0, "es")),
+                                                               level_text(options$band_level, "es")),
                                                        sprintf("%s%% simultaneous tail-sensitive confidence band (Aldor-Noiman et al., 2013).",
-                                                               format_number(options$band_level, 0, "en")))))
+                                                               level_text(options$band_level, "en")))))
     }
     if (!length(figs)) viz_stop(T("No hay datos suficientes (al menos tres casos).", "There are not enough data (at least three cases)."))
     figs
@@ -588,7 +590,7 @@ viz_def_corrheat <- function() list(
               note = c(T("Casos excluidos pareja a pareja.", "Cases excluded pair by pair."),
                        if (options$order == "cluster") T("Variables ordenadas por conglomerado jer\u00e1rquico (distancia 1 \u2212 |*r*|).",
                                                          "Variables ordered by hierarchical clustering (distance 1 \u2212 |*r*|)."),
-                       if (isTRUE(options$stars)) T("\\* *p* < ,05. \\*\\* *p* < ,01. \\*\\*\\* *p* < ,001.", "\\* *p* < .05. \\*\\* *p* < .01. \\*\\*\\* *p* < .001."))))
+                       if (isTRUE(options$stars)) stars_note(lang))))
   })
 
 viz_def_density2d <- function() list(
@@ -640,7 +642,7 @@ viz_def_means <- function(kind) {
              if (kind == "means") list(opt_choice("geom", L2("Representaci\u00f3n", "Representation"),
                list(bars = L2("Barras", "Bars"), points = L2("Puntos", "Points")))),
              list(opt_checkbox("raw", L2("Mostrar los casos", "Show the cases"), FALSE),
-                  opt_checkbox("values", L2("Escribir las medias", "Write the means"), FALSE))),
+                  opt_checkbox("values", L2("Mostrar las medias", "Show the means"), FALSE))),
     conditions = list(ci_level = function(v) identical(v$error, "ci") || is.null(v$error)),
     flip = kind == "means", y0 = TRUE,
     run = function(data, options, ctx, T, style) {
@@ -725,7 +727,7 @@ viz_def_lollipop <- function() list(
     opt_choice("sort", L2("Orden", "Order"), list(desc = L2("De mayor a menor", "Descending"), asc = L2("De menor a mayor", "Ascending"),
                                                 original = L2("El de las categor\u00edas", "Category order"))),
     opt_checkbox("horizontal", L2("Horizontal", "Horizontal"), TRUE),
-    opt_checkbox("labels", L2("Escribir los valores", "Write the values"), TRUE),
+    opt_checkbox("labels", L2("Mostrar los valores", "Show the values"), TRUE),
     opt_choice("count_scale", L2("Escala de la frecuencia", "Frequency scale"), list(count = L2("Recuento", "Count"), percent = L2("Porcentaje", "Percentage")))),
   conditions = list(stat = function(v) length(v$value) > 0, count_scale = function(v) !length(v$value)),
   y0 = TRUE,
@@ -827,7 +829,7 @@ viz_def_bars <- function() list(
                                                                          fill = L2("Apiladas al 100 %", "Stacked to 100%"))),
     opt_choice("scale", L2("Escala", "Scale"), list(count = L2("Recuento", "Count"), percent = L2("Porcentaje del total", "Percentage of the total"),
                                                    percent_x = L2("Porcentaje dentro de cada barra del eje X", "Percentage within each X bar"))),
-    opt_checkbox("labels", L2("Escribir los valores", "Write the values"), FALSE),
+    opt_checkbox("labels", L2("Mostrar los valores", "Show the values"), FALSE),
     opt_checkbox("sort", L2("Ordenar por frecuencia", "Sort by frequency"), FALSE)),
   conditions = list(position = function(v) length(v$group) > 0),
   flip = TRUE, y0 = FALSE,
@@ -875,7 +877,7 @@ viz_def_mosaic <- function() list(
   plot = list(
     opt_choice("fill_by", L2("Color", "Color"), list(category = L2("Categor\u00eda de las filas", "Row category"),
                                                     residuals = L2("Residuos tipificados de Pearson", "Pearson standardized residuals"))),
-    opt_checkbox("labels", L2("Escribir los porcentajes", "Write the percentages"), TRUE)),
+    opt_checkbox("labels", L2("Mostrar los porcentajes", "Show the percentages"), TRUE)),
   y0 = FALSE, xlim = FALSE, ylim = FALSE,
   run = function(data, options, ctx, T, style) {
     lang <- T("es", "en")

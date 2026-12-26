@@ -65,6 +65,16 @@ format_number <- function(x, digits = 2, lang = "es", leading_zero = TRUE, p = F
   out
 }
 
+# Nivel de confianza para los títulos y notas: sin decimales si es entero (95), con uno si no (99.9).
+level_text <- function(level, lang = "es") format_number(level, if (level %% 1 == 0) 0 else 1, lang)
+# Textos con valores escritos a mano (con punto): con la coma decimal en los ajustes, la usan.
+dec_text <- function(x) if (decimal_mark() == ",") gsub("(?<![A-Za-z)])\\.(?=[0-9])", ",", x, perl = TRUE) else x
+# Nota de los asteriscos, con el separador decimal y el estilo de los ajustes.
+stars_note <- function(lang = "es") {
+  p <- function(x, d) format_number(x, d, lang, leading_zero = FALSE, p = TRUE)
+  sprintf("\\* *p* < %s. \\*\\* *p* < %s. \\*\\*\\* *p* < %s.", p(.05, 2), p(.01, 2), p(.001, 3))
+}
+
 #' Formatea valores p al estilo APA
 #'
 #' Los valores por debajo del mínimo representable se muestran como

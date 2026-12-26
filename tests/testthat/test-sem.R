@@ -154,7 +154,7 @@ test_that("moderaci\u00f3n y mediaci\u00f3n moderada entre observadas coinciden 
   cs <- tab_of(r, "condicionados")
   expect_equal(cs$b[3], pe$est[pe$lhs == "cs"], tolerance = 1e-6)
   ind <- tab_of(r, "indirectos")
-  expect_equal(ind$b[ind$label == "x \u2192 m \u2192 y (w: \u22121 DT)"], pe$est[pe$lhs == "lo"], tolerance = 1e-6)
+  expect_equal(ind$b[ind$label == "x \u2192 m \u2192 y (w: \u22121 *DT*)"], pe$est[pe$lhs == "lo"], tolerance = 1e-6)
   expect_equal(ind$b[grepl("^\u00cdndice de mediaci\u00f3n moderada por w", ind$label)], pe$est[pe$lhs == "imm"], tolerance = 1e-6)
   expect_true(any(vapply(r$items, function(i) i$type == "plot" && grepl("Pendientes", localize(i$title)), TRUE)))
 })
@@ -303,7 +303,7 @@ test_that("la tabla del modelo de medida tiene sus columnas (sin grupos)", {
   skip_if_not_installed("lavaan")
   r <- sem_run(lavaan::PoliticalDemocracy, sem_opts())
   for (it in r$items) if (it$type == "table" && grepl("^Modelo de medida", localize(it$title))) tb <- it
-  expect_equal(vapply(tb$columns, `[[`, "", "name"), c("factor", "label", "b", "se", "z", "p", "ci", "beta"))
+  expect_equal(vapply(tb$columns, `[[`, "", "name"), c("factor", "label", "b", "se", "ci", "z", "p", "beta"))
   expect_equal(nrow(tb$data), 11)
   expect_true(all(is.finite(tb$data$beta)))
 })
