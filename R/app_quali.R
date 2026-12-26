@@ -46,7 +46,10 @@ quali_hub_set <- function(hub, q) {
 
 # Cambio con historial. Las opciones de Análisis no pasan por aquí.
 quali_hub_commit <- function(hub, q) {
-  hub$undo <- utils::tail(c(hub$undo, list(shiny::isolate(hub$q()))), 100)
+  # El primer paso parte de un proyecto vacío, no de NULL: así, al deshacer
+  # hasta el principio, el estado sigue siendo un proyecto válido.
+  before <- shiny::isolate(hub$q()) %||% quali_project(shiny::isolate(hub$settings())$lang %||% "es")
+  hub$undo <- utils::tail(c(hub$undo, list(before)), 100)
   hub$redo <- list()
   hub$q(q)
   hub$rev(shiny::isolate(hub$rev()) + 1L)
@@ -153,6 +156,7 @@ quali_ui <- function(lang = "es") {
 
 quali_server <- function(input, output, session, hub) {
   desktop_session_started()
+  session_keep_alive(session, function() if (is.null(hub)) "es" else shiny::isolate(hub$settings())$lang)
   session$onSessionEnded(desktop_session_ended)
   if (is.null(hub)) {
     session$sendCustomMessage("cq-closed", list(text = tr("quali.no_main", "es")))

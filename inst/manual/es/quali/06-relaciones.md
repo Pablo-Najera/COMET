@@ -23,6 +23,7 @@ Marca los códigos que quieres ver.
 
 - En el modo **Mover**, arrastra los códigos para colocarlos. Arrastra por una **zona vacía** para elegir varios y moverlos juntos; **Ctrl + clic** añade o quita uno, **Esc** quita la selección y **Supr** los saca del mapa, sin borrarlos del libro.
 - En el modo **Relacionar**, arrastra de un código a otro para dibujar una flecha.
-- **Recolocar** los ordena por categorías.
+- Arrastra una **flecha**, o su nombre, para darle más o menos curva o cambiarla de lado. Para deshacerlo, púlsala y elige **Volver a la curva automática**.
+- **Recolocar** los ordena por categorías y devuelve las flechas a su curva.
 
 El número junto a cada flecha es su **respaldo**: las relaciones del mismo tipo entre segmentos con esos códigos o los que contienen. Pulsa la flecha para leerlas, cambiar el tipo o escribir un memo. Una flecha sin respaldo no es un error, pero conviene poder justificarla.

@@ -23,6 +23,7 @@ Select the codes you want to see.
 
 - In **Move** mode, drag codes to place them. Drag over an **empty area** to select several and move them together; **Ctrl + click** adds or removes one, **Esc** clears the selection and **Del** takes them off the map without deleting them from the codebook.
 - In **Relate** mode, drag from one code to another to draw an arrow.
-- **Rearrange** sorts them by category.
+- Drag an **arrow**, or its name, to bend it more or less or to the other side. To undo this, press it and choose **Back to the automatic curve**.
+- **Rearrange** sorts them by category and returns the arrows to their curve.
 
 The number next to each arrow is its **support**: relations of the same type between segments with those codes or the ones they contain. Press the arrow to read them, change the type or write a memo. An arrow without support is not an error, but you should be able to justify it.

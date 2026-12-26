@@ -1,5 +1,6 @@
 app:
   subtitle: "Análisis estadístico basado en R"
+  internal_error: "La última acción ha fallado por un error interno. COMET sigue abierto: guarda el proyecto por si acaso. ({error})"
   welcome_title: "Bienvenido a COMET"
   welcome_text: "Abre un archivo de datos (CSV, Excel o SPSS), carga los datos de ejemplo o empieza a escribir en una hoja vacía."
   new_sheet: "Hoja vacía"
@@ -855,7 +856,7 @@ quali:
     map_empty: "Marca los códigos que quieres en el mapa, colócalos y une los que se relacionan. Es tu interpretación; las relaciones entre segmentos son su respaldo."
     map_add_all: "Poner todos"
     map_move: "Mover"
-    map_move_tip: "Arrastra los códigos para colocarlos. Arrastra por una zona vacía para elegir varios y moverlos juntos; Ctrl + clic añade o quita"
+    map_move_tip: "Arrastra los códigos para colocarlos y las flechas para curvarlas. Arrastra por una zona vacía para elegir varios y moverlos juntos; Ctrl + clic añade o quita"
     map_link: "Relacionar"
     map_link_tip: "Arrastra de un código a otro"
     map_layout: "Recolocar"
@@ -868,6 +869,7 @@ quali:
     map_support: "Segmentos que la respaldan"
     map_other: "Otras relaciones entre estos códigos"
     map_no_support: "Ninguna relación entre segmentos la respalda todavía."
+    map_curve_auto: "Volver a la curva automática"
     map_memo: "Memo de la relación"
     link_codes: "¿A qué códigos se refiere?"
     link_any: "Sin especificar"

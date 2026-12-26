@@ -110,7 +110,7 @@
     S.segList.forEach(function (s) { s.codes.sort(function (a, b) { return ord[a.id] - ord[b.id]; }); });
     S.linkList = S.links.id.map(function (id, i) { return { id: id, from: S.links.from[i], to: S.links.to[i], type: S.links.type[i], memo: S.links.memo[i],
       from_code: S.links.from_code[i], to_code: S.links.to_code[i], dx: S.links.dx[i], dy: S.links.dy[i] }; });
-    S.mapLinks = S.code_links.id.map(function (id, i) { return { id: id, from: S.code_links.from[i], to: S.code_links.to[i], type: S.code_links.type[i], memo: S.code_links.memo[i] }; });
+    S.mapLinks = S.code_links.id.map(function (id, i) { return { id: id, from: S.code_links.from[i], to: S.code_links.to[i], type: S.code_links.type[i], memo: S.code_links.memo[i], dx: S.code_links.dx[i], dy: S.code_links.dy[i] }; });
     S.mapPos = {}; S.map.forEach(function (p) { S.mapPos[p.id] = [p.x, p.y]; });
     S.typeMap = {}; S.types.forEach(function (x) { S.typeMap[x.id] = x; });
   }
@@ -1412,11 +1412,11 @@
           }))];
       }
       return [
-        section('an_codes', true, [S.codes.length ? picker('codes', S.codes) : h('p', { class: 'cq-hint' }, t('code_tree_empty')),
+        section('an_codes', false, [S.codes.length ? picker('codes', S.codes) : h('p', { class: 'cq-hint' }, t('code_tree_empty')),
           h('label', { class: 'cq-line' }, h('input', { type: 'checkbox', checked: AN.subcodes, onchange: function (e) { setAn('subcodes', e.target.checked); } }), ' ', t('an_subcodes'))]),
         section('an_types', false, picker('links', S.types)),
-        section('an_docs', true, docPicker().concat(multi() ? [h('strong', { class: 'cq-sub' }, t('an_unit'), tip(t('an_unit_tip'))), radio('unit', ['document', 'participant'], 'an_unit_')] : [])),
-        section('an_list', true, [
+        section('an_docs', false, docPicker().concat(multi() ? [h('strong', { class: 'cq-sub' }, t('an_unit'), tip(t('an_unit_tip'))), radio('unit', ['document', 'participant'], 'an_unit_')] : [])),
+        section('an_list', false, [
           check('segments', true, [radio('match', ['any', 'all'], 'an_match_'), text('contains', t('an_contains') + '…')]),
           check('freq', true), check('matrix', true),
           check('cross', true, crossControls()),
@@ -1492,12 +1492,18 @@
     return out.concat(line ? [line] : []);
   }
   function mapBox(c) { var l = wrap(c.name, 22); return { lines: l, w: Math.max(84, 7.4 * Math.max.apply(null, l.map(function (x) { return x.length; })) + 26), h: 16 * l.length + 16 }; }
-  function mapCurve(p, q, bp, bq, bow) {
+  function mapCurve(p, q, bp, bq, bow, by) {
     var dx = q[0] - p[0], dy = q[1] - p[1], len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
     var c = [(p[0] + q[0]) / 2 - dy / len * bow, (p[1] + q[1]) / 2 + dx / len * bow];
     function edge(f, b) {
       var v = [c[0] - f[0], c[1] - f[1]], s = Math.min(1, v[0] ? (b.w / 2 + 4) / Math.abs(v[0]) : 1e9, v[1] ? (b.h / 2 + 4) / Math.abs(v[1]) : 1e9);
       return [f[0] + v[0] * s, f[1] + v[1] * s];
+    }
+    if (by && by[0] !== null && by[1] !== null) {
+      // Movida a mano: la curva pasa por ese punto (como quali_map_curve() en R).
+      var m = [Math.max(10, (p[0] + q[0]) / 2 + (dx * by[0] - dy * by[1]) / len), Math.max(10, (p[1] + q[1]) / 2 + (dy * by[0] + dx * by[1]) / len)];
+      c = [2 * m[0] - (p[0] + q[0]) / 2, 2 * m[1] - (p[1] + q[1]) / 2];
+      for (var k = 0; k < 12; k++) { var e1 = edge(p, bp), e2 = edge(q, bq); c = [(4 * m[0] - e1[0] - e2[0]) / 2, (4 * m[1] - e1[1] - e2[1]) / 2]; }
     }
     var a = edge(p, bp), z = edge(q, bq);
     return { a: a, c: c, z: z, mid: [(a[0] + 2 * c[0] + z[0]) / 4, (a[1] + 2 * c[1] + z[1]) / 4] };
@@ -1552,21 +1558,25 @@
     svg.innerHTML = '<defs><marker id="cq-map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>';
     var box = {}, W = scroll.clientWidth - 4, H = scroll.clientHeight - 4;
     ids.forEach(function (i) { box[i] = mapBox(code(i)); W = Math.max(W, S.mapPos[i][0] + box[i].w / 2 + 60); H = Math.max(H, S.mapPos[i][1] + box[i].h / 2 + 60); });
+    var bows = mapBows(), curves = S.mapLinks.map(function (l, i) {
+      var c = mapCurve(S.mapPos[l.from], S.mapPos[l.to], box[l.from], box[l.to], bows[i], [l.dx, l.dy]);
+      W = Math.max(W, c.mid[0] + 60); H = Math.max(H, c.mid[1] + 40);
+      return c;
+    });
     svg.setAttribute('width', W); svg.setAttribute('height', H);
     if (ui.mapParents) ids.forEach(function (i) {
       var p = code(i).parent;
       if (p && S.mapPos[p]) svg.appendChild(sv('line', { x1: S.mapPos[p][0], y1: S.mapPos[p][1], x2: S.mapPos[i][0], y2: S.mapPos[i][1], class: 'cq-map-parent' }));
     });
-    var bows = mapBows();
     S.mapLinks.forEach(function (l, i) {
-      var c = mapCurve(S.mapPos[l.from], S.mapPos[l.to], box[l.from], box[l.to], bows[i]), ty = S.typeMap[l.type], n = mapSupport(l).filter(function (x) { return x.type === l.type; }).length;
-      var d = 'M' + c.a + ' Q' + c.c + ' ' + c.z, on = ui.mapEdge === l.id ? ' is-on' : '';
+      var c = curves[i], ty = S.typeMap[l.type], n = mapSupport(l).filter(function (x) { return x.type === l.type; }).length;
+      var d = 'M' + c.a + ' Q' + c.c + ' ' + c.z, on = ui.mapEdge === l.id || (edrag && edrag.id === l.id) ? ' is-on' : '';
       var line = sv('path', { d: d, class: 'cq-map-link' + on, 'marker-end': 'url(#cq-map-arrow)' });
       if (!ty.directed) line.setAttribute('marker-start', 'url(#cq-map-arrow)');
       svg.appendChild(line);
-      svg.appendChild(sv('text', { x: c.mid[0], y: c.mid[1] + 4, class: 'cq-map-label', 'text-anchor': 'middle' }, ty.name + (n ? ' (' + n + ')' : '')));
       var hit = sv('path', { d: d, class: 'cq-link-hit', 'data-edge': l.id, tabindex: '0', role: 'button', 'aria-label': code(l.from).name + ' – ' + ty.name + ' – ' + code(l.to).name });
       svg.appendChild(hit);
+      svg.appendChild(sv('text', { x: c.mid[0], y: c.mid[1] + 4, class: 'cq-map-label', 'data-edge': l.id, 'text-anchor': 'middle' }, ty.name + (n ? ' (' + n + ')' : '')));
     });
     ids.forEach(function (i) {
       var c = code(i), b = box[i], g = sv('g', { class: 'cq-map-node' + (ui.mapSel[i] ? ' is-selected' : ''), 'data-code': i, transform: 'translate(' + S.mapPos[i] + ')', tabindex: '0', role: 'button', 'aria-label': c.name });
@@ -1576,6 +1586,41 @@
     });
     scroll.scrollTop = top; scroll.scrollLeft = left;
   }
+  // Arrastrar una flecha (la línea o su nombre) cambia su curva; un clic la abre.
+  var edrag = null, edragged = false;
+  document.addEventListener('pointerdown', function (ev) {
+    edragged = false;
+    var e = ev.button === 0 && ev.target.closest && ev.target.closest('#cq-map [data-edge]'), l = e && byId(S.mapLinks, e.getAttribute('data-edge'));
+    if (!l) return;
+    ev.preventDefault();
+    var c = mapCurve(S.mapPos[l.from], S.mapPos[l.to], mapBox(code(l.from)), mapBox(code(l.to)), mapBows()[S.mapLinks.indexOf(l)], [l.dx, l.dy]);
+    edrag = { id: l.id, at: mapPoint(ev), from: c.mid, was: [l.dx, l.dy], moved: false };
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!edrag || !$('cq-map')) return;
+    var l = byId(S.mapLinks, edrag.id), p = mapPoint(ev), x = p[0] - edrag.at[0], y = p[1] - edrag.at[1];
+    if (!l || (!edrag.moved && Math.abs(x) + Math.abs(y) < 5)) return;
+    if (!edrag.moved) {
+      edrag.moved = true; ui.mapEdge = null;
+      if (document.activeElement) document.activeElement.blur();
+      closePop();
+    }
+    var a = S.mapPos[l.from], b = S.mapPos[l.to], ux = b[0] - a[0], uy = b[1] - a[1], len = Math.max(1, Math.sqrt(ux * ux + uy * uy));
+    x = Math.max(10, edrag.from[0] + x) - (a[0] + b[0]) / 2; y = Math.max(10, edrag.from[1] + y) - (a[1] + b[1]) / 2;
+    l.dx = (x * ux + y * uy) / len; l.dy = (y * ux - x * uy) / len;
+    drawMap();
+  });
+  function edgeDrop(keep) {
+    if (!edrag) return;
+    var g = edrag, l = byId(S.mapLinks, g.id); edrag = null;
+    if (!g.moved) return;
+    edragged = true;
+    if (l && !keep) { l.dx = g.was[0]; l.dy = g.was[1]; }
+    if (ui.tab === 'codes' && ui.view === 'map') drawMap();
+    if (l && keep) op({ type: 'code_link_place', id: l.id, dx: l.dx, dy: l.dy });
+  }
+  document.addEventListener('pointerup', function () { edgeDrop(true); });
+  document.addEventListener('pointercancel', function () { edgeDrop(false); });
   var mdrag = null;
   function paintMapSel() { document.querySelectorAll('.cq-map-node').forEach(function (n) { n.classList.toggle('is-selected', !!ui.mapSel[n.getAttribute('data-code')]); }); }
   function mapPoint(ev) { var r = $('cq-map').getBoundingClientRect(), z = zoom(); return [(ev.clientX - r.left) / z, (ev.clientY - r.top) / z]; }
@@ -1646,6 +1691,7 @@
   });
   document.addEventListener('click', function (ev) {
     if (ui.tab !== 'codes' || ui.view !== 'map' || !ev.target.closest) return;
+    if (edragged) { edragged = false; return; }
     var e = ev.target.closest('#cq-map [data-edge]');
     if (e) return edgePop(e.getAttribute('data-edge'));
     if (ev.target.closest('#cq-map') && !ev.target.closest('.cq-map-node') && (ui.mapEdge || !$('cq-pop').hidden)) { ui.mapEdge = null; closePop(); drawMap(); }
@@ -1683,6 +1729,7 @@
       memoInput('cq-e-memo', l.memo, function (v) { op({ type: 'code_link_update', id: id, memo: v }); }, 2, t('map_memo') + '…'),
       h('h5', null, t('map_support'), h('span', { class: 'cq-count' }, same.length)), same.length ? supportList(same) : h('p', { class: 'cq-hint' }, t('map_no_support')),
       other.length ? [h('h5', null, t('map_other'), h('span', { class: 'cq-count' }, other.length)), supportList(other)] : null,
+      l.dx !== null ? btn(t('map_curve_auto'), 'magic', function () { op({ type: 'code_link_place', id: id }); }, 'btn-link') : null,
       h('div', { class: 'cq-pop-foot' }, ty.directed ? btn(t('link_reverse'), 'arrow-left-right', function () { op({ type: 'code_link_update', id: id, reverse: true }); }, 'btn-link') : h('span'),
         btn(t('delete'), 'trash', function () { ui.mapEdge = null; closePop(); op({ type: 'code_link_delete', id: id }); }, 'btn-link cq-danger'))]);
     var r = document.querySelector('#cq-map [data-edge="' + id + '"]').getBoundingClientRect(), m = { left: (r.left + r.right) / 2, right: (r.left + r.right) / 2, top: (r.top + r.bottom) / 2, bottom: (r.top + r.bottom) / 2 + 12 };

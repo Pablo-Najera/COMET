@@ -1,5 +1,6 @@
 app:
   subtitle: "Statistical analysis built on R"
+  internal_error: "The last action failed because of an internal error. COMET is still open: save the project to be safe. ({error})"
   welcome_title: "Welcome to COMET"
   welcome_text: "Open a data file (CSV, Excel or SPSS), load the example data or start typing in a blank sheet."
   new_sheet: "Blank sheet"
@@ -855,7 +856,7 @@ quali:
     map_empty: "Check the codes you want on the map, place them and join those that relate. It is your interpretation; relations between segments are its support."
     map_add_all: "Add all"
     map_move: "Move"
-    map_move_tip: "Drag the codes to place them. Drag over an empty area to select several and move them together; Ctrl + click adds or removes"
+    map_move_tip: "Drag the codes to place them and the arrows to bend them. Drag over an empty area to select several and move them together; Ctrl + click adds or removes"
     map_link: "Relate"
     map_link_tip: "Drag from one code to another"
     map_layout: "Rearrange"
@@ -868,6 +869,7 @@ quali:
     map_support: "Segments that support it"
     map_other: "Other relations between these codes"
     map_no_support: "No relation between segments supports it yet."
+    map_curve_auto: "Back to the automatic curve"
     map_memo: "Relation memo"
     link_codes: "Which codes does it refer to?"
     link_any: "Not specified"

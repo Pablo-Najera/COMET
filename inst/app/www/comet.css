@@ -102,6 +102,7 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-actions .cm-to-window:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .55); }
 .cm-to-window img { width: 19px; height: 19px; }
 body:not(.quali-open) #cm-to-quali { display: none; }
+#cm-to-quali .cm-ico { color: var(--cm-hi); }
 .cm-iconbtn:hover { color: #fff; background: rgba(255, 255, 255, .08); border-color: transparent; }
 
 /* Cinta de herramientas ---------------------------------------------------------- */

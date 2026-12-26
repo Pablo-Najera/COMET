@@ -11,9 +11,30 @@
 #                   ("analysis" y "visual")
 #   st$inst, st$res definición/opciones y resultado de cada análisis
 
+# Un error inesperado en un observador cierra la sesión de Shiny y, en el
+# programa de escritorio, COMET entero, con el trabajo sin guardar. Aquí se
+# anota en el registro y se avisa, y la sesión sigue. `lang`, función con el
+# idioma. Si Shiny cambia por dentro, queda su comportamiento habitual.
+session_keep_alive <- function(session, lang) {
+  if (!inherits(session, "ShinySession") || !is.function(session$unhandledError)) return(invisible(FALSE))
+  tryCatch({
+    unlockBinding("unhandledError", session)
+    session$unhandledError <- function(e, close = TRUE) session_error(session, e, tryCatch(lang(), error = function(e) "es"))
+    lockBinding("unhandledError", session)
+    invisible(TRUE)
+  }, error = function(e) invisible(FALSE))
+}
+
+session_error <- function(session, e, lang = "es") {
+  message(format(Sys.time()), " Error interno: ", conditionMessage(e))
+  try(shiny::showNotification(tr("app.internal_error", lang, error = conditionMessage(e)), type = "error", duration = 15, session = session), silent = TRUE)
+  invisible()
+}
+
 app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Programa de escritorio: al cerrar la última ventana, se cierra R.
   desktop_session_started()
+  session_keep_alive(session, function() shiny::isolate(settings())$lang)
   session$onSessionEnded(desktop_session_ended)
   areas <- c("analysis", "visual")
   settings <- shiny::reactiveVal(utils::modifyList(default_settings(), list(lang = lang, show_syntax = FALSE)))
