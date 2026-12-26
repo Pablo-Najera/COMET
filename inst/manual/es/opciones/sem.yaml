@@ -30,6 +30,7 @@ options:
   covariances: "Covarianzas entre las variables del modelo estructural y sus varianzas (residuales en las endógenas)."
   syntax_out: "La sintaxis de lavaan del modelo, con los alias de las variables."
   diagram_coef: "Coeficientes que se escriben en el diagrama: estandarizados, sin estandarizar o ninguno."
+  diagram_exo: "Cómo se dibujan las covarianzas entre las exógenas: en gris (por defecto), en negro o sin dibujar (una nota lo indica). El modelo no cambia."
   boot: "IC *bootstrap* de los efectos indirectos (y, con ellos, de todos los efectos)."
   n_boot: "Número de réplicas *bootstrap*."
   boot_type: "IC percentil o BCa (corregido por sesgo)."

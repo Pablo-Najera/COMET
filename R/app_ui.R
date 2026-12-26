@@ -305,6 +305,10 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
             geq = txt("Igual en los grupos", "Equal across groups"), geqbadge = txt("igual en los grupos", "equal across groups"),
             none = txt("Ninguno con ese texto.", "None with that text."),
             byDefault = txt("por defecto", "by default"),
+            exoAll = txt("Covarianzas entre las ex\u00f3genas:", "Covariances among the exogenous variables:"), of = txt("de", "of"),
+            exoOff = txt("Quitar todas", "Remove all"), exoOn = txt("Poner todas", "Add all"),
+            exoOffTip = txt("Fijarlas en 0 supone que esas variables no se relacionan en la poblaci\u00f3n. Para aligerar el dibujo, usa \u00abCovarianzas tenues\u00bb en el diagrama.",
+                            "Fixing them at 0 assumes that those variables are unrelated in the population. To lighten the drawing, use \"Faint covariances\" in the diagram."),
             needroles = txt("Da un papel a las variables (arriba) para poder a\u00f1adir efectos.",
                             "Give the variables a role (above) to add effects.")), auto_unbox = TRUE)))
       )

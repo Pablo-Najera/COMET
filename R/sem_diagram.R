@@ -180,15 +180,17 @@ sem_border <- function(x, y, w, h, ellipse, tx, ty) {
 
 # Dibujo. `coef`: lista con los valores que se escriben en las flechas
 # (por clave: "reg:<desde>><hacia>", "load:<latente>><ítem>", "cov:<a>|<b>")
-# y `r2` (por variable). `bad`: claves en rojo (no identificadas) y `bad_nodes`.
+# y `r2` (por variable). `exo_draw`: las covarianzas entre las exógenas, en gris
+# ("faint"), en negro ("normal") o sin dibujar ("none"). `bad`: claves en rojo (no identificadas) y `bad_nodes`.
 sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad = character(0), bad_nodes = character(0),
-                        lang = "es", max_width = 19, pos = list()) {
+                        lang = "es", max_width = 19, pos = list(), exo_draw = "faint") {
   style <- current_style()
   cw <- style$size * .0196
   lay <- sem_layout(spec, show_items, cw, pos)
   if (is.null(lay)) return(NULL)
   nodes <- lay$nodes; items <- lay$items
   ink <- "black"; red <- "#c0392b"; grey <- "#5f6670"
+  faint <- "#c2c8ce"; faint_text <- "#848d96"
   segs <- list(); labs <- list(); curves <- list()
   # Curvatura de un arco (covarianza o correlación entre errores): la de
   # partida por el factor guardado al arrastrarlo en el modo Mover
@@ -269,7 +271,11 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     ex_pairs <- Filter(function(pr) !paste(sort(pr), collapse = "|") %in% off, lapply(seq_len(ncol(cb)), function(j) cb[, j]))
     cov_pairs <- c(ex_pairs, Filter(function(pr) !all(pr %in% exo), cov_pairs))
   }
+  n_exo_cov <- sum(vapply(cov_pairs, function(pr) all(pr %in% exo), TRUE))
   for (pr in cov_pairs) {
+    is_exo <- all(pr %in% exo)
+    # Sin dibujar, salvo las que no estén identificadas (en rojo).
+    if (is_exo && exo_draw == "none" && !paste0("cov:", paste(sort(pr), collapse = "|")) %in% bad) next
     a <- box(pr[1]); b <- box(pr[2])
     if (is.null(a) || is.null(b)) next
     # Sin endógenas, la derecha está libre: los arcos no pisan los indicadores.
@@ -279,7 +285,7 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     p1 <- c(a$x + sx * a$w / 2, a$y); p2 <- c(b$x + sx * b$w / 2, b$y)
     if (abs(a$x - b$x) > 1e-6) { p1 <- sem_border(a$x, a$y, a$w, a$h, a$e, b$x, b$y); p2 <- sem_border(b$x, b$y, b$w, b$h, b$e, a$x, a$y) }
     key <- paste0("cov:", paste(sort(pr), collapse = "|"))
-    colr <- if (key %in% bad) red else ink
+    colr <- if (key %in% bad) red else if (is_exo && exo_draw == "faint") faint else ink
     dist <- sqrt(sum((p1 - p2)^2))
     cv <- bend(key, if (left) .35 else -.35); dp <- dist * abs(cv) / 2
     curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = colr,
@@ -287,7 +293,7 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     picks[[length(picks) + 1]] <- list(key = key, p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + c(sx * dp, 0), curve = TRUE)
     if (!is.null(coef[[key]])) {
       mx <- (p1[1] + p2[1]) / 2 + sx * dp * .9; my <- (p1[2] + p2[2]) / 2
-      labs[[length(labs) + 1]] <- data.frame(x = mx, y = my, label = coef[[key]], colour = colr)
+      labs[[length(labs) + 1]] <- data.frame(x = mx, y = my, label = coef[[key]], colour = if (colr == faint) faint_text else colr)
     }
   }
   # Correlaciones entre errores de los ítems.
@@ -353,6 +359,12 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     if (nrow(items)) data.frame(x0 = items$x - items$w / 2, x1 = items$x + items$w / 2, y0 = items$y - items$h / 2,
                                 y1 = items$y + items$h / 2, colour = ink))
   g <- ggplot2::ggplot()
+  # Los arcos, detrás de las variables y de los efectos (Pablo, 26-12).
+  if (!is.null(curves)) for (r in order(curves$colour != faint))
+    g <- g + ggplot2::geom_curve(data = curves[r, ], ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend,
+                                                                  colour = I(.data$colour)),
+                                 curvature = curves$curv[r], linewidth = lw * .9,
+                                 arrow = grid::arrow(length = grid::unit(1.8 * max(k, .6), "mm"), type = "closed", angle = 22, ends = "both"))
   if (!is.null(rects) && nrow(rects))
     g <- g + ggplot2::geom_rect(data = rects, ggplot2::aes(xmin = .data$x0, xmax = .data$x1, ymin = .data$y0, ymax = .data$y1,
                                                            colour = I(.data$colour)), fill = "white", linewidth = lw)
@@ -366,11 +378,6 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   if (!is.null(segs))
     g <- g + ggplot2::geom_segment(data = segs, ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend,
                                                              colour = I(.data$colour)), linewidth = lw, arrow = arrow)
-  if (!is.null(curves)) for (r in seq_len(nrow(curves)))
-    g <- g + ggplot2::geom_curve(data = curves[r, ], ggplot2::aes(.data$x, .data$y, xend = .data$xend, yend = .data$yend,
-                                                                  colour = I(.data$colour)),
-                                 curvature = curves$curv[r], linewidth = lw * .9,
-                                 arrow = grid::arrow(length = grid::unit(1.8 * max(k, .6), "mm"), type = "closed", angle = 22, ends = "both"))
   nodes$label <- sem_wrap(nodes$name)
   g <- g + ggplot2::geom_text(data = nodes, ggplot2::aes(.data$x, .data$y, label = .data$label, lineheight = .9,
                                                          colour = I(ifelse(.data$name %in% bad_nodes, red, ink))), size = ts(3.7))
@@ -397,7 +404,7 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   hot_picks <- lapply(picks, function(e) list(key = e$key, curve = isTRUE(e$curve), x1 = fx(e$p1[1]), y1 = fy(e$p1[2]),
                                               x2 = fx(e$p2[1]), y2 = fy(e$p2[2])))
   list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot, items = hot_items, edges = hot_edges,
-       picks = hot_picks, wcm = width, hcm = height)
+       picks = hot_picks, wcm = width, hcm = height, n_exo_cov = n_exo_cov)
 }
 
 # Posiciones movidas a mano cuando una variable cambia de columna al añadir o

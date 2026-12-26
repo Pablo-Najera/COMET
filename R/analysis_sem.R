@@ -179,7 +179,11 @@ analysis_sem <- function() {
           opt_checkbox("syntax_out", L("Sintaxis de lavaan", "lavaan syntax"), FALSE)),
         opt_choice("diagram_coef", L("Coeficientes en el diagrama", "Coefficients in the diagram"),
                    list(std = L("Estandarizados", "Standardized"), unstd = L("Sin estandarizar", "Unstandardized"),
-                        none = L("Ninguno", "None")))),
+                        none = L("Ninguno", "None"))),
+        opt_choice("diagram_exo", L("Covarianzas entre las ex\u00f3genas en el diagrama", "Covariances among the exogenous variables in the diagram"),
+                   list(faint = L("Tenues", "Faint"), normal = L("Normales", "Normal"), none = L("Sin dibujar", "Not drawn")),
+                   help = L("Solo cambia el dibujo: el modelo y las estimaciones son los mismos.",
+                            "It only changes the drawing: the model and the estimates are the same."))),
       opt_section("advanced",
         opt_checkbox("boot", L("IC *bootstrap* de los efectos indirectos", "Bootstrap CIs of the indirect effects"), FALSE,
                      help = L("Si hay efectos indirectos, los IC de todos los efectos se calculan por *bootstrap*.",
@@ -315,7 +319,7 @@ run_sem <- function(data, options, ctx) {
     list(coef = coef, r2 = r2)
   }
   dias <- lapply(seq_len(G), function(g) { cg <- coef_of_group(g); sem_diagram(spec_d, isTRUE(options$show_items), cg$coef, cg$r2, bad, bad_nodes, lang,
-                                                                     pos = ctx$raw_options[[".sem_pos"]] %||% list()) })
+                                                                     pos = ctx$raw_options[[".sem_pos"]] %||% list(), exo_draw = options$diagram_exo) })
   dia <- dias[[1]]
   # Variables con papel que no intervienen en ningún efecto: no entran en el modelo.
   # Las latentes siempre entran (modelo de medida); las exógenas, también por
@@ -332,6 +336,8 @@ run_sem <- function(data, options, ctx) {
   dia_note <- c(
     if (!is.null(ident)) T(sprintf("%d momentos (varianzas y covarianzas) y %d par\u00e1metros libres: %d grados de libertad.", ident$pstar, ident$q, ident$df),
                            sprintf("%d moments (variances and covariances) and %d free parameters: %d degrees of freedom.", ident$pstar, ident$q, ident$df)),
+    if (identical(options$diagram_exo, "none") && isTRUE(dia$n_exo_cov > 0))
+      T("El modelo incluye covarianzas entre las ex\u00f3genas que no se dibujan.", "The model includes covariances among the exogenous variables that are not drawn."),
     if (!is.null(est) && options$diagram_coef == "std") T("Coeficientes estandarizados.", "Standardized coefficients."),
     if (!is.null(est) && options$diagram_coef != "none")
       paste0("\\* *p* < ", fnum(.05, 2, FALSE), ". \\*\\* *p* < ", fnum(.01, 2, FALSE), ". \\*\\*\\* *p* < ", fnum(.001, 3, FALSE), "."))
@@ -343,7 +349,7 @@ run_sem <- function(data, options, ctx) {
     ttl <- T("Diagrama del modelo", "Model diagram")
     if (G > 1) ttl <- paste0(ttl, ": ", est$groups[g])
     it <- result_plot(d$plot, title = ttl, note = paste(dia_note, collapse = " "), width = d$width, height = d$height, keep_aspect = TRUE)
-    it$sem <- list(nodes = d$nodes, items = d$items, edges = d$edges, picks = d$picks, roles = spec_d$roles, wcm = d$wcm, hcm = d$hcm, moved = length(ctx$raw_options[[".sem_pos"]]) > 0)
+    it$sem <- list(nodes = d$nodes, items = d$items, edges = d$edges, picks = d$picks, roles = spec_d$roles, wcm = d$wcm, hcm = d$hcm, exo = if (d$n_exo_cov > 0) options$diagram_exo, moved = length(ctx$raw_options[[".sem_pos"]]) > 0)
     out <- c(out, list(it))
   }
   if (!is.null(loose_note)) out <- c(out, list(note(loose_note)))

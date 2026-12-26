@@ -2000,12 +2000,35 @@ document.addEventListener('click', function (ev) {
     }
     return out;
   }
+  // Todas a la vez: quitarlas o volver a ponerlas (con dos o más parejas).
+  function exoAll(box, on) {
+    var t = box._texts, el = box.querySelector('.cm-paths-exo'), ex = box._roles.exo, total = ex.length * (ex.length - 1) / 2;
+    el.hidden = total < 2;
+    el.innerHTML = '';
+    if (total < 2) return;
+    var s = document.createElement('span');
+    s.textContent = t.exoAll + ' ' + on + ' ' + t.of + ' ' + total;
+    el.appendChild(s);
+    function add(text, tip, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = text; if (tip) b.title = tip;
+      b.addEventListener('click', function (ev) { ev.preventDefault(); fn(); box._selected = {}; renderList(box); send(box); });
+      el.appendChild(b);
+    }
+    if (on) add(t.exoOff, t.exoOffTip, function () {
+      exoPairs(box).forEach(function (p) { box._value.push({ from: p.from, to: p.to, type: 'nocov', eq: '' }); });
+    });
+    if (on < total) add(t.exoOn, '', function () {
+      box._value = box._value.filter(function (p) { return p.type !== 'nocov'; });
+    });
+  }
   function renderList(box) {
     var t = box._texts, list = box.querySelector('.cm-paths-list');
     var q = (box.querySelector('.cm-paths-search').value || '').toLowerCase();
     list.innerHTML = '';
-    var shown = 0;
-    exoPairs(box).forEach(function (p) {
+    var shown = 0, on = exoPairs(box);
+    exoAll(box, on.length);
+    on.forEach(function (p) {
       var text = label(p);
       if (q && text.toLowerCase().indexOf(q) < 0) return;
       shown++;
@@ -2072,7 +2095,7 @@ document.addEventListener('click', function (ev) {
     var sel = selectedReg(box);
     var gb = box.querySelector('.cm-paths-geq');
     gb.hidden = !box._mg; gb.disabled = !sel.length;
-    box.querySelector('.cm-paths-actions').hidden = !box._mg || !box._value.some(function (p) { return p.type === 'reg'; });
+    box.querySelector('.cm-paths-group').hidden = !box._mg || !box._value.some(function (p) { return p.type === 'reg'; });
   }
   function init(box) {
     box.dataset.ready = '1';
@@ -2090,8 +2113,9 @@ document.addEventListener('click', function (ev) {
         '<button type="button" class="btn btn-outline-secondary btn-sm cm-paths-add"></button></div>' +
       '<div class="cm-paths-needroles"></div>' +
       '<input type="search" class="form-control cm-paths-search" autocomplete="off" spellcheck="false">' +
+      '<div class="cm-paths-actions cm-paths-exo" hidden></div>' +
       '<div class="cm-paths-list"></div><div class="cm-paths-empty"></div>' +
-      '<div class="cm-paths-actions"><button type="button" class="cm-paths-geq"></button></div>';
+      '<div class="cm-paths-actions cm-paths-group"><button type="button" class="cm-paths-geq"></button></div>';
     var btns = box.querySelectorAll('.cm-paths-type button');
     btns[0].textContent = t.reg; btns[1].textContent = t.cov; btns[2].textContent = t['int'];
     box.querySelector('.cm-paths-add').innerHTML = '<i class="bi bi-plus-lg"></i> ' + t.add;
@@ -2307,6 +2331,7 @@ document.addEventListener('click', function (ev) {
       '<button type="button" data-mode="cov" title="' + (es ? 'Arrastrar entre dos variables (o dos indicadores) pone o quita su correlaci\u00f3n' : 'Dragging between two variables (or two indicators) adds or removes their correlation') + '"><i class="bi bi-arrow-left-right"></i> ' + (es ? 'Correlacionar' : 'Correlate') + '</button>' +
       '<button type="button" data-mode="move" title="' + (es ? 'Arrastrar una variable la coloca; arrastrar el punto de un arco (covarianza o correlaci\u00f3n) lo acerca o lo aleja' : 'Dragging a variable places it; dragging the dot of an arc (covariance or correlation) brings it closer or moves it away') + '"><i class="bi bi-arrows-move"></i> ' + (es ? 'Mover' : 'Move') + '</button>' +
       (info.moved ? '<button type="button" data-mode="reset"><i class="bi bi-arrow-counterclockwise"></i> ' + (es ? 'Recolocar' : 'Reset layout') + '</button>' : '') +
+      (typeof info.exo === 'string' ? '<span class="cm-sem-sep"></span><button type="button" data-mode="exo" class="' + (info.exo === 'faint' ? 'is-on' : '') + '" aria-pressed="' + (info.exo === 'faint') + '" title="' + (es ? 'Dibujar en gris las covarianzas entre las ex\u00f3genas (solo cambia el dibujo)' : 'Draw the covariances among the exogenous variables in grey (it only changes the drawing)') + '"><i class="bi bi-circle-half"></i> ' + (es ? 'Covarianzas tenues' : 'Faint covariances') + '</button>' : '') +
       '<span class="cm-sem-sep"></span>' +
       '<button type="button" data-mode="undo" title="' + (es ? 'Deshacer (Ctrl + Z)' : 'Undo (Ctrl + Z)') + '"><i class="bi bi-arrow-90deg-left"></i> ' + (es ? 'Deshacer' : 'Undo') + '</button>' +
       '<button type="button" data-mode="redo" title="' + (es ? 'Rehacer (Ctrl + Y)' : 'Redo (Ctrl + Y)') + '"><i class="bi bi-arrow-90deg-right"></i> ' + (es ? 'Rehacer' : 'Redo') + '</button>';
@@ -2342,6 +2367,7 @@ document.addEventListener('click', function (ev) {
         return;
       }
       if (m === 'undo' || m === 'redo') { if (window.CometActions) CometActions.history(m); return; }
+      if (m === 'exo') { if (rid && window.Shiny) Shiny.setInputValue('sem_exo', { id: rid, nonce: Math.random() }, { priority: 'event' }); return; }
       setMode(m);
     });
     var drag = null;

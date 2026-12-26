@@ -934,6 +934,8 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .cm-paths-remove { border: 0; background: none; color: var(--cm-muted); padding: 0 .2rem; line-height: 1; }
 .cm-paths-remove:hover { color: #b4574b; }
 .cm-paths-actions { display: flex; gap: .4rem; }
+.cm-paths-actions[hidden] { display: none; }
+.cm-paths-exo { align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--cm-muted); }
 .cm-paths-actions button { border: 1px solid var(--cm-line); background: var(--cm-white); border-radius: 6px; padding: .15rem .6rem; font-size: .82rem; }
 .cm-paths-actions button:disabled { opacity: .45; }
 .cm-opt-estimate { display: flex; align-items: center; gap: .6rem; }
@@ -963,6 +965,7 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .res-sem:hover .cm-sem-tools, .cm-sem-tools:focus-within { opacity: 1; }
 .cm-sem-tools button { border: 1px solid var(--cm-line); background: var(--cm-white); border-radius: 5px; font-size: .75rem; padding: .05rem .45rem; color: var(--cm-muted); }
 .cm-sem-tools button.is-on { background: var(--cm-ink, #23251f); color: #fff; border-color: var(--cm-ink, #23251f); }
+.cm-sem-tools button.is-on[data-mode=exo] { background: var(--cm-hi-soft); color: var(--cm-ink); border-color: var(--cm-hi-line); }
 .cm-sem-tools button.cm-sem-estimate { margin-left: .5rem; background: var(--bs-primary, #2f5d8a); border-color: var(--bs-primary, #2f5d8a); color: #fff; font-weight: 600; }
 .cm-sem-tools button.cm-sem-estimate:hover { filter: brightness(1.08); }
 
@@ -1026,7 +1029,7 @@ html[data-bs-theme="dark"] {
   --bs-border-color: #3b4652;
 }
 html[data-bs-theme="dark"] .cm-paths-type button.is-on,
-html[data-bs-theme="dark"] .cm-sem-tools button.is-on { background: #c3d1df; color: #141a20; border-color: #c3d1df; }
+html[data-bs-theme="dark"] .cm-sem-tools button.is-on:not([data-mode=exo]) { background: #c3d1df; color: #141a20; border-color: #c3d1df; }
 /* Los gráficos son imágenes con fondo blanco: se muestran sobre una tarjeta clara. */
 html[data-bs-theme="dark"] .cm-result img:not(.cm-style-preview-img) { background: #fff; border-radius: 4px; }
 html[data-bs-theme="dark"] #cm-grid .tabulator-row, html[data-bs-theme="dark"] #cm-grid .tabulator-cell { color: var(--cm-ink); }

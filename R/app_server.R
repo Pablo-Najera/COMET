@@ -867,6 +867,17 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     opts[[".sem_pos"]] <- pos
     sem_commit(id, opts)
   })
+  # SEM: «Covarianzas tenues», en la barra del diagrama. Solo cambia el dibujo.
+  shiny::observeEvent(input$sem_exo, {
+    id <- input$sem_exo$id; inst <- st$inst[[id]]
+    if (is.null(inst)) return()
+    hist_note()
+    now <- inst$options$diagram_exo
+    to <- if (is.null(now) || identical(now, "faint")) "normal" else "faint"
+    st$inst[[id]]$options$diagram_exo <- to
+    shiny::updateRadioButtons(session, option_input_id(id, "diagram_exo"), selected = to)
+    request(id)
+  })
   # SEM: efectos dibujados en el diagrama (modo Conectar): de una o varias
   # variables a otra, o de una o varias moderadoras a un efecto. Dibujar un
   # efecto que ya existe lo quita; dibujarlo al revés lo invierte; soltar una

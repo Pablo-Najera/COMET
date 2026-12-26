@@ -30,6 +30,7 @@ options:
   covariances: "Covariances between the variables of the structural model and their variances (residual for the endogenous variables)."
   syntax_out: "The lavaan syntax of the model, with the aliases of the variables."
   diagram_coef: "Coefficients written in the diagram: standardized, unstandardized or none."
+  diagram_exo: "How the covariances among the exogenous variables are drawn: in grey (default), in black or not drawn (a note says so). The model does not change."
   boot: "Bootstrap CIs of the indirect effects (and, with them, of all the effects)."
   n_boot: "Number of bootstrap replicates."
   boot_type: "Percentile or BCa (bias-corrected) CI."
