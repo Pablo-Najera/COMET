@@ -70,6 +70,15 @@ Se agrupan en `opt_section(kind, ...)`, con los tipos de sección comunes
 `opt_slider()` es un deslizador con nombres en los extremos (p. ej., de "AFE"
 a "AFC").
 
+**Colocación de las opciones (0.2.5).** Basta declararlas en orden: `CometLayout`
+(`comet.js`) coloca las visibles en dos columnas al dibujar el panel, al cambiar
+qué opciones se ven y al cambiar el ancho. Las casillas van por parejas (si su
+texto cabe en dos líneas); los campos (números, listas, elecciones, textos
+cortos), por parejas si caben sin partirse; lo que queda solo ocupa la fila, y
+las alternativas de una elección sola se ponen en una línea si caben. Para que
+quede bien, conviene declarar juntas las opciones del mismo tipo (casillas con
+casillas) y dejar las casillas generales al final de su sección.
+
 **Opciones que solo se ven cuando aplican.** Cualquier opción, `opt_group()` u
 `opt_section()` admite `show_if = function(v) ...`, con `v` los valores
 actuales de las opciones; también se pueden declarar todas juntas en

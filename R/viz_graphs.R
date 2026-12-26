@@ -151,10 +151,10 @@ viz_def_box <- function(kind) {
     box = list(
       opt_checkbox("mean_point", L2("Marcar la media", "Mark the mean"), TRUE),
       opt_checkbox("notch", L2("Muescas (IC de la mediana)", "Notches (median CI)"), FALSE),
+      opt_checkbox("varwidth", L2("Anchura proporcional al tama\u00f1o del grupo", "Width proportional to group size"), FALSE),
       opt_choice("points", L2("Casos", "Cases"), list(outliers = L2("Solo los at\u00edpicos", "Outliers only"),
                                                      all = L2("Todos (dispersos)", "All (jittered)"), none = L2("Ninguno", "None"))),
-      opt_number("whisker", L2("Bigotes (m\u00faltiplo del rango intercuart\u00edlico)", "Whiskers (multiple of the IQR)"), 1.5, min = 0.5, max = 5, step = 0.5),
-      opt_checkbox("varwidth", L2("Anchura proporcional al tama\u00f1o del grupo", "Width proportional to group size"), FALSE)),
+      opt_number("whisker", L2("Bigotes (m\u00faltiplo del rango intercuart\u00edlico)", "Whiskers (multiple of the IQR)"), 1.5, min = 0.5, max = 5, step = 0.5)),
     violin = list(
       opt_choice("inner", L2("Interior", "Inside"), list(box = L2("Diagrama de caja", "Box plot"), quartiles = L2("Cuartiles", "Quartiles"),
                                                        none = L2("Nada", "Nothing"))),
@@ -349,14 +349,14 @@ viz_def_qq <- function() list(
   variables = list(cont_vars(), group_var("group", L2("Paneles por grupo", "Panels by group"))),
   plot = list(
     opt_checkbox("band", L2("Banda de confianza", "Confidence band"), TRUE),
+    opt_checkbox("detrended", L2("Sin tendencia (desviaciones de la recta)", "Detrended (deviations from the line)"), FALSE),
     opt_choice("band_type", L2("Tipo de banda", "Band type"),
                list(pointwise = L2("Puntual", "Pointwise"), simultaneous = L2("Simult\u00e1nea (sensible a las colas)", "Simultaneous (tail-sensitive)")),
                help = L2(paste("La puntual cubre cada punto por separado: con muchos puntos, es esperable que alguno quede fuera aunque los",
                                "datos sean normales. La simult\u00e1nea (Aldor-Noiman et al., 2013) cubre todos a la vez."),
                          paste("The pointwise band covers each point separately: with many points, some are expected to fall outside even",
                                "if the data are normal. The simultaneous band (Aldor-Noiman et al., 2013) covers all of them at once."))),
-    level_option("band_level"),
-    opt_checkbox("detrended", L2("Sin tendencia (desviaciones de la recta)", "Detrended (deviations from the line)"), FALSE)),
+    level_option("band_level")),
   conditions = list(band_level = function(v) isTRUE(v$band), band_type = function(v) isTRUE(v$band)),
   y0 = FALSE, xlim = TRUE,
   run = function(data, options, ctx, T, style) {
@@ -919,9 +919,9 @@ viz_def_pie <- function() list(
   variables = list(cat_vars()),
   plot = list(
     opt_checkbox("donut", L2("Anillo (donut)", "Ring (donut)"), FALSE),
+    opt_checkbox("sort", L2("Ordenar por frecuencia", "Sort by frequency"), FALSE),
     opt_choice("labels", L2("Etiquetas", "Labels"), list(percent = L2("Porcentajes", "Percentages"), count = L2("Recuentos", "Counts"),
-                                                       both = L2("Recuentos y porcentajes", "Counts and percentages"), none = L2("Ninguna", "None"))),
-    opt_checkbox("sort", L2("Ordenar por frecuencia", "Sort by frequency"), FALSE)),
+                                                       both = L2("Recuentos y porcentajes", "Counts and percentages"), none = L2("Ninguna", "None")))),
   y0 = FALSE, xlim = FALSE, ylim = FALSE,
   run = function(data, options, ctx, T, style) {
     lang <- T("es", "en")
@@ -966,8 +966,8 @@ viz_def_lines <- function(kind) list(
                                   "Within-subject bars remove individual differences and allow time points to be compared (Morey, 2008).")),
              opt_checkbox("points_cases", L2("Mostrar los casos", "Show the cases"), FALSE))
            else list(opt_checkbox("mean_line", L2("L\u00ednea de la media", "Mean line"), TRUE),
-                     opt_slider("alpha", L2("Opacidad de las trayectorias (%)", "Trajectory opacity (%)"), 35, min = 5, max = 100, step = 5),
-                     opt_checkbox("facet", L2("Un panel por grupo", "One panel per group"), FALSE))),
+                     opt_checkbox("facet", L2("Un panel por grupo", "One panel per group"), FALSE),
+                     opt_slider("alpha", L2("Opacidad de las trayectorias (%)", "Trajectory opacity (%)"), 35, min = 5, max = 100, step = 5))),
   conditions = if (kind == "lines") list(ci_level = function(v) identical(v$error, "ci") || is.null(v$error),
                                           error_within = function(v) !identical(v$error, "none"))
                else list(facet = function(v) length(v$group) > 0),

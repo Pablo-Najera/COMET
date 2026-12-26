@@ -32,12 +32,12 @@ viz_options <- function(def) {
              placeholder = L2("Autom\u00e1tico", "Automatic")),
     opt_text("viz_note", L2("Nota de la figura", "Figure note"), rows = 2),
     opt_text("viz_xlab", L2("Nombre del eje X", "X axis label"), placeholder = L2("Autom\u00e1tico", "Automatic")),
-    opt_text("viz_ylab", L2("Nombre del eje Y", "Y axis label"), placeholder = L2("Autom\u00e1tico", "Automatic")),
-    opt_text("viz_legend_title", L2("T\u00edtulo de la leyenda", "Legend title"), placeholder = L2("Autom\u00e1tico", "Automatic")))
+    opt_text("viz_ylab", L2("Nombre del eje Y", "Y axis label"), placeholder = L2("Autom\u00e1tico", "Automatic")))
   if (isTRUE(def$xlim)) text <- c(text, list(
     opt_text("viz_xlim", L2("L\u00edmites del eje X (m\u00edn.; m\u00e1x.)", "X axis limits (min; max)"), placeholder = "0; 10")))
   if (!isFALSE(def$ylim)) text <- c(text, list(
     opt_text("viz_ylim", L2("L\u00edmites del eje Y (m\u00edn.; m\u00e1x.)", "Y axis limits (min; max)"), placeholder = "0; 10")))
+  text <- c(text, list(opt_text("viz_legend_title", L2("T\u00edtulo de la leyenda", "Legend title"), placeholder = L2("Autom\u00e1tico", "Automatic"))))
   if (isTRUE(def$y0)) text <- c(text, list(opt_checkbox("viz_y0", L2("Iniciar el eje Y en 0", "Start the Y axis at 0"), FALSE)))
   if (isTRUE(def$flip)) text <- c(text, list(opt_checkbox("viz_flip", L2("Intercambiar los ejes (horizontal)", "Swap axes (horizontal)"), FALSE)))
   ch <- plot_style_choices()

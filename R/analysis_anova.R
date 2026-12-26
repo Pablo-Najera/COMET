@@ -55,10 +55,10 @@ analysis_anova <- function() {
         opt_variables("covariates", L("Covariables", "Covariates"), measures = "continuous", required = FALSE)
       ),
       opt_section("initial",
-        opt_checkbox("descriptives", L("Medias marginales estimadas y descriptivos", "Estimated marginal means and descriptives"), TRUE),
         opt_choice("ss_type", L("Sumas de cuadrados", "Sums of squares"),
                    list(`3` = L("Tipo III", "Type III"), `2` = L("Tipo II", "Type II"), `1` = L("Tipo I", "Type I"))),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
+        opt_checkbox("descriptives", L("Medias marginales estimadas y descriptivos", "Estimated marginal means and descriptives"), TRUE),
         opt_report()
       ),
       opt_section("assumptions",

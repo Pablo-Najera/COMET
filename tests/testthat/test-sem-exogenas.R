@@ -25,11 +25,15 @@ test_that("por defecto son tenues y los arcos van detrás de las variables", {
 })
 
 test_that("sin dibujar: nota en la figura y las mismas estimaciones", {
-  f <- function(k) run_analysis("sem", datos_exo(), opciones(diagram_exo = k))
+  f <- function(k) {
+    a <- get_analysis("sem"); o <- opciones(diagram_exo = k); o$estimate <- sem_key(apply_visibility(a, resolve_options(a, o, datos_exo())))
+    run_analysis("sem", datos_exo(), o)
+  }
   a <- f("faint"); b <- f("none"); p <- dibujo(b)
   expect_length(capas(plot_de("none"), "GeomCurve"), 0)
   expect_match(p$note, "que no se dibujan"); expect_no_match(dibujo(a)$note, "que no se dibujan")
   tab <- function(r) lapply(Filter(function(i) identical(i$type, "table"), r$items), `[[`, "data")
+  expect_gt(length(tab(a)), 0)
   expect_equal(tab(a), tab(b))
   expect_identical(sem_key(opciones(diagram_exo = "none")), sem_key(opciones(diagram_exo = "faint")))
 })

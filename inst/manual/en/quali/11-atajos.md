@@ -8,7 +8,7 @@ On a Mac, use ⌘ (Cmd) instead of Ctrl; Redo is ⇧⌘Z.
 |---|---|
 | Ctrl + S | Save the project |
 | Ctrl + Z / Ctrl + Y | Undo and redo |
-| 1 to 9 | Apply the code with that number, with text selected |
+| 1 to 9 and 0 | Apply the code with that number (0, the tenth), with text selected |
 | Enter | Apply or create the code you typed |
 | Del | Delete the selected segment; on the map, remove the selected codes |
 | Esc | Close, cancel or clear the highlight |

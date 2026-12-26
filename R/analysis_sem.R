@@ -69,10 +69,12 @@ analysis_sem <- function() {
                             paste("For latent variables with a single indicator. Blank: the error variance of the indicator is fixed at 0",
                                   "(as in lavaan); with a reliability (e.g., its \u03b1), at (1 \u2212 reliability) \u00d7 its variance."))),
         opt_choice("latent_scale", L("Escala de las variables latentes", "Scale of the latent variables"),
-                   list(first = L("Primera carga fijada en 1", "First loading fixed at 1"),
-                        var = L("Varianza fijada en 1", "Variance fixed at 1")),
-                   help = L("Con la varianza fijada en 1, solo en las latentes ex\u00f3genas tiene sentido; en las dem\u00e1s se fija la varianza residual.",
-                            "With the variance fixed at 1; for the other latent variables, the residual variance is fixed."))),
+                   list(var = L("Varianza fijada en 1", "Variance fixed at 1"),
+                        first = L("Primera carga fijada en 1", "First loading fixed at 1")),
+                   help = L(paste("El ajuste y los resultados estandarizados son los mismos con las dos opciones. Con la varianza fijada en 1, todas las cargas",
+                                  "tienen ET y p; en las latentes que reciben efectos, se fija la varianza residual."),
+                            paste("The fit and the standardized results are the same with both options. With the variance fixed at 1, all the loadings",
+                                  "have a SE and p; in latent variables that receive effects, the residual variance is fixed.")))),
       opt_section("custom", label = L("Modelo estructural", "Structural model"),
         opt_pick("exogenous", L("Ex\u00f3genas (no reciben efectos)", "Exogenous (do not receive effects)"),
                  of = c("factors", "observed", "endogenous"), choices = role_choices("exogenous"),
@@ -105,23 +107,26 @@ analysis_sem <- function() {
                      help = L("Las variables ficticias de las categ\u00f3ricas no se centran: el efecto de la otra variable es el de la categor\u00eda de referencia.",
                               "The dummy variables of categorical variables are not centered: the effect of the other variable is that of the reference category."),
                      show_if = function(v) no_syntax(v) && sem_has_int(v)),
-        opt_checkbox("ord_categorical", L("Tratar las ordinales ex\u00f3genas como categ\u00f3ricas (variables ficticias)",
-                                          "Treat exogenous ordinal variables as categorical (dummy variables)"), FALSE,
-                     help = L("Si no, las variables ordinales ex\u00f3genas del modelo estructural entran como cuantitativas (con sus c\u00f3digos).",
-                              "Otherwise, the exogenous ordinal variables of the structural model enter as quantitative (with their codes)."),
+        opt_checkbox("ord_categorical", L("Ordinales ex\u00f3genas como categ\u00f3ricas", "Exogenous ordinal variables as categorical"), FALSE,
+                     help = L("Con variables ficticias (una por categor\u00eda, salvo la de referencia). Si no, las variables ordinales ex\u00f3genas del modelo estructural entran como cuantitativas (con sus c\u00f3digos).",
+                              "With dummy variables (one per category, except the reference one). Otherwise, the exogenous ordinal variables of the structural model enter as quantitative (with their codes)."),
                      show_if = function(v) no_syntax(v) && length(v$observed) > 0),
+        opt_checkbox("show_items", L("Mostrar los indicadores en el diagrama", "Show the indicators in the diagram"), TRUE),
         opt_choice("reference", L("Categor\u00eda de referencia de las variables categ\u00f3ricas", "Reference category of the categorical variables"),
                    list(first = L("Primera", "First"), last = L("\u00daltima", "Last")),
                    show_if = function(v) no_syntax(v) && length(v$observed) > 0),
-        opt_checkbox("show_items", L("Mostrar los indicadores en el diagrama", "Show the indicators in the diagram"), TRUE),
         opt_action("to_syntax", L("Pasar a sintaxis de lavaan", "Switch to lavaan syntax"), action = "sem_to_syntax",
                    help = L("Escribe el modelo del constructor en sintaxis de lavaan, para retocarlo a mano.",
                             "Writes the model of the builder in lavaan syntax, to edit it by hand."), show_if = no_syntax),
-        opt_text("syntax", L("Sintaxis de lavaan", "lavaan syntax"), rows = 8,
+        opt_action("to_builder", L("Volver al constructor de COMET", "Back to the COMET builder"), action = "sem_to_builder",
+                   help = L("Quita la sintaxis y recupera el modelo como estaba en el constructor (sin los cambios hechos en la sintaxis). Con Deshacer se vuelve a la sintaxis.",
+                            "Removes the syntax and brings back the model as it was in the builder (without the changes made in the syntax). Undo returns to the syntax."),
+                   show_if = sem_uses_syntax),
+        opt_text("syntax", L("Sintaxis de lavaan", "lavaan syntax"), rows = 5,
                  placeholder = L("F1 =~ item1 + item2 + item3\nY ~ F1 + edad", "F1 =~ item1 + item2 + item3\nY ~ F1 + age"),
-                 help = L(paste("Si se escribe, sustituye al constructor (que se oculta, pero conserva lo que ten\u00eda: al borrar la sintaxis, vuelve).",
+                 help = L(paste("Si se escribe, sustituye al constructor (que se oculta, pero conserva lo que ten\u00eda: vuelve con \u00abVolver al constructor de COMET\u00bb).",
                                 "Usa los nombres de las variables. Los papeles se deducen de los efectos. Se aplica al salir del cuadro o con Ctrl + Intro."),
-                          paste("If written, it replaces the builder (which is hidden but keeps its contents: deleting the syntax brings it back).",
+                          paste("If written, it replaces the builder (which is hidden but keeps its contents: \u00abBack to the COMET builder\u00bb brings it back).",
                                 "Use the variable names. The roles are deduced from the effects. It is applied on leaving the box or with Ctrl + Enter."))),
         opt_estimate("estimate", L("Estimar", "Estimate"))),
       opt_section("custom", label = L("Multigrupo", "Multigroup"), show_if = function(v) length(v$group) > 0,
@@ -177,13 +182,14 @@ analysis_sem <- function() {
           opt_checkbox("plot_slopes", L("Gr\u00e1fico de pendientes simples", "Simple slopes plot"), FALSE, show_if = function(v) sem_has_int(v)),
           opt_checkbox("covariances", L("Covarianzas y varianzas residuales", "Covariances and residual variances"), FALSE),
           opt_checkbox("syntax_out", L("Sintaxis de lavaan", "lavaan syntax"), FALSE)),
+        opt_group(L("Diagrama", "Diagram"),
         opt_choice("diagram_coef", L("Coeficientes en el diagrama", "Coefficients in the diagram"),
                    list(std = L("Estandarizados", "Standardized"), unstd = L("Sin estandarizar", "Unstandardized"),
                         none = L("Ninguno", "None"))),
         opt_choice("diagram_exo", L("Covarianzas entre las ex\u00f3genas en el diagrama", "Covariances among the exogenous variables in the diagram"),
                    list(faint = L("Tenues", "Faint"), normal = L("Normales", "Normal"), none = L("Sin dibujar", "Not drawn")),
                    help = L("Solo cambia el dibujo: el modelo y las estimaciones son los mismos.",
-                            "It only changes the drawing: the model and the estimates are the same."))),
+                            "It only changes the drawing: the model and the estimates are the same.")))),
       opt_section("advanced",
         opt_checkbox("boot", L("IC *bootstrap* de los efectos indirectos", "Bootstrap CIs of the indirect effects"), FALSE,
                      help = L("Si hay efectos indirectos, los IC de todos los efectos se calculan por *bootstrap*.",
@@ -266,7 +272,10 @@ run_sem <- function(data, options, ctx) {
   inv <- c(al$ov, al$lv); back <- sem_back(al)
   # Para el diagrama, cada ficticia vuelve a ser su variable categórica.
   back_d <- sem_back(al, spec$dummy_of)
-  ident <- cached("sem_ident", list(sx$syntax, options$latent_scale), sem_identification(sx$syntax, options$latent_scale))
+  # Con sintaxis propia, la escala es la que escriba el usuario (por defecto en
+  # lavaan, la primera carga).
+  scale <- if (is.null(syn)) options$latent_scale else "first"
+  ident <- cached("sem_ident", list(sx$syntax, scale), sem_identification(sx$syntax, scale))
   # Parámetros no identificados: claves del diagrama y descripciones.
   bad <- character(0); bad_nodes <- character(0); bad_txt <- character(0)
   if (!is.null(ident) && nrow(ident$bad)) {
@@ -472,7 +481,8 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
     for (v in comps_obs) mod_sd[[v]] <- stats::sd(X[[al$ov[[v]]]], na.rm = TRUE)
   }
   if ((length(al$prod) || G > 1) && !isTRUE(spec$user_syntax))
-    sx <- sem_syntax(spec, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G, cat_mean = cat_mean)
+    sx <- sem_syntax(spec, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G, cat_mean = cat_mean,
+                     lv_free = sem_lv_free(spec, options, G))
   # Latentes con un solo indicador: lavaan fija en 0 la varianza de error del
   # indicador (medición sin error). Con una fiabilidad conocida, se fija en
   # (1 - fiabilidad) x varianza del indicador (Hayduk y Littvay, 2012).
@@ -507,7 +517,6 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   args <- list(model = sx$syntax, data = X, estimator = estimator, auto.cov.y = FALSE, auto.cov.lv.x = FALSE,
                fixed.x = if (isTRUE(options$exo_cov) && !isTRUE(sx$free_x)) "default" else FALSE)
   if (identical(args$fixed.x, "default")) args$fixed.x <- NULL
-  if (options$latent_scale == "var") args$std.lv <- FALSE
   if (categorical) args$ordered <- al$ov[ordinal]
   if (fiml) args$missing <- "ml"
   # Multigrupo: igualdades del modelo de medida entre grupos (y parciales).
@@ -525,6 +534,11 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
     eqs <- unique(eqs)
     if (length(eqs) && length(items)) args$group.equal <- eqs
     part <- if (length(items)) inv_partial(options$inv_free, items, al$ov[items], fac_of, nthr) else character(0)
+    # Con la primera carga fijada en 1 y todas las de la latente liberadas, la
+    # primera sigue en 1 en todos los grupos: sin ella no habría escala.
+    if (options$latent_scale == "first" && !isTRUE(spec$user_syntax))
+      for (f in setdiff(names(al$lv), sem_lv_free(spec, options, G)))
+        part <- setdiff(part, paste0(al$lv[[f]], "=~", al$ov[[spec$latents[[f]][1]]]))
     if (length(part)) args$group.partial <- part
   }
   if (boot) { args$se <- "bootstrap"; args$bootstrap <- options$n_boot; args$iseed <- options$seed }
@@ -545,6 +559,8 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   pe <- withCallingHandlers(lavaan::parameterEstimates(fit, standardized = TRUE, level = options$ci_level,
                                                        boot.ci.type = if (boot && options$boot_type == "bca") "bca.simple" else "perc"),
                             warning = function(w) { pe_warn <<- c(pe_warn, conditionMessage(w)); invokeRestart("muffleWarning") })
+  # Sin ninguna etiqueta en la sintaxis, lavaan no devuelve esta columna.
+  if (is.null(pe$label)) pe$label <- rep("", nrow(pe))
   # Sin bootstrap, IC de Monte Carlo de los parámetros definidos (efectos
   # indirectos, condicionados y totales): el producto de efectos no es normal y
   # el IC simétrico del método delta tiene peor cobertura (MacKinnon et al., 2004).
@@ -991,6 +1007,13 @@ sem_cat_slopes_plots <- function(est, spec, al, T) {
   out
 }
 
+# Latentes cuyas cargas se igualan entre los grupos en el modelo final (al menos
+# una sin liberar): con la escala en la varianza, solo se fija en el primer grupo.
+sem_lv_free <- function(spec, options, G) {
+  if (G < 2 || identical(options$inv_level %||% "scalar", "configural")) return(character(0))
+  Filter(function(f) !all(paste0(inv_prefixes()[["load"]], spec$latents[[f]]) %in% options$inv_free), names(spec$latents))
+}
+
 # Comparación de los efectos estructurales entre grupos: prueba conjunta
 # (todos los efectos iguales en los grupos frente a libres; diferencia de χ²,
 # escalada con estimadores robustos) y prueba de Wald de cada efecto (con la
@@ -1000,7 +1023,8 @@ sem_group_compare <- function(fit, args, spec, al, options, mod_sd, G, cat_mean 
   if (!length(reg_k)) return(NULL)
   spec_c <- spec
   for (k in reg_k) spec_c$paths[[k]]$geq <- TRUE
-  sx_c <- sem_syntax(spec_c, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G, cat_mean = cat_mean)
+  sx_c <- sem_syntax(spec_c, al, options$latent_scale, isTRUE(options$exo_cov), mod_sd = mod_sd, G = G, cat_mean = cat_mean,
+                     lv_free = sem_lv_free(spec, options, G))
   a2 <- args; a2$model <- sx_c$syntax; a2$se <- NULL; a2$bootstrap <- NULL; a2$iseed <- NULL
   a1 <- args; a1$se <- NULL; a1$bootstrap <- NULL; a1$iseed <- NULL
   joint <- tryCatch({

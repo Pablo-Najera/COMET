@@ -693,6 +693,7 @@ quali:
     delete: "Eliminar"
     close: "Cerrar"
     mode_code: "Codificar"
+    code_key_tip: "Atajo: con texto seleccionado, pulsa {n} para aplicar este código"
     mode_code_tip: "Selecciona texto para codificarlo; pulsa un segmento para editarlo"
     mode_link: "Relacionar"
     mode_link_tip: "Arrastra de un segmento a otro, o pulsa uno y después el otro (también en otro documento)"

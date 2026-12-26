@@ -68,7 +68,6 @@ analysis_logreg <- function() {
                                   "Multinomial: each category is compared with the reference. Not used in the ordinal model."))),
         opt_choice("reference", L("Categor\u00eda de referencia de los predictores", "Reference category of predictors"),
                    list(first = L("Primera", "First"), last = L("\u00daltima", "Last"))),
-        opt_checkbox("center", L("Centrar los predictores cuantitativos", "Center quantitative predictors"), FALSE),
         opt_choice("link", L("Enlace (ordinal)", "Link (ordinal)"), list(logit = "Logit", probit = "Probit")),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
         opt_choice("ci_method", L("IC de los coeficientes", "Coefficient CIs"),
@@ -77,6 +76,7 @@ analysis_logreg <- function() {
                                   "mejor con muestras peque\u00f1as o efectos grandes; es la de confint() en R."),
                             paste("The profile likelihood does not assume a normal distribution of *B* and behaves better",
                                   "with small samples or large effects; it is the one from confint() in R."))),
+        opt_checkbox("center", L("Centrar los predictores cuantitativos", "Center quantitative predictors"), FALSE),
         opt_report()
       ),
       opt_section("assumptions",
@@ -95,8 +95,6 @@ analysis_logreg <- function() {
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)
       ),
       opt_section("advanced",
-        opt_checkbox("classification", L("Tabla de clasificaci\u00f3n", "Classification table"), TRUE),
-        opt_number("cutoff", L("Punto de corte (binaria)", "Cut-off (binary)"), 0.5, min = 0.01, max = 0.99, step = 0.05),
         opt_checkbox("firth", L("Correcci\u00f3n de Firth (binaria)", "Firth's correction (binary)"), FALSE,
                      help = L(paste("M\u00e1xima verosimilitud penalizada (Firth, 1993): estimaciones finitas con separaci\u00f3n completa o casi",
                                     "completa y menos sesgo con muestras peque\u00f1as o eventos raros (Heinze y Schemper, 2002). El ajuste y los",
@@ -106,7 +104,9 @@ analysis_logreg <- function() {
                                     "penalized likelihood, as logistf does."))),
         opt_checkbox("lrt", L("Pruebas de raz\u00f3n de verosimilitudes de cada predictor", "Likelihood ratio tests of each predictor"), FALSE),
         opt_checkbox("ic", L("AIC y BIC", "AIC and BIC"), FALSE),
-        opt_checkbox("all_models", L("Coeficientes de todos los bloques", "Coefficients of all blocks"), FALSE)
+        opt_checkbox("all_models", L("Coeficientes de todos los bloques", "Coefficients of all blocks"), FALSE),
+        opt_checkbox("classification", L("Tabla de clasificaci\u00f3n", "Classification table"), TRUE),
+        opt_number("cutoff", L("Punto de corte (binaria)", "Cut-off (binary)"), 0.5, min = 0.01, max = 0.99, step = 0.05)
       ),
       opt_section("plots",
         opt_checkbox("plot_roc", L("Curva ROC (binaria)", "ROC curve (binary)"), FALSE)

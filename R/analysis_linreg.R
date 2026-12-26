@@ -53,11 +53,11 @@ analysis_linreg <- function() {
                           "Each interaction enters in the block of its last component."))
       ),
       opt_section("initial",
-        opt_checkbox("center", L("Centrar los predictores cuantitativos", "Center quantitative predictors"), FALSE,
-                     help = L("Recomendable con interacciones.", "Recommended with interactions.")),
         opt_choice("reference", L("Categor\u00eda de referencia", "Reference category"),
                    list(first = L("Primera", "First"), last = L("\u00daltima", "Last"))),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
+        opt_checkbox("center", L("Centrar los predictores cuantitativos", "Center quantitative predictors"), FALSE,
+                     help = L("Recomendable con interacciones.", "Recommended with interactions.")),
         opt_report()
       ),
       opt_section("assumptions",

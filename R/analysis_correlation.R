@@ -92,6 +92,7 @@ analysis_correlation <- function() {
         opt_checkbox("show_p", L("Mostrar los valores *p*", "Show *p* values"), TRUE),
         opt_checkbox("show_n", L("Mostrar *n*", "Show *n*"), FALSE),
         opt_checkbox("flag", L("Marcar las correlaciones significativas (*)", "Flag significant correlations (*)"), FALSE),
+        opt_checkbox("covariance", L("Matriz de covarianzas", "Covariance matrix"), FALSE),
         opt_choice("p_adjust", L("Correcci\u00f3n de los *p* por comparaciones m\u00faltiples", "Multiple comparison correction of *p*"),
                    list(none = L("Sin correcci\u00f3n", "No correction"), bh = "Benjamini-Hochberg", by = "Benjamini-Yekutieli",
                         holm = "Holm", bonferroni = "Bonferroni"),
@@ -101,7 +102,6 @@ analysis_correlation <- function() {
                             paste("Applied to all correlations of the matrix of each coefficient. With many exploratory correlations,",
                                   "Benjamini-Hochberg controls the expected proportion of false positives; Holm and Bonferroni,",
                                   "the probability of making any. CIs are not corrected."))),
-        opt_checkbox("covariance", L("Matriz de covarianzas", "Covariance matrix"), FALSE),
         asymptotic_option()
       ),
       do.call(opt_section, c(list("custom", label = L("Permutaciones (Spearman y Kendall)", "Permutations (Spearman and Kendall)")),

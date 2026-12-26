@@ -668,7 +668,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$inst[[id]]$options$estimate <- sem_key(ro)
     request(id)
   })
-  # Botones de acción de las opciones. SEM: «Pasar a sintaxis de lavaan».
+  # Botones de acción de las opciones. SEM: «Pasar a sintaxis de lavaan» y
+  # «Volver al constructor de COMET».
   shiny::observeEvent(input$option_action, {
     ac <- input$option_action
     id <- ac$id; inst <- st$inst[[id]]
@@ -705,6 +706,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       st$inst[[id]]$options <- opts
       panel_rev[[inst$area]] <- shiny::isolate(panel_rev[[inst$area]]) + 1
       request(id)
+    }
+    # Vuelta al constructor: conserva lo que tenía antes de pasar a sintaxis.
+    if (identical(ac$action, "sem_to_builder") && sem_uses_syntax(inst$options)) {
+      st$inst[[id]]$options$syntax <- ""
+      panel_rev[[inst$area]] <- shiny::isolate(panel_rev[[inst$area]]) + 1
+      request(id)
+      shiny::showNotification(T("Modelo del constructor recuperado. Con Deshacer se vuelve a la sintaxis.",
+                                "Model of the builder restored. Undo returns to the syntax."), type = "message", duration = 5)
     }
   })
   # SEM: importar el modelo de medida de un Análisis factorial del proyecto.

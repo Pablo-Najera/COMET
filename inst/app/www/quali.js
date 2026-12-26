@@ -575,9 +575,9 @@
     input.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % Math.max(1, opts.length); build(); }
       else if (e.key === 'Enter') { e.preventDefault(); if (opts[at] && (input.value.trim() || at)) choose(opts[at]); }
-      // Con el cuadro vacío, 1 a 9 aplican el código con ese número en el panel.
-      else if (/^[1-9]$/.test(e.key) && !input.value && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        var c = shortcuts()[+e.key - 1];
+      // Con el cuadro vacío, 1 a 9 (y 0, el décimo) aplican el código con ese número en el panel.
+      else if (/^[0-9]$/.test(e.key) && !input.value && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        var c = shortcuts()[(+e.key + 9) % 10];
         if (c) { e.preventDefault(); apply({ code: c.id }); }
       }
     });
@@ -852,7 +852,7 @@
   }
 
   // Panel de códigos junto al texto ----------------------------------------------------------------------
-  function shortcuts() { return visibleCodes().filter(function (c) { return !c.kids; }).slice(0, 9); }
+  function shortcuts() { return visibleCodes().filter(function (c) { return !c.kids; }).slice(0, 10); }
   function visibleCodes() {
     var q = fold(ui.codeSearch);
     return S.codes.filter(function (c) {
@@ -865,7 +865,7 @@
     redraw($('cq-codes-panel'), function () {
       var here = {}, active = ui.seg && seg(ui.seg) ? seg(ui.seg).codes.map(function (c) { return c.id; }) : [];
       if (ui.doc) docSegs(ui.doc).forEach(function (s) { s.codes.forEach(function (c) { here[c.id] = (here[c.id] || 0) + 1; }); });
-      var keys = {}; shortcuts().forEach(function (c, i) { keys[c.id] = i + 1; });
+      var keys = {}; shortcuts().forEach(function (c, i) { keys[c.id] = String((i + 1) % 10); });
       return [h('div', { class: 'cm-pane-head' }, t('codes')),
         S.codes.length > 12 ? h('input', { type: 'search', class: 'form-control form-control-sm cq-search', placeholder: t('search_codes'), 'aria-label': t('search_codes'), id: 'cq-code-search', value: ui.codeSearch,
           oninput: function (e) { ui.codeSearch = e.target.value; drawPanel(); } }) : null,
@@ -876,7 +876,7 @@
             h('button', { type: 'button', class: 'cq-code' + (c.kids ? ' is-parent' : '') + (active.indexOf(c.id) >= 0 ? ' is-on' : '') + (ui.emph === c.id ? ' is-emph' : ''), 'data-code': c.id, title: c.definition || path(c),
               onclick: function () { panelClick(c, active); } },
               h('span', { class: 'cq-dot', style: 'background:' + c.color }), h('span', { class: 'cq-code-name' }, c.name),
-              here[c.id] ? h('span', { class: 'cq-count' }, here[c.id]) : null, keys[c.id] ? h('kbd', null, keys[c.id]) : null),
+              here[c.id] ? h('span', { class: 'cq-count' }, here[c.id]) : null, keys[c.id] ? h('kbd', { title: t('code_key_tip', { n: keys[c.id] }) }, keys[c.id]) : null),
             c.levels.length ? h('span', { class: 'cq-levels' }, c.levels.map(function (l, i) {
               return h('button', { type: 'button', title: c.name + ': ' + l, 'aria-label': c.name + ': ' + l, onclick: function () { if (ui.pending || ui.seg) applyCode({ code: c.id }, i + 1); } }, i + 1);
             })) : null);

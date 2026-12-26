@@ -5,7 +5,7 @@
 En el modo **Codificar**, selecciona un fragmento con el ratón. En la ventana que aparece:
 
 - Escribe para buscar un código o crear uno nuevo y pulsa **Intro**.
-- Pulsa un código del panel de la derecha o, con el cuadro vacío, su número (1 a 9).
+- Pulsa un código del panel de la derecha o, con el cuadro vacío, su número (1 a 9, y 0 para el décimo).
 - **En vivo** crea un código con las propias palabras del participante.
 
 Un segmento puede tener varios códigos y solaparse con otros. Los códigos con escala piden además un nivel.

@@ -51,6 +51,7 @@ analysis_agreement <- function() {
           opt_checkbox("kripp", L("Alfa de Krippendorff", "Krippendorff's alpha"), FALSE)),
         opt_group(L("Puntuaciones", "Scores"),
           opt_checkbox("icc", L("Correlaci\u00f3n intraclase (CCI)", "Intraclass correlation (ICC)"), FALSE),
+          opt_checkbox("kendall", L("*W* de Kendall", "Kendall's *W*"), FALSE),
           opt_choice("icc_model", L("Modelo del CCI", "ICC model"),
                      list(random = L("Dos factores, aleatorios", "Two-way random"), mixed = L("Dos factores, mixtos", "Two-way mixed"),
                           oneway = L("Un factor, aleatorio", "One-way random")),
@@ -65,8 +66,7 @@ analysis_agreement <- function() {
           opt_choice("icc_unit", L("Unidad del CCI", "ICC unit"),
                      list(single = L("Medidas individuales", "Single measures"), average = L("Medidas promedio", "Average measures")),
                      help = L("Individuales: fiabilidad de un juez u ocasi\u00f3n; promedio: de la media de todos.",
-                              "Single: reliability of one rater or occasion; average: of the mean of all.")),
-          opt_checkbox("kendall", L("*W* de Kendall", "Kendall's *W*"), FALSE)))
+                              "Single: reliability of one rater or occasion; average: of the mean of all."))))
     ),
     run = run_agreement,
     conditions = list(

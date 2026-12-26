@@ -89,14 +89,14 @@ ttest_options <- function(design) {
                             "Rank-biserial correlation (non-parametric tests)"), TRUE),
     opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE))
   if (design == "paired") effect <- c(effect, list(
+    opt_checkbox("pair_cor", L("Correlaci\u00f3n entre las medidas", "Correlation between measures"), FALSE),
     opt_choice("es_standardizer", L("Estandarizador de *d* y *g*", "Standardizer of *d* and *g*"),
                list(dav = L("Media de las DT (*d*~av~)", "Mean of the SDs (*d*~av~)"),
                     dz = L("DT de las diferencias (*d*~z~)", "SD of the differences (*d*~z~)")),
                help = L(paste("*d*~av~ (por defecto) se expresa en la escala de las puntuaciones y se puede comparar con los dise\u00f1os",
                               "entre-sujetos y en metaan\u00e1lisis; *d*~z~ crece con la correlaci\u00f3n entre las medidas (Lakens, 2013)."),
                         paste("*d*~av~ (default) is on the scale of the scores and is comparable with between-subjects designs and in",
-                              "meta-analyses; *d*~z~ grows with the correlation between the measures (Lakens, 2013)."))),
-    opt_checkbox("pair_cor", L("Correlaci\u00f3n entre las medidas", "Correlation between measures"), FALSE)))
+                              "meta-analyses; *d*~z~ grows with the correlation between the measures (Lakens, 2013).")))))
   plots <- list(
     opt_checkbox("plot_means", L("Medias con IC", "Means with CI"), FALSE),
     opt_checkbox("plot_qq", if (design == "paired") L("Gr\u00e1fico Q-Q de las diferencias", "Q-Q plot of differences") else
@@ -109,10 +109,10 @@ ttest_options <- function(design) {
     variables,
     opt_section("initial",
       opt_choice("missing", L("Valores perdidos", "Missing values"), missing_labels),
+      opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
       opt_checkbox("descriptives", if (design == "ind") L("Descriptivos por grupo", "Descriptives by group") else
         L("Descriptivos", "Descriptives"), TRUE),
       opt_checkbox("mean_diff", L("Diferencia de medias e IC", "Mean difference and CI"), TRUE),
-      opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
       opt_report()),
     do.call(opt_section, c(list("hypothesis",
       opt_choice("alternative", L("Hip\u00f3tesis alternativa", "Alternative hypothesis"), alt_labels)),

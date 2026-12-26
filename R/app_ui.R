@@ -243,7 +243,7 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
     levels = {
       of <- values[[o$of]]
       lv <- if (!is.null(dataset) && length(of) == 1 && of %in% names(dataset$vars)) variable_levels(dataset, of) else character(0)
-      wrap("cm-opt-full cm-opt-levels", shiny::selectizeInput(
+      wrap(paste("cm-opt-full cm-opt-levels", if (identical(as.numeric(o$max), 1)) "cm-opt-one"), shiny::selectizeInput(
         id, label, choices = lv, selected = value, multiple = TRUE,
         options = list(maxItems = o$max, plugins = list("remove_button"), hideSelected = FALSE,
                        placeholder = tr("analysis.select_levels_placeholder", lang))
@@ -252,7 +252,7 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
     pick = {
       ch <- o$choices(values)
       ch <- c(intersect(value, ch), setdiff(ch, value))
-      wrap(paste("cm-opt-full cm-opt-pick", if (!length(ch)) "is-empty"), shiny::selectizeInput(
+      wrap(paste("cm-opt-full cm-opt-pick", if (!length(ch)) "is-empty", if (identical(as.numeric(o$max), 1)) "cm-opt-one"), shiny::selectizeInput(
         id, label, choices = ch, selected = value, multiple = TRUE,
         options = list(maxItems = if (is.finite(o$max)) o$max else NULL, plugins = list("remove_button"), hideSelected = FALSE,
                        placeholder = if (is.null(o$placeholder)) tr("analysis.select_pick_placeholder", lang)

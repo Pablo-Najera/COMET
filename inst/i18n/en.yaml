@@ -693,6 +693,7 @@ quali:
     delete: "Delete"
     close: "Close"
     mode_code: "Code"
+    code_key_tip: "Shortcut: with text selected, press {n} to apply this code"
     mode_code_tip: "Select text to code it; click a segment to edit it"
     mode_link: "Relate"
     mode_link_tip: "Drag from one segment to another, or click one and then the other (also in another document)"

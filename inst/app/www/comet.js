@@ -1244,8 +1244,108 @@
       body.querySelectorAll('[data-cm-key]').forEach(function (el) {
         el.classList.toggle('cm-cond-hidden', !!hidden[el.getAttribute('data-cm-key')]);
       });
+      if (window.CometLayout) window.CometLayout.body(body);
     });
   });
+})();
+
+/* Disposición de las opciones en dos columnas ------------------------------------ */
+// Coloca las opciones visibles de cada sección y subgrupo: las casillas, por
+// parejas; los campos (números, listas, elecciones, textos cortos), por parejas
+// si los dos caben sin partirse; lo que queda solo en su fila ocupa todo el
+// ancho, y las elecciones solas ponen sus alternativas en una línea si caben.
+// Se rehace al dibujar el panel, al cambiar qué opciones se ven y al cambiar el
+// ancho. Sin esto (o antes), vale la rejilla de comet.css.
+(function () {
+  'use strict';
+  var GAP = 16, cv = document.createElement('canvas').getContext('2d');
+  var CLASSES = ['cm-l-after', 'cm-l-left', 'cm-l-right', 'cm-l-full', 'cm-l-gap', 'cm-l-inline'];
+  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function width(text, size, weight) {
+    cv.font = (weight || 400) + ' ' + (size * rem()) + 'px "IBM Plex Sans", system-ui, sans-serif';
+    return cv.measureText((text || '').replace(/\s+/g, ' ').trim()).width;
+  }
+  function has(el, c) { return el.classList.contains(c); }
+  function kind(el) {
+    if (has(el, 'cm-opt-check')) return 'check';
+    if (has(el, 'cm-opt-number') || has(el, 'cm-opt-choice') || has(el, 'cm-opt-slider') || has(el, 'cm-opt-one')) return 'field';
+    if (has(el, 'cm-opt-text') && !el.querySelector('textarea')) return 'field';
+    return has(el, 'cm-opt-group') ? 'group' : 'wide';
+  }
+  function heading(el) {
+    var l = el.querySelector('.control-label, .form-label');
+    return l ? width(l.textContent, .8, 600) + (l.querySelector('.cm-help-tip') ? 19 : 0) : 0;
+  }
+  // Anchos de las alternativas de una elección con botones redondos.
+  function radios(el) {
+    return Array.prototype.map.call(el.querySelectorAll('.shiny-options-group label'), function (l) { return width(l.textContent, .84) + 25; });
+  }
+  // Ancho que pide un campo para no partirse.
+  function need(el) {
+    var w = heading(el), r = radios(el), s = el.querySelector('select');
+    if (r.length) w = Math.max(w, Math.max.apply(null, r));
+    if (s && has(el, 'cm-opt-choice')) {
+      var texts = s.selectize ? Object.keys(s.selectize.options).map(function (k) { return s.selectize.options[k].label || s.selectize.options[k].text; })
+        : Array.prototype.map.call(s.options, function (o) { return o.text; });
+      // Las alternativas largas de una lista se leen al desplegarla (y se parten).
+      texts.forEach(function (t) { w = Math.max(w, (width(t, .84) + 44) / 1.7); });
+    }
+    return w;
+  }
+  function put(el, where, gap) {
+    CLASSES.forEach(function (c) { el.classList.remove(c); });
+    el.classList.add('cm-l-' + where);
+    if (gap) el.classList.add(gap === 'group' ? 'cm-l-after' : 'cm-l-gap');
+  }
+  function grid(box, W) {
+    var col = (W - GAP) / 2, prev = null, i = 0;
+    var els = Array.prototype.filter.call(box.children, function (el) {
+      return (has(el, 'cm-opt') || has(el, 'cm-opt-group')) && !has(el, 'cm-cond-hidden');
+    });
+    // Una casilla cabe en media fila si su texto ocupa como mucho dos líneas.
+    function half(el) {
+      var max = col - 27, lines = 1, x = 0, sp = width('a a', .84) - 2 * width('a', .84);
+      el.textContent.trim().split(/\s+/).map(function (w) { return width(w, .84); }).concat(el.querySelector('.cm-help-tip') ? [15] : []).forEach(function (w) {
+        if (x && x + sp + w > max) { lines++; x = w; } else x += (x ? sp : 0) + w;
+      });
+      return lines <= 2;
+    }
+    while (i < els.length) {
+      var a = els[i], b = els[i + 1], k = kind(a), gap = prev === 'group' ? 'group' : prev !== null && !(prev === 'check' && k === 'check');
+      if (k === 'group') { put(a, 'full', false); prev = 'group'; i++; continue; }
+      var pair = b && kind(b) === k && col > 120 &&
+        (k === 'check' ? half(a) && half(b) : k === 'field' && need(a) <= col && need(b) <= col);
+      if (pair) { put(a, 'left', gap); put(b, 'right', gap); i += 2; }
+      else {
+        // Un número solo no se estira: basta media fila.
+        put(a, 'full', gap);
+        var r = radios(a);
+        if (r.length && r.reduce(function (s, x) { return s + x; }, 0) + 18 * (r.length - 1) <= W) a.classList.add('cm-l-inline');
+        i++;
+      }
+      prev = k;
+    }
+  }
+  function body(el) {
+    // El ancho se calcula desde el panel, para que valga con la sección plegada.
+    var st = getComputedStyle(el), W = el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 22;
+    if (!(W > 60)) return;
+    el.querySelectorAll('.cm-opt-section-body, .cm-opt-section-body > .cm-opt-group > .cm-opt-group-body').forEach(function (box) { grid(box, W); });
+  }
+  function all() { document.querySelectorAll('.cm-options-body').forEach(body); }
+  window.CometLayout = { body: body, all: all };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
+  if (window.jQuery) jQuery(document).on('shiny:value', function (ev) { if (/^options_/.test(ev.name)) setTimeout(watch, 0); });
+  var seen = window.ResizeObserver ? new ResizeObserver(function (es) {
+    es.forEach(function (e) {
+      var w = Math.round(e.contentRect.width);
+      if (w && e.target._cmW !== w) { e.target._cmW = w; body(e.target); }
+    });
+  }) : null;
+  function watch() {
+    all();
+    if (seen) { seen.disconnect(); document.querySelectorAll('.cm-options-body').forEach(function (el) { el._cmW = 0; seen.observe(el); }); }
+  }
 })();
 
 /* Panel lateral de opciones y manual ------------------------------------------ */
