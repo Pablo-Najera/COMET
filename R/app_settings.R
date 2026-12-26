@@ -1,8 +1,8 @@
 # Preferencias -----------------------------------------------------------------
 #
-# Panel lateral de la rueda dentada. Lo usan las dos ventanas, COMET y QUALI:
+# Panel lateral de la rueda dentada. Lo usan las dos ventanas, COMET y QUALIA:
 # `settings` es la función reactiva con los ajustes y `set` los cambia. En
-# QUALI, `set` los envía a la ventana de COMET, que los aplica y los recuerda.
+# QUALIA, `set` los envía a la ventana de COMET, que los aplica y los recuerda.
 # Devuelve la función que vuelve a dibujar el panel.
 
 settings_server <- function(input, output, session, settings, set, L, ui_lang) {

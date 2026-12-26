@@ -25,8 +25,11 @@
 #               refiere ("": sin especificar). `dx` y `dy`, dónde se ha puesto
 #               la etiqueta a mano, respecto al punto medio de los dos
 #               segmentos (NA: donde la coloque el programa)
-#   code_links  data.frame(id, from, to, type, memo): relaciones entre códigos,
-#               dibujadas en el mapa (la interpretación)
+#   code_links  data.frame(id, from, to, type, memo, dx, dy): relaciones entre
+#               códigos, dibujadas en el mapa (la interpretación). `dx` y `dy`,
+#               por dónde pasa la flecha si se ha movido a mano: distancia al
+#               punto medio de los dos códigos, a lo largo de la recta que los
+#               une y en perpendicular (NA: la curva del programa)
 #   map         posición (x, y) en el mapa de los códigos que están en él
 #   memo        memo del proyecto
 #   diary       diario de investigación: list(id, created, edited, text)
@@ -52,7 +55,7 @@ quali_empty_codings <- function() data.frame(segment = character(0), code = char
 quali_empty_links <- function() data.frame(id = character(0), from = character(0), to = character(0), type = character(0),
                                            memo = character(0), from_code = character(0), to_code = character(0), dx = numeric(0), dy = numeric(0), stringsAsFactors = FALSE)
 quali_empty_summaries <- function() data.frame(case = character(0), code = character(0), text = character(0), stringsAsFactors = FALSE)
-quali_empty_code_links <- function() quali_empty_links()[c("id", "from", "to", "type", "memo")]
+quali_empty_code_links <- function() quali_empty_links()[c("id", "from", "to", "type", "memo", "dx", "dy")]
 
 #' Proyecto cualitativo vacío
 #'
@@ -487,6 +490,7 @@ quali_apply <- function(q, op) {
       q$links$from_code[q$links$from_code == id] <- to
       q$links$to_code[q$links$to_code == id] <- to
       l <- q$code_links
+      l[l$from == id | l$to == id, c("dx", "dy")] <- NA_real_
       l$from[l$from == id] <- to; l$to[l$to == id] <- to
       l <- l[l$from != l$to, , drop = FALSE]
       q$code_links <- l[!duplicated(l[c("from", "to", "type")]), , drop = FALSE]
@@ -598,9 +602,7 @@ quali_apply <- function(q, op) {
     # Etiqueta puesta a mano; sin `dx` y `dy`, vuelve a colocarla el programa.
     link_place = {
       need(q$links$id, "quali.err_link")
-      xy <- suppressWarnings(as.numeric(c(op$dx %||% NA, op$dy %||% NA)))
-      if (length(xy) != 2 || !all(is.finite(xy))) xy <- c(NA_real_, NA_real_)
-      q$links[q$links$id == id, c("dx", "dy")] <- as.list(round(pmin(4000, pmax(-4000, xy)), 1))
+      q$links[q$links$id == id, c("dx", "dy")] <- quali_offset(op)
     },
     link_delete = {
       need(q$links$id, "quali.err_link")
@@ -623,14 +625,18 @@ quali_apply <- function(q, op) {
       q$map <- q$map[!names(q$map) %in% ids]
       q$code_links <- q$code_links[!(q$code_links$from %in% ids | q$code_links$to %in% ids), , drop = FALSE]
     },
-    map_layout = q$map <- quali_map_layout(q, names(q$map)),
+    # Con los códigos en otro sitio, las flechas vuelven a su curva.
+    map_layout = {
+      q$map <- quali_map_layout(q, names(q$map))
+      q$code_links$dx <- q$code_links$dy <- rep(NA_real_, nrow(q$code_links))
+    },
     code_link_add = {
       from <- quali_line(op$from); to <- quali_line(op$to)
       if (!all(c(from, to) %in% names(q$codes)) || from == to) quali_stop("quali.err_link")
       r <- quali_link_type(q, op); q <- r$q
       if (any(quali_same_link(q, q$code_links, from, to, r$type))) quali_stop("quali.err_code_link_exists")
       nid <- quali_new_id(q, "m"); q$next_id <- nid$next_id; out <- nid$id
-      q$code_links[nrow(q$code_links) + 1L, ] <- list(out, from, to, r$type, quali_text(op$memo))
+      q$code_links[nrow(q$code_links) + 1L, ] <- list(out, from, to, r$type, quali_text(op$memo), NA_real_, NA_real_)
       q$map <- quali_map_add(q, setdiff(c(from, to), names(q$map)))
     },
     code_link_update = {
@@ -638,9 +644,17 @@ quali_apply <- function(q, op) {
       i <- match(id, q$code_links$id)
       if (!is.null(op$link_type) || !is.null(op$new_type)) { r <- quali_link_type(q, op); q <- r$q; q$code_links$type[i] <- r$type }
       if (!is.null(op$memo)) q$code_links$memo[i] <- quali_text(op$memo)
-      if (isTRUE(op$reverse)) q$code_links[i, c("from", "to")] <- q$code_links[i, c("to", "from")]
+      if (isTRUE(op$reverse)) {
+        q$code_links[i, c("from", "to")] <- q$code_links[i, c("to", "from")]
+        q$code_links[i, c("dx", "dy")] <- -q$code_links[i, c("dx", "dy")]
+      }
       l <- q$code_links
       if (any(quali_same_link(q, l[-i, , drop = FALSE], l$from[i], l$to[i], l$type[i]))) quali_stop("quali.err_code_link_exists")
+    },
+    # Flecha movida a mano; sin `dx` y `dy`, vuelve a su curva.
+    code_link_place = {
+      need(q$code_links$id, "quali.err_link")
+      q$code_links[q$code_links$id == id, c("dx", "dy")] <- quali_offset(op)
     },
     code_link_delete = {
       need(q$code_links$id, "quali.err_link")
@@ -707,6 +721,13 @@ quali_apply <- function(q, op) {
     memo = q$memo <- quali_text(op$memo, 100000L),
     quali_stop("quali.err_unknown"))
   list(q = quali_tidy(q), id = out)
+}
+
+# Desplazamiento de una operación (dx, dy), o NA si no lo trae.
+quali_offset <- function(op) {
+  xy <- suppressWarnings(as.numeric(c(op$dx %||% NA, op$dy %||% NA)))
+  if (length(xy) != 2 || !all(is.finite(xy))) xy <- c(NA_real_, NA_real_)
+  as.list(round(pmin(4000, pmax(-4000, xy)), 1))
 }
 
 # Proyecto leído de un archivo: se comprueba la estructura y se descarta lo que
@@ -798,7 +819,7 @@ quali_validate <- function(q) {
   out
 }
 
-# ¿No se ha hecho nada todavía? Lo que decide si el proyecto lleva QUALI: si se
+# ¿No se ha hecho nada todavía? Lo que decide si el proyecto lleva QUALIA: si se
 # guarda, si su botón queda resaltado y si se abre solo.
 quali_is_empty <- function(q) {
   if (is.null(q)) return(TRUE)

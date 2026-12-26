@@ -1,6 +1,6 @@
 # Análisis cualitativo: ventana propia -------------------------------------------------------
 #
-# El botón «QUALI» de la pestaña Análisis abre otra ventana de la misma
+# El botón «QUALIA» de la pestaña Análisis abre otra ventana de la misma
 # aplicación (dirección con ?cuali=<clave>), que es otra sesión de Shiny. Las
 # dos comparten un objeto en memoria (quali_hub()): el proyecto cualitativo,
 # su historial (Deshacer y Rehacer) y los avisos entre ventanas. La sesión
@@ -21,8 +21,8 @@ quali_hub <- function() {
   hub$opened <- shiny::reactiveVal(0L)         # sube al abrir otro proyecto
   hub$undo <- list(); hub$redo <- list()
   hub$settings <- shiny::reactiveVal(default_settings())
-  hub$settings_in <- shiny::reactiveVal(NULL)  # preferencias cambiadas en la ventana de QUALI
-  hub$windows <- shiny::reactiveVal(0L)        # ventanas de QUALI abiertas
+  hub$settings_in <- shiny::reactiveVal(NULL)  # preferencias cambiadas en la ventana de QUALIA
+  hub$windows <- shiny::reactiveVal(0L)        # ventanas de QUALIA abiertas
   hub$dataset <- shiny::reactiveVal(NULL)      # base abierta en COMET (para unir)
   hub$incoming <- shiny::reactiveVal(NULL)     # base que llega de la ventana cualitativa
   hub$saved <- shiny::reactiveVal(NULL)        # último guardado del proyecto
@@ -46,7 +46,10 @@ quali_hub_set <- function(hub, q) {
 
 # Cambio con historial. Las opciones de Análisis no pasan por aquí.
 quali_hub_commit <- function(hub, q) {
-  hub$undo <- utils::tail(c(hub$undo, list(shiny::isolate(hub$q()))), 100)
+  # El primer paso parte de un proyecto vacío, no de NULL: así, al deshacer
+  # hasta el principio, el estado sigue siendo un proyecto válido.
+  before <- shiny::isolate(hub$q()) %||% quali_project(shiny::isolate(hub$settings())$lang %||% "es")
+  hub$undo <- utils::tail(c(hub$undo, list(before)), 100)
   hub$redo <- list()
   hub$q(q)
   hub$rev(shiny::isolate(hub$rev()) + 1L)
@@ -110,7 +113,7 @@ quali_ui <- function(lang = "es") {
       class = "cm-app cq-app",
       htmltools::tags$header(class = "cm-appbar",
         htmltools::tags$div(class = "cm-brand cq-brand", htmltools::tags$img(src = "comet-www/comet-logo-white.svg", alt = "COMET"),
-                            cm_icon("chat-text"), htmltools::tags$img(class = "cq-logo", src = app_asset("quali-logo-white.svg"), alt = "QUALI")),
+                            cm_icon("chat-text"), htmltools::tags$img(class = "cq-logo", src = app_asset("quali-logo-white.svg"), alt = "QUALIA")),
         htmltools::tags$div(class = "cm-tabs", id = "cq-tabs", role = "tablist"),
         shiny::uiOutput("header_actions", class = "cm-actions")),
       view("docs", active = TRUE, htmltools::tags$div(class = "cm-workspace",
@@ -153,6 +156,7 @@ quali_ui <- function(lang = "es") {
 
 quali_server <- function(input, output, session, hub) {
   desktop_session_started()
+  session_keep_alive(session, function() if (is.null(hub)) "es" else shiny::isolate(hub$settings())$lang)
   session$onSessionEnded(desktop_session_ended)
   if (is.null(hub)) {
     session$sendCustomMessage("cq-closed", list(text = tr("quali.no_main", "es")))
@@ -265,7 +269,7 @@ quali_server <- function(input, output, session, hub) {
       say(L("book_done", n = r$codes, t = r$types, s = r$same), duration = 8)
     }, comet_quali = fail)
   })
-  # Manual de QUALI (R/manual.R), en la misma ventana flotante que el de COMET.
+  # Manual de QUALIA (R/manual.R), en la misma ventana flotante que el de COMET.
   manual_at <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$open_manual, {
     if (is.null(shiny::isolate(manual_at()))) manual_at(manual_index(shiny::isolate(lang()), "quali")[[1]]$id)
@@ -370,9 +374,9 @@ quali_server <- function(input, output, session, hub) {
         drop <- as.character(unlist(x$drop))
         r$items <- Filter(function(i) is.null(i$title) || !plain_text(localize(i$title, s$lang)) %in% drop, r$items)
         it <- list(list(id = "q", title = tr("quali.long", s$lang), result = r))
-        switch(fmt, pdf = export_results_pdf(it, file, s, "QUALI"),
-               html = writeLines(enc2utf8(export_results_html(it, s, "QUALI")), file, useBytes = TRUE),
-               export_results_docx(it, file, s, "QUALI"))
+        switch(fmt, pdf = export_results_pdf(it, file, s, "QUALIA"),
+               html = writeLines(enc2utf8(export_results_html(it, s, "QUALIA")), file, useBytes = TRUE),
+               export_results_docx(it, file, s, "QUALIA"))
       },
       docs = quali_export_documents(current(), file, fmt, as.character(unlist(x$docs)), isTRUE(x$comments), isTRUE(x$memos), s),
       # Mapa como imagen, tal como está dibujado.
@@ -420,7 +424,7 @@ quali_server <- function(input, output, session, hub) {
 
 quali_file_name <- function(x) {
   x <- gsub("[^[:alnum:]_ .-]+", "_", quali_line(x))
-  if (nzchar(x)) x else "QUALI"
+  if (nzchar(x)) x else "QUALIA"
 }
 
 # CSV con la marca de UTF-8, para que Excel muestre bien las tildes.

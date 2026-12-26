@@ -11,6 +11,8 @@ sem_opts <- function(...) {
 }
 # Con la clave de lo que se estima (como al pulsar «Estimar»).
 sem_run <- function(data, o) {
+  # Las referencias de lavaan de este archivo usan la primera carga fijada en 1.
+  if (is.null(o$latent_scale)) o$latent_scale <- "first"
   a <- get_analysis("sem")
   o$estimate <- sem_key(apply_visibility(a, resolve_options(a, o, comet_dataset(data))))
   run_analysis("sem", data, o)
@@ -215,7 +217,7 @@ test_that("con sintaxis de lavaan se obtiene lo mismo que con el constructor", {
   skip_if_not_installed("lavaan")
   d <- lavaan::PoliticalDemocracy
   a <- get_analysis("sem")
-  txt <- sem_builder_syntax(resolve_options(a, sem_opts(), comet_dataset(d)))
+  txt <- sem_builder_syntax(resolve_options(a, sem_opts(latent_scale = "first"), comet_dataset(d)))
   expect_match(txt, "dem65 ~ p2\\*ind60 \\+ p3\\*dem60")
   r1 <- sem_run(d, sem_opts())
   r2 <- sem_run(d, list(syntax = txt, boot = FALSE))
@@ -327,6 +329,8 @@ sem_cat_data <- function() {
   data.frame(x = x, g = g, m = m, y = y, stringsAsFactors = FALSE)
 }
 sem_run_ds <- function(ds, o) {
+  # Las referencias de lavaan de este archivo usan la primera carga fijada en 1.
+  if (is.null(o$latent_scale)) o$latent_scale <- "first"
   a <- get_analysis("sem")
   o$estimate <- sem_key(apply_visibility(a, resolve_options(a, o, ds)))
   run_analysis("sem", ds, o)

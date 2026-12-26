@@ -15,5 +15,5 @@ La tabla de equivalencias nunca se guarda en el proyecto. Sin ella no se puede s
 
 - El archivo `.comet` contiene los **textos completos**. Trátalo como los datos originales.
 - Los archivos que importaste y las copias anteriores del proyecto conservan los datos sin sustituir.
-- QUALI trabaja en tu ordenador: no envía los textos a ningún sitio.
+- QUALIA trabaja en tu ordenador: no envía los textos a ningún sitio.
 - Para compartir solo el libro de códigos, tu colega puede importarlo desde el proyecto, pero el archivo que le des lleva los textos. Exporta entonces el **Libro de códigos** desde Análisis.

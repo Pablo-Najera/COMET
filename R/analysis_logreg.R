@@ -68,7 +68,6 @@ analysis_logreg <- function() {
                                   "Multinomial: each category is compared with the reference. Not used in the ordinal model."))),
         opt_choice("reference", L("Categor\u00eda de referencia de los predictores", "Reference category of predictors"),
                    list(first = L("Primera", "First"), last = L("\u00daltima", "Last"))),
-        opt_checkbox("center", L("Centrar los predictores cuantitativos", "Center quantitative predictors"), FALSE),
         opt_choice("link", L("Enlace (ordinal)", "Link (ordinal)"), list(logit = "Logit", probit = "Probit")),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
         opt_choice("ci_method", L("IC de los coeficientes", "Coefficient CIs"),
@@ -77,6 +76,7 @@ analysis_logreg <- function() {
                                   "mejor con muestras peque\u00f1as o efectos grandes; es la de confint() en R."),
                             paste("The profile likelihood does not assume a normal distribution of *B* and behaves better",
                                   "with small samples or large effects; it is the one from confint() in R."))),
+        opt_checkbox("center", L("Centrar los predictores cuantitativos", "Center quantitative predictors"), FALSE),
         opt_report()
       ),
       opt_section("assumptions",
@@ -95,8 +95,6 @@ analysis_logreg <- function() {
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)
       ),
       opt_section("advanced",
-        opt_checkbox("classification", L("Tabla de clasificaci\u00f3n", "Classification table"), TRUE),
-        opt_number("cutoff", L("Punto de corte (binaria)", "Cut-off (binary)"), 0.5, min = 0.01, max = 0.99, step = 0.05),
         opt_checkbox("firth", L("Correcci\u00f3n de Firth (binaria)", "Firth's correction (binary)"), FALSE,
                      help = L(paste("M\u00e1xima verosimilitud penalizada (Firth, 1993): estimaciones finitas con separaci\u00f3n completa o casi",
                                     "completa y menos sesgo con muestras peque\u00f1as o eventos raros (Heinze y Schemper, 2002). El ajuste y los",
@@ -106,7 +104,9 @@ analysis_logreg <- function() {
                                     "penalized likelihood, as logistf does."))),
         opt_checkbox("lrt", L("Pruebas de raz\u00f3n de verosimilitudes de cada predictor", "Likelihood ratio tests of each predictor"), FALSE),
         opt_checkbox("ic", L("AIC y BIC", "AIC and BIC"), FALSE),
-        opt_checkbox("all_models", L("Coeficientes de todos los bloques", "Coefficients of all blocks"), FALSE)
+        opt_checkbox("all_models", L("Coeficientes de todos los bloques", "Coefficients of all blocks"), FALSE),
+        opt_checkbox("classification", L("Tabla de clasificaci\u00f3n", "Classification table"), TRUE),
+        opt_number("cutoff", L("Punto de corte (binaria)", "Cut-off (binary)"), 0.5, min = 0.01, max = 0.99, step = 0.05)
       ),
       opt_section("plots",
         opt_checkbox("plot_roc", L("Curva ROC (binaria)", "ROC curve (binary)"), FALSE)
@@ -120,6 +120,7 @@ analysis_logreg <- function() {
     conditions = list(
       block3 = function(v) length(v$block2) > 0 || length(v$block3) > 0,
       cutoff = function(v) isTRUE(v$classification),
+      brant = function(v) !identical(v$link, "probit"),
       all_models = function(v) length(v$block2) > 0)
   )
 }
@@ -130,7 +131,7 @@ logit_binary_fit <- function(X, y01) {
   f <- suppressWarnings(stats::glm.fit(X, y01, family = stats::binomial()))
   if (!f$converged || f$rank < ncol(X)) return(NULL)
   p <- f$fitted.values
-  V <- tryCatch(solve(crossprod(X * (p * (1 - p)), X)), error = function(e) NULL)
+  V <- tryCatch(xtx_inv(X * sqrt(p * (1 - p))), error = function(e) NULL)
   if (is.null(V)) return(NULL)
   ll <- sum(y01 * log(p) + (1 - y01) * log(1 - p))
   list(B = stats::setNames(f$coefficients, colnames(X)), V = V, ll = ll, k = ncol(X) - 1, npar = ncol(X),
@@ -198,8 +199,11 @@ ordinal_fit <- function(X, y, link) {
   Xp <- X[, -1, drop = FALSE]
   method <- if (link == "probit") "probit" else "logistic"
   f <- tryCatch(suppressWarnings(MASS::polr(y ~ Xp, Hess = TRUE, method = method)), error = function(e) NULL)
-  if (is.null(f)) return(NULL)
-  V <- tryCatch(solve(f$Hessian), error = function(e) NULL)
+  # polr() quita los predictores redundantes: el modelo no es el pedido.
+  if (is.null(f) || length(f$coefficients) != ncol(Xp)) return(NULL)
+  # La matriz hessiana de polr es la de sus parámetros internos (el primer umbral
+  # y los logaritmos de las distancias entre umbrales); vcov() la pasa a umbrales.
+  V <- tryCatch(suppressMessages(stats::vcov(f)), error = function(e) NULL)
   if (is.null(V)) return(NULL)
   coefs <- c(f$coefficients, f$zeta)
   names(coefs) <- c(colnames(Xp), names(f$zeta))
@@ -304,7 +308,7 @@ firth_fit <- function(X, y01, fix = NULL, start = NULL, maxit = 100, tol = 1e-9)
     if (max(abs(lam * step)) < tol && abs(cur$pll - old$pll) < tol) break
   }
   w <- cur$p * (1 - cur$p)
-  V <- tryCatch(solve(crossprod(X * w, X)), error = function(e) NULL)
+  V <- tryCatch(xtx_inv(X * sqrt(w)), error = function(e) NULL)
   if (is.null(V) || any(!is.finite(b))) return(NULL)
   list(B = stats::setNames(b, colnames(X)), V = V, ll = cur$pll, ll_unpen = cur$ll, k = k - 1, npar = k,
        prob = cur$p, n = length(y01), separation = FALSE, firth = TRUE)
@@ -353,7 +357,7 @@ brant_test <- function(X, y) {
     list(b = f$coefficients, p = f$fitted.values)
   })
   p <- ncol(X); K <- J - 1
-  info <- lapply(fits, function(f) solve(crossprod(X * (f$p * (1 - f$p)), X)))
+  info <- lapply(fits, function(f) xtx_inv(X * sqrt(f$p * (1 - f$p))))
   # Varianza conjunta de los coeficientes (Brant, 1990).
   Vall <- matrix(0, p * K, p * K)
   for (a in seq_len(K)) for (b in seq_len(K)) {
@@ -430,6 +434,9 @@ run_logreg <- function(data, options, ctx) {
   lev <- levels(y)
   if (length(lev) < 2) return(results(error_message(T("La VD necesita al menos dos categor\u00edas con datos.",
                                                       "The DV needs at least two categories with data."))))
+  one <- preds[vapply(preds, function(v) length(unique(d[[v]])) < 2, TRUE)]
+  if (length(one)) return(results(error_message(T(sprintf("El predictor %s tiene un solo valor en los casos analizados.", one[1]),
+                                                  sprintf("Predictor %s has a single value in the analyzed cases.", one[1])))))
   is_ordinal <- ctx$dataset$vars[[dv]]$measure == "ordinal"
   type <- if (length(lev) == 2) "binary" else if (is_ordinal) "ordinal" else "multinomial"
   ref <- if (options$dv_reference == "last") lev[length(lev)] else lev[1]
@@ -460,8 +467,8 @@ run_logreg <- function(data, options, ctx) {
   final <- fits[[nb]]
   n <- nrow(d)
   items <- list()
-  type_txt <- switch(type, binary = T("binaria", "binary"), ordinal = T(paste0("ordinal (odds proporcionales, ", options$link, ")"),
-                                                                        paste0("ordinal (proportional odds, ", options$link, ")")),
+  type_txt <- switch(type, binary = T("binaria", "binary"), ordinal = T(if (options$link == "probit") "ordinal (l\u00edneas paralelas, probit)" else "ordinal (odds proporcionales, logit)",
+                                                                        if (options$link == "probit") "ordinal (parallel lines, probit)" else "ordinal (proportional odds, logit)"),
                      multinomial = T("multinomial", "multinomial"))
   dv_note <- switch(type,
     binary = T(sprintf("Regresi\u00f3n %s: se modela la probabilidad de %s = %s (referencia: %s).", type_txt, dv, event, ref),
@@ -469,7 +476,7 @@ run_logreg <- function(data, options, ctx) {
     multinomial = T(sprintf("Regresi\u00f3n %s: cada categor\u00eda de %s frente a %s.", type_txt, dv, ref),
                     sprintf("Multinomial regression: each category of %s vs. %s.", dv, ref)),
     ordinal = T(sprintf("Regresi\u00f3n %s de %s (%s).", type_txt, dv, paste(lev, collapse = " < ")),
-                sprintf("Ordinal regression (proportional odds, %s) of %s (%s).", options$link, dv, paste(lev, collapse = " < "))))
+                sprintf("Ordinal regression (%s) of %s (%s).", if (options$link == "probit") "parallel lines, probit" else "proportional odds, logit", dv, paste(lev, collapse = " < "))))
   refs <- designs[[nb]]$refs
   ref_note <- if (length(refs)) paste0(T("Categor\u00edas de referencia de los predictores: ", "Reference categories of predictors: "),
                                        paste(sprintf("%s = %s", names(refs), unlist(refs)), collapse = "; "), ".")
@@ -579,9 +586,9 @@ run_logreg <- function(data, options, ctx) {
                                               "Some profile likelihood limit could not be computed: the Wald one is used instead."),
               if (type == "multinomial") T(sprintf("Cada bloque de filas compara esa categor\u00eda de %s con %s.", dv, ref),
                                            sprintf("Each block of rows compares that category of %s with %s.", dv, ref)),
-              if (type == "ordinal") T("Modelo logit(*P*(*Y* \u2264 *j*)) = umbral~*j*~ \u2212 *XB*: un *B* positivo indica categor\u00edas m\u00e1s altas.",
-                                       "Model logit(*P*(*Y* \u2264 *j*)) = threshold~*j*~ \u2212 *XB*: a positive *B* indicates higher categories."),
-              if (isTRUE(options$or)) T("OR = exp(*B*).", "OR = exp(*B*)."), ref_note))
+              if (type == "ordinal") T(paste0("Modelo ", options$link, "(*P*(*Y* \u2264 *j*)) = umbral~*j*~ \u2212 *XB*: un *B* positivo indica categor\u00edas m\u00e1s altas."),
+                                       paste0("Model ", options$link, "(*P*(*Y* \u2264 *j*)) = threshold~*j*~ \u2212 *XB*: a positive *B* indicates higher categories.")),
+              if (isTRUE(options$or) && !(type == "ordinal" && options$link == "probit")) T("OR = exp(*B*).", "OR = exp(*B*)."), ref_note))
 
   # Pruebas de razón de verosimilitudes de cada predictor (modelo final)
   if (isTRUE(options$lrt)) {
@@ -641,7 +648,9 @@ run_logreg <- function(data, options, ctx) {
     arows[[length(arows) + 1]] <- assumption_row(T("Ajuste (*z* de le Cessie-van Houwelingen)", "Fit (le Cessie-van Houwelingen *z*)"),
       T("Modelo", "Model"), lc[["z"]], lc[["p"]])
   }
-  if (isTRUE(options$brant) && type == "ordinal") {
+  # Brant contrasta las odds proporcionales: solo tiene sentido con el enlace logit.
+  use_brant <- isTRUE(options$brant) && type == "ordinal" && options$link == "logit"
+  if (use_brant) {
     br <- tryCatch(brant_test(designs[[nb]]$X, factor(y, ordered = TRUE)), error = function(e) NULL)
     if (!is.null(br)) {
       chk <- T("Odds proporcionales (\u03c7\u00b2 de Brant)", "Proportional odds (Brant \u03c7\u00b2)")
@@ -655,7 +664,7 @@ run_logreg <- function(data, options, ctx) {
     notes = c(if (type == "binary" && isTRUE(options$hosmer)) T("Hosmer-Lemeshow con deciles de probabilidad pronosticada.", "Hosmer-Lemeshow with deciles of predicted probability."),
               if (type == "binary" && isTRUE(options$lecessie)) T("le Cessie-van Houwelingen: suma de cuadrados de los residuos sin agrupar (Hosmer et al., 1997).",
                                                                   "le Cessie-van Houwelingen: unweighted sum of squared residuals (Hosmer et al., 1997)."),
-              if (type == "ordinal" && isTRUE(options$brant)) T("Brant: compara las pendientes de los logits binarios acumulados.", "Brant: compares the slopes of the cumulative binary logits.")))
+              if (use_brant) T("Brant: compara las pendientes de los logits binarios acumulados.", "Brant: compares the slopes of the cumulative binary logits.")))
   if (isTRUE(options$collinearity) && ncol(designs[[nb]]$X) > 2) {
     Xp <- designs[[nb]]$X[, -1, drop = FALSE]
     vif <- vapply(seq_len(ncol(Xp)), function(j) 1 / (1 - linreg_fit(cbind(1, Xp[, -j, drop = FALSE]), Xp[, j])$r2), 0)

@@ -25,7 +25,7 @@ Predictors, interactions and blocks work as in [linear regression](#cap-regresio
 - **Model test:** likelihood ratio χ² against the null model and, between blocks, difference in −2LL.
 - **Pseudo-*R*²:** McFadden, Cox-Snell, Nagelkerke and Tjur (binary), like the performance package.
 - **Fit:** Hosmer-Lemeshow with deciles of probability and le Cessie-van Houwelingen (ungrouped residuals; Hosmer et al., 1997), which does not depend on how the groups are formed.
-- **Proportional odds:** Brant's (1990) test, omnibus and by predictor.
+- **Proportional odds:** Brant's (1990) test, omnibus and by predictor (logit link only).
 - **Classification:** classification table (for binary models, with the chosen cut-off; for the others, the most probable category) and area under the ROC curve with the standard error of DeLong et al. (1988).
 
 ## Options

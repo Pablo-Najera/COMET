@@ -11,9 +11,30 @@
 #                   ("analysis" y "visual")
 #   st$inst, st$res definición/opciones y resultado de cada análisis
 
+# Un error inesperado en un observador cierra la sesión de Shiny y, en el
+# programa de escritorio, COMET entero, con el trabajo sin guardar. Aquí se
+# anota en el registro y se avisa, y la sesión sigue. `lang`, función con el
+# idioma. Si Shiny cambia por dentro, queda su comportamiento habitual.
+session_keep_alive <- function(session, lang) {
+  if (!inherits(session, "ShinySession") || !is.function(session$unhandledError)) return(invisible(FALSE))
+  tryCatch({
+    unlockBinding("unhandledError", session)
+    session$unhandledError <- function(e, close = TRUE) session_error(session, e, tryCatch(lang(), error = function(e) "es"))
+    lockBinding("unhandledError", session)
+    invisible(TRUE)
+  }, error = function(e) invisible(FALSE))
+}
+
+session_error <- function(session, e, lang = "es") {
+  message(format(Sys.time()), " Error interno: ", conditionMessage(e))
+  try(shiny::showNotification(tr("app.internal_error", lang, error = conditionMessage(e)), type = "error", duration = 15, session = session), silent = TRUE)
+  invisible()
+}
+
 app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Programa de escritorio: al cerrar la última ventana, se cierra R.
   desktop_session_started()
+  session_keep_alive(session, function() shiny::isolate(settings())$lang)
   session$onSessionEnded(desktop_session_ended)
   areas <- c("analysis", "visual")
   settings <- shiny::reactiveVal(utils::modifyList(default_settings(), list(lang = lang, show_syntax = FALSE)))
@@ -55,7 +76,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
 
   # Análisis cualitativo: lo que comparten esta ventana y la suya (R/app_quali.R).
   hub <- quali_hub()
-  # Con la ventana de QUALI abierta, la barra tiene el botón para ir a ella.
+  # Con la ventana de QUALIA abierta, la barra tiene el botón para ir a ella.
   shiny::observe(session$sendCustomMessage("cq-window", list(open = hub$windows() > 0)))
   session$onSessionEnded(function() {
     # Sin cambios pendientes no hace falta la copia de seguridad.
@@ -75,7 +96,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     if (isTRUE(x$merge)) { hist_note(); commit(x$ds, structural = TRUE) } else request_dataset(x$ds)
     shiny::updateTabsetPanel(session, "view", "data")
   })
-  # QUALI en uso en este proyecto: su botón queda resaltado en la cinta.
+  # QUALIA en uso en este proyecto: su botón queda resaltado en la cinta.
   shiny::observe({ hub$rev(); session$sendCustomMessage("cq-active", list(on = !quali_is_empty(shiny::isolate(hub$q())))) })
   # Copia de seguridad de una sesión que se cerró sin guardar.
   recover <- quali_recovery_find()
@@ -647,7 +668,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     st$inst[[id]]$options$estimate <- sem_key(ro)
     request(id)
   })
-  # Botones de acción de las opciones. SEM: «Pasar a sintaxis de lavaan».
+  # Botones de acción de las opciones. SEM: «Pasar a sintaxis de lavaan» y
+  # «Volver al constructor de COMET».
   shiny::observeEvent(input$option_action, {
     ac <- input$option_action
     id <- ac$id; inst <- st$inst[[id]]
@@ -684,6 +706,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       st$inst[[id]]$options <- opts
       panel_rev[[inst$area]] <- shiny::isolate(panel_rev[[inst$area]]) + 1
       request(id)
+    }
+    # Vuelta al constructor: conserva lo que tenía antes de pasar a sintaxis.
+    if (identical(ac$action, "sem_to_builder") && sem_uses_syntax(inst$options)) {
+      st$inst[[id]]$options$syntax <- ""
+      panel_rev[[inst$area]] <- shiny::isolate(panel_rev[[inst$area]]) + 1
+      request(id)
+      shiny::showNotification(T("Modelo del constructor recuperado. Con Deshacer se vuelve a la sintaxis.",
+                                "Model of the builder restored. Undo returns to the syntax."), type = "message", duration = 5)
     }
   })
   # SEM: importar el modelo de medida de un Análisis factorial del proyecto.
@@ -845,6 +875,17 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     pos[[paste0("~", key)]] <- round(min(4.5, max(.1, old * r)), 3)
     opts[[".sem_pos"]] <- pos
     sem_commit(id, opts)
+  })
+  # SEM: «Covarianzas tenues», en la barra del diagrama. Solo cambia el dibujo.
+  shiny::observeEvent(input$sem_exo, {
+    id <- input$sem_exo$id; inst <- st$inst[[id]]
+    if (is.null(inst)) return()
+    hist_note()
+    now <- inst$options$diagram_exo
+    to <- if (is.null(now) || identical(now, "faint")) "normal" else "faint"
+    st$inst[[id]]$options$diagram_exo <- to
+    shiny::updateRadioButtons(session, option_input_id(id, "diagram_exo"), selected = to)
+    request(id)
   })
   # SEM: efectos dibujados en el diagrama (modo Conectar): de una o varias
   # variables a otra, o de una o varias moderadoras a un efecto. Dibujar un
@@ -1328,7 +1369,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     set_mode(if (area == "visual") "visual" else "analysis")
   })
 
-  # Preferencias (R/app_settings.R): el mismo panel que en la ventana de QUALI. ---------
+  # Preferencias (R/app_settings.R): el mismo panel que en la ventana de QUALIA. ---------
   redraw_settings <- settings_server(input, output, session, settings, set = function(new) settings(new), L = L, ui_lang = ui_lang)
   shiny::observeEvent(hub$settings_in(), settings(hub$settings_in()$settings))
 
@@ -1414,7 +1455,8 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   project_key <- function() rlang::hash(list(
     shiny::isolate(ds_key()),
     lapply(ordered_instances(), function(inst) inst[c("analysis", "options", "title")]),
-    shiny::isolate(hub$rev()), shiny::isolate(hub$q())$analysis))
+    # Al abrirse, QUALIA completa sus opciones con las de por defecto: no es un cambio.
+    shiny::isolate(hub$rev()), quali_analysis_options(shiny::isolate(hub$q())$analysis)))
   mark_saved <- function() {
     saved$key <- project_key()
     quali_saved_rev(shiny::isolate(hub$rev()))
@@ -1463,7 +1505,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   # Deshacer y Rehacer ------------------------------------------------------------------
   # Un solo historial para todo lo que se hace en esta ventana: los datos, sus
   # variables y los análisis con sus opciones (también el diagrama de SEM). Es
-  # de la sesión y empieza de nuevo con otros datos u otro proyecto. QUALI
+  # de la sesión y empieza de nuevo con otros datos u otro proyecto. QUALIA
   # tiene el suyo. Cada paso guarda el estado entero (R no copia lo que no
   # cambia). hist_note() anota el estado si ha cambiado: se llama cada medio
   # segundo y antes de cada acción, para que no se junten dos en un paso.
@@ -1643,7 +1685,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     hist_reset()
     shiny::showNotification(L("project.loaded", name = name), type = "message", duration = 4)
     if (!p$same_version && length(p$analyses)) shiny::showNotification(L("project.recomputed"), type = "message", duration = 6)
-    # Un proyecto con análisis cualitativo abre también QUALI, si el navegador deja.
+    # Un proyecto con análisis cualitativo abre también QUALIA, si el navegador deja.
     if (!quali_is_empty(p$quali)) session$onFlushed(function() session$sendCustomMessage("cq-open", list()), once = TRUE)
     if (length(p$unknown)) shiny::showNotification(L("project.unknown", ids = paste(p$unknown, collapse = ", ")), type = "warning", duration = 8)
     invisible(TRUE)

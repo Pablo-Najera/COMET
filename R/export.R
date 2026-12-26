@@ -91,7 +91,9 @@ export_font_faces <- function(www) {
 # PDF ---------------------------------------------------------------------------
 
 # Chrome, Edge o Chromium para imprimir el PDF sin ventana; NULL si no hay.
+# En el programa instalado, el propio COMET (COMET_APP; installer/app/main.js).
 pdf_browser <- function() {
+  if (nzchar(Sys.getenv("COMET_APP")) && file.exists(Sys.getenv("COMET_APP"))) return(Sys.getenv("COMET_APP"))
   opt <- getOption("comet.pdf_browser")
   if (is.character(opt) && length(opt) == 1 && file.exists(opt)) return(opt)
   if (.Platform$OS.type == "windows") return(desktop_browser())
@@ -135,6 +137,8 @@ export_print_pdf <- function(page, file, lang) {
   args <- c("--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--no-pdf-header-footer",
             paste0("--user-data-dir=", shQuote(file.path(dir, "perfil"))),
             paste0("--print-to-pdf=", shQuote(out)), url)
+  if (identical(browser, Sys.getenv("COMET_APP")))
+    args <- c(Sys.getenv("COMET_APP_ARGS"), shQuote(paste0("--comet-pdf=", out)), shQuote(paste0("--comet-html=", html)))
   res <- suppressWarnings(system2(browser, args, stdout = FALSE, stderr = FALSE, timeout = 120))
   if (!file.exists(out) || file.info(out)$size == 0) stop(tr("export.pdf_failed", lang))
   file.copy(out, file, overwrite = TRUE)

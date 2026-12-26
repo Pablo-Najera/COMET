@@ -1,4 +1,4 @@
-# Icono de QUALI: la «O» de COMET con la Q de Major Mono Display en su interior.
+# Icono de QUALIA: la «O» de COMET con la Q de Major Mono Display en su interior.
 # Uso: python3 dev-docs/icono-quali.py   (necesita rsvg-convert y Pillow)
 # Crea inst/app/www/quali-favicon*.{svg,png} e installer/quali.ico. En los tamaños
 # pequeños, los trazos son más gruesos, para que se lean en la barra de tareas.

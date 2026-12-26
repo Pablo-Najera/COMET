@@ -20,6 +20,18 @@
 
 # "tiempo(pre, post); tarea(A, B)" o "tiempo 3; tarea 2". Vacío: un factor con
 # un nivel por columna.
+# Las opciones guardan los factores por su nombre. El de por defecto («Medida»
+# o «Measure») depende del idioma: el que venga de la interfaz, o de un proyecto
+# hecho en el otro idioma, se pasa al del análisis. Lo que ya no existe se quita.
+match_factor_options <- function(options, factors, default_name) {
+  if (default_name %in% factors)
+    for (o in c("contrast_factors", "posthoc_terms", "se_factors", "plot_x", "plot_lines", "plot_panels")) {
+      x <- options[[o]]
+      if (length(x)) options[[o]] <- unique(ifelse(x %in% c("Medida", "Measure") & !(x %in% factors), default_name, x))
+    }
+  options
+}
+
 parse_within <- function(text, columns, default_name = "Medida") {
   text <- trimws(if (is.null(text)) "" else text)
   if (!nzchar(text)) return(list(list(name = default_name, levels = columns)))
@@ -66,6 +78,14 @@ all_subsets <- function(m) {
 
 # Ajuste ------------------------------------------------------------------------
 
+# (X'X)⁻¹ con las columnas reescaladas: covariables en unidades muy grandes o
+# muy pequeñas no la hacen numéricamente singular.
+xtx_inv <- function(X) {
+  s <- sqrt(colSums(X^2))
+  s[s == 0] <- 1
+  solve(crossprod(sweep(X, 2, s, "/"))) / outer(s, s)
+}
+
 anova_model <- function(Y, frame, between, covariates, within) {
   bq <- function(x) if (length(x)) paste0("`", x, "`") else character(0)
   rhs <- c(bq(covariates), if (length(between)) paste(bq(between), collapse = " * "))
@@ -77,7 +97,7 @@ anova_model <- function(Y, frame, between, covariates, within) {
   n <- nrow(X)
   df_e <- n - ncol(X)
   if (df_e < 1) stop(structure(class = c("comet_anova_df", "error", "condition"), list(message = "df", call = NULL)))
-  XtXi <- solve(crossprod(X))
+  XtXi <- xtx_inv(X)
   B <- XtXi %*% crossprod(X, Y)
   E <- crossprod(Y - X %*% B)
   list(Y = Y, X = X, tt = tt, assign = attr(X, "assign"), labels = attr(tt, "term.labels"),
@@ -226,8 +246,12 @@ es_ci <- function(es, df, df_e, level, F_obs = NULL, omega = NULL) {
   if (!is.finite(f)) return(c(NA_real_, NA_real_))
   bound <- function(p) {
     g <- function(ncp) stats::pf(f, df, df_e, ncp) - p
-    if (g(0) <= 0) return(0)
-    stats::uniroot(g, c(0, max(10, f * df * 2)), extendInt = "downX", tol = 1e-10)$root
+    g0 <- g(0)
+    if (!is.finite(g0)) return(NA_real_)
+    if (g0 <= 0) return(0)
+    # Con una *F* enorme (ajuste casi perfecto), pf() no centrada no converge.
+    tryCatch(suppressWarnings(stats::uniroot(g, c(0, max(10, f * df * 2)), extendInt = "downX", tol = 1e-10)$root),
+             error = function(e) NA_real_)
   }
   ncp <- c(bound((1 + level) / 2), bound((1 - level) / 2))
   if (!is.null(omega)) {

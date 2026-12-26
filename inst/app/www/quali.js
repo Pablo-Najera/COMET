@@ -110,7 +110,7 @@
     S.segList.forEach(function (s) { s.codes.sort(function (a, b) { return ord[a.id] - ord[b.id]; }); });
     S.linkList = S.links.id.map(function (id, i) { return { id: id, from: S.links.from[i], to: S.links.to[i], type: S.links.type[i], memo: S.links.memo[i],
       from_code: S.links.from_code[i], to_code: S.links.to_code[i], dx: S.links.dx[i], dy: S.links.dy[i] }; });
-    S.mapLinks = S.code_links.id.map(function (id, i) { return { id: id, from: S.code_links.from[i], to: S.code_links.to[i], type: S.code_links.type[i], memo: S.code_links.memo[i] }; });
+    S.mapLinks = S.code_links.id.map(function (id, i) { return { id: id, from: S.code_links.from[i], to: S.code_links.to[i], type: S.code_links.type[i], memo: S.code_links.memo[i], dx: S.code_links.dx[i], dy: S.code_links.dy[i] }; });
     S.mapPos = {}; S.map.forEach(function (p) { S.mapPos[p.id] = [p.x, p.y]; });
     S.typeMap = {}; S.types.forEach(function (x) { S.typeMap[x.id] = x; });
   }
@@ -171,6 +171,7 @@
   function toComet() {
     var w = window.opener;
     if (!w || w.closed) return;
+    if (/ Electron\//.test(navigator.userAgent)) { window.open('comet:principal'); return; }
     try { w.focus(); if (w.name) window.open('', w.name); } catch (e) { /* sin permiso para cambiar de ventana */ }
   }
   // Espera a que el servidor haya recibido todo lo anterior (p. ej., un memo
@@ -343,7 +344,7 @@
     function svg(n) { var x = h('span'); x.innerHTML = icons[n] || ''; return x.firstChild || x; }
     function b(label, ic, fn, cls) { return h('button', { type: 'button', class: 'btn ' + (cls || 'btn-outline-secondary'), onclick: fn }, svg(ic), ' ', label); }
     return h('div', { class: 'cm-welcome cq-welcome' },
-      h('div', { class: 'cq-welcome-logo' }, h('img', { src: 'comet-www/comet-logo.svg', alt: 'COMET' }), svg('logo'), h('img', { class: 'cq-logo', src: 'comet-www/quali-logo.svg', alt: 'QUALI' })),
+      h('div', { class: 'cq-welcome-logo' }, h('img', { src: 'comet-www/comet-logo.svg', alt: 'COMET' }), svg('logo'), h('img', { class: 'cq-logo', src: 'comet-www/quali-logo.svg', alt: 'QUALIA' })),
       h('h2', null, t('empty_title')), h('p', null, t('empty_text')),
       h('div', { class: 'cm-welcome-actions' }, b(t('import'), 'import', pickFiles, 'btn-primary'), b(t('paste'), 'paste', function () { pasteDialog(); }),
         S.codes.length ? null : b(t('example'), 'example', function () { goAfter = 'first'; send('cq_example', { nonce: Math.random() }); })));
@@ -574,9 +575,9 @@
     input.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % Math.max(1, opts.length); build(); }
       else if (e.key === 'Enter') { e.preventDefault(); if (opts[at] && (input.value.trim() || at)) choose(opts[at]); }
-      // Con el cuadro vacío, 1 a 9 aplican el código con ese número en el panel.
-      else if (/^[1-9]$/.test(e.key) && !input.value && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        var c = shortcuts()[+e.key - 1];
+      // Con el cuadro vacío, 1 a 9 (y 0, el décimo) aplican el código con ese número en el panel.
+      else if (/^[0-9]$/.test(e.key) && !input.value && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        var c = shortcuts()[(+e.key + 9) % 10];
         if (c) { e.preventDefault(); apply({ code: c.id }); }
       }
     });
@@ -851,7 +852,7 @@
   }
 
   // Panel de códigos junto al texto ----------------------------------------------------------------------
-  function shortcuts() { return visibleCodes().filter(function (c) { return !c.kids; }).slice(0, 9); }
+  function shortcuts() { return visibleCodes().filter(function (c) { return !c.kids; }).slice(0, 10); }
   function visibleCodes() {
     var q = fold(ui.codeSearch);
     return S.codes.filter(function (c) {
@@ -864,7 +865,7 @@
     redraw($('cq-codes-panel'), function () {
       var here = {}, active = ui.seg && seg(ui.seg) ? seg(ui.seg).codes.map(function (c) { return c.id; }) : [];
       if (ui.doc) docSegs(ui.doc).forEach(function (s) { s.codes.forEach(function (c) { here[c.id] = (here[c.id] || 0) + 1; }); });
-      var keys = {}; shortcuts().forEach(function (c, i) { keys[c.id] = i + 1; });
+      var keys = {}; shortcuts().forEach(function (c, i) { keys[c.id] = String((i + 1) % 10); });
       return [h('div', { class: 'cm-pane-head' }, t('codes')),
         S.codes.length > 12 ? h('input', { type: 'search', class: 'form-control form-control-sm cq-search', placeholder: t('search_codes'), 'aria-label': t('search_codes'), id: 'cq-code-search', value: ui.codeSearch,
           oninput: function (e) { ui.codeSearch = e.target.value; drawPanel(); } }) : null,
@@ -875,7 +876,7 @@
             h('button', { type: 'button', class: 'cq-code' + (c.kids ? ' is-parent' : '') + (active.indexOf(c.id) >= 0 ? ' is-on' : '') + (ui.emph === c.id ? ' is-emph' : ''), 'data-code': c.id, title: c.definition || path(c),
               onclick: function () { panelClick(c, active); } },
               h('span', { class: 'cq-dot', style: 'background:' + c.color }), h('span', { class: 'cq-code-name' }, c.name),
-              here[c.id] ? h('span', { class: 'cq-count' }, here[c.id]) : null, keys[c.id] ? h('kbd', null, keys[c.id]) : null),
+              here[c.id] ? h('span', { class: 'cq-count' }, here[c.id]) : null, keys[c.id] ? h('kbd', { title: t('code_key_tip', { n: keys[c.id] }) }, keys[c.id]) : null),
             c.levels.length ? h('span', { class: 'cq-levels' }, c.levels.map(function (l, i) {
               return h('button', { type: 'button', title: c.name + ': ' + l, 'aria-label': c.name + ': ' + l, onclick: function () { if (ui.pending || ui.seg) applyCode({ code: c.id }, i + 1); } }, i + 1);
             })) : null);
@@ -1137,7 +1138,7 @@
       items.length ? [h('div', { class: 'cq-all' }, btn(t('all'), null, function () { exDrop = {}; drawAnalysis(); }, 'btn-link'), btn(t('none'), null, function () { items.forEach(function (x) { exDrop[x] = 1; }); drawAnalysis(); }, 'btn-link')),
         h('ul', { class: 'cq-checks', id: 'cq-ex-list' }, items.map(function (x) {
           return h('li', null, h('label', null, h('input', { type: 'checkbox', checked: !exDrop[x], 'data-ex': x, onchange: function (e) { if (e.target.checked) delete exDrop[x]; else exDrop[x] = 1; drawAnalysis(); } }), ' ', x)); }))] : h('p', { class: 'cq-hint' }, t('an_results_none')),
-      h('button', { type: 'button', class: 'btn btn-sm btn-primary', id: 'cq-ex-go', disabled: !on.length, onclick: function () { flushAn(); saveFile('results', 'QUALI', exFormat, { format: exFormat, drop: Object.keys(exDrop) }); } }, icon('file-earmark-arrow-down'), ' ', t('export'))];
+      h('button', { type: 'button', class: 'btn btn-sm btn-primary', id: 'cq-ex-go', disabled: !on.length, onclick: function () { flushAn(); saveFile('results', 'QUALIA', exFormat, { format: exFormat, drop: Object.keys(exDrop) }); } }, icon('file-earmark-arrow-down'), ' ', t('export'))];
   }
   function docsDialog() {
     var pick = {}, fmt = 'docx', memos = false, comments = false, body = h('div', { class: 'cq-dialog-grid' });
@@ -1411,11 +1412,11 @@
           }))];
       }
       return [
-        section('an_codes', true, [S.codes.length ? picker('codes', S.codes) : h('p', { class: 'cq-hint' }, t('code_tree_empty')),
+        section('an_codes', false, [S.codes.length ? picker('codes', S.codes) : h('p', { class: 'cq-hint' }, t('code_tree_empty')),
           h('label', { class: 'cq-line' }, h('input', { type: 'checkbox', checked: AN.subcodes, onchange: function (e) { setAn('subcodes', e.target.checked); } }), ' ', t('an_subcodes'))]),
         section('an_types', false, picker('links', S.types)),
-        section('an_docs', true, docPicker().concat(multi() ? [h('strong', { class: 'cq-sub' }, t('an_unit'), tip(t('an_unit_tip'))), radio('unit', ['document', 'participant'], 'an_unit_')] : [])),
-        section('an_list', true, [
+        section('an_docs', false, docPicker().concat(multi() ? [h('strong', { class: 'cq-sub' }, t('an_unit'), tip(t('an_unit_tip'))), radio('unit', ['document', 'participant'], 'an_unit_')] : [])),
+        section('an_list', false, [
           check('segments', true, [radio('match', ['any', 'all'], 'an_match_'), text('contains', t('an_contains') + '…')]),
           check('freq', true), check('matrix', true),
           check('cross', true, crossControls()),
@@ -1431,7 +1432,7 @@
           dsVars.length ? h('div', { class: 'cq-merge-box' }, h('select', { class: 'form-select form-select-sm', id: 'cq-key', 'aria-label': t('an_key'), onchange: function (e) { ui.key = e.target.value; } },
             h('option', { value: '' }, t('an_key') + '…'), dsVars.map(function (v) { return h('option', { value: v, selected: v === ui.key }, v); })),
             btn(t('an_to_merge'), 'node-plus', function () { flushAn(); send('cq_export', { to: 'merge', key: $('cq-key').value, nonce: Math.random() }); })) : null,
-          btn(t('an_csv'), 'filetype-csv', function () { flushAn(); saveFile('csv', 'QUALI', 'csv'); })]),
+          btn(t('an_csv'), 'filetype-csv', function () { flushAn(); saveFile('csv', 'QUALIA', 'csv'); })]),
         section('an_results', false, resultsExport())
       ];
     });
@@ -1491,12 +1492,18 @@
     return out.concat(line ? [line] : []);
   }
   function mapBox(c) { var l = wrap(c.name, 22); return { lines: l, w: Math.max(84, 7.4 * Math.max.apply(null, l.map(function (x) { return x.length; })) + 26), h: 16 * l.length + 16 }; }
-  function mapCurve(p, q, bp, bq, bow) {
+  function mapCurve(p, q, bp, bq, bow, by) {
     var dx = q[0] - p[0], dy = q[1] - p[1], len = Math.max(1, Math.sqrt(dx * dx + dy * dy));
     var c = [(p[0] + q[0]) / 2 - dy / len * bow, (p[1] + q[1]) / 2 + dx / len * bow];
     function edge(f, b) {
       var v = [c[0] - f[0], c[1] - f[1]], s = Math.min(1, v[0] ? (b.w / 2 + 4) / Math.abs(v[0]) : 1e9, v[1] ? (b.h / 2 + 4) / Math.abs(v[1]) : 1e9);
       return [f[0] + v[0] * s, f[1] + v[1] * s];
+    }
+    if (by && by[0] !== null && by[1] !== null) {
+      // Movida a mano: la curva pasa por ese punto (como quali_map_curve() en R).
+      var m = [Math.max(10, (p[0] + q[0]) / 2 + (dx * by[0] - dy * by[1]) / len), Math.max(10, (p[1] + q[1]) / 2 + (dy * by[0] + dx * by[1]) / len)];
+      c = [2 * m[0] - (p[0] + q[0]) / 2, 2 * m[1] - (p[1] + q[1]) / 2];
+      for (var k = 0; k < 12; k++) { var e1 = edge(p, bp), e2 = edge(q, bq); c = [(4 * m[0] - e1[0] - e2[0]) / 2, (4 * m[1] - e1[1] - e2[1]) / 2]; }
     }
     var a = edge(p, bp), z = edge(q, bq);
     return { a: a, c: c, z: z, mid: [(a[0] + 2 * c[0] + z[0]) / 4, (a[1] + 2 * c[1] + z[1]) / 4] };
@@ -1551,21 +1558,25 @@
     svg.innerHTML = '<defs><marker id="cq-map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>';
     var box = {}, W = scroll.clientWidth - 4, H = scroll.clientHeight - 4;
     ids.forEach(function (i) { box[i] = mapBox(code(i)); W = Math.max(W, S.mapPos[i][0] + box[i].w / 2 + 60); H = Math.max(H, S.mapPos[i][1] + box[i].h / 2 + 60); });
+    var bows = mapBows(), curves = S.mapLinks.map(function (l, i) {
+      var c = mapCurve(S.mapPos[l.from], S.mapPos[l.to], box[l.from], box[l.to], bows[i], [l.dx, l.dy]);
+      W = Math.max(W, c.mid[0] + 60); H = Math.max(H, c.mid[1] + 40);
+      return c;
+    });
     svg.setAttribute('width', W); svg.setAttribute('height', H);
     if (ui.mapParents) ids.forEach(function (i) {
       var p = code(i).parent;
       if (p && S.mapPos[p]) svg.appendChild(sv('line', { x1: S.mapPos[p][0], y1: S.mapPos[p][1], x2: S.mapPos[i][0], y2: S.mapPos[i][1], class: 'cq-map-parent' }));
     });
-    var bows = mapBows();
     S.mapLinks.forEach(function (l, i) {
-      var c = mapCurve(S.mapPos[l.from], S.mapPos[l.to], box[l.from], box[l.to], bows[i]), ty = S.typeMap[l.type], n = mapSupport(l).filter(function (x) { return x.type === l.type; }).length;
-      var d = 'M' + c.a + ' Q' + c.c + ' ' + c.z, on = ui.mapEdge === l.id ? ' is-on' : '';
+      var c = curves[i], ty = S.typeMap[l.type], n = mapSupport(l).filter(function (x) { return x.type === l.type; }).length;
+      var d = 'M' + c.a + ' Q' + c.c + ' ' + c.z, on = ui.mapEdge === l.id || (edrag && edrag.id === l.id) ? ' is-on' : '';
       var line = sv('path', { d: d, class: 'cq-map-link' + on, 'marker-end': 'url(#cq-map-arrow)' });
       if (!ty.directed) line.setAttribute('marker-start', 'url(#cq-map-arrow)');
       svg.appendChild(line);
-      svg.appendChild(sv('text', { x: c.mid[0], y: c.mid[1] + 4, class: 'cq-map-label', 'text-anchor': 'middle' }, ty.name + (n ? ' (' + n + ')' : '')));
       var hit = sv('path', { d: d, class: 'cq-link-hit', 'data-edge': l.id, tabindex: '0', role: 'button', 'aria-label': code(l.from).name + ' – ' + ty.name + ' – ' + code(l.to).name });
       svg.appendChild(hit);
+      svg.appendChild(sv('text', { x: c.mid[0], y: c.mid[1] + 4, class: 'cq-map-label', 'data-edge': l.id, 'text-anchor': 'middle' }, ty.name + (n ? ' (' + n + ')' : '')));
     });
     ids.forEach(function (i) {
       var c = code(i), b = box[i], g = sv('g', { class: 'cq-map-node' + (ui.mapSel[i] ? ' is-selected' : ''), 'data-code': i, transform: 'translate(' + S.mapPos[i] + ')', tabindex: '0', role: 'button', 'aria-label': c.name });
@@ -1575,6 +1586,41 @@
     });
     scroll.scrollTop = top; scroll.scrollLeft = left;
   }
+  // Arrastrar una flecha (la línea o su nombre) cambia su curva; un clic la abre.
+  var edrag = null, edragged = false;
+  document.addEventListener('pointerdown', function (ev) {
+    edragged = false;
+    var e = ev.button === 0 && ev.target.closest && ev.target.closest('#cq-map [data-edge]'), l = e && byId(S.mapLinks, e.getAttribute('data-edge'));
+    if (!l) return;
+    ev.preventDefault();
+    var c = mapCurve(S.mapPos[l.from], S.mapPos[l.to], mapBox(code(l.from)), mapBox(code(l.to)), mapBows()[S.mapLinks.indexOf(l)], [l.dx, l.dy]);
+    edrag = { id: l.id, at: mapPoint(ev), from: c.mid, was: [l.dx, l.dy], moved: false };
+  });
+  document.addEventListener('pointermove', function (ev) {
+    if (!edrag || !$('cq-map')) return;
+    var l = byId(S.mapLinks, edrag.id), p = mapPoint(ev), x = p[0] - edrag.at[0], y = p[1] - edrag.at[1];
+    if (!l || (!edrag.moved && Math.abs(x) + Math.abs(y) < 5)) return;
+    if (!edrag.moved) {
+      edrag.moved = true; ui.mapEdge = null;
+      if (document.activeElement) document.activeElement.blur();
+      closePop();
+    }
+    var a = S.mapPos[l.from], b = S.mapPos[l.to], ux = b[0] - a[0], uy = b[1] - a[1], len = Math.max(1, Math.sqrt(ux * ux + uy * uy));
+    x = Math.max(10, edrag.from[0] + x) - (a[0] + b[0]) / 2; y = Math.max(10, edrag.from[1] + y) - (a[1] + b[1]) / 2;
+    l.dx = (x * ux + y * uy) / len; l.dy = (y * ux - x * uy) / len;
+    drawMap();
+  });
+  function edgeDrop(keep) {
+    if (!edrag) return;
+    var g = edrag, l = byId(S.mapLinks, g.id); edrag = null;
+    if (!g.moved) return;
+    edragged = true;
+    if (l && !keep) { l.dx = g.was[0]; l.dy = g.was[1]; }
+    if (ui.tab === 'codes' && ui.view === 'map') drawMap();
+    if (l && keep) op({ type: 'code_link_place', id: l.id, dx: l.dx, dy: l.dy });
+  }
+  document.addEventListener('pointerup', function () { edgeDrop(true); });
+  document.addEventListener('pointercancel', function () { edgeDrop(false); });
   var mdrag = null;
   function paintMapSel() { document.querySelectorAll('.cq-map-node').forEach(function (n) { n.classList.toggle('is-selected', !!ui.mapSel[n.getAttribute('data-code')]); }); }
   function mapPoint(ev) { var r = $('cq-map').getBoundingClientRect(), z = zoom(); return [(ev.clientX - r.left) / z, (ev.clientY - r.top) / z]; }
@@ -1645,6 +1691,7 @@
   });
   document.addEventListener('click', function (ev) {
     if (ui.tab !== 'codes' || ui.view !== 'map' || !ev.target.closest) return;
+    if (edragged) { edragged = false; return; }
     var e = ev.target.closest('#cq-map [data-edge]');
     if (e) return edgePop(e.getAttribute('data-edge'));
     if (ev.target.closest('#cq-map') && !ev.target.closest('.cq-map-node') && (ui.mapEdge || !$('cq-pop').hidden)) { ui.mapEdge = null; closePop(); drawMap(); }
@@ -1682,6 +1729,7 @@
       memoInput('cq-e-memo', l.memo, function (v) { op({ type: 'code_link_update', id: id, memo: v }); }, 2, t('map_memo') + '…'),
       h('h5', null, t('map_support'), h('span', { class: 'cq-count' }, same.length)), same.length ? supportList(same) : h('p', { class: 'cq-hint' }, t('map_no_support')),
       other.length ? [h('h5', null, t('map_other'), h('span', { class: 'cq-count' }, other.length)), supportList(other)] : null,
+      l.dx !== null ? btn(t('map_curve_auto'), 'magic', function () { op({ type: 'code_link_place', id: id }); }, 'btn-link') : null,
       h('div', { class: 'cq-pop-foot' }, ty.directed ? btn(t('link_reverse'), 'arrow-left-right', function () { op({ type: 'code_link_update', id: id, reverse: true }); }, 'btn-link') : h('span'),
         btn(t('delete'), 'trash', function () { ui.mapEdge = null; closePop(); op({ type: 'code_link_delete', id: id }); }, 'btn-link cq-danger'))]);
     var r = document.querySelector('#cq-map [data-edge="' + id + '"]').getBoundingClientRect(), m = { left: (r.left + r.right) / 2, right: (r.left + r.right) / 2, top: (r.top + r.bottom) / 2, bottom: (r.top + r.bottom) / 2 + 12 };

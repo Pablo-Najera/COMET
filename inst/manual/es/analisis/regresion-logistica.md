@@ -25,7 +25,7 @@ Los predictores, las interacciones y los bloques funcionan como en la [regresió
 - **Prueba del modelo:** χ² de razón de verosimilitudes frente al modelo nulo y, entre bloques, diferencia de −2LL.
 - **Pseudo-*R*²:** McFadden, Cox-Snell, Nagelkerke y Tjur (binaria), como el paquete performance.
 - **Ajuste:** Hosmer-Lemeshow con deciles de probabilidad y le Cessie-van Houwelingen (residuos sin agrupar; Hosmer et al., 1997), que no depende de cómo se formen los grupos.
-- **Odds proporcionales:** prueba de Brant (1990), ómnibus y por predictor.
+- **Odds proporcionales:** prueba de Brant (1990), ómnibus y por predictor (solo con el enlace logit).
 - **Clasificación:** tabla de clasificación (en la binaria, con el punto de corte elegido; en las demás, la categoría más probable) y área bajo la curva ROC con el error típico de DeLong et al. (1988).
 
 ## Opciones

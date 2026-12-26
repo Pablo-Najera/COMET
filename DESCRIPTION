@@ -1,13 +1,13 @@
 Package: comet
 Type: Package
 Title: Menu-Driven Statistical and Psychometric Analysis Built on R
-Version: 0.2.2
-Date: 2026-12-23
+Version: 0.2.5
+Date: 2026-12-25
 Authors@R: c(
     person("Pablo", "Nájera", email = "pnajera@comillas.edu", role = c("aut", "cre")))
 Description: A menu-driven program for statistical and psychometric analysis,
     aimed at researchers in psychology and related fields. Built on R and
-    Shiny, with a module for qualitative analysis (QUALI), support for
+    Shiny, with a module for qualitative analysis (QUALIA), support for
     extension packages, a bilingual interface (Spanish/English) and APA-style
     tables and figures.
 License: AGPL (>= 3)

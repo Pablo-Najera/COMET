@@ -26,6 +26,6 @@ chapters:
   - {id: comparacion, title: "Comparación", part: "Visualización", file: "visualizacion/comparacion.md", analyses: [viz_means, viz_interaction, viz_lollipop, viz_profile]}
   - {id: composicion, title: "Composición", part: "Visualización", file: "visualizacion/composicion.md", analyses: [viz_bars, viz_mosaic, viz_pie]}
   - {id: evolucion, title: "Evolución", part: "Visualización", file: "visualizacion/evolucion.md", analyses: [viz_lines, viz_spaghetti]}
-  - {id: quali, title: "QUALI", part: "Módulos", file: "modulos/quali.md"}
+  - {id: quali, title: "QUALIA", part: "Módulos", file: "modulos/quali.md"}
   - {id: acerca, title: "Acerca de COMET", part: "Apéndices", file: "98-acerca.md"}
   - {id: glosario, title: "Glosario", part: "Apéndices", file: "99-glosario.md"}

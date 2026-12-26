@@ -70,8 +70,9 @@ quali_map_support <- function(q, i) {
 
 # Curva de una relación: de borde a borde de las cajas, con una flecha por cada
 # relación entre los mismos dos códigos. Devuelve los tres puntos de la curva
-# cuadrática (inicio, control y fin).
-quali_map_curve <- function(p, q, bp, bq, bow) {
+# cuadrática (inicio, control y fin). `by`, si se ha movido a mano, c(dx, dy):
+# por dónde pasa su punto medio (quali_model.R).
+quali_map_curve <- function(p, q, bp, bq, bow, by = c(NA, NA)) {
   d <- q - p; len <- max(1, sqrt(sum(d^2)))
   # La normal, siempre hacia el mismo lado de la pareja, para que se separen.
   n <- c(-d[2], d[1]) / len
@@ -80,6 +81,12 @@ quali_map_curve <- function(p, q, bp, bq, bow) {
     v <- ctrl - from
     s <- min(if (v[1] == 0) Inf else (box[["w"]] / 2 + 4) / abs(v[1]), if (v[2] == 0) Inf else (box[["h"]] / 2 + 4) / abs(v[2]))
     from + v * min(1, s)
+  }
+  if (!anyNA(by)) {
+    at <- pmax(10, (p + q) / 2 + d / len * by[1] + n * by[2])
+    # El control que hace pasar la curva por `at` depende de los bordes, y al revés.
+    ctrl <- 2 * at - (p + q) / 2
+    for (k in 1:12) ctrl <- (4 * at - edge(p, bp) - edge(q, bq)) / 2
   }
   rbind(edge(p, bp), ctrl, edge(q, bq))
 }
@@ -108,13 +115,14 @@ quali_map_plot <- function(q, show_parents = TRUE, scale = 1) {
                                      data = data.frame(x = pos[pa, 1], y = pos[pa, 2], xe = pos[kids, 1], ye = pos[kids, 2]))
     }
   }
-  lab <- NULL
+  lab <- NULL; path <- NULL
   if (nrow(l)) {
     bows <- quali_map_bows(l)
     t <- seq(0, 1, length.out = 24)
     for (i in seq_len(nrow(l))) {
-      z <- quali_map_curve(pos[l$from[i], ], pos[l$to[i], ], box[l$from[i], ], box[l$to[i], ], bows[i])
+      z <- quali_map_curve(pos[l$from[i], ], pos[l$to[i], ], box[l$from[i], ], box[l$to[i], ], bows[i], c(l$dx[i], l$dy[i]))
       xy <- outer((1 - t)^2, z[1, ]) + outer(2 * t * (1 - t), z[2, ]) + outer(t^2, z[3, ])
+      path <- rbind(path, xy)
       ty <- q$link_types[[l$type[i]]]
       g <- g + ggplot2::geom_path(ggplot2::aes(.data$x, -.data$y), data = data.frame(x = xy[, 1], y = xy[, 2]), colour = "#4b5f73", linewidth = .6,
                                   arrow = ggplot2::arrow(length = ggplot2::unit(6, "pt"), type = "closed", ends = if (ty$directed) "last" else "both"))
@@ -123,8 +131,8 @@ quali_map_plot <- function(q, show_parents = TRUE, scale = 1) {
   }
   nodes <- data.frame(x = pos[, 1], y = pos[, 2], w = box[, "w"], h = box[, "h"], col = vapply(ids, function(i) q$codes[[i]]$color, ""),
                       lab = quali_wrap(vapply(ids, function(i) q$codes[[i]]$name, ""), 22))
-  xr <- range(nodes$x - nodes$w / 2, nodes$x + nodes$w / 2, lab$x) + c(-20, 20)
-  yr <- range(nodes$y - nodes$h / 2, nodes$y + nodes$h / 2, lab$y) + c(-16, 16)
+  xr <- range(nodes$x - nodes$w / 2, nodes$x + nodes$w / 2, lab$x, path[, 1]) + c(-20, 20)
+  yr <- range(nodes$y - nodes$h / 2, nodes$y + nodes$h / 2, lab$y, path[, 2]) + c(-16, 16)
   # 1 unidad del mapa = 1/96 de pulgada, con un máximo de 10 pulgadas.
   k <- min(1, 10 / (diff(xr) / 96), 9 / (diff(yr) / 96))
   g <- g +

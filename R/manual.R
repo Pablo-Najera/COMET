@@ -4,7 +4,7 @@
 # - indice.yaml: los capítulos, en orden (id, título, archivo y los análisis
 #   que explica cada uno, para enlazarlos desde el programa).
 # - Un archivo Markdown por capítulo; las imágenes, en inst/manual/img/.
-# - quali/: el manual de QUALI (análisis cualitativo), con su propio índice.
+# - quali/: el manual de QUALIA (análisis cualitativo), con su propio índice.
 # - opciones/<archivo>.yaml: la descripción de cada opción de los análisis.
 #
 # El Markdown admite dos directivas, cada una en una línea propia, que se
@@ -32,7 +32,7 @@ manual_dir <- function(lang = "es") {
 #' Capítulos del manual
 #'
 #' @param lang Idioma ("es" o "en").
-#' @param book `"comet"` o `"quali"` (el manual propio de QUALI).
+#' @param book `"comet"` o `"quali"` (el manual propio de QUALIA).
 #' @return Lista de capítulos, cada uno con `id`, `title`, `file`, `part` y
 #'   `analyses` (los análisis que explica).
 #' @export

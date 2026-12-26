@@ -62,9 +62,9 @@ comet_authors <- function() {
 }
 
 # Cita de COMET en formato APA (7.ª ed.), con *cursiva* para el título.
-# De momento sin autores (Pablo, 14-12): APA sin autor, con el título delante.
-# Para mostrarlos en la cita, `comet_show_authors <- TRUE`.
-comet_show_authors <- FALSE
+# Los autores (rol "aut" en DESCRIPTION) salen en la cita desde la 0.2.3 (Pablo,
+# 23-12). Sin ellos, `comet_show_authors <- FALSE`.
+comet_show_authors <- TRUE
 comet_citation <- function(info = comet_info()) {
   year <- if (is.na(info$date)) format(Sys.Date(), "%Y") else format(info$date, "%Y")
   title <- "*COMET: Menu-driven statistical and psychometric analysis built on R* "
@@ -95,9 +95,10 @@ about_issue_url <- function(lang = "es", info = comet_info()) {
 third_party_components <- function() {
   bundled <- data.frame(
     name = c("Bootstrap", "jQuery", "selectize.js", "Tabulator", "Bootstrap Icons", "Phosphor Icons",
-             "IBM Plex Sans", "Source Serif 4", "Source Sans 3", "Atkinson Hyperlegible", "Major Mono Display"),
-    what = c("ui", "ui", "ui", "ui", "icons", "icons", "font", "font", "font", "font", "font"),
-    license = c("MIT", "MIT", "Apache-2.0", "MIT", "MIT", "MIT", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1"),
+             "IBM Plex Sans", "Source Serif 4", "Source Sans 3", "Atkinson Hyperlegible", "Major Mono Display",
+             "Electron (Chromium, Node.js)"),
+    what = c("ui", "ui", "ui", "ui", "icons", "icons", "font", "font", "font", "font", "font", "app"),
+    license = c("MIT", "MIT", "Apache-2.0", "MIT", "MIT", "MIT", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "SIL OFL 1.1", "MIT"),
     stringsAsFactors = FALSE)
   imports <- tryCatch(utils::packageDescription("comet")$Imports, error = function(e) NULL)
   pkgs <- if (is.null(imports)) character(0)

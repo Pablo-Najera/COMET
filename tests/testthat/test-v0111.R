@@ -50,7 +50,7 @@ test_that("E1 SEM: IC de Monte Carlo de los efectos indirectos, como semTools::m
 test_that("E11 SEM: latente con un solo indicador, con nota y con la fiabilidad indicada (igual que lavaan)", {
   set.seed(3); n <- 400; f <- rnorm(n)
   d <- data.frame(x1 = f + rnorm(n, 0, .6), y = .5 * f + rnorm(n))
-  o <- list(items = "x1", factors = list(list(name = "F", items = "x1")), observed = "y", exogenous = "F", endogenous = "y",
+  o <- list(latent_scale = "first", items = "x1", factors = list(list(name = "F", items = "x1")), observed = "y", exogenous = "F", endogenous = "y",
             paths = list(list(from = "F", to = "y")))
   r <- v11_sem(d, o)
   expect_true(any(grepl("Latentes con un solo indicador: F\\. Como en lavaan", v11_notes(r))))

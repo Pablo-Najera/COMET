@@ -270,7 +270,7 @@ html[data-bs-theme="dark"] .cq-welcome-logo img.cq-logo { content: url(quali-log
 .cq-map-link { fill: none; stroke: var(--cm-slate-mid); stroke-width: 1.7; }
 .cq-map-link.is-on { stroke: var(--cm-hi-strong); stroke-width: 2.6; }
 .cq-map-parent { stroke: var(--cm-muted); stroke-width: 1.2; stroke-dasharray: 2 4; opacity: .7; }
-.cq-map-label { font: 500 11.5px var(--cm-font-ui); fill: var(--cm-text); paint-order: stroke; stroke: var(--cm-white); stroke-width: 5px; pointer-events: none; }
+.cq-map-label { font: 500 11.5px var(--cm-font-ui); fill: var(--cm-text); paint-order: stroke; stroke: var(--cm-white); stroke-width: 5px; cursor: move; }
 .cq-map-pair { font-weight: 600; margin: 0; }
 .cq-pop h5 { font-size: .78rem; font-weight: 600; margin: 10px 0 2px; }
 .cq-pop .form-select { margin: 6px 0; }
@@ -299,7 +299,7 @@ html[data-bs-theme="dark"] .cq-welcome-logo img.cq-logo { content: url(quali-log
 /* cuali.04 */
 .cq-brand { gap: 18px; padding-right: 26px; }
 .cq-brand .cm-ico { font-size: 1.4rem; line-height: 1; color: var(--cm-hi); display: inline-flex; }
-/* QUALI, con las letras tan altas como «c», «o», «m» y «e» y la misma línea de
+/* QUALIA, con las letras tan altas como «c», «o», «m» y «e» y la misma línea de
    base: proporciones medidas en los dos SVG (--h es el alto del de COMET). */
 .cq-logo { position: relative; }
 .cm-brand img.cq-logo { --h: 22px; height: calc(var(--h) * .7575); top: calc(var(--h) * .1044); }

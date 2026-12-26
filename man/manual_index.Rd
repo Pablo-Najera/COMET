@@ -9,7 +9,7 @@ manual_index(lang = "es", book = "comet")
 \arguments{
 \item{lang}{Idioma ("es" o "en").}
 
-\item{book}{`"comet"` o `"quali"` (el manual propio de QUALI).}
+\item{book}{`"comet"` o `"quali"` (el manual propio de QUALIA).}
 }
 \value{
 Lista de capítulos, cada uno con `id`, `title`, `file`, `part` y

@@ -46,11 +46,11 @@ test_that("los m\u00f3dulos previstos est\u00e1n en \u00abPr\u00f3ximamente\u00b
     groups <- strsplit(html, 'class="cm-rgroup', fixed = TRUE)[[1]][-1]
     expect_length(groups, 3)
     expect_match(groups[1], 'data-analysis="sem".*cm-soon'); expect_match(groups[2], "assistant_analysis")
-    expect_match(groups[3], '^ cm-rgroup-modules.*data-module="quali".*<span>QUALI</span>')
+    expect_match(groups[3], '^ cm-rgroup-modules.*data-module="quali".*<span>QUALIA</span>')
   })
 })
 
-test_that("QUALI es un m\u00f3dulo, no un an\u00e1lisis, y sale en el buscador", {
+test_that("QUALIA es un m\u00f3dulo, no un an\u00e1lisis, y sale en el buscador", {
   expect_false(any(vapply(list_analyses(), `[[`, "", "id") %in% c("quali", "qualitative")))
   expect_equal(vapply(list_modules(), `[[`, "", "id"), "quali")
   for (l in c("es", "en")) {

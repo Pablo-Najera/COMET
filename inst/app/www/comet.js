@@ -133,12 +133,14 @@
   var qualiToken = null, qualiWin = null;
   // `auto`: al abrir un proyecto que ya tiene análisis cualitativo. Un navegador
   // puede impedirlo por no venir de un clic; entonces se abre solo COMET, con el
-  // botón de QUALI resaltado.
+  // botón de QUALIA resaltado.
   function openQuali(auto) {
     if (!qualiToken || (auto && qualiWin && !qualiWin.closed)) return;
-    // Con nombre, QUALI puede volver a esta ventana (quali.js, toComet()).
+    // Con nombre, QUALIA puede volver a esta ventana (quali.js, toComet()).
     if (!window.name) window.name = 'comet_' + qualiToken.slice(0, 8);
     if (qualiWin && !qualiWin.closed) {
+      // El programa instalado trae la ventana al frente (installer/app/main.js).
+      if (/ Electron\//.test(navigator.userAgent)) { window.open('comet:quali'); return; }
       // Según el navegador, hace falta una u otra forma.
       try { qualiWin.focus(); window.open('', qualiWin.name); } catch (e) { /* sin permiso para cambiar de ventana */ }
       return;
@@ -692,10 +694,28 @@
 /* Plegar y desplegar análisis en el visor de resultados ---------------------- */
 (function () {
   'use strict';
+  // La cabecera entera pliega y despliega, como en el panel de opciones, salvo el
+  // nombre (que se edita) y los botones.
+  function headOf(ev) {
+    var head = ev.target.closest && ev.target.closest('.cm-result > .cm-result-head');
+    return head && !ev.target.closest('.cm-result-title, button') ? head : null;
+  }
+  // Pulsar junto al nombre no pone el cursor en él; si se estaba editando, ese
+  // clic solo lo aplica (no pliega).
+  var applied = false;
+  document.addEventListener('mousedown', function (ev) {
+    applied = false;
+    if (ev.button !== 0 || !headOf(ev)) return;
+    ev.preventDefault();
+    var a = document.activeElement;
+    if (a && a.classList.contains('cm-result-title')) { applied = true; a.blur(); }
+  });
   document.addEventListener('click', function (ev) {
-    var b = ev.target.closest && ev.target.closest('.cm-collapse');
+    var b = ev.target.closest && ev.target.closest('.cm-collapse'), head = b ? null : headOf(ev);
+    if (b) ev.stopPropagation();
+    else if (head && applied) { applied = false; return; }
+    else if (head) b = head.querySelector('.cm-collapse');
     if (!b) return;
-    ev.stopPropagation();
     var r = b.closest('.cm-result');
     var collapsed = !r.classList.contains('is-collapsed');
     r.classList.toggle('is-collapsed', collapsed);
@@ -782,7 +802,7 @@
     var el = document.querySelector('.cm-zoom-value');
     if (el && el.textContent !== zoom + '\u00a0%') show();
   }).observe(document.documentElement, { childList: true, subtree: true });
-  // Zoom cambiado en la otra ventana (COMET o QUALI).
+  // Zoom cambiado en la otra ventana (COMET o QUALIA).
   window.addEventListener('storage', function (ev) {
     var z = ev.key === KEY_ZOOM ? parseInt(ev.newValue, 10) : 0;
     if (z >= 50 && z <= 200 && z !== zoom) { zoom = z; apply(); }
@@ -1224,8 +1244,108 @@
       body.querySelectorAll('[data-cm-key]').forEach(function (el) {
         el.classList.toggle('cm-cond-hidden', !!hidden[el.getAttribute('data-cm-key')]);
       });
+      if (window.CometLayout) window.CometLayout.body(body);
     });
   });
+})();
+
+/* Disposición de las opciones en dos columnas ------------------------------------ */
+// Coloca las opciones visibles de cada sección y subgrupo: las casillas, por
+// parejas; los campos (números, listas, elecciones, textos cortos), por parejas
+// si los dos caben sin partirse; lo que queda solo en su fila ocupa todo el
+// ancho, y las elecciones solas ponen sus alternativas en una línea si caben.
+// Se rehace al dibujar el panel, al cambiar qué opciones se ven y al cambiar el
+// ancho. Sin esto (o antes), vale la rejilla de comet.css.
+(function () {
+  'use strict';
+  var GAP = 16, cv = document.createElement('canvas').getContext('2d');
+  var CLASSES = ['cm-l-after', 'cm-l-left', 'cm-l-right', 'cm-l-full', 'cm-l-gap', 'cm-l-inline'];
+  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function width(text, size, weight) {
+    cv.font = (weight || 400) + ' ' + (size * rem()) + 'px "IBM Plex Sans", system-ui, sans-serif';
+    return cv.measureText((text || '').replace(/\s+/g, ' ').trim()).width;
+  }
+  function has(el, c) { return el.classList.contains(c); }
+  function kind(el) {
+    if (has(el, 'cm-opt-check')) return 'check';
+    if (has(el, 'cm-opt-number') || has(el, 'cm-opt-choice') || has(el, 'cm-opt-slider') || has(el, 'cm-opt-one')) return 'field';
+    if (has(el, 'cm-opt-text') && !el.querySelector('textarea')) return 'field';
+    return has(el, 'cm-opt-group') ? 'group' : 'wide';
+  }
+  function heading(el) {
+    var l = el.querySelector('.control-label, .form-label');
+    return l ? width(l.textContent, .8, 600) + (l.querySelector('.cm-help-tip') ? 19 : 0) : 0;
+  }
+  // Anchos de las alternativas de una elección con botones redondos.
+  function radios(el) {
+    return Array.prototype.map.call(el.querySelectorAll('.shiny-options-group label'), function (l) { return width(l.textContent, .84) + 25; });
+  }
+  // Ancho que pide un campo para no partirse.
+  function need(el) {
+    var w = heading(el), r = radios(el), s = el.querySelector('select');
+    if (r.length) w = Math.max(w, Math.max.apply(null, r));
+    if (s && has(el, 'cm-opt-choice')) {
+      var texts = s.selectize ? Object.keys(s.selectize.options).map(function (k) { return s.selectize.options[k].label || s.selectize.options[k].text; })
+        : Array.prototype.map.call(s.options, function (o) { return o.text; });
+      // Las alternativas largas de una lista se leen al desplegarla (y se parten).
+      texts.forEach(function (t) { w = Math.max(w, (width(t, .84) + 44) / 1.7); });
+    }
+    return w;
+  }
+  function put(el, where, gap) {
+    CLASSES.forEach(function (c) { el.classList.remove(c); });
+    el.classList.add('cm-l-' + where);
+    if (gap) el.classList.add(gap === 'group' ? 'cm-l-after' : 'cm-l-gap');
+  }
+  function grid(box, W) {
+    var col = (W - GAP) / 2, prev = null, i = 0;
+    var els = Array.prototype.filter.call(box.children, function (el) {
+      return (has(el, 'cm-opt') || has(el, 'cm-opt-group')) && !has(el, 'cm-cond-hidden');
+    });
+    // Una casilla cabe en media fila si su texto ocupa como mucho dos líneas.
+    function half(el) {
+      var max = col - 27, lines = 1, x = 0, sp = width('a a', .84) - 2 * width('a', .84);
+      el.textContent.trim().split(/\s+/).map(function (w) { return width(w, .84); }).concat(el.querySelector('.cm-help-tip') ? [15] : []).forEach(function (w) {
+        if (x && x + sp + w > max) { lines++; x = w; } else x += (x ? sp : 0) + w;
+      });
+      return lines <= 2;
+    }
+    while (i < els.length) {
+      var a = els[i], b = els[i + 1], k = kind(a), gap = prev === 'group' ? 'group' : prev !== null && !(prev === 'check' && k === 'check');
+      if (k === 'group') { put(a, 'full', false); prev = 'group'; i++; continue; }
+      var pair = b && kind(b) === k && col > 120 &&
+        (k === 'check' ? half(a) && half(b) : k === 'field' && need(a) <= col && need(b) <= col);
+      if (pair) { put(a, 'left', gap); put(b, 'right', gap); i += 2; }
+      else {
+        // Un número solo no se estira: basta media fila.
+        put(a, 'full', gap);
+        var r = radios(a);
+        if (r.length && r.reduce(function (s, x) { return s + x; }, 0) + 18 * (r.length - 1) <= W) a.classList.add('cm-l-inline');
+        i++;
+      }
+      prev = k;
+    }
+  }
+  function body(el) {
+    // El ancho se calcula desde el panel, para que valga con la sección plegada.
+    var st = getComputedStyle(el), W = el.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 22;
+    if (!(W > 60)) return;
+    el.querySelectorAll('.cm-opt-section-body, .cm-opt-section-body > .cm-opt-group > .cm-opt-group-body').forEach(function (box) { grid(box, W); });
+  }
+  function all() { document.querySelectorAll('.cm-options-body').forEach(body); }
+  window.CometLayout = { body: body, all: all };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
+  if (window.jQuery) jQuery(document).on('shiny:value', function (ev) { if (/^options_/.test(ev.name)) setTimeout(watch, 0); });
+  var seen = window.ResizeObserver ? new ResizeObserver(function (es) {
+    es.forEach(function (e) {
+      var w = Math.round(e.contentRect.width);
+      if (w && e.target._cmW !== w) { e.target._cmW = w; body(e.target); }
+    });
+  }) : null;
+  function watch() {
+    all();
+    if (seen) { seen.disconnect(); document.querySelectorAll('.cm-options-body').forEach(function (el) { el._cmW = 0; seen.observe(el); }); }
+  }
 })();
 
 /* Panel lateral de opciones y manual ------------------------------------------ */
@@ -1766,20 +1886,36 @@ document.addEventListener('click', function (ev) {
     });
   }
   function save(asNew) {
-    if (!picker) { var a = document.getElementById('save_project'); if (a) a.click(); return; }
+    if (!picker) { var a = document.getElementById('save_project'); if (a) a.click(); return Promise.resolve(true); }
     var p;
     if (!asNew && handle) {
       p = fetchBlob(href('save_project')).then(function (b) { return writeTo(handle, b); })
         .then(function () { send('project_saved', { name: handle.name, nonce: Date.now() }); });
     } else if (!asNew && serverPath) {
-      send('save_in_place', Date.now()); return;
+      send('save_in_place', Date.now()); return Promise.resolve(true);
     } else p = saveAs();
-    p.catch(function (e) {
-      if (e && e.name === 'AbortError') return;          // se canceló la ventana
+    return p.then(function () { return true; }, function (e) {
+      if (e && e.name === 'AbortError') return false;    // se canceló la ventana
       send('project_save_failed', { message: String(e && e.message || e), nonce: Date.now() });
+      return false;
     });
   }
-  // Guardar desde la ventana de QUALI (`win`). La primera vez, el lugar se elige
+  // Guarda y dice si se ha guardado: el servidor confirma que ya no hay cambios
+  // pendientes. Lo usa el programa instalado al cerrar (installer/app/main.js).
+  function saveAndTell() {
+    var el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) el.blur();
+    function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+    return wait(400).then(function () { return save(false); }).then(function (ok) {
+      if (!ok) return false;
+      var t0 = Date.now();
+      return (function again() {
+        if (!window.CometDirty()) return true;
+        return Date.now() - t0 > 60000 ? false : wait(200).then(again);
+      })();
+    });
+  }
+  // Guardar desde la ventana de QUALIA (`win`). La primera vez, el lugar se elige
   // allí y el acceso al archivo se envía aquí, donde queda ligado al proyecto.
   // `before()` espera a que llegue al servidor lo último que se ha escrito.
   var adopt = null;
@@ -1853,7 +1989,7 @@ document.addEventListener('click', function (ev) {
   });
   // ¿Se puede guardar sin preguntar dónde?
   function canSave() { return !!(handle || serverPath || (!picker && name)); }
-  window.CometProject = { save: save, saveFrom: saveFrom, open: open, canSave: canSave };
+  window.CometProject = { save: save, saveAndTell: saveAndTell, saveFrom: saveFrom, open: open, canSave: canSave };
 })();
 
 /* Exportar resultados: con Edge o Chrome, se pregunta dónde guardar el
@@ -1883,9 +2019,9 @@ document.addEventListener('click', function (ev) {
 }, true);
 
 /* Cambios sin guardar: al cerrar la ventana (o recargarla) con cambios desde el
- * último guardado, el navegador pregunta antes de salir. El servidor avisa de
- * si hay cambios (mensaje cm-dirty). Los navegadores solo permiten su propio
- * mensaje, con «Salir» y «Cancelar»: con «Cancelar» se puede guardar (Ctrl + S). */
+ * último guardado, se pregunta antes de salir: el programa instalado, con su propio
+ * mensaje (Guardar, No guardar, Cancelar); los navegadores, con el suyo. El servidor avisa de
+ * si hay cambios (mensaje cm-dirty). */
 (function () {
   'use strict';
   var dirty = false;
@@ -1982,12 +2118,35 @@ document.addEventListener('click', function (ev) {
     }
     return out;
   }
+  // Todas a la vez: quitarlas o volver a ponerlas (con dos o más parejas).
+  function exoAll(box, on) {
+    var t = box._texts, el = box.querySelector('.cm-paths-exo'), ex = box._roles.exo, total = ex.length * (ex.length - 1) / 2;
+    el.hidden = total < 2;
+    el.innerHTML = '';
+    if (total < 2) return;
+    var s = document.createElement('span');
+    s.textContent = t.exoAll + ' ' + on + ' ' + t.of + ' ' + total;
+    el.appendChild(s);
+    function add(text, tip, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = text; if (tip) b.title = tip;
+      b.addEventListener('click', function (ev) { ev.preventDefault(); fn(); box._selected = {}; renderList(box); send(box); });
+      el.appendChild(b);
+    }
+    if (on) add(t.exoOff, t.exoOffTip, function () {
+      exoPairs(box).forEach(function (p) { box._value.push({ from: p.from, to: p.to, type: 'nocov', eq: '' }); });
+    });
+    if (on < total) add(t.exoOn, '', function () {
+      box._value = box._value.filter(function (p) { return p.type !== 'nocov'; });
+    });
+  }
   function renderList(box) {
     var t = box._texts, list = box.querySelector('.cm-paths-list');
     var q = (box.querySelector('.cm-paths-search').value || '').toLowerCase();
     list.innerHTML = '';
-    var shown = 0;
-    exoPairs(box).forEach(function (p) {
+    var shown = 0, on = exoPairs(box);
+    exoAll(box, on.length);
+    on.forEach(function (p) {
       var text = label(p);
       if (q && text.toLowerCase().indexOf(q) < 0) return;
       shown++;
@@ -2054,7 +2213,7 @@ document.addEventListener('click', function (ev) {
     var sel = selectedReg(box);
     var gb = box.querySelector('.cm-paths-geq');
     gb.hidden = !box._mg; gb.disabled = !sel.length;
-    box.querySelector('.cm-paths-actions').hidden = !box._mg || !box._value.some(function (p) { return p.type === 'reg'; });
+    box.querySelector('.cm-paths-group').hidden = !box._mg || !box._value.some(function (p) { return p.type === 'reg'; });
   }
   function init(box) {
     box.dataset.ready = '1';
@@ -2072,8 +2231,9 @@ document.addEventListener('click', function (ev) {
         '<button type="button" class="btn btn-outline-secondary btn-sm cm-paths-add"></button></div>' +
       '<div class="cm-paths-needroles"></div>' +
       '<input type="search" class="form-control cm-paths-search" autocomplete="off" spellcheck="false">' +
+      '<div class="cm-paths-actions cm-paths-exo" hidden></div>' +
       '<div class="cm-paths-list"></div><div class="cm-paths-empty"></div>' +
-      '<div class="cm-paths-actions"><button type="button" class="cm-paths-geq"></button></div>';
+      '<div class="cm-paths-actions cm-paths-group"><button type="button" class="cm-paths-geq"></button></div>';
     var btns = box.querySelectorAll('.cm-paths-type button');
     btns[0].textContent = t.reg; btns[1].textContent = t.cov; btns[2].textContent = t['int'];
     box.querySelector('.cm-paths-add').innerHTML = '<i class="bi bi-plus-lg"></i> ' + t.add;
@@ -2289,6 +2449,7 @@ document.addEventListener('click', function (ev) {
       '<button type="button" data-mode="cov" title="' + (es ? 'Arrastrar entre dos variables (o dos indicadores) pone o quita su correlaci\u00f3n' : 'Dragging between two variables (or two indicators) adds or removes their correlation') + '"><i class="bi bi-arrow-left-right"></i> ' + (es ? 'Correlacionar' : 'Correlate') + '</button>' +
       '<button type="button" data-mode="move" title="' + (es ? 'Arrastrar una variable la coloca; arrastrar el punto de un arco (covarianza o correlaci\u00f3n) lo acerca o lo aleja' : 'Dragging a variable places it; dragging the dot of an arc (covariance or correlation) brings it closer or moves it away') + '"><i class="bi bi-arrows-move"></i> ' + (es ? 'Mover' : 'Move') + '</button>' +
       (info.moved ? '<button type="button" data-mode="reset"><i class="bi bi-arrow-counterclockwise"></i> ' + (es ? 'Recolocar' : 'Reset layout') + '</button>' : '') +
+      (typeof info.exo === 'string' ? '<span class="cm-sem-sep"></span><button type="button" data-mode="exo" class="' + (info.exo === 'faint' ? 'is-on' : '') + '" aria-pressed="' + (info.exo === 'faint') + '" title="' + (es ? 'Dibujar en gris las covarianzas entre las ex\u00f3genas (solo cambia el dibujo)' : 'Draw the covariances among the exogenous variables in grey (it only changes the drawing)') + '"><i class="bi bi-circle-half"></i> ' + (es ? 'Covarianzas tenues' : 'Faint covariances') + '</button>' : '') +
       '<span class="cm-sem-sep"></span>' +
       '<button type="button" data-mode="undo" title="' + (es ? 'Deshacer (Ctrl + Z)' : 'Undo (Ctrl + Z)') + '"><i class="bi bi-arrow-90deg-left"></i> ' + (es ? 'Deshacer' : 'Undo') + '</button>' +
       '<button type="button" data-mode="redo" title="' + (es ? 'Rehacer (Ctrl + Y)' : 'Redo (Ctrl + Y)') + '"><i class="bi bi-arrow-90deg-right"></i> ' + (es ? 'Rehacer' : 'Redo') + '</button>';
@@ -2324,6 +2485,7 @@ document.addEventListener('click', function (ev) {
         return;
       }
       if (m === 'undo' || m === 'redo') { if (window.CometActions) CometActions.history(m); return; }
+      if (m === 'exo') { if (rid && window.Shiny) Shiny.setInputValue('sem_exo', { id: rid, nonce: Math.random() }, { priority: 'event' }); return; }
       setMode(m);
     });
     var drag = null;
@@ -2645,8 +2807,8 @@ document.addEventListener('click', function (ev) {
 })();
 
 /* Barra superior: ir a la otra ventana, Deshacer, Rehacer y Guardar -----------
- * Los mismos botones en COMET y en QUALI (header_actions_ui()). El servidor de
- * COMET avisa de si hay algo que deshacer (cm-history); en QUALI lo hace
+ * Los mismos botones en COMET y en QUALIA (header_actions_ui()). El servidor de
+ * COMET avisa de si hay algo que deshacer (cm-history); en QUALIA lo hace
  * quali.js. Con el foco en un cuadro de texto escrito, Ctrl + Z es el del cuadro. */
 (function () {
   'use strict';

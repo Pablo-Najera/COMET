@@ -87,7 +87,7 @@ settings_drawer_ui <- function() {
 
 # Botones de la derecha de la barra superior, los mismos y en el mismo orden en
 # las dos ventanas: ir a la otra, Deshacer, Rehacer, Guardar, manual y
-# preferencias. El de ir a QUALI solo se ve con su ventana abierta. Los atajos
+# preferencias. El de ir a QUALIA solo se ve con su ventana abierta. Los atajos
 # se escriben con Ctrl; en un Mac, el navegador pone los suyos (comet.js).
 header_actions_ui <- function(lang, quali = FALSE) {
   btn <- function(title, icon, ..., class = NULL) htmltools::tags$button(
@@ -243,7 +243,7 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
     levels = {
       of <- values[[o$of]]
       lv <- if (!is.null(dataset) && length(of) == 1 && of %in% names(dataset$vars)) variable_levels(dataset, of) else character(0)
-      wrap("cm-opt-full cm-opt-levels", shiny::selectizeInput(
+      wrap(paste("cm-opt-full cm-opt-levels", if (identical(as.numeric(o$max), 1)) "cm-opt-one"), shiny::selectizeInput(
         id, label, choices = lv, selected = value, multiple = TRUE,
         options = list(maxItems = o$max, plugins = list("remove_button"), hideSelected = FALSE,
                        placeholder = tr("analysis.select_levels_placeholder", lang))
@@ -252,7 +252,7 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
     pick = {
       ch <- o$choices(values)
       ch <- c(intersect(value, ch), setdiff(ch, value))
-      wrap(paste("cm-opt-full cm-opt-pick", if (!length(ch)) "is-empty"), shiny::selectizeInput(
+      wrap(paste("cm-opt-full cm-opt-pick", if (!length(ch)) "is-empty", if (identical(as.numeric(o$max), 1)) "cm-opt-one"), shiny::selectizeInput(
         id, label, choices = ch, selected = value, multiple = TRUE,
         options = list(maxItems = if (is.finite(o$max)) o$max else NULL, plugins = list("remove_button"), hideSelected = FALSE,
                        placeholder = if (is.null(o$placeholder)) tr("analysis.select_pick_placeholder", lang)
@@ -305,6 +305,10 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
             geq = txt("Igual en los grupos", "Equal across groups"), geqbadge = txt("igual en los grupos", "equal across groups"),
             none = txt("Ninguno con ese texto.", "None with that text."),
             byDefault = txt("por defecto", "by default"),
+            exoAll = txt("Covarianzas entre las ex\u00f3genas:", "Covariances among the exogenous variables:"), of = txt("de", "of"),
+            exoOff = txt("Quitar todas", "Remove all"), exoOn = txt("Poner todas", "Add all"),
+            exoOffTip = txt("Fijarlas en 0 supone que esas variables no se relacionan en la poblaci\u00f3n. Para aligerar el dibujo, usa \u00abCovarianzas tenues\u00bb en el diagrama.",
+                            "Fixing them at 0 assumes that those variables are unrelated in the population. To lighten the drawing, use \"Faint covariances\" in the diagram."),
             needroles = txt("Da un papel a las variables (arriba) para poder a\u00f1adir efectos.",
                             "Give the variables a role (above) to add effects.")), auto_unbox = TRUE)))
       )

@@ -5,7 +5,7 @@
 In **Code** mode, select a passage with the mouse. In the window that appears:
 
 - Type to find a code or create a new one and press **Enter**.
-- Press a code in the right panel or, with the box empty, its number (1 to 9).
+- Press a code in the right panel or, with the box empty, its number (1 to 9, and 0 for the tenth).
 - **In vivo** creates a code from the participant's own words.
 
 A segment can have several codes and overlap with others. Codes with a scale also ask for a level.

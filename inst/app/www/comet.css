@@ -97,11 +97,12 @@ body.cm-resizing, body.cm-resizing * { cursor: col-resize !important; user-selec
 .cm-actions .cm-iconbtn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 .cm-actions .cm-iconbtn .cm-ico { display: inline-flex; }
 .cm-actions .cm-iconbtn:disabled { opacity: .35; border-color: transparent; color: #fff; }
-/* Ir a la otra ventana: con recuadro. En COMET, solo con QUALI abierto. */
+/* Ir a la otra ventana: con recuadro. En COMET, solo con QUALIA abierto. */
 .cm-actions .cm-to-window { border-color: rgba(255, 255, 255, .55); border-radius: 6px; margin-right: 8px; }
 .cm-actions .cm-to-window:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .55); }
 .cm-to-window img { width: 19px; height: 19px; }
 body:not(.quali-open) #cm-to-quali { display: none; }
+#cm-to-quali .cm-ico { color: var(--cm-hi); }
 .cm-iconbtn:hover { color: #fff; background: rgba(255, 255, 255, .08); border-color: transparent; }
 
 /* Cinta de herramientas ---------------------------------------------------------- */
@@ -135,7 +136,7 @@ body:not(.quali-open) #cm-to-quali { display: none; }
 /* «Próximamente»: en gris, pero se despliega. */
 .cm-rbtn.cm-soon { cursor: pointer; }
 .cm-rbtn.cm-soon[aria-expanded="true"] { opacity: .7; }
-/* Módulos (QUALI): aparte de los análisis, tras dos rayas y con un borde
+/* Módulos (QUALIA): aparte de los análisis, tras dos rayas y con un borde
    permanente. En amarillo, si el proyecto abierto lo usa. */
 .cm-rgroup-modules { border-right: 0; margin-left: 3px; padding-left: 10px; border-left: 1px solid var(--cm-line); }
 .cm-rgroup:has(+ .cm-rgroup-modules) { border-right-color: var(--cm-line); }
@@ -304,7 +305,9 @@ html[data-bs-theme="dark"] .cm-rbtn.cm-module { border-color: var(--cm-slate-mid
 .cm-result + .cm-result { border-top: 1px solid var(--cm-line-soft); }
 .cm-result:hover { background: var(--cm-surface-2); }
 .cm-result.is-active { border-left: 4px solid var(--cm-hi); background: var(--cm-surface-2); }
-.cm-result > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cm-result > header { display: flex; align-items: center; justify-content: space-between; margin: -22px -40px 0; padding: 22px 40px 10px; }
+.cm-result > .cm-result-head { cursor: pointer; }
+.cm-result > .cm-result-head:hover { background: var(--cm-slate-soft); }
 .cm-result > header h2 { font-size: 1.4rem; font-weight: 650; margin: 0; color: var(--cm-ink); letter-spacing: -.005em; }
 .cm-remove { border: 0; background: none; color: var(--cm-muted); width: 28px; height: 28px; border-radius: 4px; opacity: 0; }
 .cm-result:hover .cm-remove, .cm-result.is-active .cm-remove { opacity: 1; }
@@ -399,19 +402,37 @@ html[data-bs-theme="dark"] .cm-rbtn.cm-module { border-color: var(--cm-slate-mid
 }
 .cm-opt-check .checkbox, .cm-opt-check .form-check { margin: 0; min-height: 0; }
 .cm-opt-check .shiny-input-container { margin-bottom: 4px; }
-.cm-opt-check label { font-weight: 400 !important; font-size: .84rem !important; color: var(--cm-ink) !important; line-height: 1.3; }
-.cm-opt-check input[type=checkbox] { margin-top: .15em; }
+.cm-opt-check label { font-weight: 400 !important; font-size: .84rem !important; color: var(--cm-ink) !important; line-height: 1.35; }
+/* La casilla a la izquierda y el texto en su columna: si se parte en dos líneas, no pasa por debajo de la casilla. */
+.cm-opt-check .checkbox label, .cm-opt-choice .radio label { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 2px 0; }
+.cm-opt-check input[type=checkbox], .cm-opt-choice .radio input[type=radio] { flex: none; float: none; position: static; margin: .1em 0 0; width: 16px; height: 16px; }
+.cm-opt-check label > span, .cm-opt-choice .radio label > span { min-width: 0; }
 .cm-opt-number .form-control, .cm-opt-text .form-control, .cm-opt .form-select {
   font-size: .84rem; padding: 4px 8px; height: 32px; border-radius: 5px;
 }
 .cm-opt-choice .shiny-options-group { display: flex; flex-direction: column; gap: 1px; }
+.cm-opt-choice .radio { margin: 0; min-height: 0; }
+/* Colocación que calcula comet.js (disposición en dos columnas). */
+.cm-opt.cm-l-left { grid-column: 1; }
+.cm-opt.cm-l-right { grid-column: 2; }
+.cm-opt.cm-l-full { grid-column: 1 / -1; }
+.cm-opt.cm-l-gap { margin-top: 10px; }
+.cm-opt.cm-l-after { margin-top: 18px; } /* tras un subgrupo */
+.cm-opt-number.cm-l-full input { width: calc(50% - 8px); } /* un número solo no se estira */
+.cm-opt-choice .selectize-control.single .selectize-input { padding-right: 28px; display: flex; flex-wrap: nowrap; align-items: center; }
+.cm-opt-choice .selectize-control.single .selectize-input > input { flex: 1 1 4px; min-width: 0; }
+.cm-opt-choice .selectize-input > .item { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.cm-opt.cm-l-inline .shiny-options-group { flex-direction: row; flex-wrap: wrap; gap: 0 18px; }
 .cm-opt-choice .shiny-options-group label, .cm-opt-choice .radio label { font-weight: 400 !important; font-size: .84rem; color: var(--cm-ink); }
 .cm-opt-choice .form-check { margin-bottom: 0; }
 .cm-opt-help { font-size: .74rem; color: var(--cm-muted); margin: -2px 0 8px; line-height: 1.35; }
 .cm-opt-measures { position: absolute; top: 1px; right: 0; }
 .cm-opt-measures .cm-measure { margin: 0 0 0 3px; width: 12px; height: 12px; }
 .cm-opt-variables .selectize-input, .cm-opt-levels .selectize-input { min-height: 36px; font-size: .84rem; border-radius: 5px; }
-.cm-opt-variables .selectize-dropdown, .cm-opt-levels .selectize-dropdown { font-size: .84rem; }
+.cm-opt .selectize-input, .cm-opt .selectize-input input, .cm-opt .selectize-dropdown { font-size: .84rem; }
+.cm-opt-choice .selectize-input, .cm-opt-one .selectize-input { min-height: 32px; padding-top: 5px; padding-bottom: 5px; border-radius: 5px; }
+.cm-opt-text textarea.form-control { height: auto; line-height: 1.45; }
+.cm-opt-text textarea.form-control:not([rows="2"]) { field-sizing: content; min-height: 7.4em; max-height: 26em; } /* crece con la sintaxis */
 .cm-opt .item .remove { text-decoration: none !important; border-left: 0 !important; margin-left: 2px; color: var(--cm-muted) !important; }
 
 /* Secciones plegables */
@@ -425,10 +446,10 @@ html[data-bs-theme="dark"] .cm-rbtn.cm-module { border-color: var(--cm-slate-mid
 .cm-opt-section summary::-webkit-details-marker { display: none; }
 .cm-opt-section summary::before { content: "\F285"; font-family: bootstrap-icons; font-size: .72rem; color: var(--cm-muted); transition: transform .12s; }
 .cm-opt-section[open] summary::before { transform: rotate(90deg); }
-.cm-opt-section-body { padding: 2px 2px 14px 20px; }
+.cm-opt-section-body { padding: 4px 2px 18px 20px; }
 
 /* Subsecciones dentro de una sección: título con línea, separado del bloque anterior */
-.cm-opt-group { border: 0; margin: 12px 0 4px; padding: 0; min-width: 0; }
+.cm-opt-group { border: 0; margin: 16px 0 2px; padding: 0; min-width: 0; }
 .cm-opt-section-body > .cm-opt-group:first-child { margin-top: 2px; }
 .cm-opt-group legend {
   float: none; width: 100%; margin: 0 0 6px; padding: 0 0 4px; border-bottom: 1px solid var(--cm-line-soft);
@@ -933,6 +954,10 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .cm-paths-remove { border: 0; background: none; color: var(--cm-muted); padding: 0 .2rem; line-height: 1; }
 .cm-paths-remove:hover { color: #b4574b; }
 .cm-paths-actions { display: flex; gap: .4rem; }
+.cm-eqs .cm-paths-search { margin-bottom: 6px; }
+.cm-eqs .cm-paths-actions { margin-top: 8px; }
+.cm-paths-actions[hidden] { display: none; }
+.cm-paths-exo { align-items: center; flex-wrap: wrap; font-size: .82rem; color: var(--cm-muted); }
 .cm-paths-actions button { border: 1px solid var(--cm-line); background: var(--cm-white); border-radius: 6px; padding: .15rem .6rem; font-size: .82rem; }
 .cm-paths-actions button:disabled { opacity: .45; }
 .cm-opt-estimate { display: flex; align-items: center; gap: .6rem; }
@@ -962,6 +987,7 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .res-sem:hover .cm-sem-tools, .cm-sem-tools:focus-within { opacity: 1; }
 .cm-sem-tools button { border: 1px solid var(--cm-line); background: var(--cm-white); border-radius: 5px; font-size: .75rem; padding: .05rem .45rem; color: var(--cm-muted); }
 .cm-sem-tools button.is-on { background: var(--cm-ink, #23251f); color: #fff; border-color: var(--cm-ink, #23251f); }
+.cm-sem-tools button.is-on[data-mode=exo] { background: var(--cm-hi-soft); color: var(--cm-ink); border-color: var(--cm-hi-line); }
 .cm-sem-tools button.cm-sem-estimate { margin-left: .5rem; background: var(--bs-primary, #2f5d8a); border-color: var(--bs-primary, #2f5d8a); color: #fff; font-weight: 600; }
 .cm-sem-tools button.cm-sem-estimate:hover { filter: brightness(1.08); }
 
@@ -972,7 +998,7 @@ body.cm-win-dragging iframe { pointer-events: none; }
 .cm-opt-variables-block.has-varlist { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 36px; align-items: stretch; }
 .cm-opt-variables-block.has-varlist > .cm-varlist { grid-column: 1; margin: 0; display: flex; flex-direction: column; min-height: 300px; max-height: 70vh; }
 .cm-opt-variables-block.has-varlist > .cm-varlist .cm-varlist-items { flex: 1 1 0; max-height: none; min-height: 0; }
-.cm-opt-variables-boxes { grid-column: 2; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cm-opt-variables-boxes { grid-column: 2; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cm-opt-variables-boxes > .cm-opt { width: 100%; }
 .cm-opt-variables-boxes > .cm-opt-group { width: 100%; }
 .cm-opt-variables-block.has-varlist .cm-opt-variables > .cm-varlist-send {
@@ -1025,7 +1051,7 @@ html[data-bs-theme="dark"] {
   --bs-border-color: #3b4652;
 }
 html[data-bs-theme="dark"] .cm-paths-type button.is-on,
-html[data-bs-theme="dark"] .cm-sem-tools button.is-on { background: #c3d1df; color: #141a20; border-color: #c3d1df; }
+html[data-bs-theme="dark"] .cm-sem-tools button.is-on:not([data-mode=exo]) { background: #c3d1df; color: #141a20; border-color: #c3d1df; }
 /* Los gráficos son imágenes con fondo blanco: se muestran sobre una tarjeta clara. */
 html[data-bs-theme="dark"] .cm-result img:not(.cm-style-preview-img) { background: #fff; border-radius: 4px; }
 html[data-bs-theme="dark"] #cm-grid .tabulator-row, html[data-bs-theme="dark"] #cm-grid .tabulator-cell { color: var(--cm-ink); }

@@ -18,12 +18,17 @@
 <img src="splash.gif" alt="COMET" id="logo">
 <p class="tag">Research made easy, rigorous, and enjoyable.</p>
 <p id="msg">Abriendo COMET…</p>
-<p class="err" id="err">COMET está tardando más de lo normal en abrirse. Si no se abre, cierra esta ventana y vuelve a abrirlo. El registro está en %LOCALAPPDATA%\COMET\comet.log.</p>
+<p class="err" id="err">COMET está tardando más de lo normal en abrirse. Si no se abre, cierra esta ventana y vuelve a abrirlo. </p>
 <script>
-/* Pantalla de carga del programa de escritorio (COMET.vbs). Espera a que R
+/* Pantalla de carga del programa de escritorio (app/main.js). Espera a que R
    sirva COMET en el puerto indicado y entonces pasa a la aplicación en esta
    misma ventana. */
 (function () {
+  if (/[?&]lang=en/.test(location.search)) {
+    document.documentElement.lang = 'en';
+    document.getElementById('msg').textContent = 'Opening COMET…';
+    document.getElementById('err').textContent = 'COMET is taking longer than usual to open. If it does not open, close this window and open it again.';
+  }
   var m = /[?&]port=(\d+)/.exec(location.search);
   if (!m) return;
   // Se pasa a COMET cuando R responde, pero nunca antes de que termine la

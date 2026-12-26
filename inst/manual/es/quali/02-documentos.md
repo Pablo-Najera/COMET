@@ -4,7 +4,7 @@
 
 **Importar** admite Word (`.docx`), OpenDocument (`.odt`), PDF, texto (`.txt`) y Markdown (`.md`). También puedes soltar los archivos en la ventana o usar **Pegar texto**.
 
-De cada documento se toma solo el texto, por párrafos. En un PDF, QUALI une las líneas de cada párrafo; conviene revisarlo. Un PDF escaneado no tiene texto y necesita antes un reconocimiento de texto (OCR).
+De cada documento se toma solo el texto, por párrafos. En un PDF, QUALIA une las líneas de cada párrafo; conviene revisarlo. Un PDF escaneado no tiene texto y necesita antes un reconocimiento de texto (OCR).
 
 ## Estado
 
@@ -21,7 +21,7 @@ El botón **Datos del documento** abre su nombre, el participante, los atributos
 **Corregir texto** permite arreglar erratas en cualquier momento, también con el documento ya codificado: al guardar, los segmentos se recolocan solos.
 
 - Lo que se escribe dentro de un segmento queda dentro; lo que se añade justo antes o justo después, fuera.
-- Si el cambio borra todo el texto de un segmento, QUALI avisa antes de eliminarlo.
+- Si el cambio borra todo el texto de un segmento, QUALIA avisa antes de eliminarlo.
 - Si el texto nuevo es muy distinto, no se puede recolocar: impórtalo como otro documento.
 
 ## Participantes

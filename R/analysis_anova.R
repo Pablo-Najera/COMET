@@ -55,10 +55,10 @@ analysis_anova <- function() {
         opt_variables("covariates", L("Covariables", "Covariates"), measures = "continuous", required = FALSE)
       ),
       opt_section("initial",
-        opt_checkbox("descriptives", L("Medias marginales estimadas y descriptivos", "Estimated marginal means and descriptives"), TRUE),
         opt_choice("ss_type", L("Sumas de cuadrados", "Sums of squares"),
                    list(`3` = L("Tipo III", "Type III"), `2` = L("Tipo II", "Type II"), `1` = L("Tipo I", "Type I"))),
         opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
+        opt_checkbox("descriptives", L("Medias marginales estimadas y descriptivos", "Estimated marginal means and descriptives"), TRUE),
         opt_report()
       ),
       opt_section("assumptions",
@@ -253,6 +253,11 @@ run_anova <- function(data, options, ctx) {
   if (any(duplicated(c(between, wnames))))
     return(err("Los factores intra no pueden llamarse como un factor entre-sujetos.",
                "Within factors cannot share a name with a between-subjects factor."))
+  options <- match_factor_options(options, c(between, wnames), T("Medida", "Measure"))
+  both <- intersect(c(rm_vars, dv), covariates)
+  if (length(both)) return(err(
+    paste0("Hay variables que est\u00e1n a la vez como dependientes y como covariables: ", paste(both, collapse = ", "), "."),
+    paste0("Some variables are both dependent variables and covariates: ", paste(both, collapse = ", "), ".")))
   ycols <- if (length(rm_vars)) rm_vars else dv
   used <- c(ycols, between, covariates)
   cc <- stats::complete.cases(data[used])
@@ -271,8 +276,14 @@ run_anova <- function(data, options, ctx) {
   if (!ncol(frame)) frame <- data.frame(.x = rep(0, nrow(d)))
   Y <- as.matrix(d[ycols])
   type <- as.integer(options$ss_type)
+  flat <- covariates[vapply(covariates, function(v) stats::sd(frame[[v]]) %in% c(0, NA), TRUE)]
+  if (length(flat)) return(err(sprintf("La covariable %s no var\u00eda.", flat[1]), sprintf("Covariate %s does not vary.", flat[1])))
   m <- tryCatch(anova_model(Y, frame, between, covariates, within),
-                comet_anova_rank = function(e) e, comet_anova_df = function(e) e)
+                comet_anova_rank = function(e) e, comet_anova_df = function(e) e,
+                error = function(e) structure(class = c("comet_anova_singular", "error", "condition"), list(message = conditionMessage(e), call = NULL)))
+  if (inherits(m, "comet_anova_singular")) return(err(
+    "El modelo no se puede estimar: hay covariables o factores redundantes, o variables con escalas muy distintas.",
+    "The model cannot be estimated: there are redundant covariates or factors, or variables on very different scales."))
   if (inherits(m, "comet_anova_rank")) return(err(
     "Hay combinaciones de los factores sin casos (celdas vac\u00edas): el modelo no se puede estimar.",
     "Some factor combinations have no cases (empty cells): the model cannot be estimated."))
@@ -396,7 +407,7 @@ run_anova <- function(data, options, ctx) {
                sprintf("Type %s sums of squares.", c("I", "II", "III")[type]))
   cov_note <- if (length(covariates)) T("Covariables centradas en su media.", "Covariates centered at their mean.")
   report <- list()
-  fmt_df <- function(x) if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x)
+  fmt_df <- function(x) if (is.na(x)) "" else if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x)
   if (is_rm) {
     wrows <- list()
     corr_name <- c(none = T("Ninguna", "None"), gg = "Greenhouse-Geisser", hf = "Huynh-Feldt")
@@ -510,7 +521,7 @@ anova_contrasts <- function(options, m, level, ci_title, T, lang) {
 
 anova_sentence <- function(effect, F, df1, df2, p, s) {
   lang <- s$lang
-  fd <- function(x) if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else format_number(x, s$decimals, lang)
+  fd <- function(x) if (is.na(x)) "" else if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else format_number(x, s$decimals, lang)
   paste0(effect, ": *F*(", fd(df1), list_sep(), fd(df2), ") = ", format_number(F, s$decimals, lang), ", *p* ", p_text(p, s), ".")
 }
 
@@ -528,13 +539,15 @@ anova_slopes <- function(d, frame, between, covariates, Y) {
   y <- Y %*% rep(1 / sqrt(ncol(Y)), ncol(Y))
   # Con muchas combinaciones de niveles y pocos casos, el modelo con las
   # interacciones no se puede estimar: la prueba se omite (con nota).
-  XtXi <- if (qr(X)$rank < ncol(X) || nrow(X) <= ncol(X)) NULL else tryCatch(solve(crossprod(X)), error = function(e) NULL)
+  XtXi <- if (qr(X)$rank < ncol(X) || nrow(X) <= ncol(X)) NULL else tryCatch(xtx_inv(X), error = function(e) NULL)
   if (is.null(XtXi)) return(NULL)
   m <- list(X = X, assign = attr(X, "assign"), labels = attr(tt, "term.labels"), factors = attr(tt, "factors"), XtXi = XtXi)
   sc <- term_sscp(m, y, 3)
   df_e <- nrow(X) - ncol(X)
   ms_e <- sc$E[1, 1] / df_e
-  idx <- which(vapply(m$labels, function(l) grepl(":", l) && any(vapply(covariates, function(cv) grepl(cv, l, fixed = TRUE), TRUE)), TRUE))
+  # Interacciones con alguna covariable (por la matriz de términos, no por el nombre).
+  is_cov <- gsub("`", "", rownames(m$factors), fixed = TRUE) %in% covariates
+  idx <- which(colSums(m$factors > 0) > 1 & colSums(m$factors[is_cov, , drop = FALSE] > 0) > 0)
   data.frame(effect = gsub("`", "", gsub(":", " \u00d7 ", m$labels[idx], fixed = TRUE)),
              F = vapply(idx, function(i) sc$H[[i + 1]][1, 1] / sc$df[i + 1] / ms_e, 0),
              df = sc$df[idx + 1], df_e = df_e,

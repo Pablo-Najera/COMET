@@ -357,8 +357,11 @@ sem_path_labels <- function(spec) vapply(seq_along(spec$paths), function(k) if (
 # Sintaxis de lavaan del modelo, con alias. Devuelve la sintaxis y los
 # parámetros definidos (efectos indirectos, totales y condicionados).
 # `mod_sd`: DT de las moderadoras observadas (de los datos; para los efectos
-# condicionados en -1 DT, la media y +1 DT); `G`: número de grupos.
-sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd = list(), G = 1, cat_mean = list()) {
+# condicionados en -1 DT, la media y +1 DT); `G`: número de grupos;
+# `lv_free`: latentes con cargas iguales entre grupos, cuya varianza, con la
+# escala en la varianza, se fija en 1 solo en el primer grupo (en los demás se
+# estima: fijarla en todos supondría además varianzas latentes iguales).
+sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd = list(), G = 1, cat_mean = list(), lv_free = character(0)) {
   a <- c(al$ov, al$lv)
   for (pr in al$prod) a[[paste0("\u00d7", pr$key)]] <- pr$alias
   term <- function(from) if (length(from) == 2) sem_product_of(al, from)$alias else a[[from]]
@@ -376,14 +379,25 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
     l <- paste0("q_", e, if (G > 1) paste0("_g", seq_len(G)) else "")
     paste0(if (G > 1) paste0("c(", paste(l, collapse = ", "), ")") else l, "*")
   }
+  # Moderadoras latentes exógenas: su varianza lleva etiqueta (para sus DT).
+  is_int <- vapply(spec$paths, function(p) p$type == "reg" && length(p$from) == 2, TRUE)
+  lat_mods <- intersect(unique(vapply(spec$paths[is_int], function(p) p$from[2], "")), intersect(names(al$lv), spec$roles$exo))
+  # Con la varianza fijada en 1 no hay nada que etiquetar (su DT es 1).
+  var_free <- function(w, g) latent_scale != "var" || (g > 1 && w %in% lv_free)
+  var_lab <- function(w) {
+    v <- vapply(seq_len(G), function(g) paste0("vw", match(w, names(al$lv)), if (G > 1) paste0("_g", g) else ""), "")
+    paste0(if (G > 1) paste0("c(", paste(v, collapse = ", "), ")") else v, "*", al$lv[[w]])
+  }
   for (f in names(al$lv)) {
     nm <- spec$latents[[f]]
     it <- al$ov[nm]
     ll <- vapply(nm, function(i) plab(paste0("load:", f, ">", i)), "")
     if (latent_scale == "var") {
-      first <- if (nzchar(ll[1])) ll[1] else "NA*"
-      lines <- c(lines, paste0(al$lv[[f]], " =~ ", first, it[1], if (length(it) > 1) paste0(" + ", paste(paste0(ll[-1], it[-1]), collapse = " + "))),
-                 paste0(al$lv[[f]], " ~~ 1*", al$lv[[f]]))
+      # La primera carga, libre (NA) aunque lleve letra: si no, lavaan la fijaría en 1.
+      first <- paste0("NA*", it[1], if (nzchar(ll[1])) paste0(" + ", ll[1], it[1]))
+      one <- if (G > 1 && f %in% lv_free) paste0("c(", paste(c("1", rep("NA", G - 1)), collapse = ", "), ")") else "1"
+      lines <- c(lines, paste0(al$lv[[f]], " =~ ", first, if (length(it) > 1) paste0(" + ", paste(paste0(ll[-1], it[-1]), collapse = " + "))),
+                 paste0(al$lv[[f]], " ~~ ", one, "*", al$lv[[f]], if (f %in% lat_mods && G > 1 && f %in% lv_free) paste0(" + ", var_lab(f))))
     } else lines <- c(lines, paste0(al$lv[[f]], " =~ ", paste(paste0(ll, it), collapse = " + ")))
   }
   # Latentes producto: sus indicadores, con los errores de los que comparten
@@ -493,16 +507,11 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
     }
   }
   defined <- list()
-  # Varianza de las moderadoras latentes exógenas (para sus DT).
   ints <- reg_k[vapply(spec$paths[reg_k], function(p) length(p$from) == 2, TRUE)]
-  mods <- unique(vapply(spec$paths[ints], function(p) p$from[2], ""))
-  lat_mods <- intersect(mods, intersect(names(al$lv), exo))
-  for (w in lat_mods) {
-    v <- vapply(seq_len(G), function(g) paste0("vw", match(w, names(al$lv)), if (G > 1) paste0("_g", g) else ""), "")
-    lines <- c(lines, paste0(al$lv[[w]], " ~~ ", if (G > 1) paste0("c(", paste(v, collapse = ", "), ")") else v, "*", al$lv[[w]]))
-  }
+  if (latent_scale != "var") for (w in lat_mods) lines <- c(lines, paste0(al$lv[[w]], " ~~ ", var_lab(w)))
   sd_expr <- function(w, g) {
-    if (w %in% lat_mods) paste0("sqrt(vw", match(w, names(al$lv)), if (G > 1) paste0("_g", g) else "", ")")
+    if (w %in% lat_mods && !var_free(w, g)) "1"
+    else if (w %in% lat_mods) paste0("sqrt(vw", match(w, names(al$lv)), if (G > 1) paste0("_g", g) else "", ")")
     else if (!is.null(mod_sd[[w]])) format(signif(mod_sd[[w]], 10), scientific = FALSE) else NA_character_
   }
   # Etiqueta del efecto simple x -> y en el grupo g (NA si no existe).

@@ -8,7 +8,7 @@ En Mac, usa ⌘ (Cmd) en lugar de Ctrl; Rehacer es ⇧⌘Z.
 |---|---|
 | Ctrl + S | Guardar el proyecto |
 | Ctrl + Z / Ctrl + Y | Deshacer y rehacer |
-| 1 a 9 | Aplicar el código con ese número, con texto seleccionado |
+| 1 a 9 y 0 | Aplicar el código con ese número (0, el décimo), con texto seleccionado |
 | Intro | Aplicar o crear el código escrito |
 | Supr | Eliminar el segmento elegido; en el mapa, quitar los códigos elegidos |
 | Esc | Cerrar, cancelar o quitar el resaltado |
@@ -23,6 +23,6 @@ En Mac, usa ⌘ (Cmd) en lugar de Ctrl; Rehacer es ⇧⌘Z.
 
 **He borrado algo sin querer.** Ctrl + Z deshace hasta 100 cambios, también los de seudonimizar o importar. Al cerrar el proyecto, ese historial se pierde.
 
-**¿Pueden codificar dos personas a la vez?** No en el mismo archivo. Cada una puede trabajar en su copia, pero QUALI todavía no une copias ni calcula el acuerdo.
+**¿Pueden codificar dos personas a la vez?** No en el mismo archivo. Cada una puede trabajar en su copia, pero QUALIA todavía no une copias ni calcula el acuerdo.
 
-**¿Qué enfoque sigue QUALI?** Ninguno en particular. Sirve para análisis temático, de contenido, por matrices o de teoría fundamentada. La elección, y lo que conviene presentar, dependen de tu pregunta.
+**¿Qué enfoque sigue QUALIA?** Ninguno en particular. Sirve para análisis temático, de contenido, por matrices o de teoría fundamentada. La elección, y lo que conviene presentar, dependen de tu pregunta.

@@ -19,6 +19,6 @@ comet_module(id, title, description, icon, keywords = NULL)
 }
 \description{
 Un módulo es una parte del programa con su propia ventana y su propio
-manual, como QUALI. Su botón va al final de la cinta de Análisis, separado
+manual, como QUALIA. Su botón va al final de la cinta de Análisis, separado
 de los análisis, y también sale en el buscador.
 }

@@ -249,7 +249,7 @@ test_that("an\u00e1lisis factorial con un \u00edtem constante: mensaje claro (an
 
 test_that("SEM multigrupo: los resultados de cada grupo llevan su etiqueta, sea cual sea el orden de las filas", {
   hs <- lavaan::HolzingerSwineford1939
-  o <- list(items = paste0("x", 1:9), group = "school",
+  o <- list(latent_scale = "first", items = paste0("x", 1:9), group = "school",
             factors = list(list(name = "visual", items = paste0("x", 1:3)), list(name = "textual", items = paste0("x", 4:6)),
                            list(name = "speed", items = paste0("x", 7:9))),
             exogenous = "visual", endogenous = c("textual", "speed"),
@@ -432,7 +432,7 @@ test_that("SEM con bootstrap: se informa de las r\u00e9plicas no admisibles o fa
                            list(name = "dem65", items = paste0("y", 5:8))),
             exogenous = "ind60", endogenous = c("dem60", "dem65"),
             paths = list(list(from = "ind60", to = "dem60"), list(from = "ind60", to = "dem65"), list(from = "dem60", to = "dem65")),
-            boot = TRUE, n_boot = 200, seed = 1)
+            boot = TRUE, n_boot = 200, seed = 1, latent_scale = "first")
   a <- get_analysis("sem")
   o$estimate <- sem_key(apply_visibility(a, resolve_options(a, o, comet_dataset(d))))
   r <- run_analysis("sem", d, o)

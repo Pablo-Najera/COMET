@@ -8,7 +8,7 @@ On a Mac, use ⌘ (Cmd) instead of Ctrl; Redo is ⇧⌘Z.
 |---|---|
 | Ctrl + S | Save the project |
 | Ctrl + Z / Ctrl + Y | Undo and redo |
-| 1 to 9 | Apply the code with that number, with text selected |
+| 1 to 9 and 0 | Apply the code with that number (0, the tenth), with text selected |
 | Enter | Apply or create the code you typed |
 | Del | Delete the selected segment; on the map, remove the selected codes |
 | Esc | Close, cancel or clear the highlight |
@@ -23,6 +23,6 @@ On a Mac, use ⌘ (Cmd) instead of Ctrl; Redo is ⇧⌘Z.
 
 **I deleted something by mistake.** Ctrl + Z undoes up to 100 changes, including pseudonymizing and importing. That history is lost when you close the project.
 
-**Can two people code at the same time?** Not in the same file. Each can work on a copy, but QUALI does not yet merge copies or compute agreement.
+**Can two people code at the same time?** Not in the same file. Each can work on a copy, but QUALIA does not yet merge copies or compute agreement.
 
-**Which approach does QUALI follow?** None in particular. It works for thematic, content, framework or grounded theory analysis. The choice, and what to report, depend on your question.
+**Which approach does QUALIA follow?** None in particular. It works for thematic, content, framework or grounded theory analysis. The choice, and what to report, depend on your question.

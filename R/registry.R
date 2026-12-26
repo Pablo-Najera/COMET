@@ -4,7 +4,7 @@
 # register_analysis(). Los de COMET llevan la extensión "base".
 #
 # Un módulo (comet_module()) es otra cosa: una parte de COMET con su propia
-# ventana y su propio manual, como QUALI. No es un análisis: no tiene opciones
+# ventana y su propio manual, como QUALIA. No es un análisis: no tiene opciones
 # ni función de cálculo.
 #
 # Una extensión es un paquete de R que añade análisis. Contiene el archivo
@@ -143,7 +143,7 @@ menu_icon <- function(group) {
 #' Define un módulo de COMET
 #'
 #' Un módulo es una parte del programa con su propia ventana y su propio
-#' manual, como QUALI. Su botón va al final de la cinta de Análisis, separado
+#' manual, como QUALIA. Su botón va al final de la cinta de Análisis, separado
 #' de los análisis, y también sale en el buscador.
 #' @param id Identificador.
 #' @param title Nombre, el mismo en todos los idiomas.
@@ -161,7 +161,7 @@ comet_module <- function(id, title, description, icon, keywords = NULL) {
 list_modules <- function() {
   kw <- function(es, en) list(es = es, en = en)
   list(comet_module(
-    "quali", "QUALI", list(es = "an\u00e1lisis cualitativo", en = "qualitative analysis"), "chat-text",
+    "quali", "QUALIA", list(es = "an\u00e1lisis cualitativo", en = "qualitative analysis"), "chat-text",
     kw(c("quali", "cualitativo", "entrevistas", "codificar", "codigos", "categorias", "libro de codigos", "analisis tematico",
        "analisis de contenido", "teoria fundamentada", "grupos focales", "transcripciones", "memos", "nube de palabras",
        "coocurrencias", "atlas.ti", "nvivo", "maxqda"),
