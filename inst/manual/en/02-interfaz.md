@@ -117,9 +117,9 @@ Each box only accepts variables of certain measurement levels, shown with icons 
 
 The results of all the open analyses form a single document, in the order of the options panel. In each result:
 
-- **The title** can be changed by clicking on it.
+- **The title** can be changed by clicking right on the name.
 - **Copy, duplicate and delete:** with the buttons of the result or with the right mouse button. *Copy* copies a table or a plot with its formatting, ready to paste into a word processor.
-- **Collapse:** the arrow next to the title collapses the result.
+- **Collapse:** pressing the header, outside the name, collapses or expands the result, as in the options panel. The arrow on the right does the same.
 - **Software used:** at the end of each analysis, a box with COMET, R and the R packages it was computed with, their version, what each contributes and its citation. COMET exists thanks to those packages: if you publish the results, please cite COMET and the packages. "Copy citations" copies them with their formatting.
 
 When a new analysis or plot is opened, the results panel goes straight to it. When other results change (because they are recomputed), what you are looking at does not move. The results can be exported to Word, PDF or a web page from the File menu (see [Getting started](#cap-primeros-pasos)).

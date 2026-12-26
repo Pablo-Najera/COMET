@@ -305,7 +305,9 @@ html[data-bs-theme="dark"] .cm-rbtn.cm-module { border-color: var(--cm-slate-mid
 .cm-result + .cm-result { border-top: 1px solid var(--cm-line-soft); }
 .cm-result:hover { background: var(--cm-surface-2); }
 .cm-result.is-active { border-left: 4px solid var(--cm-hi); background: var(--cm-surface-2); }
-.cm-result > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cm-result > header { display: flex; align-items: center; justify-content: space-between; margin: -22px -40px 0; padding: 22px 40px 10px; }
+.cm-result > .cm-result-head { cursor: pointer; }
+.cm-result > .cm-result-head:hover { background: var(--cm-slate-soft); }
 .cm-result > header h2 { font-size: 1.4rem; font-weight: 650; margin: 0; color: var(--cm-ink); letter-spacing: -.005em; }
 .cm-remove { border: 0; background: none; color: var(--cm-muted); width: 28px; height: 28px; border-radius: 4px; opacity: 0; }
 .cm-result:hover .cm-remove, .cm-result.is-active .cm-remove { opacity: 1; }

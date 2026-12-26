@@ -694,10 +694,28 @@
 /* Plegar y desplegar análisis en el visor de resultados ---------------------- */
 (function () {
   'use strict';
+  // La cabecera entera pliega y despliega, como en el panel de opciones, salvo el
+  // nombre (que se edita) y los botones.
+  function headOf(ev) {
+    var head = ev.target.closest && ev.target.closest('.cm-result > .cm-result-head');
+    return head && !ev.target.closest('.cm-result-title, button') ? head : null;
+  }
+  // Pulsar junto al nombre no pone el cursor en él; si se estaba editando, ese
+  // clic solo lo aplica (no pliega).
+  var applied = false;
+  document.addEventListener('mousedown', function (ev) {
+    applied = false;
+    if (ev.button !== 0 || !headOf(ev)) return;
+    ev.preventDefault();
+    var a = document.activeElement;
+    if (a && a.classList.contains('cm-result-title')) { applied = true; a.blur(); }
+  });
   document.addEventListener('click', function (ev) {
-    var b = ev.target.closest && ev.target.closest('.cm-collapse');
+    var b = ev.target.closest && ev.target.closest('.cm-collapse'), head = b ? null : headOf(ev);
+    if (b) ev.stopPropagation();
+    else if (head && applied) { applied = false; return; }
+    else if (head) b = head.querySelector('.cm-collapse');
     if (!b) return;
-    ev.stopPropagation();
     var r = b.closest('.cm-result');
     var collapsed = !r.classList.contains('is-collapsed');
     r.classList.toggle('is-collapsed', collapsed);
