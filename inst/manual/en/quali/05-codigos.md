@@ -23,6 +23,6 @@ Both can be undone.
 
 The import button, next to **New code**, takes the codebook from another `.comet` file. It is useful for deductive analysis, with prior categories, or for continuing a line of research.
 
-- Codes are copied with their card, colour and scale, and so are relation types. Texts, segments and memos are not.
+- Codes are copied with their card, color and scale, and so are relation types. Texts, segments and memos are not.
 - Codes you already have (same name in the same category) are neither duplicated nor changed: only the empty fields of their card are filled in.
 - You can choose which to import. A code always brings its categories.

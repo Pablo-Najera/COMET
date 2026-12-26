@@ -722,6 +722,19 @@
     b.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     Shiny.setInputValue('collapse_instance', { id: r.getAttribute('data-id'), collapsed: collapsed, nonce: Math.random() }, { priority: 'event' });
   }, true);
+  // Al desplegar un análisis en el panel de opciones, su resultado se despliega
+  // y queda a la vista.
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cm-expand-result', function (msg) {
+      var r = document.querySelector('.cm-result[data-id="' + msg.id + '"]');
+      if (!r) return;
+      r.classList.remove('is-collapsed');
+      var b = r.querySelector('.cm-collapse');
+      if (b) b.setAttribute('aria-expanded', 'true');
+      setTimeout(function () { r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+    });
+  });
 })();
 
 /* Zoom de la interfaz y ajustes recordados -------------------------------------- */
@@ -2591,7 +2604,7 @@ document.addEventListener('click', function (ev) {
           var blen = Math.sqrt(Math.pow(bx2 - bx1, 2) + Math.pow(by2 - by1, 2));
           if (blen > .5) {
             var dot = Array.prototype.slice.call(bendLayer.childNodes).filter(function (c) { return c.dataset.key === pb.key; })[0];
-            drag = { kind: 'bend', key: pb.key, x1: bx1, y1: by1, ux: (bx2 - bx1) / blen, uy: (by2 - by1) / blen, len: blen, ratio: 1, dot: dot };
+            drag = { kind: 'bend', key: pb.key, m: pb.m, x1: bx1, y1: by1, ux: (bx2 - bx1) / blen, uy: (by2 - by1) / blen, len: blen, ratio: 1, dot: dot };
             if (dot) dot.classList.add('is-active');
             layer.setPointerCapture(ev.pointerId);
             return;
@@ -2703,7 +2716,7 @@ document.addEventListener('click', function (ev) {
       if (d.kind === 'bend') {
         if (d.dot) d.dot.classList.remove('is-active');
         if (Math.abs(d.ratio - 1) > .03 && rid && window.Shiny)
-          Shiny.setInputValue('sem_bend', { id: rid, key: d.key, ratio: d.ratio, nonce: Math.random() }, { priority: 'event' });
+          Shiny.setInputValue('sem_bend', { id: rid, key: d.key, ratio: d.ratio, base: d.m, nonce: Math.random() }, { priority: 'event' });
         else paintBends();
         return;
       }

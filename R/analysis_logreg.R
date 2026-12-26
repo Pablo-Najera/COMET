@@ -412,7 +412,7 @@ run_logreg <- function(data, options, ctx) {
   T <- function(es, en) if (lang == "es") es else en
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   ci_title <- T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt))
   zq <- stats::qnorm((1 + level) / 2)
   dv <- options$dv

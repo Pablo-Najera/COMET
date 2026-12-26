@@ -127,7 +127,7 @@ run_binomial <- function(data, options, ctx) {
   lang <- ctx$lang; s <- ctx$settings
   T <- function(es, en) if (lang == "es") es else en
   level <- options$ci_level / 100
-  lvl_txt <- format_number(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1, lang)
+  lvl_txt <- level_text(options$ci_level, lang)
   p0 <- options$p0
   alt <- options$alternative
   if (!is.finite(p0) || p0 <= 0 || p0 >= 1)
@@ -213,7 +213,7 @@ analysis_chisq_gof <- function() {
         opt_choice("expected", L("Proporciones esperadas", "Expected proportions"),
                    list(equal = L("Iguales", "Equal"), custom = L("Personalizadas", "Custom"))),
         opt_text("proportions", L("Proporciones personalizadas", "Custom proportions"),
-                 placeholder = L("0,25; 0,50; 0,25", "0.25; 0.50; 0.25"),
+                 placeholder = "0.25; 0.50; 0.25",
                  help = L(paste("Proporciones (o pesos) en el orden de las categor\u00edas, separadas por punto y coma;",
                                 "se reescalan para que sumen 1. P. ej., 1; 2; 1."),
                           paste("Proportions (or weights) in the order of the categories, separated by semicolons;",
@@ -242,7 +242,7 @@ run_chisq_gof <- function(data, options, ctx) {
   T <- function(es, en) if (lang == "es") es else en
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   v <- options$var
   x <- data[[v]]
   x <- x[!is.na(x)]

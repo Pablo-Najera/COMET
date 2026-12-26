@@ -72,7 +72,7 @@ ttest_options <- function(design) {
                   less = L("Primera medida < segunda", "First measure < second")))
   nonparametric <- switch(design,
     one = list(opt_checkbox("wilcoxon", L("Wilcoxon de rangos con signo", "Wilcoxon signed-rank"), FALSE)),
-    ind = list(opt_checkbox("mann_whitney", L("U de Mann-Whitney", "Mann-Whitney U"), FALSE)),
+    ind = list(opt_checkbox("mann_whitney", L("*U* de Mann-Whitney", "Mann-Whitney *U*"), FALSE)),
     paired = list(opt_checkbox("wilcoxon", L("Wilcoxon de rangos con signo", "Wilcoxon signed-rank"), FALSE),
                   opt_checkbox("sign", L("Prueba de los signos", "Sign test"), FALSE)))
   checks <- list(opt_checkbox("shapiro", if (design == "paired")
@@ -91,8 +91,8 @@ ttest_options <- function(design) {
   if (design == "paired") effect <- c(effect, list(
     opt_checkbox("pair_cor", L("Correlaci\u00f3n entre las medidas", "Correlation between measures"), FALSE),
     opt_choice("es_standardizer", L("Estandarizador de *d* y *g*", "Standardizer of *d* and *g*"),
-               list(dav = L("Media de las DT (*d*~av~)", "Mean of the SDs (*d*~av~)"),
-                    dz = L("DT de las diferencias (*d*~z~)", "SD of the differences (*d*~z~)")),
+               list(dav = L("Media de las *DT* (*d*~av~)", "Mean of the *SD*s (*d*~av~)"),
+                    dz = L("*DT* de las diferencias (*d*~z~)", "*SD* of the differences (*d*~z~)")),
                help = L(paste("*d*~av~ (por defecto) se expresa en la escala de las puntuaciones y se puede comparar con los dise\u00f1os",
                               "entre-sujetos y en metaan\u00e1lisis; *d*~z~ crece con la correlaci\u00f3n entre las medidas (Lakens, 2013)."),
                         paste("*d*~av~ (default) is on the scale of the scores and is comparable with between-subjects designs and in",
@@ -121,8 +121,8 @@ ttest_options <- function(design) {
     opt_section("assumptions",
       do.call(opt_group, c(list(L("Comprobaci\u00f3n", "Checks")), checks)),
       do.call(opt_group, c(list(L("Pruebas", "Tests")),
-        if (design == "ind") list(opt_checkbox("welch", L("t de Welch", "Welch's t"), TRUE)),
-        list(opt_checkbox("student", L("t de Student", "Student's t"), TRUE)), nonparametric,
+        if (design == "ind") list(opt_checkbox("welch", L("*t* de Welch", "Welch's *t*"), TRUE)),
+        list(opt_checkbox("student", L("*t* de Student", "Student's *t*"), TRUE)), nonparametric,
         list(asymptotic_option())))),
     do.call(opt_section, c(list("effect"), effect)),
     do.call(opt_section, c(list("advanced"), permutation_options(),
@@ -275,7 +275,7 @@ run_ttest <- function(data, options, ctx, design) {
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   alt <- options$alternative
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   ci_title <- function(side) T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt))
   mu <- if (design == "one") options$mu else 0
   pre_notes <- character(0)
@@ -566,7 +566,7 @@ ttest_sentence <- function(t, r, es, options, s) {
   lang <- s$lang
   T <- function(es_, en) if (lang == "es") es_ else en
   f <- function(x) format_number(x, s$decimals, lang)
-  lvl <- format_number(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1, lang)
+  lvl <- level_text(options$ci_level, lang)
   ci_txt <- function(lo, hi) paste0(T(paste0("IC ", lvl, " % "), paste0(lvl, "% CI ")), format_ci(lo, hi, s$decimals, lang))
   stat <- switch(t,
     student = paste0("*t*(", format_number(r$df, 0, lang), ") = ", f(r$stat)),
@@ -588,13 +588,13 @@ ttest_es_notes <- function(design, tests, options, alt, T) {
   par <- any(tests %in% c("student", "welch")) && (isTRUE(options$es_d) || isTRUE(options$es_g))
   if (par) notes <- c(notes, switch(design,
     one = T("*d* = (*M* \u2212 valor de prueba) / *DT*.", "*d* = (*M* \u2212 test value) / *SD*."),
-    ind = c(if ("student" %in% tests) T("Con *t* de Student, *d* usa la DT combinada.", "With Student's *t*, *d* uses the pooled SD."),
+    ind = c(if ("student" %in% tests) T("Con *t* de Student, *d* usa la *DT* combinada.", "With Student's *t*, *d* uses the pooled *SD*."),
             if ("welch" %in% tests) T("Con *t* de Welch, *d* usa la ra\u00edz de la media de las varianzas.",
                                       "With Welch's *t*, *d* uses the square root of the mean of the variances.")),
     paired = if (identical(options$es_standardizer, "dav"))
-      T("*d*~av~ = diferencia de medias / media de las DT; IC bootstrap BCa (5000 r\u00e9plicas).",
-        "*d*~av~ = mean difference / mean of the SDs; BCa bootstrap CI (5000 resamples).") else
-      T("*d*~z~ = diferencia de medias / DT de las diferencias.", "*d*~z~ = mean difference / SD of the differences.")))
+      T("*d*~av~ = diferencia de medias / media de las *DT*; IC bootstrap BCa (5000 r\u00e9plicas).",
+        "*d*~av~ = mean difference / mean of the *SD*s; BCa bootstrap CI (5000 resamples).") else
+      T("*d*~z~ = diferencia de medias / *DT* de las diferencias.", "*d*~z~ = mean difference / *SD* of the differences.")))
   if (par && isTRUE(options$es_g)) notes <- c(notes, T("*g* aplica a *d* la correcci\u00f3n exacta de Hedges.",
                                                      "*g* applies Hedges' exact correction to *d*."))
   if (isTRUE(options$es_ci)) {
@@ -635,7 +635,7 @@ ttest_descriptives <- function(comps, design, level, ci_title, T, median = FALSE
 ttest_plots <- function(comps, design, options, level, mu, T) {
   items <- list()
   lang <- T("es", "en")
-  lvl <- format_number(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1, lang)
+  lvl <- level_text(options$ci_level, lang)
   summ <- function(x, label) {
     n <- length(x); m <- mean(x); se <- stats::sd(x) / sqrt(n); q <- stats::qt((1 + level) / 2, n - 1)
     data.frame(x = label, m = m, low = m - q * se, high = m + q * se)

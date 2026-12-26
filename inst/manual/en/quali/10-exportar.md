@@ -8,13 +8,13 @@ In Analysis, **Export results** saves the results on screen as Word, PDF or a we
 
 ## Export coded documents
 
-At the bottom of the left panel in Documents. Each document comes with its segments in colour and, at the end, a note explaining each colour.
+At the bottom of the left panel in Documents. Each document comes with its segments in color and, at the end, a note explaining each color.
 
-- Codes usually share the colour of their category, so the **code name** also follows each segment.
+- Codes usually share the color of their category, so the **code name** also follows each segment.
 - In Word, codes can go in **margin comments** instead.
 - **Include memos** adds those of the document and its segments.
 
-Where several colours overlap, PDF and web pages show a stripe of each. Word cannot do this: the background belongs to the shortest segment and the underline to the next one.
+Where several colors overlap, PDF and web pages show a stripe of each. Word cannot do this: the background belongs to the shortest segment and the underline to the next one.
 
 ## Send to COMET
 

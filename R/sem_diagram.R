@@ -198,7 +198,40 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
   bend <- function(key, c0) {
     m <- suppressWarnings(as.numeric(unlist(pos[[paste0("~", key)]]))[1])
     if (length(m) != 1 || !is.finite(m)) m <- 1
-    sign(c0) * min(1.6, max(.04, abs(c0) * m))
+    sign(c0 * m) * min(1.6, max(.04, abs(c0 * m)))
+  }
+  moved <- function(key) !is.null(pos[[paste0("~", key)]])
+  # Centro de un arco: el de la cuerda, desplazado en su perpendicular.
+  apex <- function(p1, p2, cv) {
+    d <- p2 - p1; len <- sqrt(sum(d^2))
+    if (len < 1e-9) return(p1)
+    (p1 + p2) / 2 + sign(cv) * len * abs(cv) / 2 * c(d[2], -d[1]) / len
+  }
+  # Un arco no debe pasar por detrás de otra variable (parecería cortado): se
+  # prueba la curvatura de partida y, si tropieza, las más parecidas, en los dos
+  # lados. Las que se han movido a mano no se tocan.
+  hits <- function(p1, p2, cv, skip) {
+    ap <- apex(p1, p2, cv) - (p1 + p2) / 2; tt <- seq(.04, .96, length.out = 47)
+    x <- p1[1] + (p2[1] - p1[1]) * tt + 4 * tt * (1 - tt) * ap[1]; y <- p1[2] + (p2[2] - p1[2]) * tt + 4 * tt * (1 - tt) * ap[2]
+    o <- nodes[!nodes$name %in% skip, , drop = FALSE]
+    any(vapply(seq_len(nrow(o)), function(i) any(abs(x - o$x[i]) < o$w[i] / 2 + .1 & abs(y - o$y[i]) < o$h[i] / 2 + .1), TRUE))
+  }
+  # Sitio del valor de un arco: su centro o, si pisa una variable, un ítem u otro
+  # valor, el punto libre más cercano a lo largo del arco.
+  label_spot <- function(p1, p2, cv, txt) {
+    ap <- apex(p1, p2, cv) - (p1 + p2) / 2; w <- nchar(txt) * cw * .84; h <- .36
+    bx <- rbind(nodes[c("x", "y", "w", "h")], items[c("x", "y", "w", "h")],
+                if (length(labs)) do.call(rbind, lapply(labs, function(l) data.frame(x = l$x, y = l$y, w = nchar(l$label) * cw * .84, h = h))))
+    for (t in c(.5, .45, .55, .4, .6, .35, .65, .3, .7, .25, .75, .2, .8)) {
+      at <- p1 + (p2 - p1) * t + 4 * t * (1 - t) * ap
+      if (!any(abs(at[1] - bx$x) < (bx$w + w) / 2 & abs(at[2] - bx$y) < (bx$h + h) / 2)) return(at)
+    }
+    apex(p1, p2, cv)
+  }
+  clear_bend <- function(p1, p2, c0, skip) {
+    try <- c(1, 1.3, 1.7, 2.2, .7, .4, .15, -.15, -.4, -.7, -1, 2.8, -1.4, -2) * c0
+    for (cv in try) if (!hits(p1, p2, cv, skip)) return(cv)
+    c0
   }
   box <- function(name) {
     i <- match(name, nodes$name)
@@ -287,16 +320,19 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     key <- paste0("cov:", paste(sort(pr), collapse = "|"))
     colr <- if (key %in% bad) red else if (is_exo && exo_draw == "faint") faint else ink
     dist <- sqrt(sum((p1 - p2)^2))
-    cv <- bend(key, if (left) .35 else -.35); dp <- dist * abs(cv) / 2
+    c0 <- if (left) .35 else -.35
+    cv <- if (moved(key)) bend(key, c0) else clear_bend(p1, p2, c0, pr)
+    dp <- dist * abs(cv) / 2; ap <- apex(p1, p2, cv)
     curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = colr,
                                                curv = cv, depth = dp, top = FALSE)
-    picks[[length(picks) + 1]] <- list(key = key, p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + c(sx * dp, 0), curve = TRUE)
+    picks[[length(picks) + 1]] <- list(key = key, p1 = (p1 + p2) / 2, p2 = ap, curve = TRUE, m = cv / c0)
     if (!is.null(coef[[key]])) {
-      mx <- (p1[1] + p2[1]) / 2 + sx * dp * .9; my <- (p1[2] + p2[2]) / 2
-      labs[[length(labs) + 1]] <- data.frame(x = mx, y = my, label = coef[[key]], colour = if (colr == faint) faint_text else colr)
+      lb <- label_spot(p1, p2, cv, coef[[key]])
+      labs[[length(labs) + 1]] <- data.frame(x = lb[1], y = lb[2], label = coef[[key]], colour = if (colr == faint) faint_text else colr)
     }
   }
   # Correlaciones entre errores de los ítems.
+  err_labs <- list()
   for (e in spec$errors) {
     pr <- strsplit(e, " \u2013 ", fixed = TRUE)[[1]]
     ia <- match(pr[1], items$name); ib <- match(pr[2], items$name)
@@ -310,12 +346,24 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     }
     if (p1[2] < p2[2] || (side == "top" && p1[1] > p2[1])) { tmp <- p1; p1 <- p2; p2 <- tmp }
     ekey <- paste0("err:", paste(sort(pr), collapse = "|"))
-    cv <- bend(ekey, if (side == "left") .4 else -.4)
-    dd <- sqrt(sum((p1 - p2)^2)) * abs(cv) / 2
-    curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = ink,
+    # El valor y el rojo de «no identificada» llegan con la clave de las covarianzas.
+    ckey <- sub("^err:", "cov:", ekey); colr <- if (ckey %in% bad) red else ink
+    c0 <- if (side == "left") .4 else -.4
+    cv <- bend(ekey, c0)
+    dd <- sqrt(sum((p1 - p2)^2)) * abs(cv) / 2; ap <- apex(p1, p2, cv)
+    curves[[length(curves) + 1]] <- data.frame(x = p1[1], y = p1[2], xend = p2[1], yend = p2[2], colour = colr,
                                                curv = cv, depth = dd, top = side == "top")
-    off_v <- if (side == "top") c(0, dd) else c(if (side == "left") -dd else dd, 0)
-    picks[[length(picks) + 1]] <- list(key = ekey, p1 = (p1 + p2) / 2, p2 = (p1 + p2) / 2 + off_v, curve = TRUE)
+    picks[[length(picks) + 1]] <- list(key = ekey, p1 = (p1 + p2) / 2, p2 = ap, curve = TRUE, m = cv / c0)
+    # El valor, por fuera del arco (entre ítems seguidos no cabe encima).
+    if (!is.null(coef[[ckey]])) {
+      tw <- nchar(coef[[ckey]]) * cw * .84
+      lb <- if (side == "top") c(ap[1], ap[2] + .24) else c(ap[1] + (if (side == "left") -1 else 1) * (tw / 2 + .12), ap[2])
+      # Si pisa el de otra correlación, más afuera.
+      for (o in err_labs) if (side == "top") { if (abs(o$x - lb[1]) < (o$w + tw) / 2 && abs(o$y - lb[2]) < .38) lb[2] <- o$y + .4 }
+        else if (abs(o$y - lb[2]) < .38 && abs(o$x - lb[1]) < (o$w + tw) / 2) lb[1] <- o$x + (if (side == "left") -1 else 1) * ((o$w + tw) / 2 + .1)
+      err_labs[[length(err_labs) + 1]] <- list(x = lb[1], y = lb[2], w = tw)
+      labs[[length(labs) + 1]] <- data.frame(x = lb[1], y = lb[2], label = coef[[ckey]], colour = colr)
+    }
   }
   segs <- if (length(segs)) do.call(rbind, segs) else NULL
   labs <- if (length(labs)) do.call(rbind, labs) else NULL
@@ -340,6 +388,9 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     tp <- curves$top
     if (any(tp)) { xmin <- min(xmin, min(pmin(curves$x, curves$xend)[tp])); xmax <- max(xmax, max(pmax(curves$x, curves$xend)[tp])) }
   }
+  for (o in err_labs) { xmin <- min(xmin, o$x - o$w / 2); xmax <- max(xmax, o$x + o$w / 2); ymax <- max(ymax, o$y + .2) }
+  # Con arcos inclinados, el centro puede quedar más abajo o más a un lado.
+  for (e in Filter(function(e) isTRUE(e$curve), picks)) { xmin <- min(xmin, e$p2[1]); xmax <- max(xmax, e$p2[1]); ymin <- min(ymin, e$p2[2]); ymax <- max(ymax, e$p2[2]) }
   if (!is.null(r2_lab)) ymin <- min(ymin, min(r2_lab$y) - .25)
   xmin <- xmin - .35; xmax <- xmax + .35; ymin <- ymin - .3; ymax <- ymax + .3
   width <- xmax - xmin; height <- ymax - ymin
@@ -401,7 +452,7 @@ sem_diagram <- function(spec, show_items = TRUE, coef = list(), r2 = list(), bad
     w = items$w[i] / width, h = items$h[i] / height))
   fx <- function(v) (v - xmin) / width; fy <- function(v) (ymax - v) / height
   hot_edges <- lapply(edges, function(e) list(from = e$from, to = e$to, x1 = fx(e$p1[1]), y1 = fy(e$p1[2]), x2 = fx(e$p2[1]), y2 = fy(e$p2[2])))
-  hot_picks <- lapply(picks, function(e) list(key = e$key, curve = isTRUE(e$curve), x1 = fx(e$p1[1]), y1 = fy(e$p1[2]),
+  hot_picks <- lapply(picks, function(e) list(key = e$key, curve = isTRUE(e$curve), m = e$m %||% 1, x1 = fx(e$p1[1]), y1 = fy(e$p1[2]),
                                               x2 = fx(e$p2[1]), y2 = fy(e$p2[2])))
   list(plot = g, width = width * k / 2.54, height = height * k / 2.54, nodes = hot, items = hot_items, edges = hot_edges,
        picks = hot_picks, wcm = width, hcm = height, n_exo_cov = n_exo_cov)

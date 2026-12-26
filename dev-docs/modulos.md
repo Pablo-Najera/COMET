@@ -746,3 +746,5 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
   `comet.recovery` (`run_app()` y `run_desktop()`), nunca en un servidor.
 - **Previsto:** varios codificadores y acuerdo, REFI-QDA (`.qdpx`), curva de
   saturación, varios participantes por documento (grupos focales).
+
+**Coherencia entre análisis (0.2.6).** Niveles de confianza en porcentaje (`ci_level`, 95) y escritos con `level_text()`; nota de los asteriscos con `stars_note()`; valores escritos a mano en notas y criterios, con punto y dentro de `dec_text()` (respeta la coma decimal de los ajustes); símbolos estadísticos en cursiva (*gl*, *DT*, *ET*, *t*…); tablas de coeficientes en el orden *B*, *ET*, IC, estadístico, *gl*, *p*, tamaño o coeficiente estandarizado.

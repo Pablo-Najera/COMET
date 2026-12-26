@@ -45,7 +45,7 @@ analysis_sem <- function() {
         opt_choice("missing", L("Valores perdidos", "Missing values"),
                    list(listwise = L("Excluir casos con alg\u00fan valor perdido", "Exclude cases with any missing value"),
                         fiml = L("M\u00e1xima verosimilitud con informaci\u00f3n completa (ML y MLR)", "Full-information maximum likelihood (ML and MLR)"))),
-        opt_number("ci_level", L("Nivel de confianza", "Confidence level"), .95, min = .5, max = .999, step = .01),
+        opt_number("ci_level", L("Nivel de confianza (%)", "Confidence level (%)"), 95, min = 50, max = 99.9, step = 1),
         opt_report()),
       opt_section("custom", label = L("Modelo de medida", "Measurement model"), show_if = function(v) !sem_uses_syntax(v),
         opt_import("import_af", L("Importar de un An\u00e1lisis factorial\u2026", "Import from a Factor analysis\u2026"),
@@ -72,9 +72,9 @@ analysis_sem <- function() {
                    list(var = L("Varianza fijada en 1", "Variance fixed at 1"),
                         first = L("Primera carga fijada en 1", "First loading fixed at 1")),
                    help = L(paste("El ajuste y los resultados estandarizados son los mismos con las dos opciones. Con la varianza fijada en 1, todas las cargas",
-                                  "tienen ET y p; en las latentes que reciben efectos, se fija la varianza residual."),
+                                  "tienen *ET* y *p*; en las latentes que reciben efectos, se fija la varianza residual."),
                             paste("The fit and the standardized results are the same with both options. With the variance fixed at 1, all the loadings",
-                                  "have a SE and p; in latent variables that receive effects, the residual variance is fixed.")))),
+                                  "have a *SE* and *p*; in latent variables that receive effects, the residual variance is fixed.")))),
       opt_section("custom", label = L("Modelo estructural", "Structural model"),
         opt_pick("exogenous", L("Ex\u00f3genas (no reciben efectos)", "Exogenous (do not receive effects)"),
                  of = c("factors", "observed", "endogenous"), choices = role_choices("exogenous"),
@@ -171,7 +171,7 @@ analysis_sem <- function() {
           opt_checkbox("fit_info", L("AIC y BIC", "AIC and BIC"), FALSE),
           opt_checkbox("mod_indices", L("\u00cdndices de modificaci\u00f3n", "Modification indices"), FALSE),
           opt_number("mi_min", L("Mostrar los \u00edndices de modificaci\u00f3n mayores o iguales que", "Show modification indices greater than or equal to"), 10.83,
-                     min = 0, step = .01, help = L("10,83: \u03c7\u00b2 con 1 gl para *p* = ,001.", "10.83: \u03c7\u00b2 with 1 df for *p* = .001."),
+                     min = 0, step = .01, help = L("10.83: \u03c7\u00b2 con 1 *gl* para *p* = .001.", "10.83: \u03c7\u00b2 with 1 *df* for *p* = .001."),
                      show_if = function(v) isTRUE(v$mod_indices))),
         opt_group(L("Estimaciones", "Estimates"),
           opt_checkbox("measurement", L("Modelo de medida (cargas)", "Measurement model (loadings)"), TRUE),
@@ -349,7 +349,7 @@ run_sem <- function(data, options, ctx) {
       T("El modelo incluye covarianzas entre las ex\u00f3genas que no se dibujan.", "The model includes covariances among the exogenous variables that are not drawn."),
     if (!is.null(est) && options$diagram_coef == "std") T("Coeficientes estandarizados.", "Standardized coefficients."),
     if (!is.null(est) && options$diagram_coef != "none")
-      paste0("\\* *p* < ", fnum(.05, 2, FALSE), ". \\*\\* *p* < ", fnum(.01, 2, FALSE), ". \\*\\*\\* *p* < ", fnum(.001, 3, FALSE), "."))
+      stars_note(lang))
   if (length(options$group) && is.null(est))
     dia_note[1] <- paste(dia_note[1], T("(en cada grupo).", "(in each group)."))
   for (g in seq_along(dias)) {
@@ -556,7 +556,7 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   converged <- lavaan::lavInspect(fit, "converged")
   if (!converged) notes <- c(notes, T("El modelo no converge: los resultados no son fiables.", "The model does not converge: the results are not reliable."))
   pe_warn <- character(0)
-  pe <- withCallingHandlers(lavaan::parameterEstimates(fit, standardized = TRUE, level = options$ci_level,
+  pe <- withCallingHandlers(lavaan::parameterEstimates(fit, standardized = TRUE, level = options$ci_level / 100,
                                                        boot.ci.type = if (boot && options$boot_type == "bca") "bca.simple" else "perc"),
                             warning = function(w) { pe_warn <<- c(pe_warn, conditionMessage(w)); invokeRestart("muffleWarning") })
   # Sin ninguna etiqueta en la sintaxis, lavaan no devuelve esta columna.
@@ -566,7 +566,7 @@ sem_estimate <- function(data, options, spec, al, sx, ctx) {
   # el IC simétrico del método delta tiene peor cobertura (MacKinnon et al., 2004).
   mc <- !boot && length(sx$defined) > 0 && !identical(options$indirect_ci, "delta")
   if (mc) {
-    ci <- sem_mc_ci(fit, options$ci_level, options$n_mc %||% 20000, options$seed %||% 1234)
+    ci <- sem_mc_ci(fit, options$ci_level / 100, options$n_mc %||% 20000, options$seed %||% 1234)
     k <- which(pe$op == ":=")
     if (!is.null(ci)) { m <- match(pe$lhs[k], rownames(ci)); pe$ci.lower[k] <- ci[m, 1]; pe$ci.upper[k] <- ci[m, 2] }
     else mc <- FALSE
@@ -633,7 +633,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
   pe <- est$pe
   prod_lv <- vapply(Filter(function(x) x$latent, al$prod), `[[`, "", "alias")
   nm <- function(a) unname(ifelse(a %in% names(back), back[a], a))
-  ci_col <- T(sprintf("IC %s %%", format_number(100 * options$ci_level, 0, lang)), sprintf("%s%% CI", format_number(100 * options$ci_level, 0, lang)))
+  ci_col <- T(sprintf("IC %s %%", level_text(options$ci_level, lang)), sprintf("%s%% CI", level_text(options$ci_level, lang)))
   ci_note <- if (est$boot) T(sprintf("IC *bootstrap* (%s, %d r\u00e9plicas).", if (options$boot_type == "bca") "BCa" else T("percentil", "percentile"), options$n_boot),
                              sprintf("Bootstrap CIs (%s, %d replicates).", if (options$boot_type == "bca") "BCa" else "percentile", options$n_boot)) else NULL
   # El IC de Monte Carlo solo afecta a los efectos definidos (indirectos,
@@ -661,7 +661,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
   gcol <- if (G > 1) list(res_col("group", T("Grupo", "Group"), "text")) else list()
   est_cols <- function(first) c(gcol, list(
     res_col("label", first, "text"), res_col("b", "*B*", "number"), res_col("se", T("*ET*", "*SE*"), "number"),
-    res_col("z", "*z*", "number"), res_col("p", "*p*", "p"), res_col("ci", ci_col, "text"), res_col("beta", "\u03b2", "number")))
+    res_col("ci", ci_col, "ci"), res_col("z", "*z*", "number"), res_col("p", "*p*", "p"), res_col("beta", "\u03b2", "number")))
   as_df <- function(rows) do.call(rbind, lapply(rows, function(r) as.data.frame(r, stringsAsFactors = FALSE)))
   # Modelo de medida.
   lat_in <- names(al$lv)
@@ -671,7 +671,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
     tab <- as_df(rows)
     # (Sin grupos, x[-integer(0)] dejaría la tabla sin columnas.)
     cols <- c(gcol, list(res_col("factor", T("Variable latente", "Latent variable"), "text")), est_cols(T("Indicador", "Indicator"))[setdiff(seq_len(length(gcol) + 7), seq_along(gcol))])
-    cols[[length(cols)]]$title <- "\u03bb"
+    cols[[length(cols)]]$title <- "\u03bb"; cols[[length(cols)]]$format <- "number_nolead"
     out <- c(out, list(result_table(tab, cols, title = T("Modelo de medida", "Measurement model"),
                                     notes = c(T("\u03bb: carga estandarizada.", "\u03bb: standardized loading."), ci_note))))
   }
@@ -744,7 +744,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
   }
   # Efectos condicionados, indirectos y totales (por grupo si hay varios).
   gname <- function(d) if (G > 1) est$groups[d$group %||% 1] else NULL
-  lev_txt <- function(lv) switch(lv, lo = T("\u22121 DT", "\u22121 SD"), mid = T("media", "mean"), hi = T("+1 DT", "+1 SD"))
+  lev_txt <- function(lv) switch(lv, lo = T("\u22121 *DT*", "\u22121 *SD*"), mid = T("media", "mean"), hi = T("+1 *DT*", "+1 *SD*"))
   def_rows <- function(kinds) {
     rows <- list()
     for (d in Filter(function(d) d$kind %in% kinds, sx$defined)) {
@@ -775,9 +775,9 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
   if (isTRUE(options$direct) && length(srows)) {
     out <- c(out, list(result_table(as_df(srows), def_cols(T("Efecto", "Effect")),
                                     title = T("Efectos condicionados (pendientes simples)", "Conditional effects (simple slopes)"),
-                                    notes = c(if (has_simple) T(paste("Efecto de la primera variable de cada interacci\u00f3n en tres valores de la moderadora (\u22121 DT, media y +1 DT;",
+                                    notes = c(if (has_simple) T(paste("Efecto de la primera variable de cada interacci\u00f3n en tres valores de la moderadora (\u22121 *DT*, media y +1 *DT*;",
                                                       "las observadas, centradas en la media si se pide)."),
-                                                paste("Effect of the first variable of each interaction at three values of the moderator (\u22121 SD, mean and +1 SD;",
+                                                paste("Effect of the first variable of each interaction at three values of the moderator (\u22121 *SD*, mean and +1 *SD*;",
                                                       "observed variables mean-centered if requested).")),
                                               if (has_cat_simple) T("Con una moderadora categ\u00f3rica, el efecto en cada una de sus categor\u00edas.",
                                                                     "With a categorical moderator, the effect in each of its categories."), mc_note))))
@@ -791,9 +791,9 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
       out <- c(out, list(result_table(as_df(rows), def_cols(T("Efecto", "Effect")), title = T("Efectos indirectos y totales", "Indirect and total effects"),
                                       notes = c(T("Indirecto: producto de los efectos directos del camino. Total: directo m\u00e1s indirectos.",
                                                   "Indirect: product of the direct effects of the path. Total: direct plus indirect effects."),
-                                                if (mm) T(paste("Con un tramo moderado, el efecto indirecto depende de la moderadora: se da en \u22121 DT, la media y +1 DT,",
+                                                if (mm) T(paste("Con un tramo moderado, el efecto indirecto depende de la moderadora: se da en \u22121 *DT*, la media y +1 *DT*,",
                                                                 "y el \u00edndice de mediaci\u00f3n moderada (Hayes, 2015) es el cambio del efecto indirecto por unidad de la moderadora."),
-                                                          paste("With a moderated link, the indirect effect depends on the moderator: it is given at \u22121 SD, the mean and +1 SD,",
+                                                          paste("With a moderated link, the indirect effect depends on the moderator: it is given at \u22121 *SD*, the mean and +1 *SD*,",
                                                                 "and the index of moderated mediation (Hayes, 2015) is the change of the indirect effect per unit of the moderator.")),
                                                 if (cmm) T(paste("Con una moderadora categ\u00f3rica, el efecto indirecto en cada categor\u00eda y su diferencia con la de referencia",
                                                                  "(el \u00edndice de mediaci\u00f3n moderada de cada categor\u00eda)."),
@@ -819,7 +819,7 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
     cmp <- est$compare
     tab <- cmp$each
     out <- c(out, list(result_table(tab, list(res_col("label", T("Efecto", "Effect"), "text"), res_col("stat", "Wald \u03c7\u00b2", "number"),
-                                              res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p"), res_col("p_holm", T("*p* (Holm)", "*p* (Holm)"), "p")),
+                                              res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p"), res_col("p_holm", "*p*~Holm~", "p")),
                                     title = T("Comparaci\u00f3n de los efectos entre grupos", "Comparison of the effects across groups"),
                                     notes = c(T("Prueba de Wald de la igualdad de cada efecto (sin estandarizar) en todos los grupos; *p* corregida por Holm.",
                                                 "Wald test of the equality of each effect (unstandardized) in all groups; Holm-corrected *p*."),
@@ -835,6 +835,17 @@ sem_output <- function(est, spec, al, sx, options, ctx) {
   if (G > 1 && !is.null(est$inv)) {
     out <- c(out, list(heading(T("Invarianza de medida", "Measurement invariance"))), est$inv$items)
     report <- c(report, est$inv$report)
+  }
+  # Correlaciones entre errores: siempre que las haya (Pablo, 26-12), como en el
+  # Análisis factorial, sin marcar «Covarianzas y varianzas residuales».
+  it_al <- al$ov[intersect(unique(unlist(spec$latents)), names(al$ov))]
+  err_rows <- which(pe$op == "~~" & pe$lhs != pe$rhs & pe$lhs %in% it_al & pe$rhs %in% it_al)
+  if (length(err_rows)) {
+    cols <- est_cols(T("Errores", "Errors")); cols[[length(cols)]]$title <- "*r*"; cols[[length(cols)]]$format <- "number_nolead"
+    out <- c(out, list(result_table(as_df(lapply(err_rows, function(r) est_row(r, paste(nm(pe$lhs[r]), nm(pe$rhs[r]), sep = " \u2013 ")))), cols,
+                                    title = T("Correlaciones entre errores", "Error correlations"),
+                                    notes = c(T("*B*: covarianza entre los errores; *r*: su correlaci\u00f3n.",
+                                                "*B*: covariance between the errors; *r*: their correlation."), ci_note))))
   }
   if (isTRUE(options$covariances)) {
     rows <- list()
@@ -945,9 +956,9 @@ sem_slopes_plots <- function(est, spec, al, T) {
       ggplot2::labs(x = paste0(x, T(" (centrada)", " (centered)")), y = paste0(y, T(" (predicha)", " (predicted)")), colour = w, linetype = w) +
       theme_apa()
     out[[length(out) + 1]] <- result_plot(g, title = paste0(T("Pendientes simples: ", "Simple slopes: "), x, " \u00d7 ", w, " \u2192 ", y),
-                                          note = T(paste("Valor predicho de", y, "seg\u00fan", x, "(de \u22122 a +2 DT), en tres valores de", w,
+                                          note = T(paste("Valor predicho de", y, "seg\u00fan", x, "(de \u22122 a +2 *DT*), en tres valores de", w,
                                                          "(estimaciones sin estandarizar; variables centradas)."),
-                                                   paste("Predicted value of", y, "by", x, "(from \u22122 to +2 SD), at three values of", w,
+                                                   paste("Predicted value of", y, "by", x, "(from \u22122 to +2 *SD*), at three values of", w,
                                                          "(unstandardized estimates; centered variables).")),
                                           width = 6, height = 4.2)
   }
@@ -998,9 +1009,9 @@ sem_cat_slopes_plots <- function(est, spec, al, T) {
       ggplot2::labs(x = x, y = paste0(y, T(" (predicha)", " (predicted)")), colour = v, linetype = v) +
       theme_apa()
     out[[length(out) + 1]] <- result_plot(g, title = paste0(T("Pendientes simples: ", "Simple slopes: "), x, " \u00d7 ", v, " \u2192 ", y),
-                                          note = T(paste("Valor predicho de", y, "seg\u00fan", x, "(de \u22122 a +2 DT), en cada categor\u00eda de", v,
+                                          note = T(paste("Valor predicho de", y, "seg\u00fan", x, "(de \u22122 a +2 *DT*), en cada categor\u00eda de", v,
                                                          "(estimaciones sin estandarizar)."),
-                                                   paste("Predicted value of", y, "by", x, "(from \u22122 to +2 SD), in each category of", v,
+                                                   paste("Predicted value of", y, "by", x, "(from \u22122 to +2 *SD*), in each category of", v,
                                                          "(unstandardized estimates).")),
                                           width = 6, height = 4.2)
   }

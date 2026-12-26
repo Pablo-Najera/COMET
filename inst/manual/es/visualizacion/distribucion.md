@@ -18,7 +18,7 @@ Estimación suave de la densidad (núcleo gaussiano con el ancho de banda de Sil
 
 ## Diagrama de caja {#viz_box}
 
-Mediana, cuartiles, bigotes (hasta 1,5 veces la amplitud intercuartil) y casos atípicos de cada grupo, con la media marcada con un rombo blanco.
+Mediana, cuartiles, bigotes (hasta 1.5 veces la amplitud intercuartil) y casos atípicos de cada grupo, con la media marcada con un rombo blanco.
 
 <!-- comet:opciones viz_box -titulos-y-ejes -estilo -->
 

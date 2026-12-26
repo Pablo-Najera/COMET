@@ -115,7 +115,7 @@ analysis_descriptives <- function() {
           opt_checkbox("extremes", L("Mostrar los casos extremos", "Show extreme values"), FALSE),
           opt_number("extremes_n", L("N\u00famero de casos por extremo", "Number of cases at each end"), 5, min = 1, max = 50, step = 1),
           opt_choice("outlier_rule", L("Criterio de at\u00edpico", "Outlier criterion"),
-                     list(iqr15 = L("M\u00e1s de 1,5 AIQ desde los cuartiles", "More than 1.5 IQR beyond the quartiles"),
+                     list(iqr15 = L("M\u00e1s de 1.5 AIQ desde los cuartiles", "More than 1.5 IQR beyond the quartiles"),
                           iqr3 = L("M\u00e1s de 3 AIQ desde los cuartiles", "More than 3 IQR beyond the quartiles"),
                           z3 = L("|z| > 3", "|z| > 3"))),
           opt_variables("id_var", L("Identificador de los casos", "Case identifier"),
@@ -255,16 +255,16 @@ run_descriptives <- function(data, options, ctx) {
   if (options$missing_n) add_def("missing_n", T("Perdidos", "Missing"), "integer")
   if (options$mean) add_def("mean", T("Media", "Mean"))
   if (options$ci) {
-    add_def("ci_low", T(sprintf("IC %s %% (inf.)", fnum(options$ci_level, 0)), sprintf("%s%% CI (lower)", fnum(options$ci_level, 0))))
-    add_def("ci_high", T(sprintf("IC %s %% (sup.)", fnum(options$ci_level, 0)), sprintf("%s%% CI (upper)", fnum(options$ci_level, 0))))
+    add_def("ci_low", T(sprintf("IC %s %% (inf.)", level_text(options$ci_level, lang)), sprintf("%s%% CI (lower)", level_text(options$ci_level, lang))))
+    add_def("ci_high", T(sprintf("IC %s %% (sup.)", level_text(options$ci_level, lang)), sprintf("%s%% CI (upper)", level_text(options$ci_level, lang))))
   }
   if (options$trimmed) add_def("trimmed", T(sprintf("Media recortada (%s %%)", fnum(options$trim_pct, 0)),
                                             sprintf("Trimmed mean (%s%%)", fnum(options$trim_pct, 0))))
   if (options$median) add_def("median", T("Mediana", "Median"))
   if (options$mode) add_def("mode", T("Moda", "Mode"))
-  if (options$sd) add_def("sd", T("DT", "SD"))
+  if (options$sd) add_def("sd", T("*DT*", "*SD*"))
   if (options$variance) add_def("variance", T("Varianza", "Variance"))
-  if (options$se) add_def("se", T("ET media", "SE mean"))
+  if (options$se) add_def("se", T("*ET* media", "*SE* mean"))
   if (options$cv) add_def("cv", "CV", "percent")
   if (options$min) add_def("min", T("M\u00ednimo", "Minimum"))
   if (options$max) add_def("max", T("M\u00e1ximo", "Maximum"))
@@ -274,11 +274,11 @@ run_descriptives <- function(data, options, ctx) {
   for (p in pct) add_def(paste0("p", p), paste0("P", fnum(p, if (p %% 1) 1 else 0)))
   if (options$skew) {
     add_def("skew", T("Asimetr\u00eda", "Skewness"))
-    if (options$shape_se) { add_def("skew_se", T("ET asimetr\u00eda", "SE skewness")); add_def("skew_z", T("*z* asimetr\u00eda", "Skewness *z*")) }
+    if (options$shape_se) { add_def("skew_se", T("*ET* asimetr\u00eda", "*SE* skewness")); add_def("skew_z", T("*z* asimetr\u00eda", "Skewness *z*")) }
   }
   if (options$kurt) {
     add_def("kurt", T("Curtosis", "Kurtosis"))
-    if (options$shape_se) { add_def("kurt_se", T("ET curtosis", "SE kurtosis")); add_def("kurt_z", T("*z* curtosis", "Kurtosis *z*")) }
+    if (options$shape_se) { add_def("kurt_se", T("*ET* curtosis", "*SE* kurtosis")); add_def("kurt_z", T("*z* curtosis", "Kurtosis *z*")) }
   }
   if (options$sum) add_def("sum", T("Suma", "Sum"))
   if (options$shapiro) { add_def("sw_w", "Shapiro-Wilk *W*"); add_def("sw_p", "Shapiro-Wilk *p*", "p") }
@@ -391,8 +391,8 @@ run_descriptives <- function(data, options, ctx) {
     if (options$quartiles || length(pct) || options$iqr || options$median) tnotes <- c(tnotes, T(
       if (qtype == 6) "Cuantiles calculados por promedio ponderado (tipo 6)." else "Cuantiles calculados por interpolaci\u00f3n lineal (tipo 7).",
       if (qtype == 6) "Quantiles computed by weighted average (type 6)." else "Quantiles computed by linear interpolation (type 7)."))
-    if (options$cv) tnotes <- c(tnotes, T("CV = coeficiente de variaci\u00f3n (DT / |media| \u00d7 100).",
-                                          "CV = coefficient of variation (SD / |mean| \u00d7 100)."))
+    if (options$cv) tnotes <- c(tnotes, T("CV = coeficiente de variaci\u00f3n (*DT* / |media| \u00d7 100).",
+                                          "CV = coefficient of variation (*SD* / |mean| \u00d7 100)."))
     if (options$lilliefors) tnotes <- c(tnotes, T("Kolmogorov-Smirnov con la correcci\u00f3n de Lilliefors.",
                                                   "Kolmogorov-Smirnov with the Lilliefors correction."))
     items[[length(items) + 1]] <- result_table(
@@ -439,7 +439,7 @@ descriptives_report <- function(combos, options, s) {
       if (options$mean) parts <- c(parts, paste0("*M* = ", f(st$mean)))
       if (options$sd && !is.na(st$sd)) parts <- c(parts, paste0(T("*DT* = ", "*SD* = "), f(st$sd)))
       if (options$ci && !is.null(st$ci_low)) parts <- c(parts, paste0(
-        T("IC ", ""), format_number(options$ci_level, 0, lang), T(" %", "% CI"), " [", f(st$ci_low), list_sep(), f(st$ci_high), "]"))
+        T("IC ", ""), level_text(options$ci_level, lang), T(" %", "% CI"), " [", f(st$ci_low), list_sep(), f(st$ci_high), "]"))
       if (options$median) parts <- c(parts, paste0("*Mdn* = ", f(st$median)))
       if (options$skew && !is.na(st$skew)) parts <- c(parts, paste0(T("asimetr\u00eda = ", "skewness = "), f(st$skew)))
       if (options$kurt && !is.na(st$kurt)) parts <- c(parts, paste0(T("curtosis = ", "kurtosis = "), f(st$kurt)))
@@ -590,7 +590,7 @@ extremes_table <- function(d, data, keep, cont, groups, split, options, s) {
             list(res_col("value", T("Valor", "Value"), "number"),
                  res_col("outlier", T("At\u00edpico", "Outlier"), "text")))
   rule <- switch(options$outlier_rule,
-    iqr15 = T("valores a m\u00e1s de 1,5 veces la amplitud intercuartil de los cuartiles",
+    iqr15 = T("valores a m\u00e1s de 1.5 veces la amplitud intercuartil de los cuartiles",
               "values more than 1.5 times the interquartile range beyond the quartiles"),
     iqr3 = T("valores a m\u00e1s de 3 veces la amplitud intercuartil de los cuartiles",
              "values more than 3 times the interquartile range beyond the quartiles"),
