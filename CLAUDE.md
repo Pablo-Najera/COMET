@@ -1,8 +1,9 @@
 # Notas para el desarrollo con Claude
 
-- Proyecto: COMET, programa de análisis estadístico en R/Shiny para docencia
-  en Psicología. Responsable: Pablo Nájera (supervisa y especifica; Claude
-  programa). Comunicación en español.
+- Proyecto: COMET, programa de análisis estadístico en R/Shiny para
+  investigación en cualquier disciplina (como SPSS, Stata, SAS, jamovi o JASP).
+  No presentarlo como un programa para un área concreta.
+  Responsable: Pablo Nájera (supervisa y especifica; Claude programa). Comunicación en español.
 - Cada análisis se implementa **siguiendo la especificación de Pablo**; no
   inventar opciones ni salidas. Validar los resultados contra valores de
   referencia (R, Jamovi, SPSS) en `tests/testthat/`.

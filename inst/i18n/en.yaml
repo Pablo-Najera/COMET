@@ -224,7 +224,7 @@ settings:
   results_font: "Results and plots font"
   group_style: "Results format"
   pub_style: "Publication style"
-  pub_style_help: "Changes the format of the numbers, tables, figures and references. APA: psychology, education and social sciences; AMA: medicine and health sciences; Chicago (author-date): sociology, economics and humanities."
+  pub_style_help: "Changes the format of the numbers, tables, figures and references. APA: social sciences and education; AMA: medicine and health sciences; Chicago (author-date): sociology, economics and humanities."
   decimal_mark: "Decimal separator"
   decimal_point: "Point (APA)"
   decimal_comma: "Comma"
