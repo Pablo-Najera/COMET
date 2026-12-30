@@ -147,6 +147,19 @@ analysis_factor <- function() {
           opt_checkbox("bartlett", L("Prueba de esfericidad de Bartlett", "Bartlett's test of sphericity"), TRUE)),
         opt_group(L("Ajuste", "Fit"),
           opt_checkbox("fit", L("\u00cdndices de ajuste (\u03c7\u00b2, CFI, TLI, RMSEA, SRMR)", "Fit indices (\u03c7\u00b2, CFI, TLI, RMSEA, SRMR)"), TRUE),
+          opt_checkbox("chisq_bartlett", L("Correcci\u00f3n de Bartlett del \u03c7\u00b2 (AFE con ML)", "Bartlett's correction of \u03c7\u00b2 (EFA with ML)"), TRUE,
+                       help = L(paste("Ajusta el \u03c7\u00b2 al tama\u00f1o de la muestra, al n\u00famero de \u00edtems y al de factores: sin ella, el modelo se rechaza",
+                                      "m\u00e1s de lo debido con muestras peque\u00f1as. Tambi\u00e9n se aplica a CFI, TLI y RMSEA."),
+                                paste("Adjusts \u03c7\u00b2 for the sample size and the numbers of items and factors: without it, the model is rejected",
+                                      "too often in small samples. It also applies to CFI, TLI and RMSEA.")),
+                       show_if = function(v) v$model %in% c("efa", "ecfa") && v$estimator %in% c("auto", "ML") && !length(v$error_cors) && isTRUE(v$fit)),
+          opt_choice("fit_version", L("CFI, TLI y RMSEA con estimadores robustos", "CFI, TLI and RMSEA with robust estimators"),
+                     list(robust = L("Robustos", "Robust"), scaled = L("Escalados", "Scaled")),
+                     help = L(paste("Robustos: estiman el \u00edndice de la poblaci\u00f3n (Brosseau-Liard y Savalei, 2014; Savalei, 2021).",
+                                    "Escalados: con el \u03c7\u00b2 corregido; con \u00edtems ordinales suelen parecer mejores de lo que son."),
+                              paste("Robust: they estimate the population index (Brosseau-Liard & Savalei, 2014; Savalei, 2021).",
+                                    "Scaled: from the corrected \u03c7\u00b2; with ordinal items they tend to look better than they are.")),
+                     show_if = function(v) v$model != "reg" && isTRUE(v$fit) && !v$estimator %in% c("ML", "ULS", "WLS")),
           opt_checkbox("usrmr", L("SRMR insesgado (con IC)", "Unbiased SRMR (with CI)"), TRUE, show_if = function(v) v$model != "reg"),
           opt_checkbox("fit_trad", L("\u00cdndices tradicionales (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)", "Traditional indices (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI)"), FALSE,
                        show_if = function(v) v$model != "reg"),
@@ -481,6 +494,9 @@ run_factor <- function(data, options, ctx) {
     list(k = k, rot = rot, target = target, factor_names = fnames,
          syntax = paste(fa_syntax("efa", alias, k, NULL, errors), collapse = "\n"))
   }
+  # Corrección de Bartlett del χ² del AFE con ML y datos completos.
+  use_bart <- isTRUE(options$chisq_bartlett) && model %in% c("efa", "ecfa") && estimator == "ML" && miss != "fiml" && !length(errors)
+  bart <- function(fm, k) if (use_bart) bartlett_fit(fm, length(items), k) else fm
   fit_lavaan <- function(syntax, rot = NULL, target = NULL)
     cached("lavaan", list(syntax, Xf, estimator, ordered, miss, rot, target), fa_fit(syntax, Xf, estimator, ordered, miss, rot, target))
 
@@ -516,7 +532,7 @@ run_factor <- function(data, options, ctx) {
       Lb <- orient_bifactor(sl$loadings)
       rot_txt <- T(sprintf("Bifactor por la ortogonalizaci\u00f3n de Schmid-Leiman (1957) de la soluci\u00f3n de primer orden (rotaci\u00f3n %s).", rot1_txt),
                    sprintf("Bifactor by the Schmid-Leiman (1957) orthogonalization of the first-order solution (%s rotation).", rot1_txt))
-      fit_rows[[1]] <- list(label = T("AFE de primer orden", "First-order EFA"), fm = fx$fm)
+      fit_rows[[1]] <- list(label = T("AFE de primer orden", "First-order EFA"), fm = bart(fx$fm, k))
     } else {
       f0 <- tryCatch(fit_lavaan(paste(fa_syntax("efa", alias, k + 1, NULL, errors), collapse = "\n"), fa_rotation("none")), error = function(e) e)
       if (inherits(f0, "error")) return(lav_error(f0))
@@ -537,7 +553,7 @@ run_factor <- function(data, options, ctx) {
                                    "Schmid-Leiman (first order with %s rotation); %d iterations%s."), rot1_txt, sl_info$iterations,
                              if (sl_info$converged) "" else ", without the target matrix stabilizing"))
       }
-      fit_rows[[1]] <- list(label = T(sprintf("AFE con %d factores", k + 1), sprintf("EFA with %d factors", k + 1)), fm = fx$fm)
+      fit_rows[[1]] <- list(label = T(sprintf("AFE con %d factores", k + 1), sprintf("EFA with %d factors", k + 1)), fm = bart(fx$fm, k + 1))
     }
     Lb <- unname(Lb)
     fx$L <- fx$Lu <- Lb; fx$Phi <- fx$Phi_u <- diag(k + 1); fx$sign <- rep(1, k + 1); fx$pe <- NULL
@@ -555,7 +571,7 @@ run_factor <- function(data, options, ctx) {
       fit <- ff$fit; fa_warnings <- ff$warnings
       fx <- fa_extract(fit, inames, factor_names)
       colnames(fx$L) <- colnames(fx$Lu) <- factor_names
-      fit_rows[[1]] <- list(label = T("AFE", "EFA"), fm = fx$fm)
+      fit_rows[[1]] <- list(label = T("AFE", "EFA"), fm = bart(fx$fm, k))
       if (structure == "higher") {
         if (k < 3) return(results(error_message(T("El segundo orden necesita al menos tres factores de primer orden.",
                                                    "Second order needs at least three first-order factors."))))
@@ -687,7 +703,7 @@ run_factor <- function(data, options, ctx) {
       fit <- chosen$fit$fit; fa_warnings <- chosen$fit$warnings
       fx <- fa_extract(fit, inames, factor_names)
       colnames(fx$L) <- colnames(fx$Lu) <- factor_names
-      fit_rows <- list(list(label = T("AFE (primer paso)", "EFA (first step)"), fm = fe$fm),
+      fit_rows <- list(list(label = T("AFE (primer paso)", "EFA (first step)"), fm = bart(fe$fm, k)),
                        list(label = T("AFC (AFEC)", "CFA (ECFA)"), fm = fx$fm))
       extra_notes <- c(extra_notes, T("El AFC se estima con los mismos datos que el AFE, por lo que su ajuste es optimista.",
                                       "The CFA is fitted to the same data as the EFA, so its fit is optimistic."))
@@ -997,6 +1013,9 @@ run_factor <- function(data, options, ctx) {
   } else extra_fit_notes <- NULL
   if (isTRUE(options$fit) || isTRUE(options$usrmr) || isTRUE(options$fit_trad) || isTRUE(options$fit_info)) {
     ft <- fa_fit_table(fit_rows, options, robust, model, fit, s, lang)
+    if (use_bart && isTRUE(options$fit)) ft$table$notes <- c(ft$table$notes, if (model == "ecfa")
+      T("AFE: \u03c7\u00b2 con la correcci\u00f3n de Bartlett, tambi\u00e9n en CFI, TLI y RMSEA.", "EFA: \u03c7\u00b2 with Bartlett's correction, also in CFI, TLI and RMSEA.") else
+      T("\u03c7\u00b2 con la correcci\u00f3n de Bartlett, tambi\u00e9n en CFI, TLI y RMSEA.", "\u03c7\u00b2 with Bartlett's correction, also in CFI, TLI and RMSEA."))
     if (length(extra_fit_notes)) ft$table$notes <- c(ft$table$notes, extra_fit_notes)
     if (!isTRUE(fx$converged))
       ft$table$notes <- c(ft$table$notes, T(paste0(
@@ -1378,7 +1397,43 @@ run_factor <- function(data, options, ctx) {
       }
     }
   }
-  do.call(results, c(out, list(save = save)))
+  refs <- c(if (use_bart && isTRUE(options$fit)) "bartlett1951",
+            if (robust && model != "reg" && isTRUE(options$fit) && !identical(options$fit_version, "scaled"))
+              if (length(ordinal)) "savalei2021" else "brosseau2014")
+  res <- do.call(results, c(out, list(save = save)))
+  res$refs <- refs
+  res
+}
+
+# Índices de ajuste del AFE con el χ² corregido de Bartlett (1950, 1951): el
+# multiplicador N pasa a ser N − 1 − (2p + 5) / 6 − 2k / 3 (en el modelo de
+# independencia, k = 0), como en factanal, psych, jamovi, JASP y SPSS.
+#   fm: índices de lavaan; p: ítems; k: factores.
+bartlett_fit <- function(fm, p, k) {
+  g <- function(nm) if (nm %in% names(fm)) unname(fm[[nm]]) else NA_real_
+  n <- g("ntotal"); x <- g("chisq"); df <- g("df"); x0 <- g("baseline.chisq"); df0 <- g("baseline.df")
+  if (anyNA(c(n, x, df)) || df <= 0) return(fm)
+  base <- n - 1 - (2 * p + 5) / 6
+  if (base - 2 * k / 3 <= 0) return(fm)
+  x <- x * (base - 2 * k / 3) / n
+  x0 <- x0 * base / n
+  put <- function(nm, v) if (nm %in% names(fm)) fm[[nm]] <<- v
+  put("chisq", x); put("pvalue", stats::pchisq(x, df, lower.tail = FALSE))
+  put("rmsea", sqrt(max(0, (x - df) / (df * n))))
+  # IC del RMSEA: parámetros de no centralidad cuyos cuantiles .95 y .05 son x.
+  lambda <- function(prob) {
+    f <- function(l) stats::pchisq(x, df, l) - prob
+    if (f(0) < 0) return(0)
+    tryCatch(stats::uniroot(f, c(0, max(10 * x, 100)), extendInt = "downX", tol = 1e-8)$root, error = function(e) NA_real_)
+  }
+  put("rmsea.ci.lower", sqrt(lambda(.95) / (df * n))); put("rmsea.ci.upper", sqrt(lambda(.05) / (df * n)))
+  if (!anyNA(c(x0, df0))) {
+    d <- max(0, x - df); d0 <- max(0, x0 - df0)
+    put("cfi", if (max(d, d0) == 0) 1 else 1 - d / max(d, d0))
+    put("tli", (x0 / df0 - x / df) / (x0 / df0 - 1))
+    put("nfi", 1 - x / x0); put("pnfi", df / df0 * (1 - x / x0)); put("rfi", 1 - (x / df) / (x0 / df0)); put("ifi", (x0 - x) / (x0 - df))
+  }
+  fm
 }
 
 # Tabla de ajuste ancha: una fila por modelo (p. ej., el AFE y el AFC del
@@ -1394,11 +1449,12 @@ fa_fit_table <- function(fit_rows, options, robust, model, fit, s, lang) {
   for (r in seq_along(fit_rows)) {
     fm <- fit_rows[[r]]$fm
     g <- function(nm) if (nm %in% names(fm)) unname(fm[[nm]]) else NA_real_
-    pick <- function(base) { v <- if (robust) g(paste0(base, ".robust")) else NA; if (is.na(v) && robust) v <- g(paste0(base, ".scaled")); if (is.na(v)) v <- g(base); v }
+    use_robust <- robust && (model == "reg" || !identical(options$fit_version, "scaled"))
+    pick <- function(base) { v <- if (use_robust) g(paste0(base, ".robust")) else NA; if (is.na(v) && robust) v <- g(paste0(base, ".scaled")); if (is.na(v)) v <- g(base); v }
     row <- list(model = fit_rows[[r]]$label); rv <- list(model = fit_rows[[r]]$label)
     chisq <- if (robust) g("chisq.scaled") else g("chisq"); df <- g("df"); pv <- if (robust) g("pvalue.scaled") else g("pvalue")
     if (isTRUE(options$fit)) {
-      rm_suffix <- if (robust && !is.na(g("rmsea.robust"))) ".robust" else if (robust) ".scaled" else ""
+      rm_suffix <- if (use_robust && !is.na(g("rmsea.robust"))) ".robust" else if (robust) ".scaled" else ""
       rmsea <- g(paste0("rmsea", rm_suffix))
       row <- c(row, list(chisq = fnum(chisq), df = fnum(df, 0), p = if (is.na(pv)) "\u2014" else format_p(pv, s$p_decimals, lang),
                          cfi = fnum(pick("cfi"), lead = FALSE), tli = fnum(pick("tli"), lead = FALSE),
@@ -1459,7 +1515,10 @@ fa_fit_table <- function(fit_rows, options, robust, model, fit, s, lang) {
     as.data.frame(stats::setNames(lapply(vkeys, function(k) if (is.null(r[[k]])) NA else r[[k]]), vkeys), stringsAsFactors = FALSE)
   }))
   if (length(fit_rows) == 1 && model != "ecfa") cols <- cols[-1]
-  notes <- c(if (robust && model != "reg") T("Con correcciones robustas (escaladas o robustas, seg\u00fan el \u00edndice).", "With robust corrections (scaled or robust, depending on the index)."),
+  notes <- c(if (robust && model != "reg") {
+               if (identical(options$fit_version, "scaled")) T("Con correcciones robustas; CFI, TLI y RMSEA, escalados.", "With robust corrections; CFI, TLI and RMSEA are scaled.")
+               else T("Con correcciones robustas (escaladas o robustas, seg\u00fan el \u00edndice).", "With robust corrections (scaled or robust, depending on the index).")
+             },
              notes,
              if (us_truncated) T(paste("El SRMR insesgado no puede ser negativo: la estimaci\u00f3n y los l\u00edmites del IC se truncan en 0.",
                                        "Un valor de 0 indica que los residuos no superan lo esperable por el error muestral."),

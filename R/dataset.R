@@ -299,6 +299,8 @@ rename_variable <- function(ds, variable, new_name) {
     ds$filter$condition <- rename_in_formula(ds$filter$condition, variable, new_name)
     ds$filter$rows <- lapply(ds$filter$rows, function(r) { if (identical(r$var, variable)) r$var <- new_name; r })
   }
+  if (identical(ds$weight$var, variable)) ds$weight$var <- new_name
+  if (!is.null(ds$split)) ds$split$vars[ds$split$vars == variable] <- new_name
   ds
 }
 
@@ -374,6 +376,9 @@ remove_variables <- function(ds, variables) {
   keep <- setdiff(names(ds$vars), variables)
   ds$data <- ds$data[keep]
   ds$vars <- ds$vars[keep]
+  # La ponderación o la segmentación que las usaba deja de aplicarse.
+  if (!is.null(ds$weight) && !ds$weight$var %in% keep) ds$weight <- NULL
+  if (!is.null(ds$split) && !all(ds$split$vars %in% keep)) ds$split <- NULL
   ds
 }
 

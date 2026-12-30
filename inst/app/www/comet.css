@@ -666,6 +666,18 @@ textarea.cm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, m
 .cm-insert:hover { background: var(--cm-slate-faint); border-color: var(--cm-muted); }
 .cm-tf-preview { margin: .4rem 0 .6rem; padding: .35rem .6rem; border-radius: .25rem; background: #eef6ee; color: #2d5a2d; font-size: .85rem; }
 .cm-tf-preview.is-error { background: #fbeaea; color: #8a1f1f; }
+.cm-tf-gap { height: .8rem; }
+.cm-tf > .cm-help, .cm-restructure .cm-help { margin-bottom: .7rem; }
+.cm-restructure .shiny-file-input-progress { display: none; }
+.cm-tf-notes { margin: 0 0 .6rem; padding-left: 1.1rem; font-size: .83rem; color: var(--cm-text); }
+.cm-tf-table { overflow-x: auto; margin-bottom: .7rem; border: 1px solid var(--cm-line-soft); border-radius: .25rem; }
+.cm-tf-table table { border-collapse: collapse; font-size: .8rem; white-space: nowrap; }
+.cm-tf-table th, .cm-tf-table td { padding: .2rem .55rem; border-bottom: 1px solid var(--cm-line-soft); text-align: left; }
+.cm-tf-table th { background: var(--cm-surface-2); font-weight: 600; }
+.cm-tf-table tr:last-child td { border-bottom: 0; }
+.cm-rs-set { display: grid; grid-template-columns: 11rem 1fr 1.8rem; gap: .5rem; align-items: start; margin-bottom: .4rem; }
+.cm-rs-set .form-group { margin-bottom: 0; }
+.cm-rs-separate { margin: 0 .5rem .4rem 0; }
 .cm-tf-rules td { padding: 0 .3rem .3rem 0; vertical-align: middle; }
 .cm-tf-rules .form-group { margin-bottom: 0; }
 .cm-tf-rules input { width: 9rem; }

@@ -381,10 +381,11 @@ run_linreg <- function(data, options, ctx) {
   zres <- e / (final$sigma * sqrt(1 - final$h))
   cook <- zres^2 / final$p * final$h / (1 - final$h)
   if (isTRUE(options$influence)) {
-    case_id <- which(cc)
+    case_id <- case_number(ctx, which(cc))
     flag <- abs(zres) > 3 | cook > 4 / final$n
     if (any(flag)) {
       it <- data.frame(case = case_id[flag], zres = zres[flag], cook = cook[flag], lev = final$h[flag])
+      it <- it[!duplicated(it$case), , drop = FALSE]
       items[[length(items) + 1]] <- result_table(it, list(res_col("case", T("Caso", "Case"), "integer"),
         res_col("zres", T("Residuo estudentizado", "Studentized residual")), res_col("cook", T("Distancia de Cook", "Cook's distance")),
         res_col("lev", T("Influencia (*h*)", "Leverage (*h*)"), "number_nolead")),
@@ -416,7 +417,7 @@ run_linreg <- function(data, options, ctx) {
     items[[length(items) + 1]] <- result_plot(p, title = T("Gr\u00e1fico Q-Q de los residuos", "Q-Q plot of residuals"), width = 4.5)
   }
   if (isTRUE(options$plot_cook)) {
-    df <- data.frame(case = which(cc), cook = cook)
+    df <- data.frame(case = case_number(ctx, which(cc)), cook = cook)
     p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$case, y = .data$cook)) +
       ggplot2::geom_segment(ggplot2::aes(xend = .data$case, yend = 0), colour = "#5f6670") +
       ggplot2::geom_hline(yintercept = 4 / final$n, linetype = "dashed", colour = style_accent()) +

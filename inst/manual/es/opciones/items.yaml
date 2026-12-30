@@ -17,6 +17,7 @@ options:
   alpha: "α de Cronbach."
   alpha_ci: "Intervalo de confianza de α por el método de Feldt."
   omega: "ω total de McDonald, de un modelo de un factor."
+  omega_method: "Modelo del que sale ω: un AFC de un factor (ML) con los ítems en su escala original, o mínimos residuos con los ítems tipificados."
   kr20: "Coeficiente de Kuder-Richardson 20 (ítems dicotómicos)."
   lambda2: "λ~2~ de Guttman."
   lambda6: "λ~6~ de Guttman."

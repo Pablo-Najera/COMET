@@ -84,3 +84,62 @@ El botón **Filtrar** abre la ventana Filtrar, que limita los análisis a los ca
 Con el filtro activo, los casos excluidos se ven atenuados en la hoja, la barra de estado indica cuántos casos se usan y cada resultado lo recuerda en una nota. El filtro se puede desactivar sin perder la condición.
 
 ![Filtrar casos](img/filtro.png)
+
+## Segmentar el archivo
+
+El botón **Segmentar** repite los análisis y los gráficos en cada grupo de una o varias variables nominales u ordinales. Con dos variables, se repiten en cada combinación. Los resultados se ordenan de dos formas:
+
+- **Por grupos:** todos los resultados de un grupo y después los del siguiente.
+- **Por tablas:** cada tabla o gráfico de todos los grupos, uno detrás de otro, para compararlos.
+
+Los casos sin valor en esas variables no se usan. Las variables que guardan los análisis (residuos, puntuaciones…) se calculan dentro de cada grupo.
+
+Segmentar describe cada grupo por separado, pero no contrasta si los grupos difieren. Que un efecto sea significativo en un grupo y no en otro no demuestra que sea distinto: para eso hace falta incluir la interacción en el modelo.
+
+## Ponderar casos
+
+El botón **Ponderar** hace que cada fila cuente tantas veces como indica una variable. Sirve para analizar datos ya agrupados. Por ejemplo, una tabla de 2 × 2 se escribe con cuatro filas y una columna con los recuentos:
+
+| tratamiento | mejora | n |
+|---|---|---|
+| A | sí | 30 |
+| A | no | 10 |
+| B | sí | 18 |
+| B | no | 22 |
+
+Al ponderar por `n`, los análisis usan 80 casos. Los resultados son exactamente los que darían los 80 casos escritos uno a uno.
+
+Son **pesos de frecuencia**, así que tienen que ser números enteros. Los pesos de muestreo de una encuesta suelen tener decimales y necesitan otros errores típicos; COMET no los admite y lo indica. Las filas con peso 0 o sin peso no se usan.
+
+## Reestructurar: ancho y largo
+
+Los mismos datos se pueden guardar de dos formas:
+
+- **Ancho:** una fila por caso y una columna por medida (`pre`, `post`, `seguimiento`). Es el formato de las pruebas t relacionadas y del ANOVA de medidas repetidas.
+- **Largo:** una fila por medida, con una columna que indica cuál es (`tiempo`). Es el formato de los modelos mixtos.
+
+El botón **Reestructurar** pasa de uno a otro.
+
+![Reestructurar los datos](img/reestructurar.png)
+
+**De ancho a largo.** Escribe el nombre de la variable nueva y elige las columnas que reúne, en el orden de las medidas. Después, indica qué las distingue y sus niveles: `tiempo(pre, post, seguimiento)`. Con dos factores, separados por punto y coma, el último cambia más deprisa: `tiempo(pre, post); tarea(A, B)`. Se pueden apilar varias variables a la vez, con el mismo número de columnas; si sus nombres siguen un patrón (`ans_pre`, `ans_post`, `dep_pre`, `dep_post`), la ventana ofrece separarlas. El resto de variables se repite en todas las filas del caso.
+
+**De largo a ancho.** Elige la variable que identifica a cada caso, la que distingue sus filas y las que se reparten en columnas. Las demás se conservan si no cambian dentro del caso; si cambian, se descartan y la ventana lo avisa.
+
+Antes de aplicar el cambio se ven el tamaño de la base resultante, sus primeras filas y los avisos. Hay dos formas de terminar:
+
+- **Sustituir los datos:** cambia los datos actuales. Se puede deshacer. Los análisis abiertos se conservan, pero pierden las variables que dejan de existir.
+- **Guardar como proyecto nuevo:** guarda el resultado en otro archivo y deja los datos como están.
+
+Las variables calculadas pasan a valores fijos.
+
+## Combinar con otro archivo
+
+El botón **Combinar** añade a los datos los de otro archivo (CSV, Excel, SPSS o un proyecto de COMET).
+
+- **Añadir casos:** las filas del otro archivo se ponen debajo. Las variables se emparejan por su nombre, y las que solo están en uno de los dos quedan vacías en los casos del otro. Se puede crear una variable que indique de qué archivo viene cada caso.
+- **Añadir variables:** las columnas del otro archivo se ponen a la derecha. Los casos se emparejan por una o varias variables que los identifican (no hace falta que se llamen igual en los dos archivos) o por el orden de las filas. Se elige si quedan todos los casos actuales, solo los que están en los dos archivos o los de cualquiera de los dos.
+
+En el otro archivo, cada identificador solo puede aparecer una vez. En los datos actuales puede repetirse, como en el formato largo: todas las filas del caso reciben los mismos valores.
+
+La ventana muestra el resultado antes de aplicarlo y avisa de lo que conviene revisar: casos sin pareja, variables repetidas, etiquetas distintas para un mismo código o números que pasan a texto. Si un código es un valor perdido en un archivo y no en el otro, sus casillas quedan vacías, para que no se confunda con un valor válido.

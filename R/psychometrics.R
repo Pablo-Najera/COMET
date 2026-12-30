@@ -132,9 +132,28 @@ rel_mean_r <- function(X) {
   mean(R[lower.tri(R)])
 }
 
-rel_omega <- function(X) {
+# ω total de un modelo de un factor.
+#   "cfa"     cargas sin estandarizar de máxima verosimilitud (el AFC de un
+#             factor): fiabilidad de la suma de los ítems tal como están, la
+#             misma puntuación a la que se refiere α (Flora, 2020).
+#   "minres"  mínimos residuos con la matriz de correlaciones, como
+#             psych::omega y jamovi: fiabilidad de la suma de los ítems
+#             tipificados.
+rel_omega <- function(X, method = "cfa") {
+  if (ncol(X) < 3) return(NA_real_)
   R <- stats::cor(X)
-  if (ncol(R) < 3) return(NA_real_)
+  if (identical(method, "cfa")) {
+    # ML no depende de la escala: se estima con correlaciones y se pasa a la
+    # métrica de los ítems con sus desviaciones típicas.
+    f <- tryCatch(suppressWarnings(stats::factanal(covmat = R, factors = 1, n.obs = nrow(X), rotation = "none",
+                                                   control = list(nstart = 3, opt = list(factr = 1e2)))), error = function(e) NULL)
+    if (is.null(f) || !isTRUE(f$converged)) return(NA_real_)
+    u2 <- unname(f$uniquenesses)
+    if (any(!is.finite(u2)) || any(u2 <= .005 + 1e-6)) return(NA_real_)   # solución impropia
+    s <- apply(X, 2, stats::sd)
+    common <- sum(f$loadings[, 1] * s)^2
+    return(common / (common + sum(u2 * s^2)))
+  }
   f <- tryCatch(suppressWarnings(suppressMessages(
     psych::fa(R, nfactors = 1, fm = "minres", rotate = "none", n.obs = nrow(X), warnings = FALSE))),
     error = function(e) NULL)
@@ -160,7 +179,7 @@ item_rest <- function(X) vapply(seq_len(ncol(X)), function(j) {
 
 alpha_drop <- function(S) vapply(seq_len(ncol(S)), function(j) if (ncol(S) > 2) rel_alpha(S[-j, -j, drop = FALSE]) else NA_real_, 0)
 
-omega_drop <- function(X) vapply(seq_len(ncol(X)), function(j) if (ncol(X) > 3) rel_omega(X[, -j, drop = FALSE]) else NA_real_, 0)
+omega_drop <- function(X, method = "cfa") vapply(seq_len(ncol(X)), function(j) if (ncol(X) > 3) rel_omega(X[, -j, drop = FALSE], method) else NA_real_, 0)
 
 # Grupos extremos: el 27 % de los casos con puntuación total más alta y más
 # baja (Kelley, 1939). Los casos empatados en el límite entran todos con el

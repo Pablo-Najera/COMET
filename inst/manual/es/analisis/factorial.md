@@ -33,6 +33,8 @@ Además, la **estructura** de los factores puede ser de factores correlacionados
 
 χ² (escalado con los estimadores robustos), *gl*, *p*, CFI, TLI, RMSEA con IC del 90 % y SRMR, en sus versiones robustas cuando lavaan las da. Por defecto, también el SRMR insesgado con IC y su contraste de ajuste aproximado (Maydeu-Olivares, 2017). Opcionalmente: los índices tradicionales (GFI, AGFI, NFI, IFI, RFI, PNFI, PGFI), AIC y BIC, las correlaciones residuales (resaltando las mayores que .10; Kline, 2016) y los índices de modificación.
 
+En el AFE con ML, el χ² lleva la **corrección de Bartlett** (1951), que evita rechazar el modelo más de lo debido con muestras pequeñas; se aplica también a CFI, TLI y RMSEA, y se puede desactivar. Con estimadores robustos, CFI, TLI y RMSEA son los **robustos**, que estiman el valor de la población (Savalei, 2021); los escalados, que suelen parecer mejores con ítems ordinales, son una opción.
+
 ### Bifactor y segundo orden
 
 - **Bifactor:** factores generales y específicos, ortogonales. En el AFC, el modelo completo; en el AFE, la solución bifactor exploratoria con SLiD (por defecto; García-Garzón, Abad y Garrido, 2019), Schmid-Leiman (1957) o el bi-cuartimín de Jennrich y Bentler (2011), con varios arranques aleatorios.
@@ -74,6 +76,8 @@ Los índices bifactor resumen cuánto de la varianza común explica el factor ge
 
 ## Referencias
 
+Bartlett, M. S. (1951). The effect of standardization on a χ² approximation in factor analysis. *Biometrika, 38*(3–4), 337–344.
+
 Chen, F. F. (2007). Sensitivity of goodness of fit indexes to lack of measurement invariance. *Structural Equation Modeling, 14*(3), 464–504.
 
 Cheung, G. W. y Rensvold, R. B. (2002). Evaluating goodness-of-fit indexes for testing measurement invariance. *Structural Equation Modeling, 9*(2), 233–255.
@@ -103,6 +107,8 @@ Nye, C. D. y Drasgow, F. (2011). Effect size indices for analyses of measurement
 Rodríguez, A., Reise, S. P. y Haviland, M. G. (2016). Evaluating bifactor models: Calculating and interpreting statistical indices. *Psychological Methods, 21*(2), 137–150.
 
 Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. *Journal of Statistical Software, 48*(2), 1–36.
+
+Savalei, V. (2021). Improving fit indices in structural equation modeling with categorical data. *Multivariate Behavioral Research, 56*(3), 390–407.
 
 Scharf, F. y Nestler, S. (2019). Should regularization replace simple structure rotation in exploratory factor analysis? *Structural Equation Modeling, 26*(4), 576–590.
 

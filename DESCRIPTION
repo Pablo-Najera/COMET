@@ -1,8 +1,8 @@
 Package: comet
 Type: Package
 Title: Menu-Driven Statistical and Psychometric Analysis Built on R
-Version: 0.2.7
-Date: 2026-12-25
+Version: 0.2.8
+Date: 2026-12-30
 Authors@R: c(
     person("Pablo", "Nájera", email = "pnajera@comillas.edu", role = c("aut", "cre")))
 Description: A menu-driven program for statistical and psychometric analysis,
@@ -16,7 +16,7 @@ BugReports: https://github.com/Pablo-Najera/COMET/issues
 Encoding: UTF-8
 Language: es
 Depends:
-    R (>= 4.2.0)
+    R (>= 4.4.0)
 Imports:
     shiny (>= 1.7.0),
     bslib (>= 0.5.0),
@@ -65,4 +65,4 @@ Suggests:
     sandwich,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.2

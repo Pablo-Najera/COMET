@@ -25,6 +25,7 @@ Los predictores, las interacciones y los bloques funcionan como en la [regresió
 - **Prueba del modelo:** χ² de razón de verosimilitudes frente al modelo nulo y, entre bloques, diferencia de −2LL.
 - **Pseudo-*R*²:** McFadden, Cox-Snell, Nagelkerke y Tjur (binaria), como el paquete performance.
 - **Ajuste:** Hosmer-Lemeshow con deciles de probabilidad y le Cessie-van Houwelingen (residuos sin agrupar; Hosmer et al., 1997), que no depende de cómo se formen los grupos.
+- **Colinealidad:** en la binaria y la ordinal, el VIF se calcula con las covarianzas de los coeficientes del modelo (Fox y Monette, 1992), como `car::vif()`: indica cuánto aumenta la colinealidad la varianza de cada coeficiente en ese modelo. Como opción, y siempre en la multinomial, se calcula solo entre los predictores, como en la regresión lineal.
 - **Odds proporcionales:** prueba de Brant (1990), ómnibus y por predictor (solo con el enlace logit).
 - **Clasificación:** tabla de clasificación (en la binaria, con el punto de corte elegido; en las demás, la categoría más probable) y área bajo la curva ROC con el error típico de DeLong et al. (1988).
 
@@ -49,6 +50,8 @@ Brant, R. (1990). Assessing proportionality in the proportional odds model for o
 DeLong, E. R., DeLong, D. M. y Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics, 44*(3), 837–845.
 
 Firth, D. (1993). Bias reduction of maximum likelihood estimates. *Biometrika, 80*(1), 27–38.
+
+Fox, J. y Monette, G. (1992). Generalized collinearity diagnostics. *Journal of the American Statistical Association, 87*(417), 178–183.
 
 Heinze, G. y Schemper, M. (2002). A solution to the problem of separation in logistic regression. *Statistics in Medicine, 21*(16), 2409–2419.
 

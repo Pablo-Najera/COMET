@@ -416,6 +416,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       compute = tfs$compute(),
       recode = tfs$transform(),
       filter = tfs$filter(),
+      restructure = rss$restructure(),
+      merge = rss$merge(),
+      split = rss$split(),
+      weight = rss$weight(),
       assistant = show_assistant("visual"),
       assistant_analysis = show_assistant("analysis"),
       about = shiny::showModal(about_modal(L, ui_lang())),
@@ -436,6 +440,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   tfs <- transform_server(input, output, session, dataset,
                           apply_ds = function(ds) { hist_note(); commit(ds, structural = TRUE) }, L = L,
                           select = function(v) selected_var(v), lang = function() shiny::isolate(settings())$lang)
+
+  # Datos: reestructurar, combinar, segmentar y ponderar (R/app_restructure.R).
+  rss <- restructure_server(input, output, session, dataset,
+                            apply_ds = function(ds) { hist_note(); commit(ds, structural = TRUE) }, L = L,
+                            lang = function() shiny::isolate(settings())$lang, n_analyses = function() length(st$inst))
 
   # Datos: edición en la hoja -------------------------------------------------------
   shiny::observeEvent(input$grid_edits, {
@@ -1781,7 +1790,15 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         rbtn("function", L("toolbar.compute"), "compute", disabled = !has_data),
         rbtn("swap", L("toolbar.recode"), "recode", disabled = !has_data),
         rbtn("funnel", L("toolbar.filter"), "filter", disabled = !has_data,
-             class = if (has_data && filter_active(dataset())) "is-on")
+             class = if (has_data && filter_active(dataset())) "is-on"),
+        rbtn("square-split-vertical", L("toolbar.split"), "split", disabled = !has_data,
+             class = if (has_data && split_active(dataset())) "is-on"),
+        rbtn("barbell", L("toolbar.weight"), "weight", disabled = !has_data,
+             class = if (has_data && weight_active(dataset())) "is-on")
+      ),
+      rgroup(
+        rbtn("arrows-out-line-horizontal", L("toolbar.restructure"), "restructure", disabled = !has_data),
+        rbtn("unite-square", L("toolbar.merge"), "merge", disabled = !has_data)
       )
     )
   })
@@ -1891,6 +1908,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         title = ds$filter$condition, htmltools::tags$i(class = "bi bi-funnel"),
         if (filter_active(ds)) L("filter.status", n = nrow(ds$data) - length(excluded_rows(ds)), total = nrow(ds$data))
         else L("filter.status_off")),
+      if (!is.null(ds$split)) htmltools::tags$button(
+        type = "button", class = paste("cm-status-filter cm-ribbon-action", if (split_active(ds)) "is-on"), `data-action` = "split",
+        cm_icon("square-split-vertical"), if (split_active(ds)) L("cases.split_status", vars = paste(ds$split$vars, collapse = ", ")) else L("cases.split_status_off")),
+      if (!is.null(ds$weight)) htmltools::tags$button(
+        type = "button", class = paste("cm-status-filter cm-ribbon-action", if (weight_active(ds)) "is-on"), `data-action` = "weight",
+        cm_icon("barbell"), if (weight_active(ds)) L("cases.weight_status", var = ds$weight$var) else L("cases.weight_status_off")),
       version
     )
   })

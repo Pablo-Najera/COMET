@@ -60,7 +60,7 @@ casos <- list(
   mcnemar = A("mcnemar", vars = c("dic1", "dic2"), exact = TRUE, chisq = TRUE, correct = TRUE),
   bowker = A("mcnemar", vars = c("n1", "n2"), chisq = TRUE),
   cochran = A("mcnemar", vars = c("dic1", "dic2", "dic3")),
-  fiabilidad = A("items", items = it, alpha_drop = TRUE, omega_drop = TRUE, lambda2 = TRUE, lambda6 = TRUE, split = TRUE, mean_r = TRUE),
+  fiabilidad = A("items", items = it, omega_method = "minres", alpha_drop = TRUE, omega_drop = TRUE, lambda2 = TRUE, lambda6 = TRUE, split = TRUE, mean_r = TRUE),
   acuerdo = A("agreement", raters = c("j1", "j2", "j3"), level = "nominal", fleiss = TRUE, kripp = TRUE),
   acuerdo_pond = A("agreement", raters = c("j1", "j2", "j3"), level = "ordinal", weights = "quadratic", kripp = TRUE, kendall = TRUE),
   acuerdo_lineal = A("agreement", raters = c("j1", "j2", "j3"), level = "interval", weights = "linear", kripp = TRUE),

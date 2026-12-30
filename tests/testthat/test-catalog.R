@@ -39,8 +39,11 @@ test_that("los m\u00f3dulos previstos est\u00e1n en \u00abPr\u00f3ximamente\u00b
     html <- as.character(output$ribbon_analysis$html %||% "")
     if (!nzchar(html)) skip("sin cinta renderizada")
     soon <- regmatches(html, gregexpr('data-soon="[a-z_]+">[^<]+<', html))[[1]]
-    expect_equal(sub(".*>([^<]+)<", "\\1", soon), c("Modelos mixtos", "Agrupaci\u00f3n", "Clasificaci\u00f3n", "TRI", "MDC", "Caso \u00fanico (N = 1)",
-                                                    "Modelos de estado-espacio", "Meta-an\u00e1lisis"))
+    expect_equal(sub(".*>([^<]+)<", "\\1", soon), c("Clasificaci\u00f3n", "Agrupaci\u00f3n", "Modelos mixtos", "Meta-an\u00e1lisis", "TRI", "MDC",
+                                                    "Caso \u00fanico (N = 1)", "Modelos de estado-espacio"))
+    # Orden de la cinta (Pablo, 27-12).
+    pos <- vapply(c("Descriptivos", "Frecuencias", "Pruebas t", "ANOVA", "Regresi\u00f3n", "Psicometr\u00eda", "SEM"), function(x) regexpr(paste0("<span>\\s*", x), html)[1], 0)
+    expect_true(all(pos > 0)); expect_false(is.unsorted(pos))
     expect_match(html, "cm-soon"); expect_false(grepl("Modelos de TRI</button>|cm-badge", html))
     # An\u00e1lisis y Pr\u00f3ximamente juntos; asistente; m\u00f3dulos, tras dos rayas.
     groups <- strsplit(html, 'class="cm-rgroup', fixed = TRUE)[[1]][-1]

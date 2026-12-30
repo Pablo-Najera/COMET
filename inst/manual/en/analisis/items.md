@@ -18,7 +18,7 @@ Categorical variables take their numeric codes or, if they have none, their orde
 - ***D* index** (Kelley, 1939): proportion correct (or mean) of the 27 % of cases with the highest score minus that of the lowest 27 %. Ties at the boundary enter with a fractional weight, so that the result does not depend on the order of the rows. For polytomous items, it is divided by the range of the response scale.
 - **Distractors:** proportion choosing each option in the total and in the extreme groups, and correlation of choosing it with the score on the rest of the items.
 - **Cronbach's α** with the covariance matrix and Feldt's (1965) CI, like `psych::alpha()`.
-- **ω total** (McDonald, 1999) from a one-factor model (minres), like `psych::omega()`.
+- **ω total** (McDonald, 1999) from a one-factor CFA fitted by maximum likelihood, with unstandardized loadings, like JASP. It refers to the sum of the items as they are, the same score as α (Flora, 2020). As an option, minimum residual with standardized items, like `psych::omega()` and jamovi; if the items have similar standard deviations, the two values barely differ.
 - **Ordinal α** (Zumbo et al., 2007): standardized α with the polychoric correlation matrix. It estimates the reliability of the latent variables assumed behind the items, not that of the observed score (Chalmers, 2018).
 - **KR-20**, Guttman's (1945) **λ~2~** and **λ~6~** and **split-half** (odd and even), with Spearman-Brown and Guttman (Rulon).
 - **Stratified α** (Cronbach et al., 1965), with subscales without shared items.
@@ -47,6 +47,8 @@ Cronbach, L. J. (1951). Coefficient alpha and the internal structure of tests. *
 Cronbach, L. J., Schönemann, P., & McKie, D. (1965). Alpha coefficients for stratified-parallel tests. *Educational and Psychological Measurement, 25*(2), 291–312.
 
 Feldt, L. S. (1965). The approximate sampling distribution of Kuder-Richardson reliability coefficient twenty. *Psychometrika, 30*(3), 357–370.
+
+Flora, D. B. (2020). Your coefficient alpha is probably wrong, but which coefficient omega is right? A tutorial on using R to obtain better reliability estimates. *Advances in Methods and Practices in Psychological Science, 3*(4), 484–501.
 
 Guttman, L. (1945). A basis for analyzing test-retest reliability. *Psychometrika, 10*(4), 255–282.
 

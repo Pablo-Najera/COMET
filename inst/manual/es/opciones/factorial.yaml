@@ -9,6 +9,8 @@ options:
   kmo_items: "KMO de cada ítem."
   bartlett: "Prueba de esfericidad de Bartlett."
   fit: "Tabla de ajuste: χ², *gl*, *p*, CFI, TLI, RMSEA con IC y SRMR."
+  chisq_bartlett: "Corrige el χ² del AFE con ML por el tamaño de la muestra, el número de ítems y el de factores; también cambia CFI, TLI y RMSEA."
+  fit_version: "Con estimadores robustos, qué versión de CFI, TLI y RMSEA se da: la robusta (por defecto) o la escalada."
   usrmr: "SRMR insesgado con su IC y el contraste de ajuste aproximado."
   fit_trad: "Índices de ajuste tradicionales."
   fit_info: "Criterios de información de Akaike y Bayesiano (ML y MLR)."

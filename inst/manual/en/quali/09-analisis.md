@@ -4,6 +4,8 @@
 
 The options are on the left, in sections that open when you click them, and the results change at once.
 
+At first no analysis is selected: choose the ones you need in **Analyses**.
+
 ## What is included
 
 **Documents included** decides what enters the results and the dataset sent to COMET. By default, *Coded* documents. You can filter by status and attributes, and add or remove single documents.

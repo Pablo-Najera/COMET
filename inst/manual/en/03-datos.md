@@ -84,3 +84,62 @@ The **Filter** button opens the Filter window, which restricts the analyses to t
 With the filter active, the excluded cases are dimmed in the sheet, the status bar shows how many cases are used and each result reminds it in a note. The filter can be turned off without losing the condition.
 
 ![Filtering cases](img/en/filtro.png)
+
+## Splitting the file
+
+The **Split** button repeats the analyses and graphs in each group of one or more nominal or ordinal variables. With two variables, they are repeated in each combination. The results can be ordered in two ways:
+
+- **By group:** all the results of one group, then those of the next.
+- **By table:** each table or graph for all the groups, one after another, to compare them.
+
+Cases with no value in those variables are not used. The variables saved by the analyses (residuals, scores…) are computed within each group.
+
+Splitting describes each group separately, but it does not test whether the groups differ. An effect being significant in one group and not in another does not show that it is different: for that, the interaction must be included in the model.
+
+## Weighting cases
+
+The **Weight** button makes each row count as many times as a variable says. It is meant for data that are already grouped. For example, a 2 × 2 table is written with four rows and a column with the counts:
+
+| treatment | improved | n |
+|---|---|---|
+| A | yes | 30 |
+| A | no | 10 |
+| B | yes | 18 |
+| B | no | 22 |
+
+When weighting by `n`, the analyses use 80 cases. The results are exactly those the 80 cases would give if written one by one.
+
+These are **frequency weights**, so they must be whole numbers. The sampling weights of a survey usually have decimals and need other standard errors; COMET does not accept them and says so. Rows with a weight of 0 or no weight are not used.
+
+## Restructuring: wide and long
+
+The same data can be stored in two ways:
+
+- **Wide:** one row per case and one column per measurement (`pre`, `post`, `followup`). It is the format of paired t tests and repeated measures ANOVA.
+- **Long:** one row per measurement, with a column saying which one it is (`time`). It is the format of mixed models.
+
+The **Restructure** button goes from one to the other.
+
+![Restructuring the data](img/en/reestructurar.png)
+
+**From wide to long.** Write the name of the new variable and choose the columns it gathers, in the order of the measurements. Then say what distinguishes them and their levels: `time(pre, post, followup)`. With two factors, separated by a semicolon, the last one changes fastest: `time(pre, post); task(A, B)`. Several variables can be stacked at once, with the same number of columns; if their names follow a pattern (`anx_pre`, `anx_post`, `dep_pre`, `dep_post`), the window offers to separate them. The remaining variables are repeated in all the rows of the case.
+
+**From long to wide.** Choose the variable that identifies each case, the one that distinguishes its rows and the ones spread into columns. The others are kept if they do not change within the case; if they do, they are discarded and the window says so.
+
+Before applying the change you can see the size of the resulting data, its first rows and the warnings. There are two ways to finish:
+
+- **Replace the data:** changes the current data. It can be undone. Open analyses are kept, but they lose the variables that no longer exist.
+- **Save as a new project:** saves the result in another file and leaves the data as they are.
+
+Computed variables become fixed values.
+
+## Merging with another file
+
+The **Merge** button adds the data of another file (CSV, Excel, SPSS or a COMET project) to the current data.
+
+- **Add cases:** the rows of the other file are placed below. Variables are matched by name, and those present in only one file are left empty for the cases of the other. A variable can be created with the file each case comes from.
+- **Add variables:** the columns of the other file are placed on the right. Cases are matched by one or more variables that identify them (they need not have the same name in both files) or by row order. You choose whether to keep all the current cases, only those in both files or those in either.
+
+In the other file, each identifier can appear only once. In the current data it can be repeated, as in the long format: all the rows of the case receive the same values.
+
+The window shows the result before applying it and warns about what is worth checking: unmatched cases, repeated variables, different labels for the same code or numbers that become text. If a code is a missing value in one file and not in the other, its cells are left empty, so that it is not mistaken for a valid value.

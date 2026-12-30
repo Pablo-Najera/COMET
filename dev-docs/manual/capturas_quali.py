@@ -157,7 +157,10 @@ def memos(q, shot, tab, button, **k):
 
 
 def analisis(q, shot, tab, **k):
-    tab("analysis"); q.wait_for_selector("#cq_results table"); q.wait_for_timeout(2500); shot("analisis")
+    tab("analysis"); q.evaluate("document.querySelectorAll('#cq-an-side details').forEach(d=>{d.open=true})")
+    # Por defecto no hay ningún análisis marcado.
+    for n in ("segments", "freq", "matrix"): q.check(f"[data-an={n}]"); q.wait_for_timeout(200)
+    q.wait_for_selector("#cq_results table"); q.wait_for_timeout(2500); shot("analisis")
 
 
 def cruzada(q, shot, tab, **k):

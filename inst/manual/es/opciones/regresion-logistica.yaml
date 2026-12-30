@@ -9,6 +9,7 @@ options:
   hosmer: "Prueba de ajuste de Hosmer-Lemeshow con deciles de probabilidad pronosticada."
   brant: "Prueba de Brant del supuesto de odds proporcionales, ómnibus y por predictor."
   collinearity: "Tolerancia y factor de inflación de la varianza (VIF) de cada predictor."
+  vif_type: "VIF ponderado por el modelo (por defecto), con las covarianzas de los coeficientes, o calculado solo entre los predictores, como en la regresión lineal."
   or: "Razones de ventajas, exp(*B*), con su IC."
   pseudo: "Pseudo-*R*² de McFadden, Cox-Snell, Nagelkerke y (en la binaria) Tjur."
   es_ci: "Intervalos de confianza de las OR y del área bajo la curva ROC."
