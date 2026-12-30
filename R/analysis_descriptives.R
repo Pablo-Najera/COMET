@@ -405,7 +405,7 @@ run_descriptives <- function(data, options, ctx) {
 
   if (options$extremes) {
     cont <- vars[measure == "continuous"]
-    if (length(cont)) items[[length(items) + 1]] <- extremes_table(d, data, keep, cont, groups, split, options, s)
+    if (length(cont)) items[[length(items) + 1]] <- extremes_table(d, data, keep, cont, groups, split, options, s, ctx)
   }
 
   items <- c(items, descriptives_plots(d, vars, measure, split, options, lang))
@@ -545,10 +545,10 @@ frequency_tables <- function(d, vars, measure, groups, split, options, s) {
   items
 }
 
-extremes_table <- function(d, data, keep, cont, groups, split, options, s) {
+extremes_table <- function(d, data, keep, cont, groups, split, options, s, ctx = NULL) {
   lang <- s$lang
   T <- function(es, en) if (lang == "es") es else en
-  case_numbers <- which(keep)
+  case_numbers <- case_number(ctx, which(keep))
   ids <- if (length(options$id_var)) as.character(data[[options$id_var]][keep]) else NULL
   k <- options$extremes_n
   qtype <- if (options$quantile_type == "type7") 7 else 6
@@ -566,7 +566,10 @@ extremes_table <- function(d, data, keep, cont, groups, split, options, s) {
       iqr3 = xs < q[1] - 3 * iqr | xs > q[2] + 3 * iqr,
       z3 = !is.na(z) & abs(z) > 3)
     for (side in c("hi", "lo")) {
-      idx <- utils::head(order(xs, decreasing = side == "hi"), k)
+      idx <- order(xs, decreasing = side == "hi")
+      # Con ponderación, cada fila de la base sale una vez.
+      if (isTRUE(ctx$weighted)) idx <- idx[!duplicated(case_numbers[g$rows[ok[idx]]])]
+      idx <- utils::head(idx, k)
       r <- data.frame(
         variable = v,
         side = if (side == "hi") T("Mayores", "Highest") else T("Menores", "Lowest"),

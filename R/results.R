@@ -310,7 +310,7 @@ render_plot <- function(it, lang, ui_lang = lang) {
   htmltools::tags$figure(
     class = paste("res-figure res-copyable", if (resizable) "res-resizable", if (!is.null(sem)) "res-sem"),
     `data-sem` = sem, `data-plot-index` = it$plot_index,
-    `data-plot-title` = if (!is.null(it$plot_index)) plain_text(localize(if (is.null(it$title)) "" else it$title, lang)),
+    `data-plot-title` = if (!is.null(it$plot_index)) plain_text(localize(it$size_title %||% it$title %||% "", lang)),
     copy_button(ui_lang),
     # APA: número y título encima; AMA y Chicago: «Figura 1. Título» debajo.
     if (pub_style() == "apa" && !is.null(it$number)) htmltools::tags$div(class = "res-label", tr("export.figure", lang, n = it$number)),

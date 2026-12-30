@@ -7,13 +7,13 @@ chapters:
   - {id: datos, title: "Data", part: "The program", file: "03-datos.md"}
   - {id: asistentes, title: "Assistants", part: "The program", file: "04-asistentes.md"}
   - {id: descriptivos, title: "Descriptives", part: "Analyses", file: "analisis/descriptivos.md", analyses: [descriptives]}
+  - {id: frecuencias, title: "Frequencies", part: "Analyses", file: "analisis/frecuencias.md", analyses: [binomial, chisq_gof, chisq_ind, mcnemar]}
   - {id: pruebas-t, title: "T-tests", part: "Analyses", file: "analisis/pruebas-t.md", analyses: [ttest_one, ttest_ind, ttest_paired]}
   - {id: anova, title: "ANOVA", part: "Analyses", file: "analisis/anova.md", analyses: [anova]}
   - {id: manova, title: "MANOVA", part: "Analyses", file: "analisis/manova.md", analyses: [manova]}
   - {id: correlacion, title: "Correlation", part: "Analyses", file: "analisis/correlacion.md", analyses: [correlation]}
   - {id: regresion-lineal, title: "Linear regression", part: "Analyses", file: "analisis/regresion-lineal.md", analyses: [linreg]}
   - {id: regresion-logistica, title: "Logistic regression", part: "Analyses", file: "analisis/regresion-logistica.md", analyses: [logreg]}
-  - {id: frecuencias, title: "Frequencies", part: "Analyses", file: "analisis/frecuencias.md", analyses: [binomial, chisq_gof, chisq_ind, mcnemar]}
   - {id: items, title: "Item and scale analysis", part: "Analyses", file: "analisis/items.md", analyses: [items]}
   - {id: dimensionalidad, title: "Dimensionality analysis", part: "Analyses", file: "analisis/dimensionalidad.md", analyses: [dimensionality]}
   - {id: factorial, title: "Factor analysis", part: "Analyses", file: "analisis/factorial.md", analyses: [factor]}

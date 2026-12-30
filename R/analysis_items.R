@@ -67,6 +67,13 @@ analysis_items <- function() {
           opt_checkbox("alpha", L("\u03b1 de Cronbach", "Cronbach's \u03b1"), TRUE),
           opt_checkbox("alpha_ci", L("IC de \u03b1 (Feldt)", "CI for \u03b1 (Feldt)"), TRUE),
           opt_checkbox("omega", L("\u03c9 de McDonald", "McDonald's \u03c9"), TRUE),
+          opt_choice("omega_method", L("Estimaci\u00f3n de \u03c9", "Estimation of \u03c9"),
+                     list(cfa = L("AFC de un factor (ML)", "One-factor CFA (ML)"), minres = L("M\u00ednimos residuos (minres)", "Minimum residual (minres)")),
+                     help = L(paste("AFC: con la escala original de los \u00edtems, la misma puntuaci\u00f3n a la que se refiere \u03b1.",
+                                    "Minres: con los \u00edtems tipificados, como jamovi."),
+                              paste("CFA: on the items' original scale, the same score \u03b1 refers to.",
+                                    "Minres: with standardized items, as in jamovi.")),
+                     show_if = function(v) isTRUE(v$omega) || isTRUE(v$omega_drop)),
           opt_checkbox("alpha_ord", L("\u03b1 ordinal", "Ordinal \u03b1"), FALSE,
                        help = L("Fiabilidad de las variables latentes supuestas tras los \u00edtems, no de la puntuaci\u00f3n observada (Chalmers, 2018).",
                                 "Reliability of the latent variables assumed behind the items, not of the observed score (Chalmers, 2018).")),
@@ -152,6 +159,7 @@ run_items <- function(data, options, ctx) {
   type <- options$type
   if (length(items) < 2) return(results(error_message(T("Elige al menos dos \u00edtems.", "Choose at least two items."))))
   sc <- check_subscales(options$subscales, items, lang)
+  om <- options$omega_method %||% "cfa"
   if (!is.null(sc$error)) return(results(error_message(sc$error)))
   level <- options$ci_level / 100
   lvl_txt <- level_text(options$ci_level, lang)
@@ -229,7 +237,7 @@ run_items <- function(data, options, ctx) {
     st$rest[rows] <- item_rest(Xs)[pos]
     st$d[rows] <- ((group_mean(Xs, eg$high) - group_mean(Xs, eg$low)) / diff(rng))[pos]
     st$adrop[rows] <- alpha_drop(stats::cov(Xs))[pos]
-    if (isTRUE(options$omega_drop)) st$odrop[rows] <- cached("omega_drop", Xs, omega_drop(Xs))[pos]
+    if (isTRUE(options$omega_drop)) st$odrop[rows] <- cached("omega_drop", list(Xs, om), omega_drop(Xs, om))[pos]
   }
   # Proporción de cada categoría de respuesta (respuestas originales).
   cat_cols <- list(); cat_note <- NULL
@@ -378,7 +386,7 @@ run_items <- function(data, options, ctx) {
         strat <- 1 - err / sum(S)
       }
       data.frame(scale = sl$name, k = k, alpha = a, low = ci[1], high = ci[2],
-                 omega = if (isTRUE(options$omega) && !isTRUE(sl$total)) cached("omega", Xs, rel_omega(Xs)) else NA_real_,
+                 omega = if (isTRUE(options$omega) && !isTRUE(sl$total)) cached("omega", list(Xs, om), rel_omega(Xs, om)) else NA_real_,
                  alpha_ord = ao, kr20 = if (all(Xs %in% c(0, 1))) a else NA_real_,
                  lambda2 = rel_lambda2(S), lambda6 = rel_lambda6(S), split_r = sp[["r"]], split_sb = sp[["sb"]],
                  split_g = sp[["guttman"]], mean_r = rel_mean_r(Xs), strat = strat, stringsAsFactors = FALSE)
@@ -405,7 +413,8 @@ run_items <- function(data, options, ctx) {
     ts <- cbind(ts, rt[setdiff(names(rt), c("scale", "k"))])
     scale_notes <- c(scale_notes,
       if (isTRUE(options$alpha) && isTRUE(options$alpha_ci)) T("IC de Feldt.", "Feldt CI."),
-      if (isTRUE(options$omega)) T("\u03c9 total de un modelo de un factor (minres).", "Total \u03c9 from a one-factor model (minres)."),
+      if (isTRUE(options$omega)) if (om == "cfa") T("\u03c9 total de un AFC de un factor (ML, cargas sin estandarizar).", "Total \u03c9 from a one-factor CFA (ML, unstandardized loadings).")
+        else T("\u03c9 total de un modelo de un factor (minres), con los \u00edtems tipificados.", "Total \u03c9 from a one-factor model (minres), with standardized items."),
       if (isTRUE(options$omega) && any(sub_k < 3))
         T("\u03c9 necesita al menos tres \u00edtems en la escala.", "\u03c9 needs at least three items in the scale."),
       if (isTRUE(options$omega) && sc$multi) T(paste("No se da \u03c9 del total, porque con subescalas requiere un modelo multidimensional",

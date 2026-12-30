@@ -74,7 +74,13 @@ analysis_manova <- function() {
           opt_checkbox("dv_corr", L("Correlaci\u00f3n entre las VD (esfericidad de Bartlett)", "Correlation between DVs (Bartlett's sphericity)"), TRUE),
           opt_checkbox("slopes", L("Homogeneidad de pendientes (MANCOVA)", "Homogeneity of slopes (MANCOVA)"), TRUE),
           opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test center"),
-                     list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean")))
+                     list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean"))),
+          opt_choice("levene_on", L("Con covariables, prueba de Levene sobre", "With covariates, Levene's test on"),
+                     list(residuals = L("Los residuos del modelo", "The model residuals"), dv = L("La variable dependiente", "The dependent variable")),
+                     help = L(paste("El supuesto se refiere a la varianza de los errores: con covariables, la de los residuos.",
+                                    "La de la variable dependiente mezcla esa varianza con la que explican las covariables."),
+                              paste("The assumption concerns the error variance: with covariates, that of the residuals.",
+                                    "That of the dependent variable mixes it with the variance explained by the covariates.")))
         )
       ),
       opt_section("effect",
@@ -160,6 +166,7 @@ analysis_manova <- function() {
       box_m = function(v) length(v$between) > 0 || !length(v$dv),
       levene = function(v) length(v$between) > 0 || !length(v$dv),
       levene_center = function(v) (length(v$between) > 0 || !length(v$dv)) && isTRUE(v$levene),
+      levene_on = function(v) length(v$covariates) > 0 && isTRUE(v$levene),
       slopes = function(v) length(v$covariates) > 0,
       univariate_adjust = function(v) isTRUE(v$univariate),
       univariate_sph = function(v) isTRUE(v$univariate) && has_within(v),
@@ -336,11 +343,14 @@ run_manova <- function(data, options, ctx) {
   }
   if (isTRUE(options$levene) && length(between)) {
     cells <- interaction(frame[between], drop = TRUE)
+    # Con covariables, sobre los residuos: el supuesto es la igualdad de las
+    # varianzas de error (sin covariables, da lo mismo).
+    lev_resid <- length(covariates) > 0 && !identical(options$levene_on, "dv")
     chk <- if (options$levene_center == "median")
       T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centered)") else
       T("Homogeneidad de varianzas (*F* de Levene)", "Equality of variances (Levene's *F*)")
     for (i in seq_along(cols)) {
-      l <- levene_test(Y[, i], cells, options$levene_center)
+      l <- levene_test(if (lev_resid) resid[, i] else Y[, i], cells, options$levene_center)
       arows[[length(arows) + 1]] <- assumption_row(chk, cols[i], l$F, l$p,
         df = paste0(format_number(l$df1, 0, lang), "; ", format_number(l$df2, 0, lang)))
     }

@@ -18,7 +18,7 @@ Las variables categóricas toman sus códigos numéricos o, si no los tienen, su
 - **Índice *D*** (Kelley, 1939): proporción de aciertos (o media) del 27 % de casos con puntuación más alta menos la del 27 % más baja. Los empates en el límite entran con un peso fraccional, de modo que el resultado no depende del orden de las filas. En los politómicos, se divide por la amplitud de la escala de respuesta.
 - **Distractores:** proporción que elige cada opción en el total y en los grupos extremos, y correlación de elegirla con la puntuación en el resto de ítems.
 - **α de Cronbach** con la matriz de covarianzas e IC de Feldt (1965), como `psych::alpha()`.
-- **ω total** (McDonald, 1999) de un modelo de un factor (minres), como `psych::omega()`.
+- **ω total** (McDonald, 1999) de un AFC de un factor estimado con máxima verosimilitud, con las cargas sin estandarizar, como JASP. Se refiere a la suma de los ítems tal como están, la misma puntuación que α (Flora, 2020). Como opción, con mínimos residuos y los ítems tipificados, como `psych::omega()` y jamovi; si las desviaciones típicas de los ítems son parecidas, los dos valores apenas cambian.
 - **α ordinal** (Zumbo, Gadermann y Zeisser, 2007): α estandarizado con la matriz de correlaciones policóricas. Estima la fiabilidad de las variables latentes supuestas tras los ítems, no la de la puntuación observada (Chalmers, 2018).
 - **KR-20**, **λ~2~** y **λ~6~** de Guttman (1945) y **dos mitades** (impares y pares), con Spearman-Brown y Guttman (Rulon).
 - **α estratificado** (Cronbach, Schönemann y McKie, 1965), con subescalas sin ítems comunes.
@@ -47,6 +47,8 @@ Cronbach, L. J. (1951). Coefficient alpha and the internal structure of tests. *
 Cronbach, L. J., Schönemann, P. y McKie, D. (1965). Alpha coefficients for stratified-parallel tests. *Educational and Psychological Measurement, 25*(2), 291–312.
 
 Feldt, L. S. (1965). The approximate sampling distribution of Kuder-Richardson reliability coefficient twenty. *Psychometrika, 30*(3), 357–370.
+
+Flora, D. B. (2020). Your coefficient alpha is probably wrong, but which coefficient omega is right? A tutorial on using R to obtain better reliability estimates. *Advances in Methods and Practices in Psychological Science, 3*(4), 484–501.
 
 Guttman, L. (1945). A basis for analyzing test-retest reliability. *Psychometrika, 10*(4), 255–282.
 

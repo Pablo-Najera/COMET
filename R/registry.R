@@ -118,11 +118,13 @@ list_analyses <- function(area = NULL, available_only = FALSE) {
 #'   valor, el área a la que pertenece ("analysis" o "visual").
 #' @export
 menu_groups <- function() {
-  c(descriptives = "analysis", ttests = "analysis", anova = "analysis",
-    regression = "analysis", frequencies = "analysis", psychometrics = "analysis", sem = "analysis",
-    # Previstos: en el desplegable «Próximamente», en este orden.
-    mixed = "analysis", clustering = "analysis", classification = "analysis", irt = "analysis", cdm = "analysis",
-    single_case = "analysis", state_space = "analysis", meta = "analysis",
+  # Orden de la cinta (Pablo, 27-12). Las familias previstas salen juntas en
+  # «Próximamente», en este mismo orden; al programarse, cada una pasa a su
+  # sitio.
+  c(descriptives = "analysis", frequencies = "analysis", ttests = "analysis", anova = "analysis",
+    regression = "analysis", classification = "analysis", clustering = "analysis", mixed = "analysis",
+    psychometrics = "analysis", sem = "analysis",
+    meta = "analysis", irt = "analysis", cdm = "analysis", single_case = "analysis", state_space = "analysis",
     distribution = "visual", relation = "visual", comparison = "visual",
     composition = "visual", evolution = "visual")
 }
@@ -231,14 +233,23 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   }
   # Filtro: los análisis usan solo los casos que lo cumplen; se indica en una
   # nota al principio de los resultados.
+  n_all <- nrow(ds$data)
+  rows <- seq_len(n_all)
   kept <- NULL
   if (filter_active(ds)) {
     kept <- tryCatch(filter_rows(ds), error = function(e) e)
     if (inherits(kept, "error"))
       return(results(error_message(tr("results.filter_error", lang, error = conditionMessage(kept)))))
-    ds$data <- ds$data[kept, , drop = FALSE]
-    rownames(ds$data) <- NULL
+    rows <- rows[kept]
   }
+  # Ponderación y segmentación (R/cases.R): cada fila cuenta tantas veces como
+  # indica su peso y el análisis se repite en cada grupo.
+  weights <- tryCatch(case_weights(ds), comet_bad_cases = function(e) e)
+  if (inherits(weights, "error")) return(results(error_message(cases_text(weights, lang))))
+  if (!is.null(weights)) rows <- rows[weights[rows] > 0]
+  groups <- tryCatch(split_groups(ds, rows), comet_bad_cases = function(e) e)
+  if (inherits(groups, "error")) return(results(error_message(cases_text(groups, lang))))
+  expand <- function(r) if (is.null(weights)) r else rep(r, times = weights[r])
   # Los análisis se ejecutan sobre una vista en la que las variables se llaman
   # con su nombre para los resultados, de modo que este aparece siempre en las
   # tablas, figuras e informes; en las opciones se sigue usando el nombre.
@@ -254,20 +265,63 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   on.exit(restore_text(), add = TRUE)
   view <- display_view(ds)
   vopts <- display_options(a, opts, view$map)
-  # raw_options: las opciones sin traducir a los nombres para los resultados
-  # (p. ej., para comparar la clave de lo estimado en SEM).
-  ctx <- list(dataset = view$ds, lang = lang, settings = settings, raw_options = opts)
   # Tamaños de los gráficos elegidos arrastrando la esquina (ver result_plot()).
   pc <- new.env(parent = emptyenv()); pc$n <- 0L; pc$sizes <- options[[".plot_sizes"]] %||% list()
   old_pc <- base::options(comet.plot_ctx = pc)
   on.exit(base::options(old_pc), add = TRUE)
   shapiro_state$large <- FALSE
-  out <- tryCatch(
-    a$run(analysis_data(view$ds), vopts, ctx),
-    # Con options(comet.debug = TRUE), el mensaje incluye la llamada que falló.
-    error = function(e) results(error_message(paste0(conditionMessage(e), if (isTRUE(getOption("comet.debug")))
-      paste0(" [", paste(utils::head(deparse(conditionCall(e)), 3), collapse = " "), "]"))))
-  )
+  # Cálculo con unas filas de la base (todas, las de un grupo...).
+  run_rows <- function(idx) {
+    vds <- view$ds
+    whole <- length(idx) == n_all && identical(idx, seq_len(n_all))
+    if (!whole) {
+      vds$data <- vds$data[idx, , drop = FALSE]
+      rownames(vds$data) <- NULL
+    }
+    # raw_options: las opciones sin traducir a los nombres para los resultados
+    # (p. ej., para comparar la clave de lo estimado en SEM). case_index: fila
+    # de la base de cada caso (ver case_number()).
+    ctx <- list(dataset = vds, lang = lang, settings = settings, raw_options = opts,
+                case_index = if (!whole) idx, weighted = !is.null(weights))
+    tryCatch(
+      a$run(analysis_data(vds), vopts, ctx),
+      # Con options(comet.debug = TRUE), el mensaje incluye la llamada que falló.
+      error = function(e) results(error_message(paste0(conditionMessage(e), if (isTRUE(getOption("comet.debug")))
+        paste0(" [", paste(utils::head(deparse(conditionCall(e)), 3), collapse = " "), "]"))))
+    )
+  }
+  if (is.null(groups)) {
+    idx <- expand(rows)
+    out <- run_rows(idx)
+    # Las variables que se guardan tienen un valor por caso de la base
+    # completa (los que no se usan, sin valor).
+    if (length(idx) != n_all || !identical(idx, seq_len(n_all)))
+      out$save <- lapply(out$save, spread_save, idx = idx, n = n_all)
+  } else {
+    idxs <- lapply(groups, function(g) expand(g$rows))
+    progress <- getOption("comet.progress")
+    outs <- lapply(seq_along(groups), function(i) {
+      if (is.function(progress) && length(groups) > 1) progress(sprintf("%s (%d/%d)", groups[[i]]$short, i, length(groups)))
+      run_rows(idxs[[i]])
+    })
+    out <- outs[[1]]
+    out$save <- list()
+    for (i in seq_along(outs)) for (nm in names(outs[[i]]$save))
+      out$save[[nm]] <- spread_save(outs[[i]]$save[[nm]], idxs[[i]], n_all, out$save[[nm]])
+    out$refs <- unique(unlist(lapply(outs, `[[`, "refs"))); out$pkgs <- unique(unlist(lapply(outs, `[[`, "pkgs")))
+    # El informe APA, con el grupo al principio de cada texto.
+    prefix <- function(t, g) { t <- localize(t, lang); t[1] <- paste0("**", g$short, ".** ", t[1]); t }
+    outs <- Map(function(o, g) { o$items <- lapply(o$items, function(it) {
+      if (it$type == "report") it$text <- prefix(it$text, g)
+      else if (it$type == "table" && !is.null(it$report)) it$report$text <- prefix(it$report$text, g)
+      it }); o }, outs, groups)
+    split_texts <- unlist(lapply(outs, function(o) lapply(o$items, function(it)
+      if (it$type == "report") it$text else if (it$type == "table" && !is.null(it$report)) it$report$text)))
+    outs <- lapply(outs, function(o) { o$items <- Filter(function(it) it$type != "report", o$items); o })
+    out$items <- combine_split(outs, groups, ds$split$layout)
+    out$items <- lapply(out$items, function(it) { if (it$type == "table") it$report <- NULL; it })
+    if (length(split_texts)) out$items <- c(out$items, list(apa_report(split_texts)))
+  }
   # Las variables que se guardan en los datos llevan el nombre (no el de los
   # resultados): prefijo + nombre de la variable de origen.
   if (length(out$save)) {
@@ -291,26 +345,28 @@ run_analysis <- function(analysis, data, options = list(), lang = "es",
   }
   if (isTRUE(opts$apa_report) && length(texts)) out$items <- c(out$items, list(apa_report(texts)))
   # Con el informe APA, sus referencias (procedimientos y paquetes), al final.
-  ok <- !any(vapply(out$items, `[[`, "", "type") == "error")
+  types <- vapply(out$items, `[[`, "", "type")
+  ok <- !any(types == "error") || (!is.null(groups) && any(types %in% c("table", "plot")))
   if (isTRUE(opts$apa_report) && ok)
     out$items <- c(out$items, list(references_item(a$id, opts, out$refs, lang)))
   # Los paquetes de R usados, siempre al final, en su recuadro (Pablo, 17-12).
   if (ok && length(out$items)) out$items <- c(out$items, list(credits_item(a$id, opts, out$pkgs, lang)))
   out$items <- lapply(out$items, singular_notes)
-  if (!is.null(kept)) {
-    out$items <- c(list(note(tr("results.filter_note", lang, condition = gsub("*", "\\*", ds$filter$condition, fixed = TRUE),
-                                n = sum(kept), total = length(kept)))), out$items)
-    # Las variables que se guardan tienen un valor por caso de la base
-    # completa (los excluidos por el filtro, sin valor).
-    out$save <- lapply(out$save, function(sv) {
-      if (length(sv$values) == sum(kept)) {
-        full <- if (is.numeric(sv$values)) rep(NA_real_, length(kept)) else rep(NA_character_, length(kept))
-        full[kept] <- sv$values
-        sv$values <- full
-      }
-      sv
-    })
+  # Qué casos se han usado, al principio.
+  top <- list()
+  if (!is.null(kept)) top <- c(top, list(note(tr("results.filter_note", lang, condition = gsub("*", "\\*", ds$filter$condition, fixed = TRUE),
+                                                n = sum(kept), total = n_all))))
+  if (!is.null(weights)) {
+    top <- c(top, list(note(tr("results.weight_note", lang, var = display_name(ds, ds$weight$var), n = sum(weights[rows]), rows = length(rows)))))
   }
+  if (!is.null(groups)) {
+    top <- c(top, list(note(paste0(
+      tr("results.split_note", lang, vars = paste(display_name(ds, ds$split$vars), collapse = ", "), n = length(groups)),
+      if (attr(groups, "lost") > 0) paste0(" ", tr("results.split_lost", lang, n = attr(groups, "lost"))),
+      if (any(ds$split$vars %in% unlist(opts[vapply(opts, is.character, TRUE)])))
+        paste0(" ", tr("results.split_used", lang))))))
+  }
+  out$items <- c(top, out$items)
   out$analysis <- a$id
   out$options <- opts
   out

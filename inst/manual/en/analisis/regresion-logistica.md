@@ -25,6 +25,7 @@ Predictors, interactions and blocks work as in [linear regression](#cap-regresio
 - **Model test:** likelihood ratio χ² against the null model and, between blocks, difference in −2LL.
 - **Pseudo-*R*²:** McFadden, Cox-Snell, Nagelkerke and Tjur (binary), like the performance package.
 - **Fit:** Hosmer-Lemeshow with deciles of probability and le Cessie-van Houwelingen (ungrouped residuals; Hosmer et al., 1997), which does not depend on how the groups are formed.
+- **Collinearity:** in the binary and ordinal models, the VIF is computed from the covariances of the model coefficients (Fox & Monette, 1992), like `car::vif()`: it shows how much collinearity inflates the variance of each coefficient in that model. As an option, and always in the multinomial model, it is computed among the predictors only, as in linear regression.
 - **Proportional odds:** Brant's (1990) test, omnibus and by predictor (logit link only).
 - **Classification:** classification table (for binary models, with the chosen cut-off; for the others, the most probable category) and area under the ROC curve with the standard error of DeLong et al. (1988).
 
@@ -49,6 +50,8 @@ Brant, R. (1990). Assessing proportionality in the proportional odds model for o
 DeLong, E. R., DeLong, D. M., & Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. *Biometrics, 44*(3), 837–845.
 
 Firth, D. (1993). Bias reduction of maximum likelihood estimates. *Biometrika, 80*(1), 27–38.
+
+Fox, J., & Monette, G. (1992). Generalized collinearity diagnostics. *Journal of the American Statistical Association, 87*(417), 178–183.
 
 Heinze, G., & Schemper, M. (2002). A solution to the problem of separation in logistic regression. *Statistics in Medicine, 21*(16), 2409–2419.
 

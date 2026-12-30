@@ -16,6 +16,7 @@ options:
   dv_corr: "Correlaciones entre las variables dependientes (de los residuos)."
   slopes: "Con covariables, contrasta su interacción con los factores entre-sujetos."
   levene_center: "Centro desde el que se miden las desviaciones absolutas en la prueba de Levene."
+  levene_on: "Con covariables, si la prueba de Levene se calcula con los residuos del modelo (por defecto) o con la variable dependiente."
   es_etap: "Eta cuadrado parcial multivariado, a partir de la *F* aproximada de cada contraste."
   es_omegap: "Omega cuadrado parcial multivariado."
   es_ci: "Intervalos de confianza de los tamaños del efecto."

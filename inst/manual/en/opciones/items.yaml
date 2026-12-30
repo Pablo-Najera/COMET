@@ -17,6 +17,7 @@ options:
   alpha: "Cronbach's α."
   alpha_ci: "Confidence interval of α by Feldt's method."
   omega: "McDonald's ω total, from a one-factor model."
+  omega_method: "Model ω comes from: a one-factor CFA (ML) with the items on their original scale, or minimum residual with standardized items."
   kr20: "Kuder-Richardson 20 coefficient (dichotomous items)."
   lambda2: "Guttman's λ~2~."
   lambda6: "Guttman's λ~6~."

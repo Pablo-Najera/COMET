@@ -1398,6 +1398,8 @@
     }
     var r = ev.target.closest('.cm-tf-remove-rule');
     if (r) Shiny.setInputValue('tf_remove_rule', { id: r.getAttribute('data-rule'), t: Date.now() }, { priority: 'event' });
+    var g = ev.target.closest('.cm-rs-remove');
+    if (g) Shiny.setInputValue('rs_remove', { id: g.getAttribute('data-set'), t: Date.now() }, { priority: 'event' });
     var f = ev.target.closest('.cm-frow-remove');
     if (f) Shiny.setInputValue('tf_remove_frow', { id: f.getAttribute('data-row'), t: Date.now() }, { priority: 'event' });
   });

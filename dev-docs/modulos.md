@@ -233,6 +233,30 @@ Datos):
 - Las descripciones y ejemplos de las funciones de Calcular están en
   `formula_catalog()` (código) y en las traducciones (`formula_fn.*`).
 
+## Segmentar, ponderar, reestructurar y combinar (0.2.8)
+
+- **Segmentar y ponderar** (`R/cases.R`: `set_split()`, `set_weight()`) son
+  propiedades de los datos, como el filtro (`ds$split`, `ds$weight`), y las
+  aplica `run_analysis()`: los análisis no tienen que hacer nada.
+  - Los pesos son de frecuencia: se repiten las filas antes de calcular, así
+    que todo (también los exactos y los gráficos) sale como con la base
+    completa. No se admiten decimales. Máximo: `max_weighted_cases`.
+  - Con segmentación, `run` se llama una vez por grupo y `combine_split()`
+    reúne los resultados (`layout`: `"groups"` o `"compare"`). Máximo:
+    `max_split_groups`.
+  - **Número de caso:** un análisis que muestre el número de fila debe usar
+    `case_number(ctx, i)`, porque con filtro, segmentación o ponderación las
+    filas que recibe no son las de la base. Con `ctx$weighted`, cada fila
+    puede estar repetida.
+- **Reestructurar y combinar** (`R/restructure.R`: `to_long()`, `to_wide()`,
+  `merge_cases()`, `merge_variables()`) cambian la base entera. Las variables
+  calculadas pasan a valores fijos y la operación queda en `ds$steps`. Los
+  avisos van en el atributo `comet_notes` (claves de `restructure.*`) y los
+  errores, de clase `comet_bad_restructure`, llevan también su clave.
+- Las ventanas están en `R/app_restructure.R`.
+
+**Decisiones estadísticas (0.2.8).** Por defecto, la opción mejor fundamentada, y la otra como opción: Levene del ANCOVA y del MANCOVA sobre los residuos (`levene_on`); VIF de la logística ponderado por el modelo (`vif_type`); ω de un AFC de un factor con cargas sin estandarizar (`omega_method`); χ² del AFE con ML con la corrección de Bartlett (`chisq_bartlett`); CFI, TLI y RMSEA robustos (`fit_version`). Valores de contraste con JASP y jamovi en `tests/testthat/test-v028.R`.
+
 ## Actualización automática
 
 Con la opción «Actualizar los resultados automáticamente» desactivada,

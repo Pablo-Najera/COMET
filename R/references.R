@@ -178,6 +178,11 @@ ref_db <- function() c(
   roy1953 = "Roy, S. N. (1953). On a heuristic method of test construction and its use in multivariate analysis. *The Annals of Mathematical Statistics, 24*(2), 220\u2013238.",
   hotelling1931 = "Hotelling, H. (1931). The generalization of Student's ratio. *The Annals of Mathematical Statistics, 2*(3), 360\u2013378.",
   box1949 = "Box, G. E. P. (1949). A general distribution theory for a class of likelihood criteria. *Biometrika, 36*(3/4), 317\u2013346.",
+  brosseau2014 = "Brosseau-Liard, P. E., & Savalei, V. (2014). Adjusting incremental fit indices for nonnormality. *Multivariate Behavioral Research, 49*(5), 460\u2013470.",
+  savalei2021 = "Savalei, V. (2021). Improving fit indices in structural equation modeling with categorical data. *Multivariate Behavioral Research, 56*(3), 390\u2013407.",
+  bartlett1951 = "Bartlett, M. S. (1951). The effect of standardization on a \u03c7\u00b2 approximation in factor analysis. *Biometrika, 38*(3\u20134), 337\u2013344.",
+  foxmonette1992 = "Fox, J., & Monette, G. (1992). Generalized collinearity diagnostics. *Journal of the American Statistical Association, 87*(417), 178\u2013183.",
+  flora2020 = "Flora, D. B. (2020). Your coefficient alpha is probably wrong, but which coefficient omega is right? A tutorial on using R to obtain better reliability estimates. *Advances in Methods and Practices in Psychological Science, 3*(4), 484\u2013501.",
   bartlett1954 = "Bartlett, M. S. (1954). A note on the multiplying factors for various \u03c7\u00b2 approximations. *Journal of the Royal Statistical Society: Series B, 16*(2), 296\u2013298.",
   tabachnick2019 = "Tabachnick, B. G., & Fidell, L. S. (2019). *Using multivariate statistics* (7th ed.). Pearson.",
   delatorre2016 = "de la Torre, J., & Chiu, C.-Y. (2016). A general method of empirical Q-matrix validation. *Psychometrika, 81*(2), 253\u2013273.",
@@ -341,6 +346,7 @@ analysis_references <- function(id, o) {
       add(on("pseudo"), c("mcfadden1974", "cox1989", "nagelkerke1991", "tjur2009"))
       add(on("classification", "plot_roc"), "delong1988")
       add(on("lecessie"), c("lecessie1991", "hosmer1997"))
+      add(on("collinearity") && !identical(o$vif_type, "unweighted"), "foxmonette1992")
     },
     binomial = {
       add(identical(o$ci_method, "wilson"), c("wilson1927", "brown2001"))
@@ -371,7 +377,9 @@ analysis_references <- function(id, o) {
     items = {
       add(on("alpha", "alpha_drop"), "cronbach1951")
       add(on("alpha_ci"), "feldt1965")
-      add(on("omega", "omega_drop"), "mcdonald1999", "psych")
+      add(on("omega", "omega_drop"), "mcdonald1999")
+      add(on("omega", "omega_drop"), if (identical(o$omega_method, "minres")) character(0) else "flora2020",
+          if (identical(o$omega_method, "minres")) "psych")
       add(on("alpha_ord"), c("zumbo2007", "olsson1979", "chalmers2018"), "psych")
       add(on("kr20"), "kuder1937")
       add(on("lambda2", "lambda6", "split"), "guttman1945")
