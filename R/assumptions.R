@@ -12,6 +12,7 @@ assumption_row <- function(check, variable, stat, p, df = NA_character_, group =
 assumption_table <- function(rows, lang, notes = NULL) {
   T <- function(es, en) if (lang == "es") es else en
   tab <- do.call(rbind, rows)
+  full_check <- tab$check
   # El supuesto y la variable solo se escriben cuando cambian.
   rep_check <- c(FALSE, tab$check[-1] == tab$check[-nrow(tab)])
   rep_var <- rep_check & c(FALSE, tab$variable[-1] == tab$variable[-nrow(tab)])
@@ -20,7 +21,8 @@ assumption_table <- function(rows, lang, notes = NULL) {
   cols <- list(res_col("check", T("Supuesto (prueba)", "Assumption (test)"), "text"),
                res_col("variable", T("Variable", "Variable"), "text"))
   if (any(!is.na(tab$group))) cols <- c(cols, list(res_col("group", T("Grupo", "Group"), "text")))
-  cols <- c(cols, list(res_col("stat", T("Estad\u00edstico", "Statistic")),
+  # *W* de Shapiro-Wilk y de Mauchly: no pueden pasar de 1.
+  cols <- c(cols, list(res_col("stat", T("Estad\u00edstico", "Statistic"), nolead = grepl("*W*", full_check, fixed = TRUE)),
                        res_col("df", T("*gl*", "*df*"), "text"), res_col("p", "*p*", "p")))
   if (all(is.na(tab$df))) cols <- Filter(function(cl) cl$name != "df", cols)
   result_table(tab, cols, title = T("Comprobaci\u00f3n de supuestos", "Assumption checks"),

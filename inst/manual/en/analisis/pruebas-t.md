@@ -39,7 +39,7 @@ Both tests appear in a single table. Their *p* indicates whether there is eviden
   - One sample: (*M* − test value) / *SD*.
   - Independent with Student's *t*: the pooled *SD*. With Welch's *t*: the square root of the mean of the two variances, which does not assume equal variances.
   - Paired: the mean of the two *SD*s (*d*~av~, by default), comparable with the *d* of a between-groups design and in meta-analyses, or the *SD* of the differences (*d*~z~), which grows with the correlation between the measures (Lakens, 2013).
-- **Hedges' *g*:** *d* with the exact bias correction, *J*(*df*) = Γ(*df*/2) / (√(*df*/2) · Γ((*df* − 1)/2)), instead of the usual approximation.
+- **Hedges' *g*** (by default): *d*, which overestimates the effect in small samples, with the exact bias correction, *J*(*df*) = Γ(*df*/2) / (√(*df*/2) · Γ((*df* − 1)/2)), instead of the usual approximation.
 - **Rank-biserial correlation** (*r*~rb~), with the nonparametric tests: the proportion of favourable pairs minus that of unfavourable ones (Kerby, 2014). Zero differences are discarded, as in Wilcoxon.
 
 The confidence intervals of *d* and *g* are obtained from the noncentral *t* distribution; that of *d*~av~, by BCa bootstrap with 5000 replicates and a fixed seed (Efron, 1987); that of *r*~rb~, by Fisher's transformation.
@@ -64,9 +64,9 @@ How to read the tables:
 
 1. **Descriptives by group:** *n*, mean, *SD*, standard error and confidence interval of the mean of each group. The *n*s do not add up to 120 because there are three missing values in `ansiedad_post`.
 2. **Assumption checks:** neither Shapiro-Wilk nor Levene give evidence against the assumptions but, as Welch does not need them, the result does not depend on them.
-3. **t-test:** each row is a test. The *difference* is the mean of group 1 minus that of group 2, with its standard error and its confidence interval. The *d* of each row uses the standardizer of its test (that is why they may differ slightly).
+3. **t-test:** each row is a test. The *difference* is the mean of group 1 minus that of group 2, with its standard error and its confidence interval. The *g* of each row uses the standardizer of its test (that is why they may differ slightly).
 
-One way to report it: "Anxiety after the intervention was lower in the treatment group than in the control group, Welch's *t*(104.55) = 2.46, *p* = .015, *d* = 0.46, 95 % CI [0.09, 0.82]". The option *Show the APA report* writes such a paragraph with the references.
+One way to report it: "Anxiety after the intervention was lower in the treatment group than in the control group, Welch's *t*(104.55) = 2.46, *p* = .015, *g* = 0.45, 95 % CI [0.09, 0.82]". The option *Show the APA report* writes such a paragraph with the references.
 
 ### Example: paired samples
 

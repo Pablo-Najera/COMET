@@ -70,7 +70,7 @@ analysis_manova <- function() {
           opt_checkbox("box_m", L("Igualdad de las matrices de covarianzas (*M* de Box)", "Equality of covariance matrices (Box's *M*)"), TRUE),
           opt_checkbox("levene", L("Homogeneidad de varianzas de cada VD (Levene)", "Equality of variances of each DV (Levene)"), TRUE),
           opt_checkbox("mardia", L("Normalidad multivariante de los residuos (Mardia)", "Multivariate normality of residuals (Mardia)"), TRUE),
-          opt_checkbox("normality", L("Normalidad de los residuos de cada VD (Shapiro-Wilk)", "Normality of the residuals of each DV (Shapiro-Wilk)"), FALSE),
+          opt_checkbox("normality", L("Normalidad de los residuos de cada VD (Shapiro-Wilk)", "Normality of the residuals of each DV (Shapiro-Wilk)"), TRUE),
           opt_checkbox("dv_corr", L("Correlaci\u00f3n entre las VD (esfericidad de Bartlett)", "Correlation between DVs (Bartlett's sphericity)"), TRUE),
           opt_checkbox("slopes", L("Homogeneidad de pendientes (MANCOVA)", "Homogeneity of slopes (MANCOVA)"), TRUE),
           opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test center"),
@@ -78,8 +78,8 @@ analysis_manova <- function() {
         )
       ),
       opt_section("effect",
-        opt_checkbox("es_etap", "\u03b7\u00b2~p~", TRUE),
-        opt_checkbox("es_omegap", "\u03c9\u00b2~p~", FALSE),
+        opt_checkbox("es_etap", "\u03b7\u00b2~p~", FALSE),
+        opt_checkbox("es_omegap", "\u03c9\u00b2~p~", TRUE),
         opt_checkbox("es_ci", L("Intervalos de confianza", "Confidence intervals"), TRUE)
       ),
       opt_section("custom", label = L("An\u00e1lisis de seguimiento", "Follow-up analyses"),
@@ -201,7 +201,7 @@ run_manova <- function(data, options, ctx) {
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   err <- function(es, en) results(error_message(T(es, en)))
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   ci_title <- function(side) if (side == "ci") T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)) else
     T(sprintf("IC %s %% (%s)", lvl_txt, if (side == "low") "inf." else "sup."),
       sprintf("%s%% CI (%s)", lvl_txt, if (side == "low") "lower" else "upper"))
@@ -376,7 +376,7 @@ run_manova <- function(data, options, ctx) {
   }
   if (length(arows)) {
     an <- c(if (isTRUE(options$box_m) && length(between)) T(
-              "*M* de Box: con muestras grandes es muy sensible; suele valorarse con \u03b1 = ,001 (Tabachnick y Fidell).",
+              "*M* de Box: con muestras grandes es muy sensible; suele valorarse con \u03b1 = .001 (Tabachnick y Fidell).",
               "Box's *M*: very sensitive with large samples; it is usually evaluated at \u03b1 = .001 (Tabachnick & Fidell)."),
             box_note,
             if (isTRUE(options$dv_corr)) T(
@@ -399,7 +399,7 @@ run_manova <- function(data, options, ctx) {
   mt <- manova_table(m, p, type)
   mt <- mt[mt$test %in% tests, , drop = FALSE]
   mt <- mt[order(match(mt$effect, unique(mt$effect)), match(mt$test, tests)), , drop = FALSE]
-  es_sel <- c(eta2p = isTRUE(options$es_etap), omega2p = isTRUE(options$es_omegap))
+  es_sel <- c(omega2p = isTRUE(options$es_omegap), eta2p = isTRUE(options$es_etap))
   es_sel <- names(es_sel)[es_sel]
   es_name <- c(eta2p = "\u03b7\u00b2~p~", omega2p = "\u03c9\u00b2~p~")
   es_cell <- function(e, F, df1, df2) {
@@ -414,7 +414,7 @@ run_manova <- function(data, options, ctx) {
   for (e in es_sel) tab[[e]] <- lapply(seq_len(nrow(mt)), function(i) es_cell(e, mt$F[i], mt$df1[i], mt$df2[i]))
   tab$effect[c(FALSE, tab$effect[-1] == tab$effect[-nrow(tab)])] <- ""
   cols_mt <- c(list(res_col("effect", T("Efecto", "Effect"), "text"), res_col("test", T("Prueba", "Test"), "text"),
-                    res_col("value", T("Valor", "Value")), res_col("F", "*F*"), res_col("df1", T("*gl*~1~", "*df*~1~"), "text"),
+                    res_col("value", T("Valor", "Value"), nolead = mt$test == "wilks"), res_col("F", "*F*"), res_col("df1", T("*gl*~1~", "*df*~1~"), "text"),
                     res_col("df2", T("*gl*~2~", "*df*~2~"), "text"), res_col("p", "*p*", "p")),
                lapply(es_sel, function(e) res_col(e, es_name[[e]], "number")))
   ss_note <- T(sprintf("Sumas de cuadrados de tipo %s.", c("I", "II", "III")[type]), sprintf("Type %s sums of squares.", c("I", "II", "III")[type]))
@@ -435,7 +435,7 @@ run_manova <- function(data, options, ctx) {
   report <- vapply(seq_len(nrow(first)), function(i) {
     r <- first[i, ]
     fd <- function(x) if (is.na(x)) "" else if (abs(x - round(x)) < 1e-8) format_number(x, 0, lang) else fnum(x)
-    txt <- paste0(r$effect, ": ", tsym[[tests[1]]], " = ", format_number(r$value, s$decimals, lang, leading_zero = tests[1] %in% c("hotelling", "roy")),
+    txt <- paste0(r$effect, ": ", tsym[[tests[1]]], " = ", format_number(r$value, s$decimals, lang, leading_zero = tests[1] != "wilks"),
                   ", *F*(", fd(r$df1), list_sep(), fd(r$df2), ") = ", fnum(r$F), ", *p* ", p_text(r$p, s))
     if (length(es_sel)) {
       e <- es_sel[1]

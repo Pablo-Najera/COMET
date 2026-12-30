@@ -241,7 +241,7 @@ run_agreement <- function(data, options, ctx) {
   raters <- options$raters
   if (length(raters) < 2) return(results(error_message(T("Elige al menos dos jueces.", "Choose at least two raters."))))
   level <- options$ci_level / 100
-  lvl_txt <- format_number(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1, lang)
+  lvl_txt <- level_text(options$ci_level, lang)
   ci_head <- T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt))
   R <- data[raters]
   m <- length(raters)
@@ -395,7 +395,7 @@ run_agreement <- function(data, options, ctx) {
       ic$ci_txt <- mapply(citxt, ic$low, ic$high)
       out[[length(out) + 1]] <- result_table(ic, list(
         res_col("label", T("Forma", "Form"), "text"), res_col("icc", T("CCI", "ICC"), "number_nolead"), res_col("ci_txt", ci_head, "text"),
-        res_col("F", "*F*", "number"), res_col("df1", T("gl~1~", "df~1~"), "integer"), res_col("df2", T("gl~2~", "df~2~"), "integer"),
+        res_col("F", "*F*", "number"), res_col("df1", T("*gl*~1~", "*df*~1~"), "integer"), res_col("df2", T("*gl*~2~", "*df*~2~"), "integer"),
         res_col("p", "*p*", "p")),
         title = T("Correlaci\u00f3n intraclase", "Intraclass correlation"),
         notes = c(T(sprintf("*n* = %d objetos y %d jueces u ocasiones. Notaci\u00f3n e IC de McGraw y Wong (1996).", nc, m),

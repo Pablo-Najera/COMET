@@ -3,8 +3,8 @@
 <img src="inst/app/www/comet-logo.png" alt="COMET" width="260">
 
 **COMET** (*Comillas + Metodología*) es un programa de análisis estadístico y
-psicométrico con menús, construido sobre R. Está pensado para investigadores
-en Psicología y disciplinas afines, y también lo pueden usar estudiantes.
+psicométrico con menús, construido sobre R. Está pensado para la investigación
+en cualquier disciplina, y también lo pueden usar estudiantes.
 Funciona como jamovi o JASP: se cargan los datos, se eligen los análisis en
 los menús y los resultados aparecen ordenados, en formato APA y en español o
 en inglés.
@@ -12,7 +12,7 @@ en inglés.
 Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 (MECC), Departamento de Psicología, Universidad Pontificia Comillas.
 
-> **Estado:** versión 0.2.5, para pruebas con usuarios.
+> **Estado:** versión 0.2.7, para pruebas con usuarios.
 
 ## Qué incluye
 
@@ -74,8 +74,7 @@ confidenciales.
 
 ## Cómo citar COMET
 
-Nájera, P. (2026). *COMET: Menu-driven statistical and psychometric analysis
-built on R* (Version 0.2.5) [Computer software].
+Nájera, P. (2026). *COMET* (Version 0.2.7) [Computer software].
 https://github.com/Pablo-Najera/COMET
 
 Cita también los procedimientos y los paquetes de R que uses: con «Mostrar el

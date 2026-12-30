@@ -38,6 +38,7 @@ ref_db <- function() c(
   friedman1937 = "Friedman, M. (1937). The use of ranks to avoid the assumption of normality implicit in the analysis of variance. *Journal of the American Statistical Association, 32*(200), 675\u2013701.",
   zimmerman2004 = "Zimmerman, D. W. (2004). A note on preliminary tests of equality of variances. *British Journal of Mathematical and Statistical Psychology, 57*(1), 173\u2013181.",
   rochon2012 = "Rochon, J., Gondan, M., & Kieser, M. (2012). To test or not to test: Preliminary assessment of normality when comparing two independent samples. *BMC Medical Research Methodology, 12*, Article 81.",
+  kim2005 = "Kim, S., & Olejnik, S. (2005). Bias and precision of measures of association for a fixed-effect multivariate analysis of variance model. *Multivariate Behavioral Research, 40*(4), 401\u2013421.",
   lakens2013 = "Lakens, D. (2013). Calculating and reporting effect sizes to facilitate cumulative science: A practical primer for t-tests and ANOVAs. *Frontiers in Psychology, 4*, Article 863.",
   firth1993 = "Firth, D. (1993). Bias reduction of maximum likelihood estimates. *Biometrika, 80*(1), 27\u201338.",
   heinze2002 = "Heinze, G., & Schemper, M. (2002). A solution to the problem of separation in logistic regression. *Statistics in Medicine, 21*(16), 2409\u20132419.",
@@ -270,7 +271,7 @@ analysis_references <- function(id, o) {
       add(on("univariate") && identical(o$univariate_adjust, "bh"), "benjamini1995")
       add(on("univariate") && identical(o$univariate_adjust, "by"), "benjamini2001")
       add(on("univariate") && on("discriminant"), "huberty1989")
-      add(on("es_omegap"), "olejnik2003")
+      add(on("es_omegap"), c("olejnik2003", "kim2005"))
       add(on("es_ci"), "steiger2004")
       ph <- length(o$posthoc_terms) > 0
       add(ph && on("ph_multivariate"), "hotelling1931")
@@ -482,9 +483,9 @@ package_reference <- function(pkg, lang = "es") {
     if (pub_style() == "apa") return(comet_citation())
     info <- comet_info()
     year <- if (is.na(info$date)) format(Sys.Date(), "%Y") else format(info$date, "%Y")
-    ttl <- "*COMET: Menu-driven statistical and psychometric analysis built on R*"
-    return(if (pub_style() == "ama") paste0(ttl, ". Version ", info$version, ". ", year, ". ", comet_repo_url())
-           else paste0(ttl, ". ", year, ". Version ", info$version, ". ", comet_repo_url(), "."))
+    aut <- comet_author_pairs()
+    return(if (pub_style() == "ama") paste0(ref_ama_authors(aut), ". *COMET*. Version ", info$version, ". ", year, ". ", comet_repo_url())
+           else paste0(ref_chicago_authors(aut, if (lang == "es") "y" else "and"), " ", year, ". *COMET*. Version ", info$version, ". ", comet_repo_url(), "."))
   }
   if (pub_style() != "apa") return(package_reference_style(pkg, pub_style(), lang))
   cit <- tryCatch(suppressWarnings(utils::citation(pkg)), error = function(e) NULL)

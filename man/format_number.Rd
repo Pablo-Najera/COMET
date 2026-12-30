@@ -14,9 +14,9 @@ format_number(x, digits = 2, lang = "es", leading_zero = TRUE, p = FALSE)
 \item{lang}{Idioma.}
 
 \item{leading_zero}{Si es `FALSE`, se elimina el cero inicial (estilo APA
-para valores que no pueden ser mayores que 1, como p o r). Con los
-formatos AMA y Chicago, el cero se mantiene (en AMA, salvo en los valores
-*P*: ver [format_p()]).}
+y Chicago para valores que no pueden ser mayores que 1, como p o r). Con
+el formato AMA, el cero se mantiene salvo en los valores *P* (ver
+[format_p()]).}
 
 \item{p}{Si es un valor *p* (sin cero inicial en APA y en AMA).}
 }

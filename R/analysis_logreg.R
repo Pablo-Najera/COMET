@@ -412,7 +412,7 @@ run_logreg <- function(data, options, ctx) {
   T <- function(es, en) if (lang == "es") es else en
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   ci_title <- T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt))
   zq <- stats::qnorm((1 + level) / 2)
   dv <- options$dv
@@ -625,10 +625,10 @@ run_logreg <- function(data, options, ctx) {
     roc <- if (type == "binary") auc_delong(final$prob, as.numeric(y == event))
     attr(tab, "values") <- list(table = tb, auc = roc)
     items[[length(items) + 1]] <- result_table(tab, cols, title = T("Tabla de clasificaci\u00f3n", "Classification table"),
-      notes = c(if (type == "binary") T(sprintf("Punto de corte: %s. AUC = %s, %s %s (DeLong).", fnum(options$cutoff), fnum(roc[["auc"]], 3), ci_title,
-                                                format_ci(max(0, roc[["auc"]] - zq * roc[["se"]]), min(1, roc[["auc"]] + zq * roc[["se"]]), 3, lang)),
-                                        sprintf("Cut-off: %s. AUC = %s, %s %s (DeLong).", fnum(options$cutoff), fnum(roc[["auc"]], 3), ci_title,
-                                                format_ci(max(0, roc[["auc"]] - zq * roc[["se"]]), min(1, roc[["auc"]] + zq * roc[["se"]]), 3, lang)))
+      notes = c(if (type == "binary") T(sprintf("Punto de corte: %s. AUC = %s, %s %s (DeLong).", format_number(options$cutoff, 2, lang, FALSE), format_number(roc[["auc"]], 3, lang, FALSE), ci_title,
+                                                format_ci(max(0, roc[["auc"]] - zq * roc[["se"]]), min(1, roc[["auc"]] + zq * roc[["se"]]), 3, lang, leading_zero = FALSE)),
+                                        sprintf("Cut-off: %s. AUC = %s, %s %s (DeLong).", format_number(options$cutoff, 2, lang, FALSE), format_number(roc[["auc"]], 3, lang, FALSE), ci_title,
+                                                format_ci(max(0, roc[["auc"]] - zq * roc[["se"]]), min(1, roc[["auc"]] + zq * roc[["se"]]), 3, lang, leading_zero = FALSE)))
                 else T("Categor\u00eda pronosticada: la de mayor probabilidad.", "Predicted category: the most probable one.")))
   }
 
@@ -698,7 +698,7 @@ run_logreg <- function(data, options, ctx) {
       ggplot2::scale_x_continuous(labels = axis_labels(lang)) + ggplot2::scale_y_continuous(labels = axis_labels(lang)) +
       ggplot2::labs(x = T("1 \u2212 especificidad", "1 \u2212 specificity"), y = T("Sensibilidad", "Sensitivity")) + theme_apa()
     items[[length(items) + 1]] <- result_plot(p, title = T("Curva ROC", "ROC curve"),
-      note = paste0("AUC = ", fnum(au[["auc"]], 3), "."), width = 4.5, height = 4.5)
+      note = paste0("AUC = ", format_number(au[["auc"]], 3, lang, FALSE), "."), width = 4.5, height = 4.5)
   }
 
   # Guardar

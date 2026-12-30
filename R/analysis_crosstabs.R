@@ -123,7 +123,7 @@ analysis_chisq_ind <- function() {
           opt_checkbox("tauc", L("Tau-c de Kendall", "Kendall's tau-c"), FALSE),
           opt_checkbox("somers", L("*d* de Somers", "Somers' *d*"), FALSE)),
         opt_group(L("Riesgo (2 \u00d7 2)", "Risk (2 \u00d7 2)"),
-          opt_checkbox("or", L("Raz\u00f3n de ventajas (OR)", "Odds ratio (OR)"), FALSE),
+          opt_checkbox("or", L("Raz\u00f3n de ventajas (OR)", "Odds ratio (OR)"), TRUE),
           opt_checkbox("rr", L("Riesgo relativo (RR)", "Relative risk (RR)"), FALSE),
           opt_checkbox("rd", L("Diferencia de riesgos", "Risk difference"), FALSE),
           opt_choice("rd_ci", L("IC de la diferencia de riesgos", "Risk difference CI"),
@@ -159,7 +159,7 @@ run_chisq_ind <- function(data, options, ctx) {
   T <- function(es, en) if (lang == "es") es else en
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   rv <- options$rows; cv <- options$cols; lyr <- options$layers
   if (identical(rv, cv)) return(results(error_message(T("Filas y columnas deben ser variables distintas.", "Rows and columns must be different variables."))))
   x <- data[[rv]]; y <- data[[cv]]
@@ -285,8 +285,8 @@ run_chisq_ind <- function(data, options, ctx) {
         } else newcombe_ci(a[1, 1], n1, a[2, 1], n2, zq)
         add_risk(T("Diferencia de riesgos", "Risk difference"), p1 - p2, ci[1], ci[2])
       }
-      if (zero) notes_low <- c(notes_low, T("Con alguna casilla en 0, OR y RR se calculan sumando 0,5 a cada casilla.",
-                                            "With a zero cell, OR and RR add 0.5 to each cell."))
+      if (zero) notes_low <- c(notes_low, dec_text(T("Con alguna casilla en 0, OR y RR se calculan sumando 0.5 a cada casilla.",
+                                            "With a zero cell, OR and RR add 0.5 to each cell.")))
     }
   }
   has_layer <- length(lyr) > 0
@@ -295,7 +295,7 @@ run_chisq_ind <- function(data, options, ctx) {
     tt <- do.call(rbind, test_rows)
     tt$n <- NA
     attr(tt, "values") <- tt
-    cols <- c(layer_col, list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", T("Valor", "Value")),
+    cols <- c(layer_col, list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", T("Estad\u00edstico", "Statistic")),
                               res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")))
     if (has_layer) tt$layer[c(FALSE, tt$layer[-1] == tt$layer[-nrow(tt)])] <- ""
     items[[length(items) + 1]] <- result_table(tt, cols, title = T("Pruebas de independencia", "Tests of independence"),
@@ -317,22 +317,23 @@ run_chisq_ind <- function(data, options, ctx) {
     ord <- any(!is.na(et$ase))
     cols <- c(layer_col, list(res_col("measure", T("Medida", "Measure"), "text"),
                               res_col("txt", if (isTRUE(options$es_ci)) paste0(T("Valor", "Value"), " [", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "]") else T("Valor", "Value"), "number")),
-              if (ord) list(res_col("ase", T("ET asint\u00f3tico", "Asymptotic SE"), "number_nolead"), res_col("z", "*z*")),
+              if (ord) list(res_col("ase", T("*ET* asint\u00f3tico", "Asymptotic *SE*"), "number_nolead"), res_col("z", "*z*")),
               list(res_col("p", "*p*", "p")))
     items[[length(items) + 1]] <- result_table(et, cols, title = T("Medidas de asociaci\u00f3n", "Measures of association"),
       notes = c(if (isTRUE(options$es_ci) && any(isTRUE(options$v), isTRUE(options$phi)))
                   T("IC de \u03c6 y *V* por la \u03c7\u00b2 no centrada.", "CIs of \u03c6 and *V* from the noncentral \u03c7\u00b2."),
-                if (ord) T("Medidas ordinales: IC con el ET asint\u00f3tico; *z* y *p* con el ET bajo la hip\u00f3tesis nula.",
-                           "Ordinal measures: CI with the asymptotic SE; *z* and *p* with the SE under the null hypothesis."),
+                if (ord) T("Medidas ordinales: IC con el *ET* asint\u00f3tico; *z* y *p* con el *ET* bajo la hip\u00f3tesis nula.",
+                           "Ordinal measures: CI with the asymptotic *SE*; *z* and *p* with the *SE* under the null hypothesis."),
                 if (any(isTRUE(options$v), isTRUE(options$phi), isTRUE(options$cc))) T("*p* de las medidas nominales: el de la \u03c7\u00b2 de Pearson.",
                                                                                      "*p* of nominal measures: that of the Pearson \u03c7\u00b2.")))
   }
   if (length(risk_rows)) {
     rt <- do.call(rbind, risk_rows)
+    is_rd <- rt$measure %in% c("Diferencia de riesgos", "Risk difference")
     attr(rt, "values") <- rt
     if (has_layer) rt$layer[c(FALSE, rt$layer[-1] == rt$layer[-nrow(rt)])] <- ""
     items[[length(items) + 1]] <- result_table(rt, c(layer_col, list(res_col("measure", T("Medida", "Measure"), "text"),
-      res_col("est", T("Valor", "Value")), res_col("ci", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "ci"))),
+      res_col("est", T("Valor", "Value"), nolead = is_rd), res_col("ci", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "ci", nolead = is_rd))),
       title = T("Estimaci\u00f3n del riesgo", "Risk estimate"),
       notes = T(sprintf("Riesgo: proporci\u00f3n de %s = %s en cada fila; %s = %s frente a la otra categor\u00eda. IC de OR (Woolf) y RR en escala logar\u00edtmica; diferencia de riesgos, %s.",
                         cv, ev_lab, rv, gr_lab, if (identical(options$rd_ci, "wald")) "de Wald" else "de Newcombe (h\u00edbrido de Wilson)"),
@@ -424,7 +425,7 @@ run_mcnemar <- function(data, options, ctx) {
   T <- function(es, en) if (lang == "es") es else en
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   vars <- options$vars
   if (length(vars) < 2) return(results(error_message(T("Elige al menos dos variables relacionadas.", "Choose at least two related variables."))))
   d <- data[vars]
@@ -478,7 +479,7 @@ run_mcnemar <- function(data, options, ctx) {
       }
       if (!is.null(tt)) {
         attr(tt, "values") <- list(b = b, c = c2, tab = tab)
-        cols <- c(list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", T("Valor", "Value")),
+        cols <- c(list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", T("Estad\u00edstico", "Statistic")),
                        res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")),
                   if (isTRUE(options$or)) list(res_col("or", if (isTRUE(options$es_ci)) paste0("OR [", T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)), "]") else "OR", "number")))
         items[[length(items) + 1]] <- result_table(tt, cols, title = T("Prueba de McNemar", "McNemar test"),
@@ -520,7 +521,7 @@ run_mcnemar <- function(data, options, ctx) {
       notes = c(pre, T(sprintf("*N* = %d casos.", nrow(X)), sprintf("*N* = %d cases.", nrow(X)))))
     tt <- data.frame(test = T("*Q* de Cochran", "Cochran's *Q*"), stat = Q, df = k - 1, p = pq)
     attr(tt, "values") <- tt
-    items[[2]] <- result_table(tt, list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", T("Valor", "Value")),
+    items[[2]] <- result_table(tt, list(res_col("test", T("Prueba", "Test"), "text"), res_col("stat", T("Estad\u00edstico", "Statistic")),
       res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")), title = T("Prueba de Cochran", "Cochran's test"))
     items[[3]] <- apa_report(paste0("*Q*(", k - 1, ", *N* = ", nrow(X), ") = ", fnum(Q), ", *p* ", p_text(pq, s), "."))
   }

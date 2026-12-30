@@ -342,6 +342,8 @@ resolve_options <- function(analysis, values, dataset = NULL) {
     } else if (o$type %in% c("number", "slider")) {
       v <- suppressWarnings(as.numeric(v))
       if (length(v) != 1 || is.na(v)) v <- o$default
+      # SEM, proyectos hasta la 0.2.5: el nivel de confianza se guardaba en proporción (0.95).
+      if (o$id == "ci_level" && v < 1) v <- 100 * v
       v <- min(max(v, o$min), o$max)
     } else if (o$type == "choice") {
       if (length(v) != 1 || !v %in% names(o$choices)) v <- o$default

@@ -47,13 +47,15 @@ decimal_mark <- function() {
 #' @param digits Número de decimales.
 #' @param lang Idioma.
 #' @param leading_zero Si es `FALSE`, se elimina el cero inicial (estilo APA
-#'   para valores que no pueden ser mayores que 1, como p o r). Con los
-#'   formatos AMA y Chicago, el cero se mantiene (en AMA, salvo en los valores
-#'   *P*: ver [format_p()]).
+#'   y Chicago para valores que no pueden ser mayores que 1, como p o r). Con
+#'   el formato AMA, el cero se mantiene salvo en los valores *P* (ver
+#'   [format_p()]).
 #' @param p Si es un valor *p* (sin cero inicial en APA y en AMA).
 #' @export
 format_number <- function(x, digits = 2, lang = "es", leading_zero = TRUE, p = FALSE) {
-  if (!leading_zero && !(pub_style() == "apa" || (p && pub_style() == "ama"))) leading_zero <- TRUE
+  # AMA quita el cero solo en las probabilidades (P, α, potencia); APA y Chicago,
+  # en todo lo que no puede pasar de 1 (p, r, R²...).
+  if (!leading_zero && !p && pub_style() == "ama") leading_zero <- TRUE
   x <- suppressWarnings(as.numeric(x))
   out <- formatC(x, format = "f", digits = digits, big.mark = "")
   if (!leading_zero) out <- sub("^(-?)0\\.", "\\1.", out)
@@ -63,6 +65,20 @@ format_number <- function(x, digits = 2, lang = "es", leading_zero = TRUE, p = F
   out[is.infinite(x) & x > 0] <- "\u221e"
   out[is.infinite(x) & x < 0] <- "\u2212\u221e"
   out
+}
+
+# Nivel de confianza para los títulos y notas: sin decimales si es entero (95), con uno si no (99.9).
+level_text <- function(level, lang = "es") format_number(level, if (level %% 1 == 0) 0 else 1, lang)
+# Textos con valores escritos a mano (con punto): con la coma decimal en los ajustes, la usan.
+# Con `p = FALSE`, no son probabilidades y en AMA llevan el cero inicial.
+dec_text <- function(x, p = FALSE) {
+  if (!p && pub_style() == "ama") x <- gsub("(?<![0-9A-Za-z)])\\.(?=[0-9])", "0.", x, perl = TRUE)
+  if (decimal_mark() == ",") gsub("(?<![A-Za-z)])\\.(?=[0-9])", ",", x, perl = TRUE) else x
+}
+# Nota de los asteriscos, con el separador decimal y el estilo de los ajustes.
+stars_note <- function(lang = "es") {
+  p <- function(x, d) format_number(x, d, lang, leading_zero = FALSE, p = TRUE)
+  sprintf("\\* *p* < %s. \\*\\* *p* < %s. \\*\\*\\* *p* < %s.", p(.05, 2), p(.01, 2), p(.001, 3))
 }
 
 #' Formatea valores p al estilo APA

@@ -18,6 +18,8 @@ test_that("los resultados coinciden con los de jamovi y JASP", {
   st <- utils::modifyList(default_settings(), list(decimals = 10, p_decimals = 10))
   for (caso in unique(ref$caso)) {
     k <- e$casos[[caso]]
+    # Las referencias se obtuvieron con *d* de Cohen (la opción por defecto hasta la 0.2.6).
+    if (startsWith(k$id, "ttest")) k$o <- utils::modifyList(list(es_d = TRUE, es_g = FALSE), k$o)
     r <- suppressWarnings(run_analysis(k$id, ds, k$o, settings = st))
     tablas <- Filter(function(i) identical(i$type, "table"), r$items)
     titulos <- enc2utf8(vapply(tablas, function(i) as.character(i$title), ""))

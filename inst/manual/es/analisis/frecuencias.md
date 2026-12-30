@@ -36,7 +36,7 @@ Tabla de contingencia de dos variables (filas y columnas), opcionalmente separad
 - **Pruebas:** χ² de Pearson siempre; corrección de Yates (2 × 2), razón de verosimilitudes *G*², prueba exacta de Fisher (con su *p* bilateral y el mid-*p* de Lancaster, 1961), asociación lineal por lineal (ordinales) y Mantel-Haenszel (con capas), como `chisq.test()`, `fisher.test()` y `mantelhaen.test()` de R.
 - **Medidas nominales:** *V* de Cramér por defecto; φ, coeficiente de contingencia y *V* corregida por sesgo (Bergsma, 2013), que evita la sobrestimación con tablas grandes y pocos casos. IC por la χ² no centrada; su *p* es el de la χ² de Pearson.
 - **Medidas ordinales:** gamma, tau-b y tau-c de Kendall y *d* de Somers (en las dos direcciones), con errores típicos asintóticos como SPSS (Agresti, 2010).
-- **Riesgo (2 × 2):** razón de ventajas (IC de Woolf), riesgo relativo (IC logarítmico) y diferencia de riesgos (IC de Newcombe por defecto, o Wald). El riesgo es la proporción de la categoría de interés (columnas; por defecto, la primera) en cada fila, y el grupo que se compara (filas; por defecto, el primero) frente al otro; con casillas a cero se suma 0,5.
+- **Riesgo (2 × 2):** razón de ventajas (IC de Woolf), riesgo relativo (IC logarítmico) y diferencia de riesgos (IC de Newcombe por defecto, o Wald). El riesgo es la proporción de la categoría de interés (columnas; por defecto, la primera) en cada fila, y el grupo que se compara (filas; por defecto, el primero) frente al otro; con casillas a cero se suma 0.5.
 
 <!-- comet:opciones chisq_ind -->
 

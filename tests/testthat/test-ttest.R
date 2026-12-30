@@ -6,7 +6,7 @@ tab_of <- function(r, title) {
 
 test_that("t para una muestra coincide con t.test, wilcox.test y effectsize", {
   ds <- example_dataset()
-  r <- run_analysis("ttest_one", ds, list(vars = "edad", mu = 20, wilcoxon = TRUE, es_g = TRUE, shapiro = TRUE,
+  r <- run_analysis("ttest_one", ds, list(vars = "edad", mu = 20, wilcoxon = TRUE, es_d = TRUE, es_g = TRUE, shapiro = TRUE,
                                           apa_report = TRUE))
   x <- stats::na.omit(analysis_data(ds)$edad)
   tt <- t.test(x, mu = 20)
@@ -33,7 +33,7 @@ test_that("t para una muestra coincide con t.test, wilcox.test y effectsize", {
 
 test_that("t para muestras independientes: Student, Welch, Mann-Whitney, Levene y tamanos del efecto", {
   ds <- example_dataset()
-  r <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_post", group = "grupo", welch = TRUE, mann_whitney = TRUE,
+  r <- run_analysis("ttest_ind", ds, list(vars = "ansiedad_post", group = "grupo", welch = TRUE, mann_whitney = TRUE, es_d = TRUE, es_g = FALSE,
                                           levene = TRUE, alternative = "greater"))
   d <- analysis_data(ds)
   x <- stats::na.omit(d$ansiedad_post[d$grupo == "Control"])
@@ -74,7 +74,7 @@ test_that("independientes: hay que elegir dos grupos si la variable tiene mas", 
 
 test_that("t para muestras relacionadas: d_z, d_av, Wilcoxon y signos", {
   ds <- example_dataset()
-  r <- run_analysis("ttest_paired", ds, list(vars1 = "ansiedad_pre", vars2 = "ansiedad_post", wilcoxon = TRUE,
+  r <- run_analysis("ttest_paired", ds, list(vars1 = "ansiedad_pre", vars2 = "ansiedad_post", wilcoxon = TRUE, es_d = TRUE, es_g = FALSE,
                                              sign = TRUE, pair_cor = TRUE, es_standardizer = "dz"))
   d <- analysis_data(ds)
   ok <- !is.na(d$ansiedad_pre) & !is.na(d$ansiedad_post)
@@ -91,8 +91,8 @@ test_that("t para muestras relacionadas: d_z, d_av, Wilcoxon y signos", {
   rb <- effectsize::rank_biserial(x, y, paired = TRUE)
   expect_equal(c(es$value[2], es$low[2], es$high[2]), c(rb$r_rank_biserial, rb$CI_low, rb$CI_high), tolerance = 1e-6)
   # d_av: diferencia media / media de las DT; IC reproducible.
-  r2 <- run_analysis("ttest_paired", ds, list(vars1 = "ansiedad_pre", vars2 = "ansiedad_post", es_standardizer = "dav"))
-  r3 <- run_analysis("ttest_paired", ds, list(vars1 = "ansiedad_pre", vars2 = "ansiedad_post", es_standardizer = "dav"))
+  r2 <- run_analysis("ttest_paired", ds, list(vars1 = "ansiedad_pre", vars2 = "ansiedad_post", es_standardizer = "dav", es_d = TRUE, es_g = FALSE))
+  r3 <- run_analysis("ttest_paired", ds, list(vars1 = "ansiedad_pre", vars2 = "ansiedad_post", es_standardizer = "dav", es_d = TRUE, es_g = FALSE))
   e2 <- attr(tab_of(r2, ttitle(r2)), "values"); e3 <- attr(tab_of(r3, ttitle(r3)), "values")
   expect_equal(e2$value, mean(x - y) / ((sd(x) + sd(y)) / 2))
   expect_identical(e2$low, e3$low)

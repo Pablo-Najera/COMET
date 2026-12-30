@@ -222,7 +222,7 @@ run_anova <- function(data, options, ctx) {
   fnum <- function(x, d = s$decimals) format_number(x, d, lang)
   err <- function(es, en) results(error_message(T(es, en)))
   level <- options$ci_level / 100
-  lvl_txt <- fnum(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1)
+  lvl_txt <- level_text(options$ci_level, lang)
   ci_title <- function(side) if (side == "ci") T(sprintf("IC %s %%", lvl_txt), sprintf("%s%% CI", lvl_txt)) else
     T(sprintf("IC %s %% (%s)", lvl_txt, if (side == "low") "inf." else "sup."),
       sprintf("%s%% CI (%s)", lvl_txt, if (side == "low") "lower" else "upper"))
@@ -509,9 +509,8 @@ anova_contrasts <- function(options, m, level, ci_title, T, lang) {
     }
     tab <- do.call(rbind, rows)
     cols <- list(res_col("factor", T("Factor", "Factor"), "text"), res_col("contrast", T("Contraste", "Contrast"), "text"),
-                 res_col("est", T("Estimaci\u00f3n", "Estimate")), res_col("se", T("*ET*", "*SE*")), res_col("t", "*t*"),
-                 res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p"),
-                 res_col("ci", ci_title("ci"), "ci"))
+                 res_col("est", T("Estimaci\u00f3n", "Estimate")), res_col("se", T("*ET*", "*SE*")), res_col("ci", ci_title("ci"), "ci"),
+                 res_col("t", "*t*"), res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p"))
     return(list(result_table(tab, cols, title = T("Contrastes planificados", "Planned contrasts"),
       notes = c(if (options$contrast_type == "polynomial") T("Coeficientes polin\u00f3micos ortonormales.", "Orthonormal polynomial coefficients."),
                 T("Sobre las medias marginales estimadas; *p* sin corregir.", "On estimated marginal means; uncorrected *p*.")))))
@@ -731,8 +730,8 @@ anova_posthoc <- function(options, m, d, frame, between, covariates, within, Y, 
                if (any(fdr_method(methods))) T(
                  "BH = Benjamini-Hochberg y BY = Benjamini-Yekutieli: controlan la tasa de falsos descubrimientos (BY, con cualquier dependencia).",
                  "BH = Benjamini-Hochberg and BY = Benjamini-Yekutieli: control the false discovery rate (BY, under any dependence)."),
-               if (isTRUE(options$ph_d)) T("*d* = diferencia / DT residual (ra\u00edz de la media de las varianzas residuales de las celdas).",
-                                           "*d* = difference / residual SD (square root of the mean residual variance of the cells)."))
+               if (isTRUE(options$ph_d)) T("*d* = diferencia / *DT* residual (ra\u00edz de la media de las varianzas residuales de las celdas).",
+                                           "*d* = difference / residual *SD* (square root of the mean residual variance of the cells)."))
     out[[1]] <- result_table(tab, cols, title = T("Comparaciones post hoc", "Post hoc comparisons"), notes = notes)
   }
   one_between <- length(between) == 1 && !length(covariates) && !length(within)
@@ -859,10 +858,10 @@ anova_simple_effects <- function(options, m, level, ci_title, T, lang) {
            res_col("se", T("*ET*", "*SE*")), res_col("ci", ci_title("ci"), "ci"),
            res_col("t", "*t*"), res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p"), res_col("d", "*d*")),
       title = T("Efectos simples (por parejas)", "Simple effects (pairwise)"),
-      notes = if (fdr_method(adj)) T(sprintf("*p* corregidos por %s dentro de cada efecto simple; IC sin corregir. *d* = diferencia / DT residual.", adj_name(adj)),
-                sprintf("*p* corrected by %s within each simple effect; uncorrected CIs. *d* = difference / residual SD.", adj_name(adj))) else
-        T(sprintf("*p* e IC corregidos por %s dentro de cada efecto simple. *d* = diferencia / DT residual.", adj_name(adj)),
-          sprintf("*p* and CIs corrected by %s within each simple effect. *d* = difference / residual SD.", adj_name(adj))))
+      notes = if (fdr_method(adj)) T(sprintf("*p* corregidos por %s dentro de cada efecto simple; IC sin corregir. *d* = diferencia / *DT* residual.", adj_name(adj)),
+                sprintf("*p* corrected by %s within each simple effect; uncorrected CIs. *d* = difference / residual *SD*.", adj_name(adj))) else
+        T(sprintf("*p* e IC corregidos por %s dentro de cada efecto simple. *d* = diferencia / *DT* residual.", adj_name(adj)),
+          sprintf("*p* and CIs corrected by %s within each simple effect. *d* = difference / residual *SD*.", adj_name(adj))))
   }
   if (isTRUE(options$se_compare)) {
     A <- sf[1]; B <- sf[2]; Cf <- if (length(sf) > 2) sf[3] else NULL
@@ -983,7 +982,7 @@ anova_plots <- function(options, m, factors, level, resid, T, lang) {
     if (!length(lines)) p <- p + ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .8)
     if (length(panels)) p <- p + ggplot2::facet_wrap(ggplot2::vars(.data[[panels]]))
     if (isTRUE(options$plot_y0)) p <- p + ggplot2::expand_limits(y = 0)
-    lvl <- format_number(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1, lang)
+    lvl <- level_text(options$ci_level, lang)
     note_txt <- c(switch(options$plot_error,
       ci = T(sprintf("Las barras de error representan el IC %s %%.", lvl), sprintf("Error bars show the %s%% CI.", lvl)),
       se = T("Las barras de error representan \u00b11 error t\u00edpico.", "Error bars show \u00b11 standard error."), none = NULL),

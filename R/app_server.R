@@ -605,7 +605,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   shiny::observeEvent(input$toggle_instance, {
     inst <- st$inst[[input$toggle_instance$id]]
     if (is.null(inst)) return()
-    active[[inst$area]] <- if (identical(active[[inst$area]], inst$id)) NULL else inst$id
+    # Con el resultado plegado en el visor, pulsar siempre despliega los dos.
+    opening <- !identical(active[[inst$area]], inst$id) || isTRUE(inst$collapsed)
+    active[[inst$area]] <- if (opening) inst$id else NULL
+    # Al desplegarlo en las opciones, también en el visor (Pablo, 26-12).
+    if (opening && isTRUE(inst$collapsed)) {
+      st$inst[[inst$id]]$collapsed <- FALSE
+      session$sendCustomMessage("cm-expand-result", list(id = inst$id))
+    }
   })
   shiny::observeEvent(input$remove_instance, { hist_note(); remove_analysis(input$remove_instance) })
   # Eliminar pide confirmación (para no perder análisis por error).
@@ -743,7 +750,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     shiny::showModal(shiny::modalDialog(
       title = T("Importar el modelo de medida", "Import the measurement model"),
       shiny::checkboxGroupInput("sem_import_from", T("An\u00e1lisis factoriales", "Factor analyses"), choices = ch, selected = ch[[1]]),
-      htmltools::tags$p(class = "cm-muted", T(paste("Del AFC se copian sus factores; del AFE, cada \u00edtem en el factor en el que m\u00e1s carga (si es al menos ,30).",
+      htmltools::tags$p(class = "cm-muted", T(paste("Del AFC se copian sus factores; del AFE, cada \u00edtem en el factor en el que m\u00e1s carga (si es al menos .30).",
                                                    "Tambi\u00e9n las correlaciones entre errores y el estimador. Las variables latentes que ya hubiera se sustituyen."),
                                              paste("From a CFA, its factors are copied; from an EFA, each item in the factor where it loads most (if at least .30).",
                                                    "The error correlations and the estimator too. Any existing latent variables are replaced."))),
@@ -871,8 +878,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
     opts <- inst$options
     pos <- opts[[".sem_pos"]] %||% list()
     old <- suppressWarnings(as.numeric(unlist(pos[[paste0("~", key)]]))[1])
-    if (length(old) != 1 || !is.finite(old)) old <- 1
-    pos[[paste0("~", key)]] <- round(min(4.5, max(.1, old * r)), 3)
+    # Sin mover todavía: el factor con el que se dibujó (negativo, al otro lado).
+    if (length(old) != 1 || !is.finite(old)) old <- suppressWarnings(as.numeric(m$base %||% 1))[1]
+    if (length(old) != 1 || !is.finite(old) || old == 0) old <- 1
+    pos[[paste0("~", key)]] <- round(sign(old) * min(4.5, max(.1, abs(old) * r)), 3)
     opts[[".sem_pos"]] <- pos
     sem_commit(id, opts)
   })

@@ -23,6 +23,14 @@ On a Mac, use ⌘ (Cmd) instead of Ctrl; Redo is ⇧⌘Z.
 
 **I deleted something by mistake.** Ctrl + Z undoes up to 100 changes, including pseudonymizing and importing. That history is lost when you close the project.
 
+**I used the wrong code.** Click the segment and, in its box, the × next to the code. If you wanted another passage, delete the segment (**Delete**) and select it again.
+
+**The text looks cluttered.** Turn off **Labels** or **Relations**, above the text. Nothing is deleted.
+
+**A PDF came out with split or mixed paragraphs.** This happens with columns, footnotes or headers. Fix it with **Edit text** before coding, or import the Word version if you have it.
+
+**Can I change the codebook halfway through the study?** Yes, that is normal. When you merge, split or rename a code, its segments follow. If you change its definition, go over the segments already coded.
+
 **Can two people code at the same time?** Not in the same file. Each can work on a copy, but QUALIA does not yet merge copies or compute agreement.
 
 **Which approach does QUALIA follow?** None in particular. It works for thematic, content, framework or grounded theory analysis. The choice, and what to report, depend on your question.

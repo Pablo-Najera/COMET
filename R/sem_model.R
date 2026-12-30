@@ -773,5 +773,7 @@ sem_spec_ids <- function() c("items", "observed", "factors", "error_cors", "late
                              "ord_categorical", "reference")
 sem_key <- function(options) {
   x <- options[intersect(sem_spec_ids(), names(options))]
+  # En proporción, como hasta la 0.2.5: los modelos ya estimados de los proyectos guardados siguen valiendo.
+  if (is.numeric(x$ci_level)) x$ci_level <- x$ci_level / 100
   substr(rlang::hash(x), 1, 16)
 }

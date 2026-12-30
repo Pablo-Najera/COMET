@@ -2,9 +2,9 @@
 #
 # El formato se elige en las opciones generales (`pub_style`) y lo fijan
 # run_analysis(), render_results() y las exportaciones (with_style()). Cambia:
-# - los números: APA quita el cero inicial de los valores acotados por 1 (p, r,
-#   cargas...); AMA solo en los valores P (format_number(), format_p());
-#   Chicago nunca;
+# - los números: APA (7.ª ed., 6.36) y Chicago (18.ª ed., 9.21) quitan el
+#   cero inicial de los valores acotados por 1 (p, r, R², cargas, β...); AMA
+#   (11.ª ed., 18.7.1) solo en las probabilidades (P, α; format_p());
 # - el símbolo del valor p: *P* en AMA (style_text());
 # - las tablas y las figuras: «Tabla 1» y el título en cursiva, encima (APA);
 #   «Tabla 1. Título» encima y, en las figuras, «Figura 1. Título» debajo (AMA

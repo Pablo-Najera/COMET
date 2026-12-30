@@ -154,7 +154,7 @@ run_items <- function(data, options, ctx) {
   sc <- check_subscales(options$subscales, items, lang)
   if (!is.null(sc$error)) return(results(error_message(sc$error)))
   level <- options$ci_level / 100
-  lvl_txt <- format_number(options$ci_level, if (options$ci_level %% 1 == 0) 0 else 1, lang)
+  lvl_txt <- level_text(options$ci_level, lang)
   notes_n <- character(0)
   n_all <- nrow(data)
 

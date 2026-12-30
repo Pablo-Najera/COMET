@@ -722,6 +722,19 @@
     b.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     Shiny.setInputValue('collapse_instance', { id: r.getAttribute('data-id'), collapsed: collapsed, nonce: Math.random() }, { priority: 'event' });
   }, true);
+  // Al desplegar un análisis en el panel de opciones, su resultado se despliega
+  // y queda a la vista.
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler('cm-expand-result', function (msg) {
+      var r = document.querySelector('.cm-result[data-id="' + msg.id + '"]');
+      if (!r) return;
+      r.classList.remove('is-collapsed');
+      var b = r.querySelector('.cm-collapse');
+      if (b) b.setAttribute('aria-expanded', 'true');
+      setTimeout(function () { r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+    });
+  });
 })();
 
 /* Zoom de la interfaz y ajustes recordados -------------------------------------- */
@@ -2591,7 +2604,7 @@ document.addEventListener('click', function (ev) {
           var blen = Math.sqrt(Math.pow(bx2 - bx1, 2) + Math.pow(by2 - by1, 2));
           if (blen > .5) {
             var dot = Array.prototype.slice.call(bendLayer.childNodes).filter(function (c) { return c.dataset.key === pb.key; })[0];
-            drag = { kind: 'bend', key: pb.key, x1: bx1, y1: by1, ux: (bx2 - bx1) / blen, uy: (by2 - by1) / blen, len: blen, ratio: 1, dot: dot };
+            drag = { kind: 'bend', key: pb.key, m: pb.m, x1: bx1, y1: by1, ux: (bx2 - bx1) / blen, uy: (by2 - by1) / blen, len: blen, ratio: 1, dot: dot };
             if (dot) dot.classList.add('is-active');
             layer.setPointerCapture(ev.pointerId);
             return;
@@ -2703,7 +2716,7 @@ document.addEventListener('click', function (ev) {
       if (d.kind === 'bend') {
         if (d.dot) d.dot.classList.remove('is-active');
         if (Math.abs(d.ratio - 1) > .03 && rid && window.Shiny)
-          Shiny.setInputValue('sem_bend', { id: rid, key: d.key, ratio: d.ratio, nonce: Math.random() }, { priority: 'event' });
+          Shiny.setInputValue('sem_bend', { id: rid, key: d.key, ratio: d.ratio, base: d.m, nonce: Math.random() }, { priority: 'event' });
         else paintBends();
         return;
       }
@@ -2879,4 +2892,31 @@ document.addEventListener('click', function (ev) {
       ms.forEach(function (m) { if (m.type === 'attributes') attrs(m.target); else m.addedNodes.forEach(fix); });
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ATTRS });
   });
+})();
+
+// Capturas del manual (COMET y QUALIA): al pulsarlas, o con Intro, se ven a
+// pantalla completa; se cierran con otro clic o con Esc.
+(function () {
+  'use strict';
+  var box = null, last = null;
+  function pic(el) { return el && el.closest ? el.closest('.cm-manual-page p > img') : null; }
+  function close() { if (box) { box.remove(); box = null; if (last) last.focus(); } }
+  function open(img) {
+    last = img; box = document.createElement('div');
+    box.className = 'cm-man-zoom'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', img.alt); box.tabIndex = -1;
+    var big = document.createElement('img'); big.src = img.src; big.alt = img.alt; box.appendChild(big);
+    document.body.appendChild(box); box.focus();
+  }
+  // Con el teclado se llega a ellas.
+  new MutationObserver(function () {
+    document.querySelectorAll('.cm-manual-page p > img:not([tabindex])').forEach(function (i) { i.tabIndex = 0; });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', function (ev) {
+    if (box) { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+    var p = pic(ev.target); if (p) open(p);
+  }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (box) { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopImmediatePropagation(); close(); } return; }
+    if (ev.key === 'Enter') { var p = pic(ev.target); if (p) { ev.preventDefault(); ev.stopImmediatePropagation(); open(p); } }
+  }, true);
 })();

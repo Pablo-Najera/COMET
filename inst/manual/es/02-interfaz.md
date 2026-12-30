@@ -119,7 +119,7 @@ Los resultados de todos los análisis abiertos forman un único documento, en el
 
 - **El título** se puede cambiar pulsando justo sobre el nombre.
 - **Copiar, duplicar y eliminar:** con los botones del resultado o con el botón derecho del ratón. *Copiar* copia una tabla o un gráfico con su formato, listo para pegar en un procesador de textos.
-- **Plegar:** pulsar en la cabecera, fuera del nombre, pliega o despliega el resultado, como en el panel de opciones. La flecha de la derecha hace lo mismo.
+- **Plegar:** pulsar en la cabecera, fuera del nombre, pliega o despliega el resultado, como en el panel de opciones. La flecha de la derecha hace lo mismo. Si el resultado está plegado, pulsar su análisis en el panel de opciones despliega los dos.
 - **Software utilizado:** al final de cada análisis, un recuadro con COMET, R y los paquetes de R con los que se ha calculado, su versión, lo que aporta cada uno y su cita. COMET existe gracias a esos paquetes: si publicas los resultados, cita COMET y los paquetes. «Copiar las citas» las copia con formato.
 
 Al abrir un análisis o un gráfico nuevo, el panel de resultados va directamente a él. Cuando cambian otros resultados (porque se recalculan), lo que se está viendo no se mueve. Los resultados se pueden exportar a Word, PDF o página web desde el menú Archivo (véase [Primeros pasos](#cap-primeros-pasos)).
@@ -134,7 +134,7 @@ La rueda dentada de la barra superior abre las preferencias. Se aplican al momen
 |---|---|
 | Idioma del programa | Español o inglés. El manual se muestra en el idioma del programa. |
 | Idioma de los resultados y gráficos | Puede ser distinto del idioma del programa. |
-| Formato de publicación | APA 7 (por defecto; psicología, educación y ciencias sociales), AMA 11 (medicina y ciencias de la salud) o Chicago autor-fecha (sociología, economía, humanidades). Cambia los números (APA quita el cero inicial de los valores que no pasan de 1, como *p* o *r*; AMA solo en los valores *P*, que escribe con mayúscula; Chicago nunca), las tablas (AMA y Chicago: «Tabla 1. Título»), las figuras (AMA y Chicago: el título debajo), las notas y las referencias (AMA: numeradas, al estilo Vancouver; Chicago: autor-fecha). |
+| Formato de publicación | APA 7 (por defecto; ciencias sociales y educación), AMA 11 (medicina y ciencias de la salud) o Chicago autor-fecha (sociología, economía, humanidades). Cambia los números (APA y Chicago quitan el cero inicial de los valores que no pasan de 1, como *p* o *r*; AMA, solo en las probabilidades, y escribe *P* con mayúscula), las tablas (AMA y Chicago: «Tabla 1. Título»), las figuras (AMA y Chicago: el título debajo), las notas y las referencias (AMA: numeradas, al estilo Vancouver; Chicago: autor-fecha). |
 | Separador decimal | Punto (APA) o coma. |
 | Decimales y decimales de los valores *p* | Decimales con que se muestran los estadísticos (2 por defecto) y los *p* (3 por defecto). |
 | Tema | Claro u oscuro. En el tema oscuro, los gráficos se muestran sobre fondo blanco, como se exportan. |

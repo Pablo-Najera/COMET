@@ -17,7 +17,7 @@ Los casos con algún valor perdido en las variables del modelo se excluyen, de m
 - **β:** *B* · *DT*(*x*) / *DT*(*y*) en cada columna del diseño, como SPSS y `parameters::standardize_parameters(method = "basic")`; en las variables ficticias (variables *dummy*; 0/1), β parcialmente tipificado, *B* / *DT*(*y*).
 - **Correlaciones parcial y semiparcial:** *t* / √(*t*² + *gl*) y *t* · √((1 − *R*²)/*gl*).
 - ***f*² de Cohen** de cada bloque: Δ*R*² / (1 − *R*²). El IC de *R*² se obtiene por la *F* no centrada.
-- **Supuestos:** Shapiro-Wilk de los residuos; Breusch-Pagan studentizado de Koenker; Durbin-Watson (solo tiene sentido con datos ordenados en el tiempo); tolerancia y VIF de cada columna del diseño.
+- **Supuestos:** Shapiro-Wilk de los residuos; Breusch-Pagan estudentizado de Koenker; Durbin-Watson (solo tiene sentido con datos ordenados en el tiempo); tolerancia y VIF de cada columna del diseño.
 - **Errores típicos robustos HC3** (MacKinnon y White, 1985): sustituyen a los clásicos en *t*, *p* e IC de los coeficientes.
 - **Casos atípicos e influyentes:** los que tienen |residuo estudentizado| > 3 o distancia de Cook > 4/*n*.
 
