@@ -408,6 +408,14 @@ display_options <- function(a, opts, map) {
     } else if (o$type == "paths" && length(opts[[o$id]])) {
       tr_name <- function(x) ifelse(x %in% names(map), map[x], x)
       opts[[o$id]] <- lapply(opts[[o$id]], function(p) { p$from <- unname(tr_name(p$from)); p$to <- unname(tr_name(p$to)); p })
+    } else if (o$type == "mixed" && length(opts[[o$id]])) {
+      tr_name <- function(x) { p <- strsplit(x, " \u00d7 ", fixed = TRUE)[[1]]; hit <- p %in% names(map); p[hit] <- map[p[hit]]; paste(p, collapse = " \u00d7 ") }
+      opts[[o$id]] <- lapply(opts[[o$id]], function(r) {
+        r$a <- tr_name(r$a)
+        if (nzchar(r$b)) r$b <- tr_name(r$b)
+        if (r$k %in% c("in", "level") && nzchar(r$v)) r$v <- tr_name(r$v)
+        r
+      })
     } else if (o$type == "subscales" && length(opts[[o$id]])) {
       opts[[o$id]] <- lapply(opts[[o$id]], function(s) {
         hit <- s$items %in% names(map)

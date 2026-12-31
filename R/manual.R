@@ -232,6 +232,8 @@ manual_result_html <- function(spec, lang = "es") {
   }
   s <- simplify(jsonlite::fromJSON(spec, simplifyVector = FALSE))
   ds <- example_dataset()
+  # "long": los datos de ejemplo, antes, en formato largo (modelos mixtos).
+  if (!is.null(s$long)) ds <- to_long(ds, lapply(s$long$sets, as.character), s$long$index, id = s$long$id)
   st <- utils::modifyList(default_settings(), list(lang = lang, results_lang = lang))
   opts <- s$options %||% list()
   # Análisis con «Estimar» (SEM): "estimate": "auto" en el ejemplo lo estima.

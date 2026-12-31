@@ -165,5 +165,13 @@ Versión 0.2.4 frente a jamovi (jmv 2.8.0) y JASP 0.96.0, con `datos/validacion.
 |Análisis factorial confirmatorio|H, FDI, bifactor y segundo orden|No lo da|Coincide (segundo orden)|No incluido|semTools, fórmulas|JASP no da H, FDI ni los índices bifactor.|
 |Dimensionalidad|Análisis paralelo|Sin comparar|Sin comparar|No incluido|EFAtools||
 |Dimensionalidad|MAP, EKC, Hull, CD, EGA|No lo da|No lo da|No incluido|psych, EFAtools, EGAnet||
+|Modelos mixtos|Coeficientes, *ET*, *gl* de Satterthwaite, *t*, *F*|Coincide|Coincide|No incluido|lme4, lmerTest|0.2.9. Diez modelos de dos niveles (GAMLj 3.6.3) y cinco de JASP, con y sin pendientes, correlaciones e interacción entre niveles.|
+|Modelos mixtos|Varianzas, correlaciones y CCI|Coincide|Coincide|No incluido|lme4||
+|Modelos mixtos|Razón de verosimilitudes de los efectos aleatorios|Coincide (χ²)|No lo da|No incluido|lmerTest|El *p* de COMET está corregido (mezcla de χ²); el de jamovi, no.|
+|Modelos mixtos|*R*² marginal y condicional|Coincide (nota)|No lo da|No incluido|Fórmulas|Con pendientes no correlacionadas, GAMLj no cuenta la varianza de las pendientes; COMET sí.|
+|Modelos mixtos|AIC y BIC|Coincide (nota)|Coincide (nota)|No incluido|lme4|COMET los da con ML y, en una nota, con REML, que son los de jamovi y JASP. Con REML y factores dependen de su codificación.|
+|Modelos mixtos|Medias marginales y contrastes|Sin comparar|Coincide (nota)|No incluido|emmeans|JASP usa la normal en los IC y contrastes; COMET, la *t* con sus grados de libertad.|
+|Modelos mixtos|Kenward-Roger, tres niveles, cruzadas, binomial|Sin comparar|Sin comparar|No incluido|lme4, pbkrtest||
+|Modelos mixtos|Binomial negativa, exceso de ceros, gamma, beta y beta ordenada|Sin comparar|No lo da|No incluido|Simulación (glmmTMB)|Recuperación de parámetros conocidos.|
 |SEM|Regresiones, efectos indirectos, multigrupo, moderación|No lo da|Sin comparar|No incluido|lavaan, semTools|JASP tiene módulo de SEM, también con lavaan.|
 |Gráficos|Todos|Sin comparar|Sin comparar|No incluido|Revisión visual||

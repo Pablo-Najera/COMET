@@ -133,6 +133,21 @@ opt_equalities <- function(id, label, of, help = NULL, show_if = NULL) {
   new_option("eqs", id, label, of = of, default = list(), help = help, show_if = show_if)
 }
 
+#' Opción: niveles y efectos de un modelo mixto
+#'
+#' Tarjetas con los niveles que forman las variables de agrupación, sus
+#' efectos aleatorios y los predictores de cada nivel. Su valor es la lista de
+#' lo que cambia respecto a los valores por defecto (ver R/mixed_design.R).
+#' @param id Identificador.
+#' @param label Etiqueta.
+#' @param of Opciones de las que dependen las tarjetas.
+#' @param help Texto de ayuda.
+#' @param show_if Condición para mostrarla.
+#' @export
+opt_mixed <- function(id, label, of, help = NULL, show_if = NULL) {
+  new_option("mixed", id, label, of = of, default = list(), help = help, show_if = show_if)
+}
+
 #' Botón de importar el modelo de medida de otro análisis (SEM)
 #'
 #' Abre una ventana con los análisis factoriales del proyecto; el elegido se
@@ -376,6 +391,8 @@ resolve_options <- function(analysis, values, dataset = NULL) {
       if (!length(e) && length(out$paths)) for (p in out$paths) if (p$type %in% c("reg", "cov") && nzchar(p$eq %||% "")) e[[sem_param_key(p)]] <- p$eq
       if (length(out$paths)) out$paths <- lapply(out$paths, function(p) { p$eq <- ""; p })
       v <- unname(lapply(names(e), function(k) list(key = k, eq = e[[k]])))
+    } else if (o$type == "mixed") {
+      v <- normalize_mixed(v, out)
     } else if (o$type == "estimate") {
       v <- if (length(v)) as.character(v[[1]]) else ""
       if (is.na(v)) v <- ""

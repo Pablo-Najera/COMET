@@ -1159,3 +1159,35 @@ html[data-bs-theme="dark"] .cm-welcome-logo, html[data-bs-theme="dark"] .cm-abou
 /* Botones secundarios legibles en el tema oscuro. */
 html[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-color: var(--cm-text); --bs-btn-border-color: var(--cm-muted);
   --bs-btn-hover-color: var(--cm-ink); --bs-btn-hover-bg: var(--cm-chrome-2); --bs-btn-hover-border-color: var(--cm-muted); }
+
+/* Modelos mixtos: tarjetas de los niveles */
+.cm-mixed { display: flex; flex-direction: column; gap: .5rem; font-size: .88rem; line-height: 1.35; }
+.cm-mx-card { border: 1px solid var(--cm-line); border-radius: 6px; padding: .5rem .65rem .55rem; background: var(--cm-white); }
+.cm-mx-card.is-crossed { border-style: dashed; }
+.cm-mx-card > header { display: flex; align-items: baseline; gap: .45rem; flex-wrap: wrap; margin-bottom: .2rem; }
+.cm-mx-card > header strong { overflow-wrap: anywhere; }
+.cm-mx-level { color: var(--cm-muted); font-size: .78rem; }
+.cm-mx-n { margin-left: auto; color: var(--cm-muted); font-size: .78rem; }
+.cm-mx-sub { font-size: .76rem; font-weight: 600; color: var(--cm-muted); margin: .4rem 0 .1rem; }
+.cm-mx-check { display: flex; gap: .45rem; align-items: flex-start; padding: .14rem 0; cursor: pointer; }
+.cm-mx-check input[type=checkbox] { float: none; position: static; width: 16px; height: 16px; margin: .1em 0 0; flex: none; }
+.cm-mx-check span { overflow-wrap: anywhere; min-width: 0; }
+.cm-mx-pick { display: flex; gap: .45rem; align-items: center; padding: .14rem 0; }
+.cm-mx-pick > span { color: var(--cm-muted); font-size: .8rem; flex: none; }
+.cm-mx-pick select { width: auto; max-width: 100%; min-width: 0; font-size: .82rem; padding: .12rem 1.9rem .12rem .5rem !important; text-overflow: ellipsis; }
+.cm-mx-vi { border-top: 1px solid var(--cm-line); padding: .35rem 0 .15rem; }
+.cm-mx-sub + .cm-mx-vi { border-top: 0; padding-top: .1rem; }
+.cm-mx-vi-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.cm-mx-chip { background: var(--cm-slate-soft); color: var(--cm-ink); border-radius: 4px; padding: .08rem .45rem; overflow-wrap: anywhere; min-width: 0; }
+.cm-mx-hint, .cm-mx-empty { color: var(--cm-muted); font-size: .8rem; }
+.cm-mx-empty { border: 1px dashed var(--cm-line); border-radius: 6px; padding: .7rem .8rem; }
+.cm-mx-note { background: var(--cm-hi-soft); border: 1px solid var(--cm-hi-line); border-radius: 5px; padding: .35rem .5rem; margin: .25rem 0; font-size: .8rem; }
+.cm-mx-act { border: 1px solid var(--cm-line); background: var(--cm-white); color: var(--cm-ink); border-radius: 5px; font-size: .78rem; padding: .12rem .5rem; margin: .2rem 0 0 .35rem; }
+.cm-mx-act:hover { border-color: var(--cm-muted); }
+.cm-mx-note .cm-mx-act { margin: .25rem .35rem 0 0; }
+.cm-mx-note .cm-mx-act:first-of-type { display: block; }
+.cm-mx-note:has(.cm-mx-act + .cm-mx-act) .cm-mx-act { display: inline-block; }
+.cm-mx-all { font-size: .8rem; color: var(--cm-muted); }
+.cm-mx-eq { border-top: 1px solid var(--cm-line); padding-top: .15rem; }
+.cm-mx-eq-level { font-size: .78rem; color: var(--cm-muted); }
+.cm-mx-eq-line { overflow-wrap: anywhere; padding: .06rem 0 .06rem .6rem; }

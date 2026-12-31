@@ -14,6 +14,7 @@ chapters:
   - {id: correlacion, title: "Correlation", part: "Analyses", file: "analisis/correlacion.md", analyses: [correlation]}
   - {id: regresion-lineal, title: "Linear regression", part: "Analyses", file: "analisis/regresion-lineal.md", analyses: [linreg]}
   - {id: regresion-logistica, title: "Logistic regression", part: "Analyses", file: "analisis/regresion-logistica.md", analyses: [logreg]}
+  - {id: modelos-mixtos, title: "Mixed models", part: "Analyses", file: "analisis/modelos-mixtos.md", analyses: [mixed]}
   - {id: items, title: "Item and scale analysis", part: "Analyses", file: "analisis/items.md", analyses: [items]}
   - {id: dimensionalidad, title: "Dimensionality analysis", part: "Analyses", file: "analisis/dimensionalidad.md", analyses: [dimensionality]}
   - {id: factorial, title: "Factor analysis", part: "Analyses", file: "analisis/factorial.md", analyses: [factor]}

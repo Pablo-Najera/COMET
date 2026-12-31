@@ -63,7 +63,7 @@ Con el cursor en un cuadro de texto escrito, Ctrl + Z deshace solo lo escrito en
 
 ## La cinta y los menús
 
-En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Frecuencias, Pruebas t, ANOVA, Regresión, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los análisis previstos están en el menú **Próximamente**, en gris: Clasificación, Agrupación, Modelos mixtos, Meta-análisis, TRI, MDC (modelos de diagnóstico cognitivo), Caso único y Modelos de estado-espacio.
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Frecuencias, Pruebas t, ANOVA, Regresión, Modelos mixtos, Psicometría y SEM. Un menú con un solo análisis (Descriptivos, Modelos mixtos o SEM) lo abre directamente. Los análisis previstos están en el menú **Próximamente**, en gris: Clasificación, Agrupación, Meta-análisis, TRI, MDC (modelos de diagnóstico cognitivo), Caso único y Modelos de estado-espacio.
 
 Al final de la cinta, tras dos rayas, está **QUALIA**. No es un análisis más, sino un **módulo**: se abre en su propia ventana y tiene su propio manual (véase el capítulo [QUALIA](#cap-quali)).
 

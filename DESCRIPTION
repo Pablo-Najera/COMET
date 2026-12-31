@@ -1,8 +1,8 @@
 Package: comet
 Type: Package
 Title: Menu-Driven Statistical and Psychometric Analysis Built on R
-Version: 0.2.8
-Date: 2026-12-30
+Version: 0.2.9
+Date: 2026-12-31
 Authors@R: c(
     person("Pablo", "Nájera", email = "pnajera@comillas.edu", role = c("aut", "cre")))
 Description: A menu-driven program for statistical and psychometric analysis,
@@ -37,6 +37,9 @@ Imports:
     htmltools,
     jsonlite,
     lavaan,
+    lme4,
+    lmerTest,
+    glmmTMB,
     semTools,
     later,
     rlang,
@@ -59,6 +62,7 @@ Suggests:
     lmtest,
     nnet,
     parameters,
+    pbkrtest,
     performance,
     pkgload,
     polycor,

@@ -106,7 +106,7 @@ anova_model <- function(Y, frame, between, covariates, within) {
        XtXi = XtXi, B = B, E = E, df_e = df_e, n = n)
 }
 
-# Matrices SSCP de la hipótesis de cada término (0 = intercepto) para Ym.
+# Matrices SSCP de la hipótesis de cada término (0 = intersección) para Ym.
 term_sscp <- function(m, Ym, type) {
   X <- m$X; assign <- m$assign
   B <- m$XtXi %*% crossprod(X, Ym)

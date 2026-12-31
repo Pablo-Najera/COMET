@@ -1127,6 +1127,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             current <- st$inst[[id]]$options
             updated <- current
             updated[[oid]] <- value
+            # Modelos mixtos: al elegir la VD, se propone su tipo.
+            if (a$id == "mixed" && oid == "dv" && !identical(as.character(value), as.character(current$dv))) {
+              type <- mixed_suggest_type(shiny::isolate(dataset()), as.character(value))
+              if (!is.null(type) && !identical(type, updated$dv_type)) {
+                updated$dv_type <- type
+                session$sendInputMessage(option_input_id(id, "dv_type"), list(value = type))
+              }
+            }
             updated <- resolve_options(a, updated, shiny::isolate(dataset()))
             # Un número fuera de sus límites se corrige: la caja muestra el
             # valor que se usa, con un aviso (p. ej., 20 réplicas del AFEC → 100).
@@ -1173,7 +1181,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                     value = jsonlite::fromJSON(paths_json(updated[[oid]]), simplifyVector = FALSE)))
                 }
               }
-              dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
+              dependents <- Filter(function(x) oid %in% x$of || (x$type == "mixed" && x$id == oid), flatten_options(a$options))
               for (dep in dependents) {
                 if (dep$type == "paths") {
                   # Los papeles cambian los efectos posibles (y quitan los que ya no tienen sentido).
@@ -1186,6 +1194,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                   session$sendCustomMessage("eqs-update", list(
                     id = option_input_id(id, dep$id), params = jsonlite::fromJSON(sem_params_json(updated, shiny::isolate(dataset())), simplifyVector = FALSE),
                     value = jsonlite::fromJSON(eqs_json(updated[[dep$id]]), simplifyVector = FALSE)))
+                  next
+                }
+                if (dep$type == "mixed") {
+                  session$sendCustomMessage("mixed-update", list(
+                    id = option_input_id(id, dep$id), value = mixed_json(updated[[dep$id]]),
+                    html = as.character(mixed_cards_ui(shiny::isolate(dataset()), updated, shiny::isolate(ui_lang())))))
                   next
                 }
                 if (dep$type == "subscales") {

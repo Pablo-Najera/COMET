@@ -273,6 +273,10 @@ run_anova <- function(data, options, ctx) {
   if (any(!cc)) pre_notes <- c(pre_notes, T(
     sprintf("Se excluyen %d casos con valores perdidos en alguna variable del an\u00e1lisis.", sum(!cc)),
     sprintf("%d cases with missing values in any analyzed variable are excluded.", sum(!cc))))
+  # Con medidas repetidas, un modelo mixto aprovecha los casos incompletos.
+  if (length(rm_vars) && any(!cc) && any(rowSums(!is.na(data[!cc, ycols, drop = FALSE])) > 0)) pre_notes <- c(pre_notes, T(
+    "Un modelo mixto (men\u00fa Modelos mixtos, con los datos en formato largo) aprovecha tambi\u00e9n las medidas disponibles de esos casos.",
+    "A mixed model (Mixed models menu, with the data in long format) also uses the available measures of those cases."))
   frame <- d[c(between, covariates)]
   for (b in between) {
     frame[[b]] <- droplevels(as.factor(frame[[b]]))

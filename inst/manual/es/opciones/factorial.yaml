@@ -26,7 +26,7 @@ options:
   simplicity: "Índice de simplicidad de Bentler de la matriz de cargas."
   inv_long_cor: "En la invarianza longitudinal, correlaciona los errores del mismo ítem en las distintas ocasiones."
   inv_metric: "Paso métrico: cargas iguales."
-  inv_scalar: "Paso escalar: interceptos (o umbrales) iguales."
+  inv_scalar: "Paso escalar: intersecciones (o umbrales) iguales."
   inv_strict: "Paso estricto: varianzas residuales iguales."
   inv_criteria: "Criterios de cambio en el ajuste con los que se decide si cada paso se sostiene."
   inv_score: "Pruebas de puntuación de los parámetros igualados, para elegir cuáles liberar."

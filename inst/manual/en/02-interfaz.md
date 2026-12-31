@@ -63,7 +63,7 @@ With the cursor in a text box with text in it, Ctrl + Z only undoes what was typ
 
 ## The ribbon and the menus
 
-In the Analyses tab, each menu groups a family of analyses: Descriptives, Frequencies, T-tests, ANOVA, Regression, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. Planned analyses are in the **Coming soon** menu, in gray: Classification, Clustering, Mixed models, Meta-analysis, IRT, CDM (cognitive diagnosis models), Single case and State-space models.
+In the Analyses tab, each menu groups a family of analyses: Descriptives, Frequencies, T-tests, ANOVA, Regression, Mixed models, Psychometrics and SEM. A menu with a single analysis (Descriptives, Mixed models or SEM) opens it directly. Planned analyses are in the **Coming soon** menu, in gray: Classification, Clustering, Meta-analysis, IRT, CDM (cognitive diagnosis models), Single case and State-space models.
 
 At the end of the ribbon, after two lines, is **QUALIA**. It is not one more analysis but a **module**: it opens in its own window and has its own manual (see the chapter [QUALIA](#cap-quali)).
 

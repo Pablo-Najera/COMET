@@ -7,6 +7,13 @@ o <- comet:::default_options(a)
 o$vars <- c("ans1", "ans2")
 r <- run_analysis("descriptives", example_dataset(), o)
 stopifnot(inherits(r, "comet_results"), !"error" %in% vapply(r$items, `[[`, "", "type"))
+# Modelos mixtos: lme4, lmerTest, pbkrtest y glmmTMB.
+set.seed(1); g <- rep(1:20, each = 6); u <- rnorm(20, 0, .6)[g]
+dm <- data.frame(g = paste0("g", g), x = rnorm(120)); dm$y <- dm$x + u + rnorm(120); dm$n <- rnbinom(120, mu = exp(1 + u), size = 3)
+for (om in list(list(dv = "y", ddf = "kr"), list(dv = "n", dv_type = "count", count_dist = "nbinom"))) {
+  rm <- run_analysis("mixed", dm, c(om, list(cluster = "g", covariates = "x")))
+  stopifnot(!"error" %in% vapply(rm$items, `[[`, "", "type"))
+}
 # SEM (lavaan): latentes, una interacción con indicadores producto y multigrupo.
 a <- comet:::get_analysis("sem"); d <- example_dataset()
 o <- list(items = c(paste0("apo", 1:4), paste0("pro", 1:4)), observed = "edad",

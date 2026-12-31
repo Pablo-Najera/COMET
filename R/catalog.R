@@ -88,9 +88,7 @@ catalog <- function() {
                c("single case", "single-case", "n-of-1", "n = 1", "ab", "abab", "multiple baseline", "tau-u", "nap", "pnd", "visual analysis"))),
 
     # Otros análisis previstos
-    planned("mixed", ttl("Modelos mixtos", "Mixed models"), "mixed", order = 1,
-            kw(c("modelos mixtos", "multinivel", "jerarquicos", "hlm", "efectos aleatorios", "lme4"),
-               c("mixed models", "multilevel", "hierarchical linear", "hlm", "random effects", "lme4"))),
+    analysis_mixed(),
     planned("state_space", ttl("Modelos de estado-espacio", "State-space models"), "state_space", order = 1,
             kw(c("estado-espacio", "espacio de estados", "kalman", "series temporales", "datos intensivos"),
                c("state space", "kalman", "time series", "intensive longitudinal"))),
