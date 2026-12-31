@@ -72,6 +72,16 @@ async def main():
         await pg.mouse.move(2, 890); await pg.wait_for_timeout(500)
         await pg.locator(".modal.show .modal-content").screenshot(path=os.path.join(OUT, "filtro.png"))
         await pg.locator(".modal.show .modal-footer button", has_text=CANCEL).click(); await pg.wait_for_timeout(800)
+        # Reestructurar, con tres columnas elegidas.
+        await pg.set_viewport_size({"width": 1440, "height": 1300})
+        await pg.evaluate("Shiny.setInputValue('ribbon_action', {action:'restructure', nonce: Math.random()}, {priority:'event'})")
+        await pg.wait_for_timeout(1500)
+        await pg.evaluate("$('select[id^=rs_cols_]')[0].selectize.setValue(['ansiedad_pre', 'ansiedad_post', 'ansiedad_seguimiento'])")
+        await pg.wait_for_timeout(3000)
+        await pg.mouse.move(2, 890); await pg.wait_for_timeout(500)
+        await pg.locator(".modal.show .modal-content").screenshot(path=os.path.join(OUT, "reestructurar.png"))
+        await pg.locator(".modal.show .modal-footer button", has_text=CANCEL).click(); await pg.wait_for_timeout(800)
+        await pg.set_viewport_size({"width": 1440, "height": 900})
         # Un análisis con su resultado
         await pg.locator(".cm-tab[data-view=analyses]").click(); await pg.wait_for_timeout(1000)
         await pg.evaluate("Shiny.setInputValue('new_analysis', {id:'ttest_ind', nonce: Math.random()}, {priority:'event'})")

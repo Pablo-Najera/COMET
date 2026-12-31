@@ -19,7 +19,7 @@ test_that("lambda 2 y 6 coinciden con psych::guttman con datos tipificados; omeg
   expect_equal(rel_lambda2(R), g$lambda.2, tolerance = 1e-8)
   expect_equal(rel_lambda6(R), g$lambda.6, tolerance = 1e-8)
   f <- psych::fa(R, 1, fm = "minres", n.obs = nrow(X))
-  expect_equal(rel_omega(X), (sum(R) - sum(f$uniquenesses)) / sum(R), tolerance = 1e-8)
+  expect_equal(rel_omega(X, "minres"), (sum(R) - sum(f$uniquenesses)) / sum(R), tolerance = 1e-8)
   # Dos mitades (impares y pares) y alfa estandarizado = KR-20 con 0/1.
   sp <- rel_split(X)
   odd <- rowSums(X[, c(1, 3, 5)]); even <- rowSums(X[, c(2, 4, 6)])

@@ -5,11 +5,12 @@
 # recuperados y las palabras en contexto llevan además sus posiciones, para
 # poder ir al texto desde el visor (elementos "quali_segments" y "quali_kwic").
 
+# Ningún análisis marcado: los elige quien investiga (Pablo, 30-12).
 quali_analysis_defaults <- function() {
   list(codes = NULL, links = NULL, doc_status = "coded", doc_filters = list(), doc_add = character(0), doc_remove = character(0),
        unit = "document", subcodes = TRUE,
-       freq = TRUE, matrix = TRUE, cross = FALSE, cross_rows = "codes", cross_cols = "", cross_by = "document", cross_pct = "row", map = FALSE, cooc = FALSE, cooc_by = "overlap", relations = FALSE, line = FALSE,
-       codebook = FALSE, summary = FALSE, quotes = FALSE, segments = TRUE, match = "any", contains = "", words = FALSE, cloud = FALSE, kwic = FALSE, term = "",
+       freq = FALSE, matrix = FALSE, cross = FALSE, cross_rows = "codes", cross_cols = "", cross_by = "document", cross_pct = "row", map = FALSE, cooc = FALSE, cooc_by = "overlap", relations = FALSE, line = FALSE,
+       codebook = FALSE, summary = FALSE, quotes = FALSE, segments = FALSE, match = "any", contains = "", words = FALSE, cloud = FALSE, kwic = FALSE, term = "",
        words_base = "all", stopwords = TRUE, min_chars = 3L, max_words = 30L, exclude_speakers = "",
        m_presence = TRUE, m_n = TRUE, m_rate = FALSE, m_pct = FALSE, plots = list())
 }
@@ -164,6 +165,8 @@ quali_run <- function(q, options = list(), lang = "es", settings = default_setti
   open <- sum(vapply(q$docs[s$docs], `[[`, "", "status") != "coded")
   if (open) add(note(L("warn_open", n = open)))
   any_code <- o$freq || o$matrix || o$cooc || o$line || o$segments
+  if (!any_code && !any(unlist(o[c("cross", "map", "relations", "words", "cloud", "kwic", "codebook", "summary", "quotes")])))
+    return(results(note(L("choose_analysis"))))
   if (!has_codes && any_code) add(note(L(if (length(q$codes)) "choose_codes" else "no_codes")))
   if (has_codes && o$freq) add(quali_freq_table(s, segs, o, L), quali_levels_table(s, o, L))
   if (has_codes && o$matrix) add(quali_matrix_table(s, segs, o, L))

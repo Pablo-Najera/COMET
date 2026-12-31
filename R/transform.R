@@ -715,7 +715,12 @@ transform_code <- function(ds) {
   c(ds$steps,
     vapply(derive_order(ds), function(v) derived_code(ds, v), ""),
     if (!is.null(ds$filter))
-      call_code("set_filter", c(list(condition = ds$filter$condition), if (!ds$filter$active) list(active = FALSE))))
+      call_code("set_filter", c(list(condition = ds$filter$condition), if (!ds$filter$active) list(active = FALSE))),
+    if (!is.null(ds$weight))
+      call_code("set_weight", c(list(variable = ds$weight$var), if (!ds$weight$active) list(active = FALSE))),
+    if (!is.null(ds$split))
+      call_code("set_split", c(list(variables = ds$split$vars), if (ds$split$layout != "groups") list(layout = ds$split$layout),
+                               if (!ds$split$active) list(active = FALSE))))
 }
 
 # Casos que no cumplen el filtro activo (para atenuarlos en la hoja).

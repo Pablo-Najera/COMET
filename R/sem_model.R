@@ -123,7 +123,7 @@ sem_spec <- function(options) {
 #   reg:X>Y (efecto; X×W>Y en las interacciones), load:F>i (carga),
 #   cov:A|B (covarianza entre variables del modelo estructural, ordenadas),
 #   err:i|j (correlación entre errores de dos indicadores), var:X (varianza o
-#   varianza residual), int:X (intercepto o media), thr:i|k (umbral k).
+#   varianza residual), int:X (intersección o media), thr:i|k (umbral k).
 # Las igualdades (`equalities`) son una lista de list(key, eq): los
 # parámetros con la misma letra se estiman iguales (sin estandarizar). Solo se
 # igualan parámetros del mismo tipo: si una letra aparece en tipos distintos,
@@ -491,7 +491,7 @@ sem_syntax <- function(spec, al, latent_scale = "first", exo_cov = TRUE, mod_sd 
       for (k in seq_along(pa)) if (k > i && ((pl[i] && pl[k]) || free_x)) lines <- c(lines, paste0(pa[i], " ~~ ", pa[k]))
     }
   }
-  # Varianzas, interceptos y umbrales igualados.
+  # Varianzas, intersecciones y umbrales igualados.
   for (key in names(eqs)) {
     ty <- sem_param_type(key); v <- sub("^[a-z]+:", "", key)
     if (ty == "var") {

@@ -9,7 +9,7 @@
 #
 # Pasos (cada uno añade igualdades al anterior): configural; con ítems
 # ordinales, umbrales (Wu y Estabrook, 2016); métrica (cargas); escalar
-# (interceptos); estricta (varianzas residuales, opcional).
+# (intersecciones); estricta (varianzas residuales, opcional).
 #
 # Comparación con el paso anterior: Δχ² (lavaan::lavTestLRT; escalado con
 # estimadores robustos), ΔCFI, ΔRMSEA y ΔSRMR. Criterios: Chen (2007),
@@ -33,7 +33,7 @@ inv_step_defs <- function(ordinal, metric, scalar, strict) {
 
 inv_step_label <- function(id, lang) {
   es <- c(configural = "Configural", thresholds = "Umbrales", metric = "M\u00e9trica (cargas)",
-          scalar = "Escalar (interceptos)", strict = "Estricta (residuos)")
+          scalar = "Escalar (intersecciones)", strict = "Estricta (residuos)")
   en <- c(configural = "Configural", thresholds = "Thresholds", metric = "Metric (loadings)",
           scalar = "Scalar (intercepts)", strict = "Strict (residuals)")
   unname(if (lang == "es") es[id] else en[id])
@@ -104,7 +104,7 @@ inv_holds <- function(step, d, criteria) {
 }
 
 # Parámetros liberados (invarianza parcial) en la sintaxis de measEq. Cada
-# texto elegido empieza por λ (carga), ν/τ (intercepto o umbrales) o θ
+# texto elegido empieza por λ (carga), ν/τ (intersección o umbrales) o θ
 # (varianza residual), seguido del ítem. fac_of: factores (alias) en los que
 # carga cada ítem; nthr: número de umbrales de cada ítem ordinal.
 inv_prefixes <- function() c(load = "\u03bb ", int = "\u03bd/\u03c4 ", res = "\u03b8 ")
@@ -324,7 +324,7 @@ fa_invariance_output <- function(syntax, Xf, data, keep, items, alias, inames, l
                      if (isTRUE(options$inv_long_cor)) T("Los errores del mismo \u00edtem se correlacionan entre ocasiones.",
                                                          "The errors of the same item are correlated across occasions.")),
               if (ordinal) T(paste("\u00cdtems ordinales: identificaci\u00f3n de Wu y Estabrook (2016) con la parametrizaci\u00f3n theta; los umbrales",
-                                   "se igualan antes que las cargas, y en la escalar se igualan los interceptos de las variables latentes de respuesta."),
+                                   "se igualan antes que las cargas, y en la escalar se igualan las intersecciones de las variables latentes de respuesta."),
                              paste("Ordinal items: Wu and Estabrook (2016) identification with the theta parameterization; thresholds are",
                                    "constrained before loadings, and the scalar model constrains the intercepts of the latent response variables.")),
               if (length(options$inv_free)) T(paste0("Par\u00e1metros liberados (invarianza parcial): ", paste(options$inv_free, collapse = "; "), "."),
@@ -359,7 +359,7 @@ fa_invariance_output <- function(syntax, Xf, data, keep, items, alias, inames, l
                                                       res_col("df", T("*gl*", "*df*"), "integer"), res_col("p", "*p*", "p")),
         title = T("Igualdades que m\u00e1s empeoran el ajuste", "Equalities that most worsen fit"),
         notes = c(T(sprintf(paste("Prueba de puntuaci\u00f3n (multiplicador de Lagrange) de cada igualdad del modelo %s: cu\u00e1nto bajar\u00eda el \u03c7\u00b2",
-                                  "al liberar el par\u00e1metro en ese %s. Las 10 mayores. \u03bb: carga; \u03bd: intercepto; \u03c4: umbral; \u03b8: varianza residual."),
+                                  "al liberar el par\u00e1metro en ese %s. Las 10 mayores. \u03bb: carga; \u03bd: intersecci\u00f3n; \u03c4: umbral; \u03b8: varianza residual."),
                             tolower(inv_step_label(steps[[j]]$id, lang)), tolower(unit)),
                     sprintf(paste("Score (Lagrange multiplier) test of each equality of the %s model: how much \u03c7\u00b2 would drop by freeing",
                                   "the parameter in that %s. The 10 largest. \u03bb: loading; \u03bd: intercept; \u03c4: threshold; \u03b8: residual variance."),

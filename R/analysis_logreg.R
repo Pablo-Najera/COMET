@@ -87,7 +87,14 @@ analysis_logreg <- function() {
                               paste("Unweighted sum of squared residuals test without grouping the cases: it does not depend on how",
                                     "groups are formed, as Hosmer-Lemeshow does, and usually has more power (Hosmer et al., 1997)."))),
         opt_checkbox("brant", L("Odds proporcionales: prueba de Brant (ordinal)", "Proportional odds: Brant test (ordinal)"), TRUE),
-        opt_checkbox("collinearity", L("Colinealidad (tolerancia y VIF)", "Collinearity (tolerance and VIF)"), TRUE)
+        opt_checkbox("collinearity", L("Colinealidad (tolerancia y VIF)", "Collinearity (tolerance and VIF)"), TRUE),
+        opt_choice("vif_type", L("VIF", "VIF"),
+                   list(weighted = L("Ponderado por el modelo", "Weighted by the model"), unweighted = L("Solo entre los predictores", "Among the predictors only")),
+                   help = L(paste("Ponderado: cu\u00e1nto aumenta la colinealidad la varianza de cada coeficiente en este modelo (binaria y ordinal).",
+                                  "Solo entre los predictores: el de la regresi\u00f3n lineal; el \u00fanico posible en la multinomial."),
+                            paste("Weighted: how much collinearity inflates the variance of each coefficient in this model (binary and ordinal).",
+                                  "Among the predictors only: that of linear regression; the only one possible in the multinomial model.")),
+                   show_if = function(v) isTRUE(v$collinearity))
       ),
       opt_section("effect",
         opt_checkbox("or", L("Razones de ventajas (OR)", "Odds ratios (OR)"), TRUE),
@@ -667,11 +674,20 @@ run_logreg <- function(data, options, ctx) {
               if (use_brant) T("Brant: compara las pendientes de los logits binarios acumulados.", "Brant: compares the slopes of the cumulative binary logits.")))
   if (isTRUE(options$collinearity) && ncol(designs[[nb]]$X) > 2) {
     Xp <- designs[[nb]]$X[, -1, drop = FALSE]
-    vif <- vapply(seq_len(ncol(Xp)), function(j) 1 / (1 - linreg_fit(cbind(1, Xp[, -j, drop = FALSE]), Xp[, j])$r2), 0)
+    # Ponderado: con las covarianzas de los coeficientes, como car::vif()
+    # (Fox y Monette, 1992).
+    vif <- NULL
+    if (type != "multinomial" && !identical(options$vif_type, "unweighted")) {
+      Vp <- unname(as.matrix(final$V)); sl <- if (type == "binary") seq_len(ncol(Xp)) + 1L else seq_len(ncol(Xp))
+      vif <- tryCatch(diag(solve(stats::cov2cor(Vp[sl, sl, drop = FALSE]))), error = function(e) NULL)
+    }
+    weighted_vif <- !is.null(vif)
+    if (!weighted_vif) vif <- vapply(seq_len(ncol(Xp)), function(j) 1 / (1 - linreg_fit(cbind(1, Xp[, -j, drop = FALSE]), Xp[, j])$r2), 0)
     vt <- data.frame(term = colnames(Xp), tol = 1 / vif, vif = vif, stringsAsFactors = FALSE)
     items[[length(items) + 1]] <- result_table(vt, list(res_col("term", T("Predictor", "Predictor"), "text"),
       res_col("tol", T("Tolerancia", "Tolerance"), "number_nolead"), res_col("vif", "VIF")), title = T("Colinealidad", "Collinearity"),
-      notes = T("Calculada entre los predictores (no depende de la VD).", "Computed among predictors (does not depend on the DV)."))
+      notes = if (weighted_vif) T("VIF con las covarianzas estimadas de los coeficientes del modelo.", "VIF from the estimated covariances of the model coefficients.")
+        else T("Calculada entre los predictores (no depende de la VD).", "Computed among predictors (does not depend on the DV)."))
   }
 
   # Informe APA

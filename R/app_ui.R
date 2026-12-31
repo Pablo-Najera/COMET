@@ -283,6 +283,11 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
         )
       )
     },
+    # Modelos mixtos: tarjetas de los niveles (R/mixed_cards.R).
+    mixed = htmltools::tags$div(
+      class = "cm-opt cm-opt-full cm-opt-mixed",
+      htmltools::tags$div(class = "cm-mixed", `data-input` = id, `data-value` = mixed_json(value), mixed_cards_ui(dataset, values, lang))
+    ),
     # Efectos de SEM: los maneja comet.js (orígenes, destinos, lista).
     paths = {
       roles <- sem_roles(values)
@@ -326,7 +331,7 @@ build_option_tag <- function(o, instance, values, dataset, lang, hidden) {
           `data-texts` = as.character(jsonlite::toJSON(list(
             types = list(reg = txt("Efectos", "Effects"), load = txt("Cargas", "Loadings"), cov = txt("Covarianzas", "Covariances"),
                          err = txt("Errores correlacionados", "Correlated errors"), var = txt("Varianzas", "Variances"),
-                         int = txt("Interceptos y medias", "Intercepts and means"), thr = txt("Umbrales", "Thresholds")),
+                         int = txt("Intersecciones y medias", "Intercepts and means"), thr = txt("Umbrales", "Thresholds")),
             all = txt("Todos", "All"), search = txt("Buscar\u2026", "Search\u2026"),
             equal = txt("Igualar", "Equal"), unequal = txt("Liberar", "Free"),
             mixed = txt("Solo se igualan par\u00e1metros del mismo tipo.", "Only parameters of the same type can be equal."),

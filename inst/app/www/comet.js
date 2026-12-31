@@ -1398,6 +1398,8 @@
     }
     var r = ev.target.closest('.cm-tf-remove-rule');
     if (r) Shiny.setInputValue('tf_remove_rule', { id: r.getAttribute('data-rule'), t: Date.now() }, { priority: 'event' });
+    var g = ev.target.closest('.cm-rs-remove');
+    if (g) Shiny.setInputValue('rs_remove', { id: g.getAttribute('data-set'), t: Date.now() }, { priority: 'event' });
     var f = ev.target.closest('.cm-frow-remove');
     if (f) Shiny.setInputValue('tf_remove_frow', { id: f.getAttribute('data-row'), t: Date.now() }, { priority: 'event' });
   });
@@ -2919,4 +2921,51 @@ document.addEventListener('click', function (ev) {
     if (box) { if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopImmediatePropagation(); close(); } return; }
     if (ev.key === 'Enter') { var p = pic(ev.target); if (p) { ev.preventDefault(); ev.stopImmediatePropagation(); open(p); } }
   }, true);
+})();
+
+/* Modelos mixtos: tarjetas de los niveles (R/mixed_cards.R) --------------------- */
+// Cada control cambia un registro {k, a, b, v} de la lista; se envía la lista
+// completa y el servidor devuelve las tarjetas ya actualizadas.
+(function () {
+  'use strict';
+  function records(box) { try { var v = JSON.parse(box.getAttribute('data-value') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function put(list, r) {
+    var pair = r.k === 'slope' || r.k === 'mod';
+    list = list.filter(function (x) {
+      if (x.k !== r.k) return true;
+      if (r.k === 'mod') return !((x.a === r.a && x.b === r.b) || (x.a === r.b && x.b === r.a));
+      return !(x.a === r.a && (!pair || x.b === r.b));
+    });
+    list.push(r); return list;
+  }
+  function commit(box, recs) {
+    var list = records(box); recs.forEach(function (r) { list = put(list, r); });
+    var json = JSON.stringify(list); box.setAttribute('data-value', json);
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(box.getAttribute('data-input'), json, { priority: 'event' });
+  }
+  document.addEventListener('change', function (ev) {
+    var el = ev.target, box = el.closest && el.closest('.cm-mixed');
+    if (!box || !el.hasAttribute('data-k')) return;
+    ev.stopPropagation();
+    var r = { k: el.getAttribute('data-k'), a: el.getAttribute('data-a'), b: el.getAttribute('data-b') || '', v: el.type === 'checkbox' ? el.checked : el.value };
+    if (r.k === 'center' && r.v.indexOf('group:') === 0) { r.b = r.v.slice(6); r.v = 'group'; }
+    commit(box, [r]);
+  }, true);
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('.cm-mixed .cm-mx-act');
+    if (!b) return;
+    if (b.hasAttribute('data-open')) { if (window.Shiny) Shiny.setInputValue('ribbon_action', { action: b.getAttribute('data-open'), nonce: Date.now() }, { priority: 'event' }); return; }
+    commit(b.closest('.cm-mixed'), JSON.parse(b.getAttribute('data-set')));
+  });
+  function key(el) { return ['data-k', 'data-a', 'data-b'].map(function (a) { return el.getAttribute(a) || ''; }).join('\r'); }
+  document.addEventListener('DOMContentLoaded', function () {
+    Shiny.addCustomMessageHandler('mixed-update', function (msg) {
+      var box = document.querySelector('.cm-mixed[data-input="' + msg.id + '"]');
+      if (!box) return;
+      box.setAttribute('data-value', msg.value);
+      var act = document.activeElement, k = act && box.contains(act) && act.hasAttribute('data-k') ? key(act) : null;
+      box.innerHTML = msg.html;
+      if (k) Array.prototype.some.call(box.querySelectorAll('[data-k]'), function (e) { if (key(e) === k) { e.focus({ preventScroll: true }); return true; } return false; });
+    });
+  });
 })();

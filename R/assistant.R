@@ -200,6 +200,19 @@ assistant_signatures <- function() {
                     paths = lapply(r$predictors, function(x) list(from = x, to = r$outcome1, type = "reg", eq = ""))),
                A2("Empieza como una regresi\u00f3n; despu\u00e9s se a\u00f1aden mediadoras, variables latentes y efectos indirectos.",
                   "It starts as a regression; mediators, latent variables and indirect effects are added afterwards.")) }),
+    mixed = list(goals = "predict",
+      desc = A2("\u00bfC\u00f3mo se explica un resultado cuando los casos est\u00e1n agrupados (pacientes en centros, medidas en sujetos)?",
+                "How is an outcome explained when cases are grouped (patients in centers, measures in subjects)?"),
+      check = function(ctx) { r <- R(ctx); p <- r$predictors
+        if (!length(r$outcome1)) return(no_sig(A2("Elige la variable que quieres explicar.", "Choose the variable to explain.")))
+        # Agrupación: la variable categórica con más grupos (al menos 5), si se repiten.
+        cl <- Filter(function(v) ctx$is_cat(v) && ctx$nlevels[[v]] >= 5, p)
+        if (!length(cl)) return(no_sig(A2("Necesita una variable que identifique los grupos (centros, aulas, sujetos\u2026), con cinco o m\u00e1s grupos y varias filas en cada uno.",
+                                          "Needs a variable that identifies the groups (centers, classrooms, subjects\u2026), with five or more groups and several rows in each.")))
+        cl <- cl[which.max(ctx$nlevels[cl])]; p <- setdiff(p, cl)
+        ok_sig(list(dv = r$outcome1, dv_type = if (ctx$nlevels[[r$outcome1]] == 2) "binary" else "continuous", cluster = cl,
+                    factors = Filter(ctx$is_cat, p), covariates = Filter(ctx$is_num, p)),
+               A2("Datos agrupados: separa lo que var\u00eda entre los grupos y dentro de ellos.", "Grouped data: separates what varies between groups and within them.")) }),
     logreg = list(goals = "predict",
       desc = A2("\u00bfC\u00f3mo predicen varias variables un resultado categ\u00f3rico?", "How do several variables predict a categorical outcome?"),
       check = function(ctx) { r <- R(ctx)

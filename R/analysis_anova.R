@@ -68,7 +68,13 @@ analysis_anova <- function() {
           opt_checkbox("sphericity", L("Esfericidad (Mauchly)", "Sphericity (Mauchly)"), TRUE),
           opt_checkbox("slopes", L("Homogeneidad de pendientes (ANCOVA)", "Homogeneity of slopes (ANCOVA)"), TRUE),
           opt_choice("levene_center", L("Centro de la prueba de Levene", "Levene's test center"),
-                     list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean")))
+                     list(median = L("Mediana (Brown-Forsythe)", "Median (Brown-Forsythe)"), mean = L("Media", "Mean"))),
+          opt_choice("levene_on", L("Con covariables, prueba de Levene sobre", "With covariates, Levene's test on"),
+                     list(residuals = L("Los residuos del modelo", "The model residuals"), dv = L("La variable dependiente", "The dependent variable")),
+                     help = L(paste("El supuesto se refiere a la varianza de los errores: con covariables, la de los residuos.",
+                                    "La de la variable dependiente mezcla esa varianza con la que explican las covariables."),
+                              paste("The assumption concerns the error variance: with covariates, that of the residuals.",
+                                    "That of the dependent variable mixes it with the variance explained by the covariates.")))
         ),
         opt_group(L("Correcci\u00f3n de esfericidad", "Sphericity correction"),
           opt_checkbox("sph_none", L("Ninguna", "None"), FALSE),
@@ -170,6 +176,7 @@ analysis_anova <- function() {
       sph_hf = function(v) length(v$dv) != 1,
       levene = function(v) length(v$between) > 0 || !length(v$dv),
       levene_center = function(v) (length(v$between) > 0 || !length(v$dv)) && isTRUE(v$levene),
+      levene_on = function(v) length(v$covariates) > 0 && isTRUE(v$levene),
       slopes = function(v) length(v$covariates) > 0,
       welch = function(v) length(v$dv) <= 1 && length(v$between) <= 1 && !length(v$covariates),
       brown_forsythe = function(v) length(v$dv) <= 1 && length(v$between) <= 1 && !length(v$covariates),
@@ -266,6 +273,10 @@ run_anova <- function(data, options, ctx) {
   if (any(!cc)) pre_notes <- c(pre_notes, T(
     sprintf("Se excluyen %d casos con valores perdidos en alguna variable del an\u00e1lisis.", sum(!cc)),
     sprintf("%d cases with missing values in any analyzed variable are excluded.", sum(!cc))))
+  # Con medidas repetidas, un modelo mixto aprovecha los casos incompletos.
+  if (length(rm_vars) && any(!cc) && any(rowSums(!is.na(data[!cc, ycols, drop = FALSE])) > 0)) pre_notes <- c(pre_notes, T(
+    "Un modelo mixto (men\u00fa Modelos mixtos, con los datos en formato largo) aprovecha tambi\u00e9n las medidas disponibles de esos casos.",
+    "A mixed model (Mixed models menu, with the data in long format) also uses the available measures of those cases."))
   frame <- d[c(between, covariates)]
   for (b in between) {
     frame[[b]] <- droplevels(as.factor(frame[[b]]))
@@ -333,11 +344,14 @@ run_anova <- function(data, options, ctx) {
   }
   if (isTRUE(options$levene) && length(between)) {
     cells <- interaction(frame[between], drop = TRUE)
+    # Con covariables, sobre los residuos: el supuesto es la igualdad de las
+    # varianzas de error (sin covariables, da lo mismo).
+    lev_resid <- length(covariates) > 0 && !identical(options$levene_on, "dv")
     chk <- if (options$levene_center == "median")
       T("Homogeneidad de varianzas (*F* de Levene, centrada en la mediana)", "Equality of variances (Levene's *F*, median-centered)") else
       T("Homogeneidad de varianzas (*F* de Levene)", "Equality of variances (Levene's *F*)")
     for (i in seq_along(ycols)) {
-      l <- levene_test(Y[, i], cells, options$levene_center)
+      l <- levene_test(if (lev_resid) resid[, i] else Y[, i], cells, options$levene_center)
       arows[[length(arows) + 1]] <- assumption_row(chk, ycols[i], l$F, l$p,
         df = paste0(format_number(l$df1, 0, lang), "; ", format_number(l$df2, 0, lang)))
     }

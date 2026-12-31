@@ -273,7 +273,7 @@ test_that("regularizado: la posici\u00f3n 0 con rotaci\u00f3n target es el AFE c
   fa3 <- list(list(name = "A", items = paste0("apo", 1:4)), list(name = "P", items = paste0("pro", 1:4)),
               list(name = "E", items = paste0("evi", 1:4)))
   r <- run_analysis("factor", ds, list(items = af, model = "reg", factors = fa3, reg_bic = FALSE, reg_position = 0))
-  e <- run_analysis("factor", ds, list(items = af, model = "efa", rotation = "target", factors = fa3))
+  e <- run_analysis("factor", ds, list(items = af, model = "efa", rotation = "target", factors = fa3, chisq_bartlett = FALSE))
   Lr <- as.matrix(fa_tab(r, "Cargas factoriales")[, 2:4])
   Le <- as.matrix(fa_tab(e, "Cargas factoriales")[, 2:4])
   expect_equal(unname(Lr), unname(Le), tolerance = 5e-3)

@@ -70,6 +70,9 @@ Se agrupan en `opt_section(kind, ...)`, con los tipos de sección comunes
 `opt_slider()` es un deslizador con nombres en los extremos (p. ej., de "AFE"
 a "AFC").
 
+`opt_mixed()` son las tarjetas de los niveles de Modelos mixtos (véase «Modelos
+mixtos»).
+
 **Colocación de las opciones (0.2.5).** Basta declararlas en orden: `CometLayout`
 (`comet.js`) coloca las visibles en dos columnas al dibujar el panel, al cambiar
 qué opciones se ven y al cambiar el ancho. Las casillas van por parejas (si su
@@ -232,6 +235,30 @@ Datos):
   condición de R, combinándolas de arriba abajo.
 - Las descripciones y ejemplos de las funciones de Calcular están en
   `formula_catalog()` (código) y en las traducciones (`formula_fn.*`).
+
+## Segmentar, ponderar, reestructurar y combinar (0.2.8)
+
+- **Segmentar y ponderar** (`R/cases.R`: `set_split()`, `set_weight()`) son
+  propiedades de los datos, como el filtro (`ds$split`, `ds$weight`), y las
+  aplica `run_analysis()`: los análisis no tienen que hacer nada.
+  - Los pesos son de frecuencia: se repiten las filas antes de calcular, así
+    que todo (también los exactos y los gráficos) sale como con la base
+    completa. No se admiten decimales. Máximo: `max_weighted_cases`.
+  - Con segmentación, `run` se llama una vez por grupo y `combine_split()`
+    reúne los resultados (`layout`: `"groups"` o `"compare"`). Máximo:
+    `max_split_groups`.
+  - **Número de caso:** un análisis que muestre el número de fila debe usar
+    `case_number(ctx, i)`, porque con filtro, segmentación o ponderación las
+    filas que recibe no son las de la base. Con `ctx$weighted`, cada fila
+    puede estar repetida.
+- **Reestructurar y combinar** (`R/restructure.R`: `to_long()`, `to_wide()`,
+  `merge_cases()`, `merge_variables()`) cambian la base entera. Las variables
+  calculadas pasan a valores fijos y la operación queda en `ds$steps`. Los
+  avisos van en el atributo `comet_notes` (claves de `restructure.*`) y los
+  errores, de clase `comet_bad_restructure`, llevan también su clave.
+- Las ventanas están en `R/app_restructure.R`.
+
+**Decisiones estadísticas (0.2.8).** Por defecto, la opción mejor fundamentada, y la otra como opción: Levene del ANCOVA y del MANCOVA sobre los residuos (`levene_on`); VIF de la logística ponderado por el modelo (`vif_type`); ω de un AFC de un factor con cargas sin estandarizar (`omega_method`); χ² del AFE con ML con la corrección de Bartlett (`chisq_bartlett`); CFI, TLI y RMSEA robustos (`fit_version`). Valores de contraste con JASP y jamovi en `tests/testthat/test-v028.R`.
 
 ## Actualización automática
 
@@ -694,6 +721,30 @@ Números automáticos: `opt_number(..., auto = function(values, dataset))` muest
 - **Acerca de COMET:** creador y mantenedor, coautores y contribuidores salen de
   los papeles de `Authors@R` en DESCRIPTION (`cre`; `aut` sin `cre`; `ctb`). Sin
   nadie, una raya. La cita sigue sin autores (`comet_show_authors`).
+
+## Modelos mixtos (0.2.9)
+
+Especificación: `claude/especificacion-mixtos.md`, en el proyecto de COMET.
+
+| Archivo | Qué hace |
+|---|---|
+| `R/analysis_mixed.R` | Opciones, preparación de los datos y tablas principales. |
+| `R/mixed_design.R` | Estructura: qué agrupación está dentro de cuál, nivel de cada VI, términos, centrado, matriz de diseño y ecuaciones. |
+| `R/mixed_engine.R` | Estimación con lme4/lmerTest, pruebas, *R*², CCI, bootstrap. |
+| `R/mixed_glmmtmb.R` | Lo que se estima con glmmTMB (binomial negativa, exceso de ceros, gamma, beta y beta ordenada). Aislado por la licencia de TMB (solo GPL-2). |
+| `R/mixed_output.R` | Tablas opcionales, gráficos y variables guardadas. |
+| `R/mixed_cards.R` | Tarjetas del panel (las dibuja el servidor; `comet.js` envía los cambios). |
+
+- **Valor de `design`:** solo lo que cambia respecto a lo detectado o a lo que hay por defecto: registros `list(k, a, b, v)`, descritos al principio de `R/mixed_design.R`. Desde R, lo mismo: `design = list(list(k = "slope", a = "centro", b = "basal", v = TRUE))`.
+- **Matriz de diseño propia:** todos los modelos se estiman con columnas numéricas. Las pruebas de tipo III, las medias marginales y las comparaciones son combinaciones lineales (filas `L`) de los coeficientes; no se usa emmeans.
+- **Tipo III:** los coeficientes con codificación de desviación se expresan en los del modelo estimado (`mixed_type3()`), sin volver a estimarlo.
+- **Sin correlaciones y con factores:** la pendiente del factor es un bloque aparte, con codificación de desviación.
+- **Ajustes singulares:** el *R*² se calcula con la varianza estimada (aunque sea 0). Con glmmTMB, si la hessiana no es invertible, los errores típicos se calculan con las varianzas fijadas en su estimación.
+- **Diferencia con jamovi (GAMLj 3.6.3):** con pendientes no correlacionadas, su *R*² no cuenta la varianza de las pendientes; COMET sí, como en el modelo correlacionado.
+- **AIC con REML y factores:** depende de la codificación de los factores, así que puede no coincidir entre programas. El de ML no depende.
+- `pbkrtest` está en Suggests porque una de sus dependencias pide R 4.5; los instaladores lo incluyen (`installer/packages.R`).
+- Referencia de jamovi y JASP: `tests/testthat/test-mixed.R`, con los datos en la ruta `COMET_ML3` (no se publican).
+- Capturas: `dev-docs/manual/capturas_mixtos.py`.
 
 ## Módulo QUALIA (análisis cualitativo, ventana propia)
 

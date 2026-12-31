@@ -416,6 +416,10 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
       compute = tfs$compute(),
       recode = tfs$transform(),
       filter = tfs$filter(),
+      restructure = rss$restructure(),
+      merge = rss$merge(),
+      split = rss$split(),
+      weight = rss$weight(),
       assistant = show_assistant("visual"),
       assistant_analysis = show_assistant("analysis"),
       about = shiny::showModal(about_modal(L, ui_lang())),
@@ -436,6 +440,11 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
   tfs <- transform_server(input, output, session, dataset,
                           apply_ds = function(ds) { hist_note(); commit(ds, structural = TRUE) }, L = L,
                           select = function(v) selected_var(v), lang = function() shiny::isolate(settings())$lang)
+
+  # Datos: reestructurar, combinar, segmentar y ponderar (R/app_restructure.R).
+  rss <- restructure_server(input, output, session, dataset,
+                            apply_ds = function(ds) { hist_note(); commit(ds, structural = TRUE) }, L = L,
+                            lang = function() shiny::isolate(settings())$lang, n_analyses = function() length(st$inst))
 
   # Datos: edición en la hoja -------------------------------------------------------
   shiny::observeEvent(input$grid_edits, {
@@ -1118,6 +1127,14 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
             current <- st$inst[[id]]$options
             updated <- current
             updated[[oid]] <- value
+            # Modelos mixtos: al elegir la VD, se propone su tipo.
+            if (a$id == "mixed" && oid == "dv" && !identical(as.character(value), as.character(current$dv))) {
+              type <- mixed_suggest_type(shiny::isolate(dataset()), as.character(value))
+              if (!is.null(type) && !identical(type, updated$dv_type)) {
+                updated$dv_type <- type
+                session$sendInputMessage(option_input_id(id, "dv_type"), list(value = type))
+              }
+            }
             updated <- resolve_options(a, updated, shiny::isolate(dataset()))
             # Un número fuera de sus límites se corrige: la caja muestra el
             # valor que se usa, con un aviso (p. ej., 20 réplicas del AFEC → 100).
@@ -1164,7 +1181,7 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                     value = jsonlite::fromJSON(paths_json(updated[[oid]]), simplifyVector = FALSE)))
                 }
               }
-              dependents <- Filter(function(x) oid %in% x$of, flatten_options(a$options))
+              dependents <- Filter(function(x) oid %in% x$of || (x$type == "mixed" && x$id == oid), flatten_options(a$options))
               for (dep in dependents) {
                 if (dep$type == "paths") {
                   # Los papeles cambian los efectos posibles (y quitan los que ya no tienen sentido).
@@ -1177,6 +1194,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
                   session$sendCustomMessage("eqs-update", list(
                     id = option_input_id(id, dep$id), params = jsonlite::fromJSON(sem_params_json(updated, shiny::isolate(dataset())), simplifyVector = FALSE),
                     value = jsonlite::fromJSON(eqs_json(updated[[dep$id]]), simplifyVector = FALSE)))
+                  next
+                }
+                if (dep$type == "mixed") {
+                  session$sendCustomMessage("mixed-update", list(
+                    id = option_input_id(id, dep$id), value = mixed_json(updated[[dep$id]]),
+                    html = as.character(mixed_cards_ui(shiny::isolate(dataset()), updated, shiny::isolate(ui_lang())))))
                   next
                 }
                 if (dep$type == "subscales") {
@@ -1781,7 +1804,15 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         rbtn("function", L("toolbar.compute"), "compute", disabled = !has_data),
         rbtn("swap", L("toolbar.recode"), "recode", disabled = !has_data),
         rbtn("funnel", L("toolbar.filter"), "filter", disabled = !has_data,
-             class = if (has_data && filter_active(dataset())) "is-on")
+             class = if (has_data && filter_active(dataset())) "is-on"),
+        rbtn("square-split-vertical", L("toolbar.split"), "split", disabled = !has_data,
+             class = if (has_data && split_active(dataset())) "is-on"),
+        rbtn("barbell", L("toolbar.weight"), "weight", disabled = !has_data,
+             class = if (has_data && weight_active(dataset())) "is-on")
+      ),
+      rgroup(
+        rbtn("arrows-out-line-horizontal", L("toolbar.restructure"), "restructure", disabled = !has_data),
+        rbtn("unite-square", L("toolbar.merge"), "merge", disabled = !has_data)
       )
     )
   })
@@ -1891,6 +1922,12 @@ app_server <- function(input, output, session, initial = NULL, lang = "es") {
         title = ds$filter$condition, htmltools::tags$i(class = "bi bi-funnel"),
         if (filter_active(ds)) L("filter.status", n = nrow(ds$data) - length(excluded_rows(ds)), total = nrow(ds$data))
         else L("filter.status_off")),
+      if (!is.null(ds$split)) htmltools::tags$button(
+        type = "button", class = paste("cm-status-filter cm-ribbon-action", if (split_active(ds)) "is-on"), `data-action` = "split",
+        cm_icon("square-split-vertical"), if (split_active(ds)) L("cases.split_status", vars = paste(ds$split$vars, collapse = ", ")) else L("cases.split_status_off")),
+      if (!is.null(ds$weight)) htmltools::tags$button(
+        type = "button", class = paste("cm-status-filter cm-ribbon-action", if (weight_active(ds)) "is-on"), `data-action` = "weight",
+        cm_icon("barbell"), if (weight_active(ds)) L("cases.weight_status", var = ds$weight$var) else L("cases.weight_status_off")),
       version
     )
   })

@@ -4,6 +4,8 @@
 
 Las opciones están a la izquierda, en secciones que se abren al pulsarlas, y los resultados cambian al momento.
 
+Al principio no hay ningún análisis marcado: elige en **Análisis** los que necesites.
+
 ## Qué entra
 
 **Documentos que se incluyen** decide qué entra en los resultados y en la base que se lleva a COMET. Por defecto, los *Codificados*. Se puede filtrar por estado y atributos, y añadir o quitar documentos sueltos.

@@ -9,6 +9,7 @@ options:
   hosmer: "Hosmer-Lemeshow goodness-of-fit test with deciles of predicted probability."
   brant: "Brant test of the proportional odds assumption, omnibus and by predictor."
   collinearity: "Tolerance and variance inflation factor (VIF) of each predictor."
+  vif_type: "VIF weighted by the model (by default), from the covariances of the coefficients, or computed among the predictors only, as in linear regression."
   or: "Odds ratios, exp(*B*), with their CI."
   pseudo: "McFadden, Cox-Snell, Nagelkerke and (binary) Tjur pseudo-*R*²."
   es_ci: "Confidence intervals of the ORs and of the area under the ROC curve."

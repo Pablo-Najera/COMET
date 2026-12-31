@@ -12,15 +12,18 @@ en inglés.
 Desarrollado por el Grupo en Modelado Estadístico para la Ciencia Cognitiva
 (MECC), Departamento de Psicología, Universidad Pontificia Comillas.
 
-> **Estado:** versión 0.2.7, para pruebas con usuarios.
+> **Estado:** versión 0.2.9, para pruebas con usuarios.
 
 ## Qué incluye
 
 - **Datos:** hoja de datos con edición directa, etiquetas de valores y
   perdidos definidos por el usuario (como en SPSS), importación de CSV, Excel
-  y SPSS, y las ventanas Calcular, Transformar y Filtrar.
+  y SPSS, y las ventanas Calcular, Transformar, Filtrar, Segmentar, Ponderar,
+  Reestructurar (de ancho a largo y al revés) y Combinar.
 - **Análisis:** descriptivos, pruebas *t*, ANOVA, MANOVA, correlación,
-  regresión lineal y logística, frecuencias y psicometría (análisis de ítems y
+  regresión lineal y logística, modelos mixtos (multinivel: varios niveles,
+  agrupaciones cruzadas y variables continuas, binarias, recuentos,
+  proporciones y tiempos), frecuencias y psicometría (análisis de ítems y
   escalas, dimensionalidad, análisis factorial exploratorio, confirmatorio,
   regularizado y bifactor, invarianza de medida, baremos y acuerdo entre
   jueces) y modelos de ecuaciones estructurales (SEM: análisis de rutas,
@@ -52,7 +55,7 @@ tenga:
   Aplicaciones. No está firmado por Apple: la primera vez,
   Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente».
 
-Como paquete de R (R ≥ 4.2):
+Como paquete de R (R ≥ 4.4):
 
 ```r
 # install.packages("remotes")
@@ -74,7 +77,7 @@ confidenciales.
 
 ## Cómo citar COMET
 
-Nájera, P. (2026). *COMET* (Version 0.2.7) [Computer software].
+Nájera, P. (2026). *COMET* (Version 0.2.9) [Computer software].
 https://github.com/Pablo-Najera/COMET
 
 Cita también los procedimientos y los paquetes de R que uses: con «Mostrar el

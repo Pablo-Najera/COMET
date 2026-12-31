@@ -9,6 +9,8 @@ options:
   kmo_items: "KMO of each item."
   bartlett: "Bartlett's test of sphericity."
   fit: "Fit table: χ², *df*, *p*, CFI, TLI, RMSEA with CI and SRMR."
+  chisq_bartlett: "Corrects the χ² of EFA with ML for the sample size, the number of items and the number of factors; it also changes CFI, TLI and RMSEA."
+  fit_version: "With robust estimators, which version of CFI, TLI and RMSEA is given: the robust one (by default) or the scaled one."
   usrmr: "Unbiased SRMR with its CI and the test of close fit."
   fit_trad: "Traditional fit indices."
   fit_info: "Akaike and Bayesian information criteria (ML and MLR)."

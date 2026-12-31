@@ -16,6 +16,7 @@ options:
   dv_corr: "Correlations between the dependent variables (of the residuals)."
   slopes: "With covariates, tests their interaction with the between-subjects factors."
   levene_center: "Center from which the absolute deviations are measured in Levene's test."
+  levene_on: "With covariates, whether Levene's test is computed on the model residuals (by default) or on the dependent variable."
   es_etap: "Multivariate partial eta squared, from the approximate *F* of each test."
   es_omegap: "Multivariate partial omega squared."
   es_ci: "Confidence intervals of the effect sizes."

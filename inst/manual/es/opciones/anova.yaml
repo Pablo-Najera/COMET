@@ -10,6 +10,7 @@ options:
   sphericity: "Prueba de Mauchly de cada efecto intra con más de dos niveles."
   slopes: "Con covariables, contrasta la interacción entre cada covariable y los factores entre-sujetos."
   levene_center: "Centro desde el que se miden las desviaciones absolutas en la prueba de Levene."
+  levene_on: "Con covariables, si la prueba de Levene se calcula con los residuos del modelo (por defecto) o con la variable dependiente."
   sph_none: "Muestra los efectos intra sin corregir."
   sph_gg: "Corrección de Greenhouse-Geisser de los *gl* de los efectos intra."
   sph_hf: "Corrección de Huynh-Feldt (con la fórmula de Lecoutre); épsilon máximo, 1."

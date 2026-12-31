@@ -40,12 +40,12 @@ Dos distinciones que conviene tener presentes:
 
 | Nº | Nombre | Qué es |
 |---|---|---|
-| 1 | **Cinta** de Datos | Botones para abrir datos, añadir variables y casos, mostrar etiquetas, calcular, transformar y filtrar. |
+| 1 | **Cinta** de Datos | Botones para abrir datos, añadir variables y casos, mostrar etiquetas, calcular, transformar, filtrar, segmentar, ponderar, reestructurar y combinar. |
 | 2 | **Hoja de datos** | Un caso por fila y una variable por columna. |
 | 3 | **Cabecera de columna** | Nombre de la variable, con el icono de su nivel de medida. Al pulsarla se selecciona la variable. |
 | 4 | **Número de caso** | Número de fila. |
 | 5 | **Panel de variable** | Información de la variable seleccionada: nombre, descripción, nivel de medida, etiquetas, perdidos… |
-| 6 | **Barra de estado** | Nombre de los datos, número de casos y de variables y, si lo hay, el filtro activo. A la derecha, la versión de COMET, que abre *Acerca de COMET*. Se ve en las tres pestañas. |
+| 6 | **Barra de estado** | Nombre de los datos, número de casos y de variables y, si los hay, el filtro, la segmentación y la ponderación (al pulsarlos se abre su ventana). A la derecha, la versión de COMET, que abre *Acerca de COMET*. Se ve en las tres pestañas. |
 
 Los botones *Calcular*, *Transformar* y *Filtrar* abren **ventanas** (la ventana Calcular, la ventana Filtrar…), que se cierran con *Aceptar* o *Cancelar*.
 
@@ -63,7 +63,7 @@ Con el cursor en un cuadro de texto escrito, Ctrl + Z deshace solo lo escrito en
 
 ## La cinta y los menús
 
-En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Pruebas t, ANOVA, Regresión, Frecuencias, Psicometría y SEM. Un menú con un solo análisis (Descriptivos o SEM) lo abre directamente. Los análisis previstos están en el menú **Próximamente**, en gris: Modelos mixtos, Agrupación, Clasificación, TRI, MDC (modelos de diagnóstico cognitivo), Caso único, Modelos de estado-espacio y Meta-análisis.
+En la pestaña Análisis, cada menú reúne una familia de análisis: Descriptivos, Frecuencias, Pruebas t, ANOVA, Regresión, Modelos mixtos, Psicometría y SEM. Un menú con un solo análisis (Descriptivos, Modelos mixtos o SEM) lo abre directamente. Los análisis previstos están en el menú **Próximamente**, en gris: Clasificación, Agrupación, Meta-análisis, TRI, MDC (modelos de diagnóstico cognitivo), Caso único y Modelos de estado-espacio.
 
 Al final de la cinta, tras dos rayas, está **QUALIA**. No es un análisis más, sino un **módulo**: se abre en su propia ventana y tiene su propio manual (véase el capítulo [QUALIA](#cap-quali)).
 

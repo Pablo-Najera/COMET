@@ -107,7 +107,7 @@ test_that("los an\u00e1lisis del ejemplo dan los valores esperados, en los dos i
   q <- quali_example()
   expect_equal(quali_validate(q)[names(q)], q)
   expect_true(project_plain_data(q))
-  all <- list(cross = TRUE, cross_cols = "attr:Curso", map = TRUE, cooc = TRUE, relations = TRUE, line = TRUE, codebook = TRUE, words = TRUE, cloud = TRUE,
+  all <- list(freq = TRUE, matrix = TRUE, segments = TRUE, cross = TRUE, cross_cols = "attr:Curso", map = TRUE, cooc = TRUE, relations = TRUE, line = TRUE, codebook = TRUE, words = TRUE, cloud = TRUE,
               kwic = TRUE, term = "exam*", exclude_speakers = "E")
   for (l in c("es", "en")) {
     r <- quali_run(q, all, l)
@@ -115,16 +115,19 @@ test_that("los an\u00e1lisis del ejemplo dan los valores esperados, en los dos i
     # Ningún texto sin traducir.
     expect_false(grepl("quali\\.", as.character(quali_render(r, utils::modifyList(default_settings(), list(lang = l))))))
   }
+  # Por defecto, ningún análisis marcado (Pablo, 30-12).
+  z <- quali_run(q)
+  expect_length(z$items, 1); expect_match(z$items[[1]]$text, "Marca alg\u00fan an\u00e1lisis")
   r <- quali_run(q, all)
   t1 <- r$items[[1]]$data
   expect_equal(t1$n, c(6, 3, 4, 5, 1, 2, 2, 6, 3, 2, 1, 6))
   expect_equal(t1$units[[2]], c(2, 200 / 3))
   # Con los recuentos directos, una categoría sin segmentos propios tiene 0.
-  expect_equal(quali_run(q, list(subcodes = FALSE))$items[[1]]$data$n[1], 0)
+  expect_equal(quali_run(q, list(freq = TRUE, subcodes = FALSE))$items[[1]]$data$n[1], 0)
   # Donde coinciden dos códigos.
   phy <- names(q$codes)[vapply(q$codes, `[[`, "", "name") == "F\u00edsicas"]
   cog <- names(q$codes)[vapply(q$codes, `[[`, "", "name") == "Cognitivas"]
-  z <- quali_run(q, list(codes = c(phy, cog), match = "all", freq = FALSE, matrix = FALSE))
+  z <- quali_run(q, list(codes = c(phy, cog), match = "all", segments = TRUE))
   expect_equal(nrow(z$items[[1]]$groups[[1]]$rows), 1)
   # Exportación a Word de todos los elementos.
   f <- tempfile(fileext = ".docx")
@@ -292,7 +295,7 @@ test_that("los documentos se eligen por estado, atributos y a mano", {
   expect_equal(pick(doc_filters = list(list(attr = "Edad", min = 1, max = 99))), docs[c(1, 3)])
   expect_equal(pick(doc_filters = list(list(attr = "Curso", values = ""))), docs[2])
   # Se avisa si entra alguno sin terminar.
-  r <- quali_run(q, list(doc_add = docs[4]))
+  r <- quali_run(q, list(freq = TRUE, doc_add = docs[4]))
   expect_match(r$items[[1]]$text, "sin terminar de codificar")
   expect_match(quali_run(q, list(doc_status = list()))$items[[1]]$text, "Ning\u00fan documento cumple")
   expect_error(quali_dataset(q, docs = character(0)), class = "comet_quali")
@@ -318,9 +321,9 @@ test_that("las tablas cruzadas coinciden con el recuento directo", {
   p <- count(paste0("cat:", man), "attr:Curso", "participant")
   expect_equal(p$col, c(1, 1)); expect_equal(p$n, rbind(c(1, 1), c(1, 1)))
   # Frecuencias por participante: dos personas, no tres documentos.
-  f <- quali_run(q2, list(unit = "participant"))$items[[1]]$data
+  f <- quali_run(q2, list(freq = TRUE, matrix = TRUE, unit = "participant"))$items[[1]]$data
   expect_equal(f$units[[1]], c(2, 100)); expect_equal(f$units[[2]], c(2, 100)); expect_equal(f$units[[5]], c(1, 50))
-  mt <- quali_run(q2, list(unit = "participant"))$items[[3]]$data
+  mt <- quali_run(q2, list(freq = TRUE, matrix = TRUE, unit = "participant"))$items[[3]]$data
   expect_equal(names(mt), c("row", "c1", "c2")); expect_equal(mt$c2[1], 3)
   # Un código consigo mismo o con su categoría no se cruza.
   expect_true(is.na(count("codes", "codes", "document")$n[1, 2]))
@@ -331,7 +334,7 @@ test_that("las tablas cruzadas coinciden con el recuento directo", {
   b <- pct(cross_rows = paste0("cat:", man), cross_cols = paste0("lev:", int), cross_by = "segment", cross_pct = "col")
   expect_equal(b$c3[[1]], c(2, 200 / 3))      # se da el de fila
   # Los niveles ya no tienen media.
-  lv <- quali_run(q)$items[[2]]
+  lv <- quali_run(q, list(freq = TRUE))$items[[2]]
   expect_equal(lv$data$n, c(1, 1, 4)); expect_false("m" %in% names(lv$data)); expect_equal(lv$data$units[[3]], c(2, 200 / 3))
 })
 

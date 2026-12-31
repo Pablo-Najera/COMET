@@ -57,6 +57,19 @@ ref_db <- function() c(
   dunn1961 = "Dunn, O. J. (1961). Multiple comparisons among means. *Journal of the American Statistical Association, 56*(293), 52\u201364.",
   dunn1964 = "Dunn, O. J. (1964). Multiple comparisons using rank sums. *Technometrics, 6*(3), 241\u2013252.",
   conover1999 = "Conover, W. J. (1999). *Practical nonparametric statistics* (3rd ed.). Wiley.",
+  # Modelos mixtos
+  raudenbush2002 = "Raudenbush, S. W., & Bryk, A. S. (2002). *Hierarchical linear models: Applications and data analysis methods* (2nd ed.). Sage.",
+  satterthwaite1946 = "Satterthwaite, F. E. (1946). An approximate distribution of estimates of variance components. *Biometrics Bulletin, 2*(6), 110\u2013114.",
+  kenward1997 = "Kenward, M. G., & Roger, J. H. (1997). Small sample inference for fixed effects from restricted maximum likelihood. *Biometrics, 53*(3), 983\u2013997.",
+  nakagawa2013 = "Nakagawa, S., & Schielzeth, H. (2013). A general and simple method for obtaining *R*\u00b2 from generalized linear mixed-effects models. *Methods in Ecology and Evolution, 4*(2), 133\u2013142.",
+  johnson2014 = "Johnson, P. C. D. (2014). Extension of Nakagawa & Schielzeth\u2019s *R*\u00b2~GLMM~ to random slopes models. *Methods in Ecology and Evolution, 5*(9), 944\u2013946.",
+  nakagawa2017 = "Nakagawa, S., Johnson, P. C. D., & Schielzeth, H. (2017). The coefficient of determination *R*\u00b2 and intra-class correlation coefficient from generalized linear mixed-effects models revisited and expanded. *Journal of the Royal Society Interface, 14*(134), Article 20170213.",
+  stram1994 = "Stram, D. O., & Lee, J. W. (1994). Variance components testing in the longitudinal mixed effects model. *Biometrics, 50*(4), 1171\u20131177.",
+  westfall2014 = "Westfall, J., Kenny, D. A., & Judd, C. M. (2014). Statistical power and optimal design in experiments in which samples of participants respond to samples of stimuli. *Journal of Experimental Psychology: General, 143*(5), 2020\u20132045.",
+  dunnsmyth1996 = "Dunn, P. K., & Smyth, G. K. (1996). Randomized quantile residuals. *Journal of Computational and Graphical Statistics, 5*(3), 236\u2013244.",
+  ferrari2004 = "Ferrari, S., & Cribari-Neto, F. (2004). Beta regression for modelling rates and proportions. *Journal of Applied Statistics, 31*(7), 799\u2013815.",
+  kubinec2023 = "Kubinec, R. (2023). Ordered beta regression: A parsimonious, well-fitting model for continuous data with lower and upper bounds. *Political Analysis, 31*(4), 519\u2013536.",
+  enders2007 = "Enders, C. K., & Tofighi, D. (2007). Centering predictor variables in cross-sectional multilevel models: A new look at an old issue. *Psychological Methods, 12*(2), 121\u2013138.",
   # Correlación
   spearman1904 = "Spearman, C. (1904). The proof and measurement of association between two things. *The American Journal of Psychology, 15*(1), 72\u2013101.",
   kendall1938 = "Kendall, M. G. (1938). A new measure of rank correlation. *Biometrika, 30*(1\u20132), 81\u201393.",
@@ -178,6 +191,11 @@ ref_db <- function() c(
   roy1953 = "Roy, S. N. (1953). On a heuristic method of test construction and its use in multivariate analysis. *The Annals of Mathematical Statistics, 24*(2), 220\u2013238.",
   hotelling1931 = "Hotelling, H. (1931). The generalization of Student's ratio. *The Annals of Mathematical Statistics, 2*(3), 360\u2013378.",
   box1949 = "Box, G. E. P. (1949). A general distribution theory for a class of likelihood criteria. *Biometrika, 36*(3/4), 317\u2013346.",
+  brosseau2014 = "Brosseau-Liard, P. E., & Savalei, V. (2014). Adjusting incremental fit indices for nonnormality. *Multivariate Behavioral Research, 49*(5), 460\u2013470.",
+  savalei2021 = "Savalei, V. (2021). Improving fit indices in structural equation modeling with categorical data. *Multivariate Behavioral Research, 56*(3), 390\u2013407.",
+  bartlett1951 = "Bartlett, M. S. (1951). The effect of standardization on a \u03c7\u00b2 approximation in factor analysis. *Biometrika, 38*(3\u20134), 337\u2013344.",
+  foxmonette1992 = "Fox, J., & Monette, G. (1992). Generalized collinearity diagnostics. *Journal of the American Statistical Association, 87*(417), 178\u2013183.",
+  flora2020 = "Flora, D. B. (2020). Your coefficient alpha is probably wrong, but which coefficient omega is right? A tutorial on using R to obtain better reliability estimates. *Advances in Methods and Practices in Psychological Science, 3*(4), 484\u2013501.",
   bartlett1954 = "Bartlett, M. S. (1954). A note on the multiplying factors for various \u03c7\u00b2 approximations. *Journal of the Royal Statistical Society: Series B, 16*(2), 296\u2013298.",
   tabachnick2019 = "Tabachnick, B. G., & Fidell, L. S. (2019). *Using multivariate statistics* (7th ed.). Pearson.",
   delatorre2016 = "de la Torre, J., & Chiu, C.-Y. (2016). A general method of empirical Q-matrix validation. *Psychometrika, 81*(2), 253\u2013273.",
@@ -226,7 +244,7 @@ analysis_references <- function(id, o) {
   plots <- any(vapply(names(o), function(x) startsWith(x, "plot") && isTRUE(o[[x]]), TRUE))
   add(plots, NULL, c("ggplot2", if (requireNamespace("ragg", quietly = TRUE)) "ragg"))
   # Contrastes de supuestos: la nota de su tabla cita a Zimmerman y a Rochon.
-  add(on("normality", "levene", "shapiro", "homoscedasticity", "sphericity", "box_m"), c("zimmerman2004", "rochon2012"))
+  add(on("normality", "levene", "shapiro", "ranef_normality", "homoscedasticity", "sphericity", "box_m"), c("zimmerman2004", "rochon2012"))
   switch(id,
     descriptives = {
       add(on("skew", "kurt"), "joanes1998")
@@ -332,6 +350,29 @@ analysis_references <- function(id, o) {
       add(on("f2"), "cohen1988")
       add(on("es_ci"), "steiger2004")
     },
+    mixed = {
+      fam <- mixed_family(o)
+      add(TRUE, "raudenbush2002", "lme4")
+      add(fam$linear, NULL, "lmerTest")
+      add(fam$engine == "glmmTMB", NULL, "glmmTMB")
+      kr <- fam$linear && identical(o$ddf, "kr") && !identical(o$estimator, "ml")
+      add(fam$linear && !kr, "satterthwaite1946")
+      add(kr, "kenward1997", "pbkrtest")
+      add(on("r2"), c("nakagawa2013", "johnson2014"))
+      add(!fam$linear, "nakagawa2017")
+      add(fam$dist == "beta", "ferrari2004"); add(fam$dist == "ordbeta", "kubinec2023")
+      add(on("ranova", "steps"), "stram1994")
+      add(any(vapply(o$design, function(r) r$k == "center" && r$v == "group", TRUE)), "enders2007")
+      add(fam$linear && on("normality"), "shapiro1965")
+      add(fam$linear && on("homosced"), c("koenker1981", "brown1974a"))
+      add(!fam$linear && (on("dist_check") || on("plot_qq", "plot_resid", "save_resid")), "dunnsmyth1996")
+      add(on("collinearity"), "foxmonette1992")
+      add(on("influence"), "cook1977")
+      ph <- length(o$posthoc_terms) > 0
+      add(fam$type == "continuous" && ((ph && on("ph_d")) || length(o$se_factors) > 1), "westfall2014")
+      add(ph && on("ph_tukey"), c("tukey1949", "kramer1956")); add(ph && on("ph_holm"), "holm1979"); add(ph && on("ph_scheffe"), "scheffe1953")
+      add(ph && on("ph_bh"), "benjamini1995"); add(ph && on("ph_by"), "benjamini2001")
+    },
     logreg = {
       add(TRUE, "agresti2013")
       add(!identical(o$ci_method, "wald"), "venzon1988")
@@ -341,6 +382,7 @@ analysis_references <- function(id, o) {
       add(on("pseudo"), c("mcfadden1974", "cox1989", "nagelkerke1991", "tjur2009"))
       add(on("classification", "plot_roc"), "delong1988")
       add(on("lecessie"), c("lecessie1991", "hosmer1997"))
+      add(on("collinearity") && !identical(o$vif_type, "unweighted"), "foxmonette1992")
     },
     binomial = {
       add(identical(o$ci_method, "wilson"), c("wilson1927", "brown2001"))
@@ -371,7 +413,9 @@ analysis_references <- function(id, o) {
     items = {
       add(on("alpha", "alpha_drop"), "cronbach1951")
       add(on("alpha_ci"), "feldt1965")
-      add(on("omega", "omega_drop"), "mcdonald1999", "psych")
+      add(on("omega", "omega_drop"), "mcdonald1999")
+      add(on("omega", "omega_drop"), if (identical(o$omega_method, "minres")) character(0) else "flora2020",
+          if (identical(o$omega_method, "minres")) "psych")
       add(on("alpha_ord"), c("zumbo2007", "olsson1979", "chalmers2018"), "psych")
       add(on("kr20"), "kuder1937")
       add(on("lambda2", "lambda6", "split"), "guttman1945")
@@ -554,6 +598,10 @@ package_role <- function(pkg, id, o) {
                else L("Sintaxis de los modelos de invarianza de medida.", "Syntax of the measurement invariance models."),
     MASS = if (id == "logreg") L("Regresi\u00f3n log\u00edstica ordinal (odds proporcionales).", "Ordinal logistic regression (proportional odds).")
            else L("\u00c1lgebra matricial (inversa generalizada).", "Matrix algebra (generalized inverse)."),
+    lme4 = if (!is.null(o$dv_type) && mixed_family(o)$engine == "glmmTMB") L("Estructura de los efectos aleatorios.", "Random effects structure.") else L("Estimaci\u00f3n del modelo mixto.", "Estimation of the mixed model."),
+    lmerTest = L("Grados de libertad y pruebas de los efectos fijos.", "Degrees of freedom and tests of the fixed effects."),
+    glmmTMB = L("Estimaci\u00f3n del modelo mixto con esta distribuci\u00f3n.", "Estimation of the mixed model with this distribution."),
+    pbkrtest = L("Grados de libertad de Kenward-Roger.", "Kenward-Roger degrees of freedom."),
     nortest = L("Prueba de Lilliefors.", "Lilliefors test."),
     ggplot2 = L("Gr\u00e1ficos.", "Plots."),
     ragg = L("Dibujo de los gr\u00e1ficos en imagen.", "Rendering of plots as images."),

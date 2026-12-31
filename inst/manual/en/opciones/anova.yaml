@@ -10,6 +10,7 @@ options:
   sphericity: "Mauchly's test of each within effect with more than two levels."
   slopes: "With covariates, tests the interaction between each covariate and the between-subjects factors."
   levene_center: "Center from which the absolute deviations are measured in Levene's test."
+  levene_on: "With covariates, whether Levene's test is computed on the model residuals (by default) or on the dependent variable."
   sph_none: "Shows the within effects uncorrected."
   sph_gg: "Greenhouse-Geisser correction of the *df* of the within effects."
   sph_hf: "Huynh-Feldt correction (with Lecoutre's formula); maximum epsilon, 1."

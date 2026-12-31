@@ -40,12 +40,12 @@ Two distinctions worth keeping in mind:
 
 | No. | Name | What it is |
 |---|---|---|
-| 1 | Data **ribbon** | Buttons to open data, add variables and cases, show labels, compute, transform and filter. |
+| 1 | Data **ribbon** | Buttons to open data, add variables and cases, show labels, compute, transform, filter, split, weight, restructure and merge. |
 | 2 | **Data sheet** | One case per row and one variable per column. |
 | 3 | **Column header** | Name of the variable, with the icon of its measurement level. Clicking it selects the variable. |
 | 4 | **Case number** | Row number. |
 | 5 | **Variable panel** | Information about the selected variable: name, description, measurement level, labels, missing values… |
-| 6 | **Status bar** | Name of the data, number of cases and variables and, if there is one, the active filter. On the right, the COMET version, which opens *About COMET*. It is visible in all three tabs. |
+| 6 | **Status bar** | Name of the data, number of cases and variables and, if any, the filter, the split and the weights (pressing them opens their window). On the right, the COMET version, which opens *About COMET*. It is visible in all three tabs. |
 
 The *Compute*, *Transform* and *Filter* buttons open **windows** (the Compute window, the Filter window…), which are closed with *OK* or *Cancel*.
 
@@ -63,7 +63,7 @@ With the cursor in a text box with text in it, Ctrl + Z only undoes what was typ
 
 ## The ribbon and the menus
 
-In the Analyses tab, each menu groups a family of analyses: Descriptives, T-tests, ANOVA, Regression, Frequencies, Psychometrics and SEM. A menu with a single analysis (Descriptives or SEM) opens it directly. Planned analyses are in the **Coming soon** menu, in gray: Mixed models, Clustering, Classification, IRT, CDM (cognitive diagnosis models), Single case, State-space models and Meta-analysis.
+In the Analyses tab, each menu groups a family of analyses: Descriptives, Frequencies, T-tests, ANOVA, Regression, Mixed models, Psychometrics and SEM. A menu with a single analysis (Descriptives, Mixed models or SEM) opens it directly. Planned analyses are in the **Coming soon** menu, in gray: Classification, Clustering, Meta-analysis, IRT, CDM (cognitive diagnosis models), Single case and State-space models.
 
 At the end of the ribbon, after two lines, is **QUALIA**. It is not one more analysis but a **module**: it opens in its own window and has its own manual (see the chapter [QUALIA](#cap-quali)).
 
