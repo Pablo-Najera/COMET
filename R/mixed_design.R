@@ -172,7 +172,9 @@ mixed_layout <- function(d, clusters, preds, design = list()) {
       if (!length(by)) { ce <- "none"; by <- NULL }
     }
     list(name = x, numeric = is.numeric(d[[x]]), level = lev, slopes = slopes, near = near, center = ce, by = by,
-         means = ce == "group" && isTRUE(mixed_get(design, "means", x)))
+         # La media de los grupos solo es un predictor si cambia entre ellos.
+         can_mean = ce == "group" && stats::sd(tapply(d[[x]], eff[[by]], mean)) > 1e-8 * max(1, stats::sd(d[[x]])),
+         means = ce == "group" && isTRUE(mixed_get(design, "means", x)) && stats::sd(tapply(d[[x]], eff[[by]], mean)) > 1e-8 * max(1, stats::sd(d[[x]])))
   })
   list(groups = groups, eff = eff, chain = chain, crossed = crossed, vi = vi, n = nrow(d))
 }

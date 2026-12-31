@@ -508,6 +508,7 @@ mixed_warnings <- function(fit, pr, null, T) {
   layout <- pr$layout; nm <- function(k) sp_group(pr, k); lab <- function(k, i) mixed_label(pr$re_names[[k]][i], T)
   what <- function(k, i) if (pr$re_names[[k]][i] == "(Intercept)") T(paste("las intersecciones de", nm(k)), paste("the intercepts of", nm(k))) else
     T(paste("la pendiente de", lab(k, i), "en", nm(k)), paste("the slope of", lab(k, i), "in", nm(k)))
+  if (isTRUE(fit$fallback)) out <- c(out, T("El optimizador elegido no ha podido estimar el modelo: se ha usado el autom\u00e1tico.", "The chosen optimizer could not estimate the model: the automatic one was used."))
   if (!fit$ok) out <- c(out, T(
     sprintf("**El modelo no ha convergido**, tampoco con otros optimizadores (%d intentos): los resultados no son fiables. Prueba a centrar o a cambiar de escala las VI continuas, a quitar las correlaciones o la pendiente aleatoria con menos varianza, o a revisar si hay grupos con muy pocos casos.", fit$tried),
     sprintf("**The model has not converged**, not even with other optimizers (%d attempts): the results are not reliable. Try centering or rescaling the continuous IVs, removing the correlations or the random slope with the least variance, or checking for groups with very few cases.", fit$tried)))

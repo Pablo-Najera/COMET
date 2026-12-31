@@ -52,7 +52,7 @@ mixed_cards_ui <- function(dataset, v, lang) {
               if (length(by)) stats::setNames(lapply(by, function(b) T(paste("En la media de", b), paste("At the mean of", b))), paste0("group:", by)))
       sel <- if (V$center == "group") paste0("group:", V$by) else V$center
       list(pick("center", x, ch, sel, T("Centrar", "Center")),
-           if (V$center == "group") check("means", x, on = V$means, text = T(sprintf("A\u00f1adir la media de %s como predictor", V$by), sprintf("Add the mean of %s as a predictor", V$by))))
+           if (isTRUE(V$can_mean)) check("means", x, on = V$means, text = T(sprintf("A\u00f1adir la media de %s como predictor", V$by), sprintf("Add the mean of %s as a predictor", V$by))))
     }
     low <- if (nzchar(g)) mixed_lower(lay, g) else character(0)
     on_mod <- function(b) any(vapply(spec$fixed, function(t) length(t$parts) == 2 && setequal(t$parts, c(x, b)), TRUE))

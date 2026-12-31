@@ -170,7 +170,7 @@ mixed_out_assumptions <- function(cx) {
   if (length(rows)) out[[1]] <- assumption_table(rows, cx$lang, notes = notes)
   # Colinealidad (GVIF de Fox y Monette con la matriz de covarianzas de los coeficientes).
   terms <- names(cx$pr$spec$fixed)
-  if (isTRUE(o$collinearity) && length(terms) > 1) {
+  if (isTRUE(o$collinearity) && length(terms) > 1 && all(is.finite(fit$V)) && all(diag(fit$V) > 0)) {
     a <- attr(sp$X, "assign")[-1]; R <- tryCatch(stats::cov2cor(fit$V[-1, -1, drop = FALSE]), error = function(e) NULL)
     if (!is.null(R) && all(is.finite(R))) {
       g <- vapply(seq_along(terms), function(t) { j <- a == t; det(R[j, j, drop = FALSE]) * det(R[!j, !j, drop = FALSE]) / det(R) }, 0)
@@ -192,6 +192,7 @@ mixed_out_influence <- function(cx) {
   for (k in seq_along(sp$re)) {
     g <- cx$gname[k]; f <- sp$re[[k]]$f; lv <- levels(f)
     if (length(lv) > 300) { out[[length(out) + 1]] <- note(T(sprintf("%s tiene m\u00e1s de 300 grupos: no se calcula la influencia de cada uno.", g), sprintf("%s has more than 300 groups: the influence of each one is not computed.", g))); next }
+    if (!all(is.finite(fit$V))) next
     Vi <- MASS_ginv(fit$V)
     cook <- vapply(seq_along(lv), function(i) {
       if (i %% 5 == 1) cx$step_msg(sprintf("influencia de %s, %d de %d", g, i, length(lv)), sprintf("influence of %s, %d of %d", g, i, length(lv)))
@@ -302,7 +303,11 @@ mixed_out_means <- function(cx) {
         notes = c(if (fdr_method(adj) || adj == "none") T(sprintf("Correcci\u00f3n de *p* dentro de cada efecto simple: %s; IC sin corregir.", adj_name(adj)), sprintf("Correction of *p* within each simple effect: %s; uncorrected CIs.", adj_name(adj))) else
           T(sprintf("*p* e IC corregidos por %s dentro de cada efecto simple.", adj_name(adj)), sprintf("*p* and CIs corrected by %s within each simple effect.", adj_name(adj))), scale_note, d_note))
     }
-    if (isTRUE(o$se_compare)) {
+    has_int <- any(vapply(mm$terms, function(p) all(sf[1:2] %in% p), TRUE))
+    if (isTRUE(o$se_compare) && !has_int) out[[length(out) + 1]] <- note(T(
+      sprintf("Los efectos simples no se comparan entre s\u00ed porque el modelo no incluye la interacci\u00f3n %s \u00d7 %s.", sf[1], sf[2]),
+      sprintf("The simple effects are not compared with each other because the model does not include the %s \u00d7 %s interaction.", sf[1], sf[2])))
+    if (isTRUE(o$se_compare) && has_int) {
       A <- sf[1]; B <- sf[2]; C3 <- if (length(sf) > 2) sf[3]; ca <- o$se_compare_adjust
       pa <- pairwise_matrix(mm$xlev[[A]]); pb <- pairwise_matrix(mm$xlev[[B]]); rows <- list()
       for (ck in if (is.null(C3)) "" else mm$xlev[[C3]]) {
@@ -393,7 +398,7 @@ mixed_out_plots <- function(cx) {
         (if (lines) ggplot2::geom_line(ggplot2::aes(group = .data$w, colour = .data$w, linetype = .data$w), position = ps) else ggplot2::geom_line(ggplot2::aes(group = 1))) +
         (if (lines) ggplot2::geom_point(ggplot2::aes(group = .data$w, colour = .data$w), position = ps, size = 2.4) else ggplot2::geom_point(shape = 21, fill = "white", size = 2.6, stroke = .8))
     }
-    p <- p + lab + ggplot2::labs(x = x, y = if (fam$type %in% c("binary", "trials")) T(paste("Probabilidad de", cx$dv), paste("Probability of", cx$dv)) else cx$dv, colour = w, fill = w, linetype = w) + theme_apa()
+    p <- p + lab + ggplot2::labs(x = x, y = if (fam$type %in% c("binary", "trials")) T(paste("Probabilidad de", cx$dv), paste("Probability of", cx$dv)) else cx$dv, colour = if (lines) w, linetype = if (lines) w) + (if (lines && numx) ggplot2::labs(fill = w)) + theme_apa()
     cen <- cx$pr$layout$vi[[x]]$center
     add(p, title = T(paste("Efecto de", x), paste("Effect of", x)), note = paste(c(T(sprintf("Valores pronosticados e %s.", cx$ci_title), sprintf("Predicted values and %s.", cx$ci_title)), note_txt,
       if (numx && !identical(cen, "none") && !is.null(cen)) T("Eje horizontal: VI centrada.", "Horizontal axis: centered IV.")), collapse = " "), width = 5.5)

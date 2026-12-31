@@ -116,6 +116,15 @@ test_that("centrado en la media del grupo, con la media como predictor", {
   expect_setequal(names(r$save), c("c_x", "c_tam", "m_x")); expect_equal(r$save$c_x$values, e$xw)
 })
 
+test_that("casos l\u00edmite: medias de grupo constantes, efectos simples sin interacci\u00f3n y optimizador que falla", {
+  e <- school(); e$sx <- ifelse(e$al %% 2 == 0, "h", "m")
+  # El dise\u00f1o es equilibrado: la media de tam es la misma en todos los \u00edtems.
+  r <- run_analysis("mixed", e, list(dv = "y", cluster = c("al", "item"), covariates = "tam", design = list(rec("center", "tam", "item", "group"), rec("means", "tam")))); no_error(r)
+  expect_equal(nrow(values_of(r, "Efectos fijos: coef")), 2)
+  r <- run_analysis("mixed", e, list(dv = "y", cluster = "al", factors = c("met", "sx"), se_factors = c("met", "sx"), ddf = "kr")); no_error(r)
+  expect_match(all_text(r), "no incluye la interacci\u00f3n met")
+})
+
 test_that("modelos generalizados con lme4", {
   cb <- lme4::cbpp; cb$herd <- as.character(cb$herd)
   r <- run_analysis("mixed", cb, list(dv = "incidence", dv_type = "trials", trials = "size", cluster = "herd", factors = "period", posthoc_terms = "period", test_type = "lrt")); no_error(r)

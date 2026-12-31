@@ -60,7 +60,7 @@ tmb_fit <- function(sp, X, re, fr) {
 
 tmb_beta <- function(m) unname(glmmTMB::fixef(m)$cond)
 tmb_vc <- function(m, re, cols) if (length(re)) mixed_vc(glmmTMB::VarCorr(m)$cond, re, cols) else list()
-tmb_ranef <- function(m) { r <- as.data.frame(glmmTMB::ranef(m, condVar = TRUE)); r[r$component == "cond", ] }
+tmb_ranef <- function(m) { r <- suppressWarnings(as.data.frame(glmmTMB::ranef(m, condVar = TRUE))); r$condsd[!is.finite(r$condsd)] <- NA; r[r$component == "cond", ] }
 
 tmb_vc_ci <- function(fit, level) {
   r <- catch_all(stats::confint(fit$model, parm = "theta_", level = level))$value

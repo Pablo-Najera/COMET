@@ -81,15 +81,16 @@ mixed_fit <- function(sp, X = sp$X, re = sp$re, reml = sp$reml, optimizer = sp$o
   fr <- mixed_frame(sp, X, re)
   if (!length(re)) return(mixed_fit_fixed(sp, X, fr, reml))
   if (fam$engine == "glmmTMB") return(tmb_fit(sp, X, re, fr))
-  run <- function(opt) {
+  start <- NULL
+  run <- function(opt, agq = 1L) {
     lin <- fam$engine == "lmer"
     ctl <- (if (lin) lme4::lmerControl else lme4::glmerControl)(
       optimizer = switch(opt, bobyqa = "bobyqa", nelder = "Nelder_Mead", nlminb = "nlminbwrap", nloptwrap = "nloptwrap"),
       optCtrl = switch(opt, bobyqa = , nelder = list(maxfun = 2e5), nlminb = list(eval.max = 2e4, iter.max = 2e4), list(maxeval = 2e5, xtol_abs = 1e-8, ftol_abs = 1e-8)),
       calc.derivs = TRUE)
     if (lin) do.call(lmerTest::lmer, list(formula = fr$formula, data = fr$data, REML = isTRUE(reml), control = ctl))
-    else do.call(lme4::glmer, list(formula = fr$formula, data = fr$data, control = ctl,
-                                   family = do.call(stats::binomial, list(link = fam$link)) |> (\(b) if (fam$dist == "poisson") stats::poisson() else b)()))
+    else do.call(lme4::glmer, c(if (!is.null(start)) list(start = start), list(formula = fr$formula, data = fr$data, control = ctl, nAGQ = agq,
+                                   family = do.call(stats::binomial, list(link = fam$link)) |> (\(b) if (fam$dist == "poisson") stats::poisson() else b)())))
   }
   state <- function(m) {
     msg <- unlist(m@optinfo$conv$lme4$messages)
@@ -107,12 +108,24 @@ mixed_fit <- function(sp, X = sp$X, re = sp$re, reml = sp$reml, optimizer = sp$o
     # Avisos del gradiente con la misma solución en todos los optimizadores.
     if (length(lls) >= 3 && diff(range(lls)) < 1e-3) { best$ok <- TRUE; best$same <- TRUE; break }
   }
+  # Si falla desde los valores iniciales habituales, se parte de una solución aproximada.
+  if (is.null(best) && fam$engine == "glmer" && !grepl("number of", conditionMessage(err))) {
+    r <- catch_all(run("bobyqa", 0L))
+    if (!inherits(r$value, "error")) {
+      start <- list(theta = lme4::getME(r$value, "theta"), fixef = lme4::fixef(r$value))
+      for (o in opts) { r <- catch_all(run(o)); tried <- tried + 1L
+        if (!inherits(r$value, "error")) { st <- state(r$value); best <- list(m = r$value, ok = st$ok, ll = st$ll, opt = o); break } }
+    }
+  }
+  if (is.null(best) && optimizer != "auto") { f <- mixed_fit(sp, X, re, reml, "auto"); f$fallback <- TRUE; return(f) }
   if (is.null(best)) mixed_fail(err)
   m <- best$m
   vc <- mixed_vc(lme4::VarCorr(m), re, fr$cols)
   beta <- unname(lme4::fixef(m))
   if (length(beta) < ncol(X)) mixed_fail(simpleError("rank"))
-  out <- list(model = m, engine = fam$engine, beta = beta, V = as.matrix(stats::vcov(m)), vc = vc, X = X, re = re, frame = fr,
+  V <- as.matrix(suppressWarnings(stats::vcov(m)))
+  if (!all(is.finite(V))) best$ok <- FALSE
+  out <- list(model = m, engine = fam$engine, beta = beta, V = V, vc = vc, X = X, re = re, frame = fr,
        sigma2 = if (fam$linear) stats::sigma(m)^2 else NA_real_, disp = NA_real_, zi = 0,
        ll = best$ll, npar = attr(stats::logLik(m), "df"), ok = best$ok, same = isTRUE(best$same), tried = tried, opt = best$opt,
        singular = mixed_singular(vc, re, if (fam$linear) stats::sigma(m)^2), reml = fam$linear && isTRUE(reml), n = nrow(X))
@@ -199,6 +212,13 @@ mixed_inference <- function(fit, ddf = "satterthwaite") {
 # Combinaciones lineales de los coeficientes (una por fila de L).
 mixed_est <- function(fit, L) {
   L <- if (is.matrix(L)) L else matrix(L, 1)
+  # Combinaciones que valen siempre 0 (el modelo no incluye ese efecto).
+  nul <- rowSums(abs(L)) < 1e-10
+  if (any(nul)) {
+    out <- data.frame(est = rep(0, nrow(L)), se = NA_real_, df = NA_real_, t = NA_real_, p = NA_real_)
+    if (!all(nul)) out[!nul, ] <- mixed_est(fit, L[!nul, , drop = FALSE])
+    return(out)
+  }
   est <- drop(L %*% fit$beta)
   if (fit$ddf == "satterthwaite") {
     r <- do.call(rbind, lapply(seq_len(nrow(L)), function(i) suppressMessages(lmerTest::contest1D(fit$model, L[i, ]))))
@@ -207,6 +227,7 @@ mixed_est <- function(fit, L) {
   V <- if (fit$ddf == "kr") as.matrix(fit$Vkr) else fit$V
   se <- sqrt(pmax(0, rowSums((L %*% V) * L)))
   df <- if (fit$ddf == "kr") vapply(seq_len(nrow(L)), function(i) as.numeric(pbkrtest::Lb_ddf(L[i, ], fit$V0, fit$Vkr)), 0) else rep(Inf, nrow(L))
+  se[!is.finite(se)] <- NA
   t <- est / se
   data.frame(est = est, se = se, df = df, t = t, p = 2 * stats::pt(-abs(t), df))
 }
@@ -219,6 +240,7 @@ mixed_joint <- function(fit, L) {
     return(data.frame(stat = r[["F value"]], df1 = r[["NumDF"]], df2 = r[["DenDF"]], p = r[["Pr(>F)"]]))
   }
   e <- L %*% fit$beta; V <- L %*% fit$V %*% t(L)
+  if (!all(is.finite(V))) return(data.frame(stat = NA_real_, df1 = nrow(L), df2 = NA_real_, p = NA_real_))
   q <- qr(V)$rank
   chi <- drop(t(e) %*% MASS_ginv(V) %*% e)
   data.frame(stat = chi, df1 = q, df2 = NA_real_, p = stats::pchisq(chi, q, lower.tail = FALSE))
